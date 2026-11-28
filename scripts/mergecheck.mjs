@@ -110,14 +110,17 @@ export function assertionsIn(text) {
 
 /** The files whose assertions a merge must not thin out. */
 function isHarness(path) {
-  return /^scripts\/checkKit\.ts$/.test(path) || /^scripts\/[A-Za-z0-9]*check\.(?:ts|mjs)$/i.test(path);
+  return /^scripts\/(?:checkKit|shaderScan)\.ts$/.test(path) || /^scripts\/[A-Za-z0-9]*(?:check|test|integration)\.(?:ts|mjs)$/i.test(path);
 }
 
-/** FNV-1a, so a source region has a stable short fingerprint. */
+/** FNV-1a, so a source region has a stable short fingerprint. Line endings are normalised first, because a
+ *  Windows checkout holds CRLF while the git object holds LF, and comparing the two directly would report
+ *  every file in the tree as changed. */
 function hashText(s) {
+  const norm = s.replace(/\r\n/g, '\n');
   let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
+  for (let i = 0; i < norm.length; i++) {
+    h ^= norm.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
@@ -139,16 +142,20 @@ function expand(declared, files) {
   return files.filter((f) => f.startsWith(`${clean}/`));
 }
 
-/** The lock: each harness file's declared sources and the combined hash of their text. */
+/** The lock: for each harness, the sources it reads and a hash of each one. */
 function buildLock(cwd) {
   const files = tracked(cwd);
+  const harnesses = new Set(files.filter(isHarness));
   const out = {};
   for (const f of files.filter(isHarness)) {
     const text = readAt(cwd, f);
     if (text === null) continue;
-    const reads = [...new Set(readsDeclared(text).flatMap((d) => expand(d, files)))].sort();
-    const body = reads.map((r) => `${r}:${hashText(readAt(cwd, r) ?? '')}`).join('\n');
-    out[f] = { reads, hash: hashText(body), own: hashText(text) };
+    // Other harness files are excluded from a directory-wide `reads`, so editing one suite never makes
+    // every suite stale. A suite's own text is tracked separately through `own`.
+    const reads = [...new Set(readsDeclared(text).flatMap((d) => expand(d, files)))].filter((r) => !harnesses.has(r)).sort();
+    const hashes = {};
+    for (const r of reads) hashes[r] = hashText(readAt(cwd, r) ?? '');
+    out[f] = { reads, hashes, own: hashText(text) };
   }
   return out;
 }
@@ -163,10 +170,10 @@ function freshness(cwd, lock) {
       stale.push(`${file}: the harness vanished`);
       continue;
     }
-    if (is.hash === was.hash) continue;
     if (is.own !== was.own) continue; // the harness itself changed: it was re-run against the new source
-    const moved = was.reads.filter((r) => hashText(readAt(cwd, r, BASE) ?? '') !== hashText(readAt(cwd, r) ?? ''));
-    stale.push(`${file}: reads ${moved.length} source file(s) that changed (${moved.slice(0, 3).join(', ')})`);
+    const moved = (was.reads ?? []).filter((r) => (was.hashes?.[r] ?? '') !== (is.hashes[r] ?? ''));
+    if (moved.length === 0) continue;
+    stale.push(`${file}: reads ${moved.length} source file(s) that changed since the lock was cut (${moved.slice(0, 3).join(', ')})`);
   }
   return stale;
 }
@@ -359,10 +366,65 @@ function doSelfTest() {
   console.log('ok   mergecheck proved itself: it fails on a dropped assertion and passes an honest merge');
 }
 
+/** --stale-test: prove the freshness half — a source change under an unrefreshed harness is caught. */
+function doStaleTest() {
+  const problems = [];
+  const expect = (what, ok, detail) => {
+    if (ok) console.log(`PASS ${what} — ${detail}`);
+    else {
+      problems.push(what);
+      console.log(`FAIL ${what} — ${detail}`);
+    }
+  };
+
+  const { dir, cleanup } = scratch(ROOT, 'staletest');
+  try {
+    // A harness that reads one source file, and a lock cut from it. Both are committed, because the lock
+    // is built from TRACKED files (a working-tree draft is not what a merge judge should read).
+    const harness = 'scripts/stalecheck.ts';
+    const target = 'src/staleProbe.ts';
+    writeFileSync(join(dir, target), 'export const value = 1;\n', 'utf8');
+    writeFileSync(join(dir, harness), "reads: ['src/staleProbe.ts']\ncheck('a', true);\n", 'utf8');
+    commit(dir, 'staletest: a harness and its source');
+    const before = buildLock(dir);
+    expect('the lock records the harness and what it reads', !!before[harness] && before[harness].reads.includes(target), `lock has ${Object.keys(before).length} entry(ies)`);
+
+    // The source moves; the harness does not. That is exactly the historical failure.
+    writeFileSync(join(dir, target), 'export const value = 2;\n', 'utf8');
+    commit(dir, 'staletest: move the source, leave the harness');
+    BASE = 'HEAD';
+    const staleAfter = freshness(dir, before);
+    expect(
+      'a source change under an unrefreshed harness is caught',
+      staleAfter.some((s) => s.includes(harness)),
+      staleAfter[0] ?? 'no staleness reported',
+    );
+
+    // Refreshing the lock is what clears it, which is the documented remedy.
+    const refreshed = buildLock(dir);
+    const staleAfterRefresh = freshness(dir, refreshed);
+    expect('refreshing the lock clears the finding', staleAfterRefresh.length === 0, staleAfterRefresh[0] ?? 'clean');
+
+    // A harness that itself changed is treated as re-run, so a legitimate paired edit does not block a merge.
+    writeFileSync(join(dir, harness), "// reads: ['src/staleProbe.ts']\nreads: ['src/staleProbe.ts']\ncheck('a', true);\ncheck('b', true);\n", 'utf8');
+    const staleAfterHarnessEdit = freshness(dir, refreshed);
+    expect('a harness that changed with its source is not stale', staleAfterHarnessEdit.length === 0, staleAfterHarnessEdit[0] ?? 'clean');
+  } finally {
+    cleanup();
+  }
+
+  if (problems.length > 0) {
+    console.log(`${problems.length} stale-test(s) failed`);
+    process.exit(1);
+  }
+  console.log('ok   mergecheck freshness proved: it catches source that moved under a harness, and clears on refresh');
+}
+
 const args = process.argv.slice(2);
 if (args.includes('--baseline')) doBaseline();
 else if (args.includes('--check')) doCheck();
 else if (args.includes('--self-test')) doSelfTest();
+else if (args.includes('--stale-test')) doStaleTest();
 else if (args.includes('--merge')) {
   const other = args[args.indexOf('--merge') + 1];
   if (!other) {
