@@ -1,6 +1,6 @@
 import { type ArmourStats, type Effect, type ItemDef, type EffectRequest, type Entity, GROUND_Z, type MaterialDef, type ReactionDef, type SimContext } from '../../types';
 import { applyToSpot } from './spotEffects';
-import { hurtLimb, limbGone } from './limbs';
+import { hurtLimb, limbGone, limbSpot } from './limbs';
 import { gearEffect, itemDef, pickRegion, rollLoot, takeBlows, thingDef } from '../../content';
 
 
@@ -154,6 +154,11 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
   }
 
   if (e.actor && src && src !== e) e.actor.lastAttacker = src.id;
+  // A blow on a limb mostly hurts that limb: only `sever.core` of it reaches the body's own health (limbs.ts).
+  const region = hurt && r.from ? struck() : null;
+  const hitLimb = region && limb.harm > 0 && content.gear.regions[region]?.limb ? region : null;
+  if (hitLimb) dmg = Math.max(1, dmg - Math.round(limb.harm * (1 - combat.sever.core)));
+  const at = region ? limbSpot(ctx, def, e, region) : { x: e.pos.x, y: e.pos.y, z: e.z + def.body.height * 0.6 };
   const killed = dmg > 0 && e.hp - dmg <= 0;
   // Hitstop: a solid blow holds both bodies still for a moment (longer for a harder or wound-up one, a parry or a kill).
   let hold = 0;
@@ -179,16 +184,14 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
       damage: dmg,
       blocked,
       parried,
-      x: e.pos.x,
-      y: e.pos.y,
-      z: e.z + def.body.height * 0.6,
+      ...at,
+      ...(region ? { region } : {}),
       ...(r.swing ? { dir: r.swing, power: r.charge ?? 0, hold, killed, knock: { x: Math.cos(ka) * kf, y: Math.sin(ka) * kf } } : {}),
     });
   }
   if (dmg <= 0) return;
   e.hp -= dmg;
-  const region = limb.harm > 0 ? struck() : null;
-  if (region) hurtLimb(ctx, e, region, limb.harm, limb.gap, limb.sever);
+  if (hitLimb) hurtLimb(ctx, e, hitLimb, limb.harm, limb.gap, limb.sever);
   if (dmg >= combat.heavyHit.damage && e.actor) addStatus(ctx, e, combat.heavyHit.status, combat.heavyHit.ticks);
   // Hitstun: whoever takes a clean blow flinches (more for a hard, wound-up or chopping one), which also breaks their own swing.
   if (r.swing && !blocked && !parried && e.actor && !killed) {

@@ -273,10 +273,16 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
         best = t;
         const spec = Math.pow(Math.max(0, dot * towardViewer), 6);
         // Texture follows the part (in pixels of its own surface), so it does not swim as it moves.
-        const k = surfaceK(s.surface, lit, (o[0] + p.d[0] * t) * s.size[0] * ppm, (o[1] + p.d[1] * t) * s.size[1] * ppm, (o[2] + p.d[2] * t) * s.size[2] * ppm, spec);
+        const ux3 = (o[0] + p.d[0] * t) * s.size[0] * ppm;
+        const uy3 = (o[1] + p.d[1] * t) * s.size[1] * ppm;
+        const uz3 = (o[2] + p.d[2] * t) * s.size[2] * ppm;
+        const k = surfaceK(s.surface, lit, ux3, uy3, uz3, spec);
         kk = k * s.tone;
-        reg = s.region;
-        col = pack((s.color & 255) * kk, ((s.color >>> 8) & 255) * kk, ((s.color >>> 16) & 255) * kk);
+        // A wound's smear: blotches that run downward, ragged at the edges, in fixed colour (no recolouring).
+        const st = s.stain && rhash(Math.floor(ux3 * 0.3), Math.floor(uy3 * 0.12) * 7 + Math.floor(uz3 * 0.3) * 13, 17) * 0.8 + rhash(Math.floor(ux3), Math.floor(uy3) * 7 + Math.floor(uz3) * 13, 23) * 0.2 < s.stain.share ? s.stain.color : -1;
+        reg = st >= 0 ? 0 : s.region;
+        const c = st >= 0 ? st : s.color;
+        col = pack((c & 255) * kk, ((c >>> 8) & 255) * kk, ((c >>> 16) & 255) * kk);
       }
       if (best < Infinity) {
         px[j * w + i] = col;

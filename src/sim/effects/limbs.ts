@@ -13,12 +13,23 @@ export function limbGone(ctx: SimContext, def: ThingDef, e: Entity, region: Body
   return lost > 0 && lost >= limbCount(ctx, def, region);
 }
 
+/** Where on the body a blow on `region` lands (its paperdoll box: high for the head, low for legs, out to a side for an arm). */
+export function limbSpot(ctx: SimContext, def: ThingDef, e: Entity, region: BodyRegionId): { x: number; y: number; z: number } {
+  const boxes = ctx.content.gear.regions[region]?.at ?? [];
+  const b = boxes[(e.severed?.[region] ?? 0) % Math.max(1, boxes.length)];
+  if (!b) return { x: e.pos.x, y: e.pos.y, z: e.z + def.body.height * 0.6 };
+  const side = (b.x + b.w / 2 - 0.5) * 2 * def.body.radius;
+  const a = e.angle + Math.PI / 2;
+  return { x: e.pos.x + Math.cos(a) * side, y: e.pos.y + Math.sin(a) * side, z: e.z + def.body.height * (1 - b.y - b.h / 2) };
+}
+
 /**
  * `harm` lands on the next limb of `region`. Each limb takes up to its share of the body's full health; whatever goes
  * past that is overkill. The chance it comes off is overkill over `gap` (the most the blow could have done: the weapon's
  * full charge on that swing), shaped by `combat.sever`, times `sever` (how well that kind of harm cuts). Players and
  * creatures alike. Losing one runs the limb's effects (bleeding, a limp), drops what is held for a holding limb, drops the
- * armour when the last limb of the part goes, and kills for a fatal one (the caller sees hp at 0).
+ * armour when the last limb of the part goes, costs the body `sever.shock` of its full health, and kills for a fatal one
+ * (the caller sees hp at 0).
  */
 export function hurtLimb(ctx: SimContext, e: Entity, region: BodyRegionId, harm: number, gap: number, sever: number): void {
   const limb = ctx.content.gear.regions[region]?.limb;
@@ -52,5 +63,6 @@ export function hurtLimb(ctx: SimContext, e: Entity, region: BodyRegionId, harm:
   if (drops.length) ctx.dropItems(e.pos.x, e.pos.y, z, drops);
   ctx.emit({ type: 'severed', entity: e.id, region, lost: lost + 1, x: e.pos.x, y: e.pos.y, z });
   if (limb.effects?.length) ctx.state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: limb.effects, source: null, from: null });
+  e.hp -= Math.round(s.shock * e.maxHp);
   if (limb.fatal) e.hp = 0;
 }

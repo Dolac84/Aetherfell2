@@ -48,7 +48,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `partySmoke.ts` (99) Party: townsfolk join for a fee, follow and fight with the travellers, and carry and wear what they are given
 - `underSmoke.ts` (133) UNDERWORLD BIOMES: regions dug their own way, rooms, galleries, pits and pools, dark rivers, doors and locks,
 - `barkSmoke.ts` (63) Barks: talkers say a line from their bark set when hurt or when their plan changes, keep quiet a while after,
-- `limbSmoke.ts` (97) Headless checks: limbs take their own share of blows; overkill past a limb's end cuts it off (more overkill, m
+- `limbSmoke.ts` (135) Headless checks: limbs take their own share of blows; overkill past a limb's end cuts it off (more overkill, m
 
 ## src/audio/
 - `engine.ts` (268) Sound building blocks. Every sound in the game is made from three things: an oscillator,
@@ -118,7 +118,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `props.ts` (257) Props as forms: barrels, crates, chests, urns, torches, campfires and trap plates are put
 - `realms.ts` (66) The spaces the world is made of. A realm is a place with its own ground, light and sky; the whole
 - `roles.ts` (125) Villager jobs: what they add to a greeting, what they keep on the rack, the trouble they ask
-- `rules.ts` (133) World-wide rules that are not one definition: how bodies react to heat, water and cold, how
+- `rules.ts` (134) World-wide rules that are not one definition: how bodies react to heat, water and cold, how
 - `runes.ts` (254) Runes, the syllables of magic. Up to three make a spell in the runebook:
 - `shapes.ts` (268) The simple shapes every 3D structure is snapped together from. A shape is one or more convex
 - `sites.ts` (289) named places: odds, layout, population (D)
@@ -194,17 +194,17 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/render/entities/
 - `bodyMath.ts` (49) 3x3 matrix helpers for posing parts
-- `bodyPaint.ts` (294) ray-intersect solids into colour-region pixels
+- `bodyPaint.ts` (300) ray-intersect solids into colour-region pixels
 - `itemArt.ts` (165) paints an item: its parts in order (one picture per item), other base forms, world size
 - `spriteRenderer.ts` (240) gathers billboards (trees, creatures, props, items) for the GPU
 - `sprites.ts` (55) sprite type and registry
 - `viewModel.ts` (265) held item in first person: warped picture on swing paths, sheathing, trail, flash
 - `spriteWarp.ts` (168) Flat sprites made to read as 3D motion. A held item is just its item picture (itemArt.ts); a
-- `artGrow.ts` (264) Builds one individual of any art recipe into placed solids: fixed parts at their spots (joints), grown parts b
+- `artGrow.ts` (265) Builds one individual of any art recipe into placed solids: fixed parts at their spots (joints), grown parts b
 - `artSprites.ts` (189) Picks the picture for any entity drawn from art (creature, person, prop): which individual, pose, frame and si
 - `assembler.ts` (247) The one sprite assembler: builds any art recipe (creature, tree, prop), poses it and paints it from 8 sides, o
 - `itemLook.ts` (93) What an item looks like, worked out from its definition: base shape, colours, size, gear parts (no item ids)
-- `gearArt.ts` (105) Worn armour and the held item laid onto any creature's art recipe: shells over the parts each slot covers, the
+- `gearArt.ts` (142) Worn armour and the held item laid onto any creature's art recipe: shells over the parts each slot covers, the
 - `viewFx.ts` (109) Motes over the held item: flames at a burning head, sparks, drops and puffs, advanced and painted each frame.
 - `viewPose.ts` (152) Held-item motion: poses as a hand position + blade direction, swing paths along arcs, and smooth settling betw
 - `itemCard.ts` (46) An item's bag picture as a card a body holds: where its grip is and which way it points on the picture
@@ -298,11 +298,11 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/sim/effects/
 - `effectsSystem.ts` (87) effect queue loop
-- `entityEffects.ts` (294) effects on bodies: guard, armour, reactions, death
+- `entityEffects.ts` (297) effects on bodies: guard, armour, reactions, death
 - `spotEffects.ts` (127) effects on tiles/cells: ignite, strike, soak, coat
 - `temperature.ts` (107) temperature of tiles/cells: heat dries then burns, cold freezes wet, spots settle back
 - `touch.ts` (53) What bodies get from what they stand in or on: one data-driven pass over ground tiles and 3D cells alike
-- `limbs.ts` (56) Limbs: a blow's harm also lands on the limb it struck; harm past what that limb has left (overkill) may cut it
+- `limbs.ts` (68) Limbs: a blow's harm also lands on the limb it struck; harm past what that limb has left (overkill) may cut it
 
 ## src/sim/
 - `breakage.ts` (18) ctx.breakItem: an item's onBreak burst + what it breaks into
@@ -423,7 +423,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `volume.ts` (200) 3D layer brick/volume types
 - `world.ts` (72) A named place in the world. Registered by the world system as players come near.
 - `worldgen.ts` (206) surface, biome, water and world-generation defs
-- `art.ts` (203) One recipe type for every picture built from parts: creatures, people, trees, rocks, plants, props (one assemb
+- `art.ts` (205) One recipe type for every picture built from parts: creatures, people, trees, rocks, plants, props (one assemb
 - `craft.ts` (120) Crafts (an airship): a box of 3D cells flown as one body, worked from stations by named control channels
 
 ## src/types/defs/
@@ -431,7 +431,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `ids.ts` (23) id string types
 - `items.ts` (116) ItemDef, ItemLook
 - `magic.ts` (198) SpellDef, RuneDef, StatusDef and spell look
-- `rules.ts` (241) RulesDef, SwingDef, DayRules, HudTheme
+- `rules.ts` (242) RulesDef, SwingDef, DayRules, HudTheme
 - `sites.ts` (166) SiteDef, layouts, city, districts
 - `social.ts` (106) quests, trade, roles, factions
 - `things.ts` (225) MaterialDef, ThingDef, RealmDef, light, weapon stats

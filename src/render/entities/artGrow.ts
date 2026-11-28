@@ -29,6 +29,7 @@ export interface Solid {
   joint: number;
   /** An item drawn here as its flat picture (ArtPart.card), not ray-cast. */
   card?: string;
+  stain?: ArtPart['stain'];
 }
 
 /** A fixed part that can swing: a leg, a head, a tail. */
@@ -163,7 +164,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
       const c: [number, number, number] = [at[0], at[1], at[2] * side];
       const size = sizeOf(p);
       const lc = colorOf(p.color, p.shade ?? 0);
-      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: dress?.surfaces?.[p.color] ?? p.surface ?? 'smooth', joint, ...(p.card ? { card: p.card } : {}) });
+      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: dress?.surfaces?.[p.color] ?? p.surface ?? 'smooth', joint, ...(p.card ? { card: p.card } : {}), ...(p.stain ? { stain: p.stain } : {}) });
       const link = linkOf(p.shape, c, a, size, joint);
       for (const child of p.children ?? []) grow(child, [link], depth + 1);
     }

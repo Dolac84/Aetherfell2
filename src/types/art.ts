@@ -44,6 +44,8 @@ export interface ArtPart {
   /** The colour region it belongs to ('coat', 'bark'), filled from the def's `colors`, or a fixed '#rrggbb'. */
   color: string;
   surface?: Surface;
+  /** Wounds: this share (0..1) of its surface is smeared in packed colour `color` (blood on a hurt limb, set when drawn). */
+  stain?: { share: number; color: number };
   /** Only on individuals with this feature ('beard'); '!hat' = only on those without. */
   feature?: string;
   /** Each copy is lighter or darker by up to this share (0.1 = ±10%). */

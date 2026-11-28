@@ -7,6 +7,7 @@ import { shapeByte } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { limbAlone, withoutLost } from '../src/render/entities/limbArt';
+import { outfitted } from '../src/render/entities/gearArt';
 import { check, failures, spawner, world } from './smokeKit';
 
 const regions = CONTENT.gear.regions;
@@ -80,6 +81,43 @@ for (const raised of [false, true]) {
   sim.state.queues.effects.push({ target: { kind: 'entity', id: burnt.id }, effects: [{ type: 'damage', amount: 40, kind: 'fire' }], source: null, from: { x: 0, y: 0 } });
   sim.step();
   check(`fire never cuts a limb off (${where})`, !burnt.severed);
+
+  // Core health: a blow on a limb costs the body far less than one on the torso; losing a limb costs it more.
+  const fresh = (x: number): Entity => { const e = make('raider', x, 8); e.hp = e.maxHp = 1000; e.worn = {}; return e; };
+  const onLimb = fresh(54);
+  const onBody = fresh(56);
+  sim.state.queues.effects.push({ target: { kind: 'entity', id: onLimb.id }, effects: [{ type: 'damage', amount: 40, kind: 'cut' }], source: null, from: { x: onLimb.pos.x - 1, y: onLimb.pos.y }, swing: 'left' });
+  sim.state.queues.effects.push({ target: { kind: 'entity', id: onBody.id }, effects: [{ type: 'damage', amount: 40, kind: 'blunt' }], source: null, from: null });
+  sim.step();
+  const limbHit = Object.keys(onLimb.limbHarm ?? {}).length > 0;
+  check(`a limb blow spares the body's own health (${where})`, !limbHit || 1000 - onLimb.hp < (1000 - onBody.hp) * 0.5, `${1000 - onLimb.hp} vs ${1000 - onBody.hp}`);
+
+  // A fight to the death with ordinary blows (any charge) usually takes a limb before the end.
+  let maimed = 0;
+  const fights = 40;
+  let seed = 7;
+  const roll = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < fights; i++) {
+    const e = make('raider', 60 + (i % 10) * 2, -10 + Math.floor(i / 10) * 2);
+    e.hp = e.maxHp;
+    for (let k = 0; k < 200 && !e.dead && !e.severed; k++) {
+      blow(sim, e, Math.round(e.maxHp * (0.12 + roll() * 0.2)), 1 + roll() * 1.5);
+      sim.step();
+    }
+    if (e.severed) maimed++;
+  }
+  check(`most fights take a limb before the kill (${where})`, maimed > fights * 0.45, `${maimed} of ${fights}`);
+}
+
+// Wounds show: a hurt limb's picture is smeared, an unhurt one is not.
+{
+  const { sim } = world();
+  const e = spawner(sim).spawn('raider', 0, 0, { worn: {} });
+  const art = CONTENT.art['raider'];
+  const clean = art ? outfitted('raider', art, e) : null;
+  e.limbHarm = { arms: (regions['arms']?.limb?.share ?? 0) * e.maxHp };
+  const hurt = art ? outfitted('raider', art, e) : null;
+  check('a hurt limb is drawn bloodied', !!hurt && hurt.def.parts.some((p) => p.stain && p.stain.share > 0) && !(clean?.def.parts.some((p) => p.stain)));
 }
 
 // Pictures leave a lost limb out, and can paint it alone.

@@ -97,9 +97,10 @@ export interface RulesDef {
     heavyHit: { damage: number; status: StatusId; ticks: number };
     /**
      * Cutting off limbs: chance = `chance` x (overkill / the blow's most possible harm) ^ `curve` x `kinds[kind]`.
-     * Only kinds listed here hurt limbs at all (a burn or fall does not).
+     * Only kinds listed here hurt limbs at all (a burn or fall does not). A blow on a limb passes only `core` of its harm
+     * to the body's own health; losing a limb costs `shock` of full health (bleeding, fire and poison hit it in full).
      */
-    sever: { chance: number; curve: number; kinds: Partial<Record<DamageKind, number>> };
+    sever: { chance: number; curve: number; core: number; shock: number; kinds: Partial<Record<DamageKind, number>> };
     /** What each way of swinging does. */
     swings: Record<SwingDir, SwingDef>;
     /** Holding the button winds a blow up: more stamina, more damage and knockback. Lengths in ticks. */

@@ -24,8 +24,9 @@ export const RULES: RulesDef = {
     parry: { status: 'staggered', ticks: 26, shove: 4 },
     block: { status: 'staggered', ticks: 3, damage: 0.25, stamina: 10 },
     heavyHit: { damage: 8, status: 'staggered', ticks: 6 },
-    // A near fully charged blow on a limb with little left nearly always takes it off; edges sever best.
-    sever: { chance: 0.9, curve: 1.5, kinds: { cut: 1, blunt: 0.45, pierce: 0.35 } },
+    // A near fully charged blow on a limb with little left nearly always takes it off; edges sever best. Limb blows pass
+    // `core` of their harm to the body; losing a limb costs `shock` of full health (so limbs usually go before the body).
+    sever: { chance: 0.9, curve: 0.75, core: 0.2, shock: 0.12, kinds: { cut: 1, blunt: 0.45, pierce: 0.35 } },
     // Four ways to swing (all lengths in 20 Hz ticks). The mouse picks one as you let go: sweep it
     // left or right, pull it down for a chop, or hold it still for a thrust.
     swings: {
