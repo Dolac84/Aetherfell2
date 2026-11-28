@@ -26,12 +26,6 @@ function joined(seed = 99): { sim: Simulation; id: number } {
   return { sim, id: sim.state.players['local'] as number };
 }
 
-/** What a trial measures: a function plus the mutation of it that the assertion must reject. */
-interface Sut<T> {
-  real: (v: unknown) => T;
-  mutant: (v: unknown) => T;
-}
-
 /** Builds the two-sided trial the mutation approach needs. */
 function mut<T, I>(name: string, reads: readonly string[], input: I, real: (v: I) => T, mutant: (v: I) => T, test: (got: T, input: I) => true | string): Trial<unknown> {
   return {

@@ -66,7 +66,7 @@ const trials: Trial<unknown>[] = [
     broken: (c) => {
       const copy = clone(c as typeof CONTENT);
       const firstId = Object.keys(copy.tiles)[0] as string;
-      const first = copy.tiles[firstId] as { material: string } | undefined;
+      const first = (copy.tiles as Record<string, { material: string }>)[firstId];
       if (first) first.material = 'no-such-material';
       return copy;
     },
@@ -231,7 +231,7 @@ const trials: Trial<unknown>[] = [
       const { second } = f as { first: typeof CONTENT; second: typeof CONTENT };
       const copy = clone(second);
       const firstId = Object.keys(copy.tiles)[0] as string;
-      const tile = copy.tiles[firstId] as { material: string } | undefined;
+      const tile = (copy.tiles as Record<string, { material: string }>)[firstId];
       if (tile) tile.material = 'no-such-material'; // the injection: the second table differs
       return { first: CONTENT, second: copy as unknown as typeof CONTENT };
     },

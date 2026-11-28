@@ -19,6 +19,8 @@ const AREAS = {
   audio: ['mechanicsSmoke', 'musicSmoke'],
   multiplayer: ['coopSmoke'],
   ui: [],
+  // The assertion-backed chain, runnable by area as well as by name.
+  chain: ['simcheck', 'contentcheck', 'rendercheck', 'threecheck', 'nettest', 'edgecheck', 'integration', 'anycheck', 'importcheck'],
 };
 
 const args = process.argv.slice(2);
@@ -30,7 +32,10 @@ const allChecks = readdirSync('scripts')
   .filter((f) => /check\.ts$/.test(f) && !/Smoke/.test(f) && !/^checkKit\./.test(f) && !/^shaderScan\./.test(f))
   .map((f) => f.slice(0, -3))
   .sort();
-const allSuites = [...allSmokes, ...allChecks].sort();
+// The assertion-backed chain keeps the old chain's names, which do not all end in 'check'.
+const CHAIN = ['simcheck', 'contentcheck', 'rendercheck', 'threecheck', 'nettest', 'edgecheck', 'integration', 'anycheck', 'importcheck']
+  .filter((s) => readdirSync('scripts').includes(`${s}.ts`));
+const allSuites = [...new Set([...allSmokes, ...allChecks, ...CHAIN])].sort();
 
 const wanted = new Set();
 for (const n of names.length ? names : ['all']) {
