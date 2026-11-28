@@ -7,6 +7,7 @@ import { METERS } from './styles';
 import type { Meter } from './styles';
 import type { Chord, ChordColor, ModeId } from './theory';
 import { MODES, MusicRng, chordDegrees, euclid } from './theory';
+import { twist } from './twists';
 
 export type SectionKind = 'intro' | 'main' | 'lift' | 'break' | 'rest';
 
@@ -40,6 +41,8 @@ export interface Section {
   drums: Map<number, boolean[]>;
   /** A rest with no music at all, only the world's own sounds. */
   silent: boolean;
+  /** Arrangement twists on this section (`twists.ts`), for status. */
+  twists?: readonly string[];
 }
 
 /** A world's own short anthem, derived from its seed so friends in the same world share it. */
@@ -203,7 +206,7 @@ export function compose(r: MusicRng, o: ComposeOpts): Section {
   if (sameStyle && prev) {
     const move = o.kind === 'lift' ? r.pick([2, 5, 7]) : r.chance(0.55) ? 0 : r.pick([5, 7, -2, 2]);
     key = (((prev.key + move) % 12) + 12) % 12;
-    modeId = r.chance(0.7) ? prev.modeId : r.pick(def.modes);
+    modeId = r.chance(0.7) && def.modes.includes(prev.modeId) ? prev.modeId : r.pick(def.modes);
   } else {
     const roots = def.roots.map((m) => ((m % 12) + 12) % 12);
     key = prev ? r.weighted(roots, (k) => 4 - fifthsDistance(k, prev.key) + 0.5) : r.pick(roots);
@@ -220,7 +223,7 @@ export function compose(r: MusicRng, o: ComposeOpts): Section {
   const { chordAt, starts } = buildChords(r, def, bars);
   const useTheme = def.melody.theme && r.chance(o.kind === 'lift' ? 0.7 : 0.35);
   const motif = buildMotif(r, def, meter, useTheme ? o.theme : null);
-  return { style: o.style, def, kind: o.kind, key, modeId, mode, tempo, meterId, meter, bars, chordAt, chordStarts: starts, motif, drums: buildDrums(r, def, meter), silent };
+  return twist(r, { style: o.style, def, kind: o.kind, key, modeId, mode, tempo, meterId, meter, bars, chordAt, chordStarts: starts, motif, drums: buildDrums(r, def, meter), silent });
 }
 
 /** Next section kind inside the same style. */

@@ -162,7 +162,7 @@ export function individual(v: VoiceProfile, entityId: number): VoiceProfile {
  */
 export function speak(e: AudioEngine, out: AudioNode, t: number, v: VoiceProfile, what: Utterance, level: number, heat = 0): void {
   const p = jit(v.pitch, 0.05);
-  const lv = level * v.loud;
+  const lv = level * v.loud * 1.6;
   const rough = clamp(v.rough + heat * 0.25, 0, 1);
   const breathAt = (dur: number, l: number, from: number, to: number): void => {
     if (v.breath > 0.02) e.burst(out, t, dur, l * v.breath * 1.6, 'bandpass', from, { q: 1.4, to, attack: Math.min(0.08, dur * 0.2) });

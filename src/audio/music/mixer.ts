@@ -41,6 +41,8 @@ function impulse(ctx: BaseAudioContext, seconds: number, darkness: number, prede
 
 export class MusicMixer {
   readonly out: GainNode;
+  /** The music volume, after the glue compressor. */
+  readonly vol: GainNode;
   /** Stingers and transitions: not tied to any style bus. */
   readonly fx: GainNode;
   private hall: ConvolverNode;
@@ -62,8 +64,11 @@ export class MusicMixer {
     comp.ratio.value = 3;
     comp.attack.value = 0.02;
     comp.release.value = 0.3;
+    // The volume comes after the glue: before it, the compressor would undo a turned-down slider.
+    this.vol = ctx.createGain();
     this.out.connect(comp);
-    comp.connect(destination);
+    comp.connect(this.vol);
+    this.vol.connect(destination);
 
     this.hall = ctx.createConvolver();
     this.hall.buffer = impulse(ctx, 3.2, 0.35, 0.02);

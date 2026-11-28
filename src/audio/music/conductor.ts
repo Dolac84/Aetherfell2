@@ -18,7 +18,8 @@ import type { BarPlan, Beat } from './band';
 import { CuePlayer } from './cuePlayer';
 import type { GridClock } from './cuePlayer';
 import { reactionFor } from './reactions';
-import { CHAOS, ROGUES } from './chaos';
+import { CHAOS, ROGUES, TWISTS } from './chaos';
+import { twist } from './twists';
 import { dials } from './modulators';
 
 const LOOKAHEAD = 0.3;
@@ -65,7 +66,7 @@ export class MusicEngine {
   ) {
     this.synth = new Synth(ctx, noiseBuffer(ctx, 2));
     this.mixer = new MusicMixer(ctx, destination);
-    this.mixer.out.gain.value = 0;
+    this.mixer.vol.gain.value = 0;
     this.rng = new MusicRng((seed * 2654435761) >>> 0);
     this.theme = worldTheme(seed);
     this.band = new Band(this.synth, this.rng);
@@ -81,7 +82,7 @@ export class MusicEngine {
   /** 0..1 music volume. */
   setVolume(v: number): void {
     this.level = Math.max(0, Math.min(1, v));
-    if (this.started) this.mixer.out.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.3);
+    if (this.started) this.mixer.vol.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.3);
   }
 
   /** Lock music to one style (previews, debugging), or null to follow the game again. */
@@ -143,8 +144,8 @@ export class MusicEngine {
     if (!this.started) {
       this.started = true;
       this.nextStepAt = now + 0.2;
-      this.mixer.out.gain.setValueAtTime(0, now);
-      this.mixer.out.gain.linearRampToValueAtTime(this.level, now + 3);
+      this.mixer.vol.gain.setValueAtTime(0, now);
+      this.mixer.vol.gain.linearRampToValueAtTime(this.level, now + 3);
       this.style = this.forced ?? bestStyle(this.mood.current, this.mood.extra, this.style);
       this.beginStyle(this.style, now + 0.2, null);
     }
@@ -179,7 +180,7 @@ export class MusicEngine {
     // Urgent styles snap to their tempo; calm changes glide over a couple of bars.
     this.glide = def.urgent ? 0.5 : 0.05;
     if (!from) this.bpm = sec.tempo * this.tempoDial;
-    this.mixer.setStyle(style, def.mix.level, def.mix, t, def.urgent ? 0.3 : 4);
+    this.mixer.setStyle(style, def.mix.level, sec.def.mix, t, def.urgent ? 0.3 : 4);
     this.mixer.setTempo(this.bpm, t);
   }
 
@@ -211,7 +212,6 @@ export class MusicEngine {
     let sec = this.section;
     if (!sec) return;
     if (this.styleBars > 0) this.glide = 0.05;
-
     // Does another style fit better now?
     const want = this.forced ?? bestStyle(this.mood.current, this.mood.extra, this.style);
     if (want !== this.style) {
@@ -234,16 +234,20 @@ export class MusicEngine {
       this.pending = null;
       this.pendingVotes = 0;
     }
-
     sec = this.section;
     if (!sec) return;
     if (this.bar >= sec.bars) {
       this.sectionCount++;
       const kind = nextKind(this.rng, sec.def, sec.kind, this.sectionCount);
-      this.section = compose(this.rng, { style: this.style, def: sec.def, kind, prev: sec, theme: this.theme });
+      this.section = compose(this.rng, { style: this.style, def: STYLES[this.style], kind, prev: sec, theme: this.theme });
       this.bar = 0;
-      sec = this.section;
+    } else if (this.bar > 1 && sec.kind !== 'rest' && this.rng.chance(TWISTS.turn)) {
+      // Mid-section the arrangement turns: fresh twists over the style's own core, marked by a small fill.
+      this.section = twist(this.rng, { ...sec, def: STYLES[this.style] }, true);
+      this.cue('turn', t);
     }
+    sec = this.section ?? sec;
+    this.mixer.setStyle(this.style, sec.def.mix.level, sec.def.mix, t, 2);
 
     const def = sec.def;
     const m = this.mood.current;
@@ -251,11 +255,7 @@ export class MusicEngine {
     this.tempoDial = dial.tempo;
     this.mixer.setTempo(this.bpm, t);
     let energy = 0.4;
-    try {
-      energy = Math.max(0, Math.min(1, def.energy(m) + dial.energy));
-    } catch {
-      energy = 0.4;
-    }
+    try { energy = Math.max(0, Math.min(1, def.energy(m) + dial.energy)); } catch { energy = 0.4; }
     if (sec.kind === 'lift') energy = Math.min(1, energy + 0.18);
     if (sec.kind === 'intro') energy = Math.min(energy, 0.2 + this.bar * 0.12);
     const active = def.layers.map((l) => {

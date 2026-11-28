@@ -55,11 +55,12 @@ export class AudioEngine {
     hp.type = 'highpass';
     hp.frequency.value = 32;
     const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -16;
-    lim.knee.value = 8;
-    lim.ratio.value = 10;
-    lim.attack.value = 0.004;
-    lim.release.value = 0.25;
+    // A safety limiter only: set high so a steady score never holds it down and squashes the effects with it.
+    lim.threshold.value = -8;
+    lim.knee.value = 6;
+    lim.ratio.value = 12;
+    lim.attack.value = 0.003;
+    lim.release.value = 0.2;
     this.master.connect(hp);
     hp.connect(lim);
     lim.connect(ctx.destination);

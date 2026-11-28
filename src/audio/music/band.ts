@@ -6,6 +6,7 @@ import type { Channel } from './mixer';
 import type { LayerDef } from './styles';
 import type { Section } from './composer';
 import { chordDegreeSet } from './composer';
+import { CHAOS } from './chaos';
 import type { Chord } from './theory';
 import { MusicRng, chordPitchClasses, degreeToSemis, mtof, voiceLead } from './theory';
 
@@ -199,7 +200,7 @@ export class Band {
   /** A stray instrument breaks in for a few chord tones somewhere in this bar. */
   rogue(b: Beat, inst: InstrumentId, ch: Channel, t: number, stepDur: number): void {
     const tones = this.chordNotes(b.sec, b.plan.chord, 64, 81);
-    const count = 1 + this.rng.int(3);
+    const count = 1 + this.rng.int(this.rng.chance(CHAOS.rogueRun) ? 7 : 3);
     let s = this.rng.int(b.sec.meter.steps - 2);
     for (let k = 0; k < count && tones.length > 0; k++) {
       this.play(inst, ch, t + s * stepDur, this.rng.pick(tones), stepDur * this.rng.pick([1, 2, 3]), 0.4 + this.rng.next() * 0.2, 0.5);

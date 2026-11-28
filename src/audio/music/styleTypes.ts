@@ -85,6 +85,8 @@ export interface LayerDef {
   voices?: number;
   /** Melody: chance each note is sung in harmony, a third or sixth below it in the scale. */
   harmony?: number;
+  /** Part of the style's identity: section twists never touch it (`twists.ts`). */
+  key?: boolean;
 }
 
 export interface StyleDef {

@@ -35,7 +35,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `matterFireSmoke.ts` (89) MATTER and fire: a timber wall burns like brush, thatch catches from burning grass, fire climbs, and fire
 - `matterKit.ts` (69) Shared helpers for the matter checks: a calm world, flat ground, stepping, PASS/FAIL counting, common cells
 - `handsSmoke.ts` (96) Headless checks: creatures carry a bag (players' own kind), spill all of it when they die, and their brains
-- `musicSmoke.ts` (188) Music checks (no WebAudio needed): cues land on the beat in the key, events pick the right cue, combos climb,
+- `musicSmoke.ts` (210) Music checks (no WebAudio needed): cues land on the beat in the key, events pick the right cue, combos climb,
 - `craftSmoke.ts` (253) CRAFTS: the airship is cells of the 3D layer flown as one frame: decks hold you up and carry you, stations, fu
 - `fineSmoke.ts` (64) FINE CELLS: a 3D cell split into 2 x 2 x 2 half-metre cells; the shape palette, splitting, standing, saving, f
 - `doorSmoke.ts` (70) DOORS: one rule for a door tile on the ground and a door leaf in a wall of the 3D layer: open, shut, burn, fre
@@ -51,8 +51,8 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `limbSmoke.ts` (135) Headless checks: limbs take their own share of blows; overkill past a limb's end cuts it off (more overkill, m
 
 ## src/audio/
-- `engine.ts` (268) Sound building blocks. Every sound in the game is made from three things: an oscillator,
-- `gameAudio.ts` (243) GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
+- `engine.ts` (269) Sound building blocks. Every sound in the game is made from three things: an oscillator,
+- `gameAudio.ts` (248) GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
 - `ambience.ts` (187) The ambient bed: wind, rain, fire, water and cave air that follow your surroundings, plus one-shots from ambie
 - `ambientSounds.ts` (77) Ambient one-shots as data: birds, owls, frogs, drips, rumbles… each says where it belongs (under open sky or d
 - `bodySounds.ts` (210) Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear
@@ -60,31 +60,32 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `worldSounds.ts` (163) Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech,
 
 ## src/audio/music/
-- `composer.ts` (237) The composer writes sections: a key, a tempo, a meter, a chord progression, a melody motif
+- `composer.ts` (240) The composer writes sections: a key, a tempo, a meter, a chord progression, a melody motif
 - `conductor.ts` (299) MusicEngine: picks the style that fits the mood and plays it bar by bar (C)
 - `instruments.ts` (90) INSTRUMENTS table collecting the patches
-- `mixer.ts` (188) The music mixing desk: one bus per style (with its own tone filter and reverb sends), one
+- `mixer.ts` (193) The music mixing desk: one bus per style (with its own tone filter and reverb sends), one
 - `patchesPercussion.ts` (198) drum, noise and effect patches (taiko, snare, swell, rise...)
 - `patchesSustained.ts` (141) winds, bowed, choir and pad patches
 - `patchesTuned.ts` (69) Plucked and bell-like patches: harp, lute, celesta, bell, glass, pluck bass.
 - `signalProbes.ts` (199) probes that read the game into mood signals, smoothing constants
 - `signals.ts` (221) MoodSignals types, event impulses, MoodTracker
-- `styleTypes.ts` (155) Meter/Layer/StyleDef types, METERS, shared rhythm cells
+- `styleTypes.ts` (157) Meter/Layer/StyleDef types, METERS, shared rhythm cells
 - `styles.ts` (56) collects the style tables into STYLES / StyleId
 - `stylesDanger.ts` (187) Moods of danger and loss: tension … lament.
 - `stylesDay.ts` (234) Moods of daylight, travel and rest: wander … aurora.
 - `stylesPlaces.ts` (135) Moods of settlements and seasons: village … hearth.
 - `synth.ts` (136) Synth: oscillators, noise, FM voices; Note and Patch types
 - `theory.ts` (182) Music theory helpers: scales and modes, chords stacked inside a mode, voice leading, Euclidean
-- `band.ts` (286) The band: turns one step of the current section into notes for every active layer (read by the conductor).
+- `band.ts` (287) The band: turns one step of the current section into notes for every active layer (read by the conductor).
 - `cuePlayer.ts` (233) Plays cues on the music's grid: next step/eighth/beat/bar, in the current key, chord and band.
-- `cues.ts` (187) Cues as data: stingers, style changes and on-beat reactions, each a few notes in the current key and band.
+- `cues.ts` (219) Cues as data: stingers, style changes and on-beat reactions, each a few notes in the current key and band.
 - `modulators.ts` (49) Generic mood -> music dials: every signal may nudge tempo, energy and brightness (data, read by the conductor)
 - `patchesExtra.ts` (125) More instruments: wooden mallets, hammered strings, reeds, low brass, organ, gong and small hand percussion.
 - `reactions.ts` (42) Which game events the music answers on the beat, and with which cue (one rule per event type).
-- `chaos.ts` (46) A little chaos in the music, as data: nothing ever plays for sure, and now and then a bar strays.
+- `chaos.ts` (83) A little chaos in the music, as data: nothing ever plays for sure, and now and then a bar strays.
 - `patchesDark.ts` (120) Dark-fantasy voices: hurdy-gurdy, duduk, bone flute, wraith, monks, music box, lyre, war horn, bowed bass, dar
 - `patchesDrones.ts` (76) Drones that fill the air between sparse notes: tuned wind, a hollow cave moan and a low choir, each fading slo
+- `twists.ts` (97) Arrangement twists: a section reworks its style a little (swap, guest, octave, strip, feel, borrow, haze, shin
 
 ## src/audio/sfx/
 - `materials.ts` (128) What stuff sounds like when it is struck, dropped, broken or walked on, as one small recipe per

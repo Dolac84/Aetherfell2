@@ -118,7 +118,7 @@ export class CuePlayer {
     const v = this.vary(cue, b, climb > 0);
     const hits: Hit[] = [];
     if (!cue.stinger) this.tension = { v: Math.min(TENSION.max, tense + TENSION.add), at: now };
-    const notes = cue.forms?.length && !cue.stinger ? this.rng.pick([cue.notes, ...cue.forms]) : cue.notes;
+    const notes = cue.forms?.length ? this.rng.pick([cue.notes, ...cue.forms]) : cue.notes;
     const sd = clock.stepDur;
     const t0 = at ?? gridTime(cue.grid, { ...clock, now: Math.max(now, this.busyUntil - 0.03) });
     if (t0 - now > sd * clock.meter.steps * CHAOS.reactionWait + 0.05) return false;

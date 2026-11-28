@@ -1,5 +1,7 @@
 // A little chaos in the music, as data: nothing ever plays for sure, and now and then a bar strays.
 import type { InstrumentId } from './instruments';
+import type { LayerRole } from './styleTypes';
+import type { ModeId } from './theory';
 
 export const CHAOS = {
   /** No chance in the music is ever higher than this (every note, layer and reaction can go missing). */
@@ -7,7 +9,9 @@ export const CHAOS = {
   /** Per bar, per layer: the layer sits that bar out. */
   layerRests: 0.03,
   /** Per bar: a stray instrument from outside the style breaks in for a few notes. */
-  rogue: 0.06,
+  rogue: 0.1,
+  /** A rogue that breaks in sometimes plays a whole run instead of a few notes. */
+  rogueRun: 0.3,
   /** Per bar: the tempo lurches by up to this much, then glides back. */
   tempo: 0.05,
   tempoBy: 0.12,
@@ -43,4 +47,37 @@ export const VARIETY = {
 export const TENSION = { add: 1, max: 7, fade: 3, rise: 0.2, top: 96 };
 
 /** Stray instruments that may break into any style for a moment. */
-export const ROGUES: readonly InstrumentId[] = ['duduk', 'hurdyGurdy', 'reed', 'dulcimer', 'boneFlute', 'wraith', 'lyre', 'musicBox', 'pizzicato'];
+export const ROGUES: readonly InstrumentId[] = [
+  'duduk', 'hurdyGurdy', 'reed', 'dulcimer', 'boneFlute', 'wraith', 'lyre', 'musicBox', 'pizzicato',
+  'ocarina', 'panpipe', 'fiddle', 'glass', 'celesta', 'horn', 'harp', 'marimba', 'bowl',
+];
+
+/**
+ * Arrangement twists (twists.ts): each section may rework its style a little, and now and then a section turns
+ * mid-way. The style's core never twists: its first melody layer (or first layer), its drums and any `key` layer.
+ */
+export const TWISTS = {
+  /** Per section: chance of one twist, and of a second on top. */
+  chance: 0.55,
+  second: 0.25,
+  /** Per bar inside a section: the arrangement turns (fresh twists over the style's core), marked by a small fill. */
+  turn: 0.05,
+  /** How often each twist is picked. */
+  weights: { swap: 5, guest: 4, octave: 2, strip: 2, feel: 2, borrow: 2, haze: 2, shine: 1, lurch: 2, shift: 1 },
+  /** Instruments a swapped layer may borrow, by role. */
+  voices: {
+    melody: ['duduk', 'reed', 'fiddle', 'ocarina', 'boneFlute', 'hurdyGurdy', 'horn', 'flute', 'panpipe', 'wraith'],
+    counter: ['lyre', 'dulcimer', 'pizzicato', 'harp', 'celesta', 'musicBox', 'glass', 'cello'],
+    arp: ['harp', 'lute', 'dulcimer', 'marimba', 'celesta', 'musicBox', 'lyre', 'glass'],
+    ostinato: ['spiccato', 'pizzicato', 'lute', 'marimba', 'dulcimer'],
+    pad: ['warmPad', 'darkPad', 'strings', 'choir', 'organ', 'monks', 'lowChoir'],
+    bass: ['cello', 'pluckBass', 'bowedBass', 'tuba'],
+    texture: ['bell', 'glass', 'bowl', 'musicBox', 'wraith', 'celesta'],
+  } as Partial<Record<LayerRole, readonly InstrumentId[]>>,
+  /** Modes a section may borrow from outside its style. */
+  borrow: ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'harmonicMinor', 'phrygianDominant', 'melodicMinor'] as readonly ModeId[],
+  /** Tempo feel of a lurching section, and key moves of a shifted one (semitones). */
+  lurch: [0.78, 0.88, 1.1, 1.18] as readonly number[],
+  shift: [1, -1, 2, -2, 3, -3] as readonly number[],
+};
+export type TwistId = keyof typeof TWISTS.weights;

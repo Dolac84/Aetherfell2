@@ -116,7 +116,7 @@ export function talk(e: AudioEngine, out: AudioNode, t: number, pv: PersonVoice,
   const end = text.trimEnd();
   const ask = end.endsWith('?');
   const shout = end.endsWith('!');
-  const lv = level * 0.05 * (shout ? 1.35 : 1);
+  const lv = level * 0.09 * (shout ? 1.35 : 1);
   const base = pv.pitch * (shout ? 1.18 : 1);
   const step = 1 / pv.pace;
   let tt = t;
@@ -139,7 +139,7 @@ export function talk(e: AudioEngine, out: AudioNode, t: number, pv: PersonVoice,
 /** A cry in this voice: the grunt of a blow, a cry of pain, a death scream, a battle cry, a shout to get attention. */
 export function cry(e: AudioEngine, out: AudioNode, t: number, pv: PersonVoice, what: Cry, level: number, heat = 0): void {
   const p = jit(pv.pitch, 0.05);
-  const lv = level * 0.055;
+  const lv = level * 0.1;
   switch (what) {
     case 'effort':
       e.burst(out, t, 0.05, lv * 0.5, 'bandpass', 1200 / pv.throat, { q: 1 });

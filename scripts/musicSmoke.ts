@@ -185,4 +185,26 @@ check('wandering styles can fall fully quiet for a while', STYLE_IDS.filter((id)
   check('a fight aboard still brings the battle music', bestStyle({ ...sky, combat: 1, danger: 1 }, new Map(), 'voyage') === 'battle');
 }
 
+{
+  // Arrangement twists: sections of one mood differ, but the style's lead and drums always stay its own.
+  const r = new MusicRng(21);
+  const seen = new Set<string>();
+  let coreKept = true;
+  let prev = null as ReturnType<typeof compose> | null;
+  for (let k = 0; k < 120; k++) {
+    const style = STYLE_IDS[k % STYLE_IDS.length] ?? 'wander';
+    const def = STYLES[style];
+    const s = compose(r, { style, def, kind: 'main', prev, theme: [] });
+    for (const t of s.twists ?? []) seen.add(t);
+    def.layers.forEach((l, i) => {
+      const lead = def.layers.findIndex((x) => x.role === 'melody');
+      if ((l.role === 'perc' || i === (lead >= 0 ? lead : 0)) && s.def.layers[i]?.instrument !== l.instrument) coreKept = false;
+    });
+    prev = s;
+  }
+  check('sections of a mood get varied by many kinds of twist', seen.size >= 7, [...seen].join(' '));
+  check("a twist never changes a style's lead or drums", coreKept);
+  check('the mid-section turn has its own fill cue', CUE_TABLE.turn !== undefined);
+}
+
 if (failures()) throw new Error(`${failures()} music check(s) failed`);

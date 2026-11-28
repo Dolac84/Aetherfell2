@@ -35,6 +35,12 @@
   lifted until its average pitch is above the last one, so forms/chords/voices can never make a climb step down.
 - `chaos.ts` (data): every chance is capped below 1 (`MusicRng.chance`), so any note, layer or reaction can go missing;
   per bar a rogue instrument, a tempo lurch or a short bar may happen.
+- `twists.ts` (data `TWISTS` in chaos.ts): each section may get 1-2 arrangement twists (swap an instrument, a guest
+  counter voice, octave, strip to the core, half/double time, borrowed mode, haze/shine tone, tempo lurch, key shift); per bar a
+  section may turn mid-way (cue `turn`). The core never twists: first melody layer (or first layer), drums, `key: true` layers.
+  Stingers pick among `forms` too.
+- Mix: sliders are squared (perceptual). Music volume sits after its glue compressor (`mixer.vol`); music trim 0.4 under
+  the effects; the master limiter (-8 dB) is a safety net only. Speech and creature voices were raised to sit above music.
 - Console: `aetherfellMusic.status()`, `.cue('parry')`.
 
 ## Add / change

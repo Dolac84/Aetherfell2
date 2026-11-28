@@ -13,6 +13,10 @@ import { CraftSounds } from './craftSounds';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
+/** Gain staging: music sits under the effects so voices and small sounds always come through. */
+const MASTER_TRIM = 1.6;
+const MUSIC_TRIM = 0.4;
+
 /**
  * Sound for the whole game. Reacts to sim events (steps, swings, spells, doors, fire) with sounds
  * placed in stereo by where they happened, keeps an ambient bed that follows the surroundings
@@ -35,8 +39,8 @@ export class GameAudio {
   foot = new Map<number, 0 | 1>();
   private sampleTimer = 0;
   private crafts = new CraftSounds();
-  volume = 0.7;
-  musicVolume = 0.8;
+  volume = 0.49;
+  musicVolume = 0.64;
   /** 0..1 levels from the settings menu (applied on start and whenever they change). */
   private mix = { effects: 1, ambience: 1 };
   private mood: StyleId | null = null;
@@ -55,13 +59,13 @@ export class GameAudio {
       return;
     }
     const e = this.e;
-    e.master.gain.value = this.volume * 0.8 * this.presence;
+    e.master.gain.value = this.volume * MASTER_TRIM * this.presence;
     e.sfx.gain.value = this.mix.effects;
     e.amb.gain.value = 0.9 * this.mix.ambience;
     this.ambience = new Ambience(e, (x, y, d) => this.at(x, y, d), (o) => this.voiceOf(o));
     try {
       const musicOut = e.ctx.createGain();
-      musicOut.gain.value = 0.75;
+      musicOut.gain.value = MUSIC_TRIM;
       musicOut.connect(e.master);
       this.music = new MusicEngine(e.ctx, musicOut);
       this.music.setVolume(this.musicVolume);
@@ -75,7 +79,8 @@ export class GameAudio {
 
   /** Settings menu: every level 0..1. Safe to call before start(). */
   setMix(m: { master: number; music: number; effects: number; ambience: number }): void {
-    const c = (v: number): number => Math.max(0, Math.min(1, v));
+    // Sliders are heard on a curve (loudness is logarithmic): 50% is about a quarter of the level, 15% is near silent.
+    const c = (v: number): number => Math.max(0, Math.min(1, v)) ** 2;
     this.volume = c(m.master);
     this.musicVolume = c(m.music);
     this.mix = { effects: c(m.effects), ambience: c(m.ambience) };
@@ -99,7 +104,7 @@ export class GameAudio {
     const e = this.e;
     if (!e) return;
     const t = e.now;
-    e.master.gain.setTargetAtTime(this.volume * 0.8 * this.presence, t, 0.15);
+    e.master.gain.setTargetAtTime(this.volume * MASTER_TRIM * this.presence, t, 0.15);
     e.sfx.gain.setTargetAtTime(this.mix.effects, t, 0.05);
     e.amb.gain.setTargetAtTime(0.9 * this.mix.ambience, t, 0.05);
   }

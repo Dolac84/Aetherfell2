@@ -168,7 +168,13 @@ export const CUES = {
   rune: { grid: 'eighth', cooldown: 2, notes: [...run('celesta', 7, 79, 1, 0.7, true), { voice: 'glass', key: true, oct: 64, len: 16, vel: 0.7 }, { voice: 'glass', deg: 4, key: true, oct: 64, len: 16, vel: 0.6 }, { voice: 'bell', key: true, oct: 76, at: 7, len: 12, vel: 0.6 }] },
   skill: { grid: 'eighth', cooldown: 2, notes: [...run('harp', 3, 72, 1, 0.7, true), { voice: 'celesta', deg: 7, key: true, oct: 79, at: 3, len: 8, vel: 0.6 }] },
   // --- Style changes (styles name these as `enter` / `leave`) ----------------------------------
-  clash: { grid: 'now', stinger: true, notes: [{ voice: 'boom', oct: 36, vel: 0.9 }, { voice: 'crash', vel: 0.7 }, { voice: 'taiko', vel: 1 }] },
+  clash: {
+    grid: 'now', stinger: true, notes: [{ voice: 'boom', oct: 36, vel: 0.9 }, { voice: 'crash', vel: 0.7 }, { voice: 'taiko', vel: 1 }],
+    forms: [
+      [{ voice: 'taiko', vel: 1 }, { voice: 'taiko', vel: 0.8, at: 2 }, { voice: 'boom', oct: 36, vel: 0.8, at: 4 }, { voice: 'warHorn', key: true, oct: 48, at: 4, len: 12, vel: 0.6 }],
+      [{ voice: 'timpani', vel: 0.9 }, { voice: 'timpani', vel: 0.7, at: 1 }, { voice: 'crash', vel: 0.6, at: 2 }, ...chordOf('spiccato', [0, 7, 12], 0.5)],
+    ],
+  },
   relief: {
     grid: 'now', stinger: true, alt: { when: 'triumph', min: 0.15, cue: 'victory' },
     notes: [...chordOf('strings', [0, 7, 12, 15, 19], 0.6), { voice: 'timpani', vel: 0.8 }],
@@ -177,10 +183,36 @@ export const CUES = {
     grid: 'now', stinger: true,
     notes: [...chordOf('horn', [0, 7, 12, 14, 19], 0.6), { voice: 'timpani', vel: 0.8 }, { voice: 'crash', vel: 0.4 }],
   },
-  depths: { grid: 'now', stinger: true, notes: [{ voice: 'boom', oct: 36, vel: 0.5 }, { voice: 'bell', key: true, oct: 36, at: 1, len: 24, vel: 0.8 }] },
-  sweep: { grid: 'now', stinger: true, notes: [{ voice: 'swell', vel: 0.6 }, ...run('harp', 10, 62, 0.4, 0.55, true)] },
-  mourn: { grid: 'now', stinger: true, notes: [{ voice: 'cello', key: true, oct: 36, len: 20, vel: 0.7 }] },
-  rise: { grid: 'now', stinger: true, notes: [{ voice: 'rise', key: true, oct: 54, len: 8, vel: 0.6 }] },
+  depths: {
+    grid: 'now', stinger: true, notes: [{ voice: 'boom', oct: 36, vel: 0.5 }, { voice: 'bell', key: true, oct: 36, at: 1, len: 24, vel: 0.8 }],
+    forms: [
+      [{ voice: 'gong', vel: 0.5 }, { voice: 'lowChoir', key: true, oct: 36, len: 32, vel: 0.6 }, { voice: 'wraith', key: true, deg: 4, oct: 64, at: 6, len: 16, vel: 0.35 }],
+      [{ voice: 'bowl', key: true, oct: 60, len: 24, vel: 0.5 }, { voice: 'bowl', key: true, deg: 1, oct: 60, at: 3, len: 24, vel: 0.4 }, { voice: 'boom', oct: 36, vel: 0.4, at: 6 }],
+    ],
+  },
+  sweep: {
+    grid: 'now', stinger: true, notes: [{ voice: 'swell', vel: 0.6 }, ...run('harp', 10, 62, 0.4, 0.55, true)],
+    forms: [[{ voice: 'swell', vel: 0.5 }, ...run('celesta', 8, 72, 0.5, 0.45, true)], [...chordOf('choir', [0, 7, 16], 0.45), ...run('dulcimer', 6, 67, 0.75, 0.45, true)]],
+  },
+  mourn: {
+    grid: 'now', stinger: true, notes: [{ voice: 'cello', key: true, oct: 36, len: 20, vel: 0.7 }],
+    forms: [[{ voice: 'duduk', key: true, deg: 4, oct: 60, len: 8, vel: 0.5 }, { voice: 'duduk', key: true, deg: 2, oct: 60, at: 8, len: 16, vel: 0.45 }], [{ voice: 'monks', key: true, oct: 48, len: 24, vel: 0.5 }, { voice: 'bell', key: true, oct: 60, at: 4, len: 16, vel: 0.4 }]],
+  },
+  rise: {
+    grid: 'now', stinger: true, notes: [{ voice: 'rise', key: true, oct: 54, len: 8, vel: 0.6 }],
+    forms: [[{ voice: 'swell', vel: 0.5 }, { voice: 'timpani', vel: 0.6, at: 6 }], [...run('spiccato', 6, 50, 0.5, 0.5, true), { voice: 'rise', key: true, oct: 54, len: 6, vel: 0.5 }]],
+  },
+  // --- Arrangement turns (conductor, `TWISTS.turn`): a small fill as the band changes shape mid-section ---
+  turn: {
+    grid: 'bar', cooldown: 6, stinger: true, notes: [{ voice: 'swell', vel: 0.35 }, { voice: 'bell', key: true, deg: 4, oct: 72, at: 4, len: 12, vel: 0.3 }],
+    forms: [
+      run('harp', 5, 67, 0.5, 0.35),
+      [{ voice: '@lead', or: 'flute', deg: 4, oct: 72, len: 6, vel: 0.35 }, { voice: '@lead', or: 'flute', deg: 2, oct: 72, at: 6, len: 10, vel: 0.3 }],
+      [{ voice: 'glass', chord: true, oct: 72, len: 16, vel: 0.25 }],
+      [{ voice: 'crash', vel: 0.2 }, ...run('dulcimer', 4, 64, 0.5, 0.35)],
+      [{ voice: '@pad', or: 'strings', chord: true, oct: 60, len: 12, vel: 0.3 }],
+    ],
+  },
 } satisfies Record<string, CueDef>;
 
 export type CueId = keyof typeof CUES;
