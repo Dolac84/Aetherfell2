@@ -136,7 +136,8 @@ const at = (e: Entity, p: { x: number; y: number }, r: number): boolean => Math.
     real.me.pos.x = town.pos.x + 3;
     real.me.pos.y = town.pos.y + 3;
     run(real.sim, 40);
-    const folk = [...rs.entities.values()].filter((e) => e.npc?.locationId === town.id);
+    // The watch (guards) walks its rounds from the first moment; everyone else starts at home.
+    const folk = [...rs.entities.values()].filter((e) => e.npc?.locationId === town.id && e.def !== 'guard');
     check('real village: townsfolk start at their homes, not all in the square', folk.length > 0 && folk.every((e) => Math.hypot(e.pos.x - e.npc!.home.x, e.pos.y - e.npc!.home.y) < 3), `${folk.length} folk`);
     const smiths = folk.filter((e) => e.npc!.role === 'smith');
     check('real village: its smith has a smithy to work in (non-dwellings count too)', smiths.length === 0 || smiths.some((e) => 'smithy' in e.npc!.haunts), smiths.map((e) => Object.keys(e.npc!.haunts).join('/')).join(' '));

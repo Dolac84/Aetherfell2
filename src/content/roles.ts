@@ -26,6 +26,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
   smith: {
     greeting: ' Mind the forge.',
     about: 'Iron and fire, every day since I could lift a hammer.',
+    sign: 'Smithy. Arms sold, blades sharpened.',
     routine: { morning: ['smithy'], afternoon: ['smithy'], evening: ['tavern', 'home'], rain: ['smithy'] },
     dress: { features: ['apron'], without: ['robe'], colors: { apron: ['#4a3a2a', '#3a3230'], tunic: ['#5a5048', '#46403a'], sleeve: ['#c89070', '#a87050'] } },
     quest: {

@@ -7,7 +7,8 @@ import { REGION_SIZE } from './sites';
 import type { SiteLayout } from './sites';
 import type { Terrain } from './terrain';
 import { waysTouching } from './roads';
-import { buildSpan, deckTop, spanBox } from './decks';
+import { buildSpan, deckTop, planBridge, spanBox } from './decks';
+import { wander } from './cityParts';
 import type { Pt, Span, Wet } from './decks';
 
 /**
@@ -55,8 +56,12 @@ function planHarbour(land: Terrain, site: SiteLayout, key: string): Harbour | nu
   let bestA = 0;
   for (let k = 0; k < 32; k++) {
     const a = (k / 32) * Math.PI * 2;
+    // A river running through the place itself is not a shore: look past it to dry land first.
+    let dry = false;
     for (let r = site.radius; r < site.radius + H.reach && r < bestR; r += 4) {
-      if (!Number.isNaN(land.waterLevelAt(site.cx + Math.cos(a) * r, site.cy + Math.sin(a) * r))) {
+      const wetHere = !Number.isNaN(land.waterLevelAt(site.cx + Math.cos(a) * r, site.cy + Math.sin(a) * r));
+      if (!wetHere) dry = true;
+      if (wetHere && dry) {
         bestR = r;
         bestA = a;
         break;
@@ -104,13 +109,19 @@ function planHarbour(land: Terrain, site: SiteLayout, key: string): Harbour | nu
     const farEnd = firstWet + sign * (reach - 1);
     const c0 = sign > 0 ? shoreIn : farEnd;
     const c1 = sign > 0 ? farEnd : shoreIn;
-    const top = deckTop(wet, axis, Math.min(c0, c1), Math.max(c0, c1), lc);
-    // The shore must meet the foot of the ramp: a pier is not built under a cliff or off a steep beach.
+    const base = deckTop(wet, axis, Math.min(c0, c1), Math.max(c0, c1), lc);
+    // The shore must meet the foot of the ramp: a pier is not built under a cliff or off a steep beach. A high bank (a
+    // river through a town) raises the deck a metre or two to meet it.
     const landing = (q: number): number => wet.groundAt(axis === 'x' ? q : lc + 0.5, axis === 'x' ? lc + 0.5 : q);
     const outer = sign > 0 ? shoreIn - 1 : shoreIn + 2;
-    let fits = top - 1 - landing(outer) <= 0.35;
-    for (let u = 0; u <= 1 && fits; u += 0.25) if (landing(outer + sign * u) - (top - 1 + u) > 0.4) fits = false;
-    if (!fits) continue;
+    const fits = (top: number): boolean => {
+      if (top - 1 - landing(outer) > 0.35) return false;
+      for (let u = 0; u <= 1; u += 0.25) if (landing(outer + sign * u) - (top - 1 + u) > 0.4) return false;
+      return true;
+    };
+    let top = base;
+    while (top <= base + 2 && !fits(top)) top++;
+    if (top > base + 2) continue;
     spans.push({
       kind: 'pier',
       key: `${key}/pier${n}`,
@@ -170,6 +181,42 @@ export function harbourTile(list: readonly Harbour[], x: number, y: number): Til
   return null;
 }
 
+const bridged = new Map<number, Map<string, Span[]>>();
+
+/** Bridges where a place's streets cross its river or lake: each wet run along a street gets a span (decks.ts `planBridge`). */
+export function streetBridges(land: Terrain, site: SiteLayout): Span[] {
+  let byKey = bridged.get(land.seed);
+  if (!byKey) {
+    if (bridged.size > 6) bridged.clear();
+    byKey = new Map();
+    bridged.set(land.seed, byKey);
+  }
+  const key = `${site.rx}:${site.ry}:${site.streets.length}`;
+  const hit = byKey.get(key);
+  if (hit) return hit;
+  const out: Span[] = [];
+  const wet = wetOf(land);
+  site.streets.forEach((st, i) => {
+    const at = (t: number): Pt => {
+      const c = st.line.c + wander(st.line, Math.round(t));
+      return st.axis === 'x' ? { x: t + 0.5, y: c + 0.5 } : { x: c + 0.5, y: t + 0.5 };
+    };
+    let from: number | null = null;
+    for (let t = st.a; t <= st.b + 1; t++) {
+      const p = at(t);
+      const isWet = t <= st.b && !Number.isNaN(land.streamLevelAt(p.x, p.y));
+      if (isWet && from === null) from = t;
+      if (isWet || from === null) continue;
+      const dir = st.axis === 'x' ? { x: 1, y: 0 } : { x: 0, y: 1 };
+      const span = planBridge(wet, `st:${site.rx}:${site.ry}:${i}:${from}`, at((from + t - 1) / 2), dir, st.line.w, CONTENT.world.water.town.bridge);
+      if (span) out.push(span);
+      from = null;
+    }
+  });
+  byKey.set(key, out);
+  return out;
+}
+
 /** Every span (bridge or pier) that touches the box. */
 export function spansIn(land: Terrain, x0: number, y0: number, x1: number, y1: number): Span[] {
   const out: Span[] = [];
@@ -187,6 +234,7 @@ export function spansIn(land: Terrain, x0: number, y0: number, x1: number, y1: n
       for (const w of waysTouching(land, rx, ry)) for (const s of w.spans) if (!seen.has(s.key) && hit(s)) (seen.add(s.key), out.push(s));
     }
   }
+  for (const site of land.sitesNear((x0 + x1) / 2, (y0 + y1) / 2)) for (const s of streetBridges(land, site)) if (!seen.has(s.key) && hit(s)) (seen.add(s.key), out.push(s));
   for (const h of harboursNear(land, (x0 + x1) / 2, (y0 + y1) / 2)) for (const s of h.spans) if (!seen.has(s.key) && hit(s)) (seen.add(s.key), out.push(s));
   return out;
 }

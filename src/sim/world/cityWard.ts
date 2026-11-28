@@ -1,6 +1,7 @@
 import { CONTENT } from '../../content';
 import { type CityLayout, type CompassSide, type DistrictDef, type PlannedStructure, type StructureDef, type TileKind, turnToward } from '../../types';
-import type { House, Rect } from './sites';
+import type { House, Rect, Signpost, StreetRun } from './sites';
+import { sideName } from './siteFeatures';
 import { type Line, RING_AT, ROT_OUT_FACE, houseFor, planned, wander, weighted } from './cityParts';
 import type { Ward } from './city';
 import { structureSize } from '../../content/structures';
@@ -10,7 +11,7 @@ import { structureSize } from '../../content/structures';
  * Plans one ward: its keep and landmarks, its wall, and its blocks filled by district. Returns the
  * painter for its streets (inside its own rectangle only).
  */
-export function raiseWard(w: Ward, r: (k: number, a?: number, b?: number) => number, l: CityLayout, push: (s: PlannedStructure) => boolean, dwellings: House[]): (x: number, y: number) => TileKind | null {
+export function raiseWard(w: Ward, r: (k: number, a?: number, b?: number) => number, l: CityLayout, push: (s: PlannedStructure) => boolean, dwellings: House[], signs: Signpost[], streets: StreetRun[]): (x: number, y: number) => TileKind | null {
   const { cx, cy, hx, hy } = w;
   const reserved: Rect[] = [];
   const P = w.plaza;
@@ -40,8 +41,9 @@ export function raiseWard(w: Ward, r: (k: number, a?: number, b?: number) => num
   });
 
   // Streets: ring street, main streets from the gates, side streets on a grid.
-  // Side streets may sit off the even grid (`jitter`) and wander as they run (`bend`); the ring and main streets stay straight.
-  const { jitter = 0, bend = 0 } = w.streets;
+  // Side streets may sit off the even grid (`jitter`) and wander as they run (`bend`); main streets wander by `mainBend`
+  // but run straight across the plaza and out through the gates; the ring street stays straight along the wall.
+  const { jitter = 0, bend = 0, mainBend = 0 } = w.streets;
   const side = (c: number, k: number, ax: number): Line => ({
     c: c + Math.round((r(400 + k, ax, 1) * 2 - 1) * jitter),
     w: w.streets.width,
@@ -50,12 +52,16 @@ export function raiseWard(w: Ward, r: (k: number, a?: number, b?: number) => num
     f: (Math.PI * 2) / (36 + r(440 + k, ax, 3) * 40),
   });
   const lineSet = (half: number, ax: number): Line[] => {
-    const out: Line[] = [{ c: -(half - RING_AT), w: 3 }, { c: 0, w: w.streets.main }, { c: half - RING_AT, w: 3 }];
+    const main: Line = { c: 0, w: w.streets.main, bend: mainBend, ph: r(460, ax, 4) * Math.PI * 2, f: (Math.PI * 2) / (60 + r(470, ax, 5) * 50) };
+    const out: Line[] = [{ c: -(half - RING_AT), w: 3 }, main, { c: half - RING_AT, w: 3 }];
     for (let k = 1; k * w.streets.every <= half - RING_AT - 12; k++) out.push(side(k * w.streets.every, k, ax), side(-k * w.streets.every, -k, ax));
     return out.sort((a, b) => a.c - b.c);
   };
-  const vx = lineSet(hx, 0).map((s) => ({ ...s, c: s.c + cx }));
-  const hy2 = lineSet(hy, 1).map((s) => ({ ...s, c: s.c + cy }));
+  const calm = (mid: number, h: number) => ({ mid, inner: P + 3, outer: h - RING_AT, ease: 22 });
+  const vx = lineSet(hx, 0).map((s) => ({ ...s, c: s.c + cx, ...(s.w === w.streets.main ? { calm: calm(cy, hy) } : {}) }));
+  const hy2 = lineSet(hy, 1).map((s) => ({ ...s, c: s.c + cy, ...(s.w === w.streets.main ? { calm: calm(cx, hx) } : {}) }));
+  for (const q of vx) streets.push({ axis: 'y', line: q, a: cy - (q.w === w.streets.main ? hy : hy - RING_AT), b: cy + (q.w === w.streets.main ? hy : hy - RING_AT) });
+  for (const q of hy2) streets.push({ axis: 'x', line: q, a: cx - (q.w === w.streets.main ? hx : hx - RING_AT), b: cx + (q.w === w.streets.main ? hx : hx - RING_AT) });
   // Room a block leaves beside a street: half its width, two metres, and however far it wanders.
   const lo = (q: Line): number => q.c + (q.w - 1) / 2 + 2 + (q.bend ?? 0);
   const hi = (q: Line): number => q.c - (q.w - 1) / 2 - 2 - (q.bend ?? 0);
@@ -69,6 +75,32 @@ export function raiseWard(w: Ward, r: (k: number, a?: number, b?: number) => num
     const side: CompassSide = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 'e' : 'w') : ny > 0 ? 's' : 'n';
     return w.districts.find((d) => u >= d.from && u < d.to && (!d.sides || d.sides.includes(side)));
   };
+  // Signs: one on the plaza naming the districts down each main street, and one wherever a main street enters a new district.
+  const mainV = vx.find((q) => q.w === w.streets.main);
+  const mainH = hy2.find((q) => q.w === w.streets.main);
+  const ways: string[] = [];
+  for (const sd of ['n', 'e', 's', 'w'] as const) {
+    const [dx, dy] = sd === 'n' ? [0, -1] : sd === 'e' ? [1, 0] : sd === 's' ? [0, 1] : [-1, 0];
+    const reach = dx !== 0 ? hx : hy;
+    const names: string[] = [];
+    let was: DistrictDef | undefined;
+    for (let t = P + 2; t < reach - RING_AT; t += 3) {
+      const q = dx !== 0 ? mainH : mainV;
+      const off = q ? wander(q, dx !== 0 ? cx + dx * t : cy + dy * t) : 0;
+      const x = dx !== 0 ? cx + dx * t : cx + off;
+      const y = dy !== 0 ? cy + dy * t : cy + off;
+      const d = districtAt(x, y);
+      if (!d || d === was) continue;
+      if (!names.includes(d.name)) names.push(d.name);
+      // Beside the street, on its right as you walk out.
+      const side = (w.streets.main - 1) / 2 + 2;
+      if (was) signs.push({ thing: 'signpost', x: x - dy * side + 0.5, y: y + dx * side + 0.5, text: d.sign ?? cap(d.name) });
+      was = d;
+    }
+    if (names.length) ways.push(`${cap(sideName(sd))}: ${names.join(', ')}.`);
+  }
+  signs.push({ thing: 'signpost', x: cx + P - 1, y: cy + P - 1, text: `${cap(w.name)}. ${ways.join(' ')}` });
+
   // A round ward is rounded off: blocks beyond its ellipse are left to the land.
   const roundOk = (bx: number, by: number): boolean => !w.round || ((bx - cx) / hx) ** 2 + ((by - cy) / hy) ** 2 <= 1.05;
   for (let i = 0; i + 1 < vx.length; i++) {
@@ -173,3 +205,5 @@ export function fit(id: string, def: StructureDef, lot: Rect, face: CompassSide 
   const y0 = f === 'n' ? lot.y0 : f === 's' ? lot.y1 - fy + 1 : lot.y0 + Math.floor((lh - fy) / 2);
   return planned(id, x0, y0, rot, w, d, Math.floor(r3 * 2147483647));
 }
+
+const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

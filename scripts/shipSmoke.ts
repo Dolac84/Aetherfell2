@@ -1,5 +1,5 @@
 // THE AIRSHIP'S BUILD: a tight hull and envelope, stations on both decks, a hold among crates, lanterns, windsock, a call ignores the wind, the anchor and its climbable chain, only what is on it is carried, never into the ground, still near it
-import { check, failures, world } from './matterKit';
+import { check, failures, openSpot, world } from './matterKit';
 import { leaks } from './hullTight';
 import { aboard } from '../src/sim/craft/craftMotion';
 import { AIRSHIP, ENVELOPE_SWEEP, HULL_SWEEP } from '../src/content/crafts';
@@ -55,8 +55,10 @@ check('the windsock points downwind', Math.abs(Math.atan2(Math.sin(sock.angle - 
 s.weather.wind = { x: 0, y: 0 };
 s.weather.windTarget = { x: 0, y: 0 };
 
-// Hang it still 16 m over the tester.
+// Hang it still 16 m over the tester, on open, level ground (a chain dropped into a tree or down a slope is a different test).
 const lift = 16;
+Object.assign(me.pos, openSpot(sim, me.pos.x, me.pos.y));
+me.z = sim.tiles.ground(me.pos.x, me.pos.y);
 const moveShip = (x: number, y: number, z: number): void => {
   if (!ship.craft) return;
   for (const o of s.entities.values()) {
@@ -174,7 +176,7 @@ const far = Math.atan2(me.pos.y - tt.y, me.pos.x - tt.x);
 me.pos.x = tt.x + Math.cos(far) * (len + 8);
 me.pos.y = tt.y + Math.sin(far) * (len + 8);
 me.z = sim.tiles.ground(me.pos.x, me.pos.y);
-run(3, () => ({ forward: 1, yaw: far }));
+run(10, () => ({ forward: 1, yaw: far }));
 check('carrying it off you are held at the end of the chain', anchor.heldBy === me.id && chain() < len + 0.6 && chain() > len - 2, `chain ${chain().toFixed(1)} of ${len} m`);
 
 // The hold's crates and barrels are loose: they lie aboard and can be knocked about. The propeller turns astern.

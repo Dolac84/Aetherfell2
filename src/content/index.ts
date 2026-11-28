@@ -18,6 +18,8 @@ import { SHIP_PROPS } from './shipProps';
 import { UNDER_PROPS } from './propsUnder';
 import { REALMS } from './realms';
 import { ROLES, VILLAGER_NAMES } from './roles';
+import { TOWN_ROLES } from './rolesTown';
+import { TOWN_THINGS } from './thingsTown';
 import { TALK } from './talk';
 import { BARKS } from './barks';
 import { BARK_RULES } from './speech';
@@ -62,7 +64,7 @@ export const CONTENT: Content = {
   matterStates: MATTER_STATES,
   biomes: BIOMES,
   world: WORLD,
-  things: THINGS,
+  things: { ...THINGS, ...TOWN_THINGS },
   items: ITEMS,
   runes: RUNES,
   startingRunes: STARTING_RUNES,
@@ -74,7 +76,7 @@ export const CONTENT: Content = {
   habitats: HABITATS,
   sites: SITES,
   structures: STRUCTURES,
-  roles: ROLES,
+  roles: { ...ROLES, ...TOWN_ROLES },
   talk: TALK,
   barks: BARKS,
   barkRules: BARK_RULES,

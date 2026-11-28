@@ -64,6 +64,8 @@ export interface DistrictDef {
   materials?: Partial<StructureMaterials>;
   /** Its own paving: tile ids for its side streets and the ground between buildings (default: the layout's `tiles`). */
   tiles?: { street?: string; ground?: string };
+  /** What the signpost where a main street enters it reads (default: its name). */
+  sign?: string;
 }
 
 /** A building set in the middle of a city, at an offset from its centre, its front towards the middle. */
@@ -84,6 +86,8 @@ export interface StreetStyle {
   main: number;
   jitter?: number;
   bend?: number;
+  /** Main streets wander this many metres either side between the plaza and the gates (straight across both). */
+  mainBend?: number;
 }
 
 export interface CityLayout {
@@ -144,6 +148,8 @@ export interface SiteDef {
   mood?: Record<string, number>;
   /** Population list placed the first time a player comes near. */
   population: PopulationEntry[];
+  /** Most buildings with staff (content/structures.ts `staff`) that get people, nearest the middle first (default: all). */
+  staffed?: number;
   /** One villager per house, with these roles in turn (villages only). */
   villagers?: RoleId[];
   /** Journal verb on discovery: "found the …". */

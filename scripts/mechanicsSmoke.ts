@@ -259,7 +259,9 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
     const loc = sim.state.locations.find((l) => l.name === vil.name);
     const roles = [...sim.state.entities.values()].flatMap((e) => (e.npc && e.npc.locationId === loc?.id ? [e.npc.role] : []));
     const q = sim.state.quests.find((qq) => qq.title.includes(vil.name));
-    check('villagers take the roles their village lists', roles.length === vil.houses.length && roles[0] === CONTENT.sites.village?.villagers?.[0], roles.join(', '));
+    // One per house, plus the staff of each workplace (a smithy's smith, a tavern's keeper).
+    const staff = vil.workplaces.reduce((n, h) => n + (CONTENT.structures[h.building]?.staff?.count ?? 0), 0);
+    check('villagers take the roles their village lists', roles.length === vil.houses.length + staff && roles[0] === CONTENT.sites.village?.villagers?.[0], roles.join(', '));
     check('the elder offers the quest from their role', !!q && CONTENT.roles.elder?.quest?.kind === 'cull' && q.targetKind === CONTENT.roles.elder.quest.target, q?.title ?? 'none');
     // Their daily routine is a brain behaviour too: they start at home, go out by day, and by night walk home.
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === loc?.id);

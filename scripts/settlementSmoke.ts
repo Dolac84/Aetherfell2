@@ -4,6 +4,9 @@
 import { CONTENT, hauntNow, validateContent } from '../src/content';
 import type { Entity } from '../src/types';
 import { siteInRegion } from '../src/sim/world/sites';
+import { isWater } from '../src/sim/world/water';
+import { landOf } from '../src/sim/world/terrain';
+import { streetBridges } from '../src/sim/world/crossings';
 import type { SiteLayout } from '../src/sim/world/sites';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -169,7 +172,8 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
     };
     while (stack.length > 0) {
       const [x, y] = stack.pop()!;
-      if (seen.has(key(x, y)) || !paved(x, y)) continue;
+      // Streets cross rivers on bridges, so the walk goes on over water.
+      if (seen.has(key(x, y)) || !(paved(x, y) || (Math.abs(x - c.cx) <= r && Math.abs(y - c.cy) <= r && isWater(4321, x, y)))) continue;
       seen.add(key(x, y));
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
@@ -178,6 +182,36 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
   }
   check('city streets never leave stray fragments', cities > 0 && stray === 0, `${stray} stray tiles in ${cities} cities`);
   check('no wall loop inside a city', inner === 0, `${inner} inner wall pieces`);
+}
+
+// ---- Water round places: never over the sea; a river runs through a town and its streets bridge it ----
+{
+  const land = landOf(1);
+  let sea = 0;
+  let overSea = 0;
+  for (let y = -1600; y < 1600; y += 9) for (let x = -1600; x < 1600; x += 9) {
+    if (land.rawGround(x, y, 6) >= 0) continue;
+    sea++;
+    if (land.waterSpotAt(x, y)) overSea++;
+  }
+  check('no river or lake lies over the sea', sea > 100 && overSea === 0, `${overSea} of ${sea} sea points`);
+  // Seed 1 has a city with a river through it near (-897, 1111).
+  const town = land.sitesNear(-897, 1111).find((s) => s.layout.shape === 'city');
+  let wet = 0;
+  let off = 0;
+  if (town) {
+    const flat = land.flatOf(town);
+    for (let y = town.cy - town.radius; y < town.cy + town.radius; y += 3) for (let x = town.cx - town.radius; x < town.cx + town.radius; x += 3) {
+      if (Math.hypot(x - town.cx, y - town.cy) > town.radius - 10) continue;
+      const w = land.streamLevelAt(x, y);
+      if (Number.isNaN(w)) continue;
+      wet++;
+      off = Math.max(off, Math.abs(w - (flat - CONTENT.world.water.town.sink)));
+    }
+  }
+  check('a river runs through a town just under its levelled ground', wet > 20 && off < 0.6, `${wet} wet points, off by ${off.toFixed(2)} m`);
+  const bridges = town ? streetBridges(land, town) : [];
+  check('its streets cross the river on bridges', bridges.length >= 2, `${bridges.length} bridges`);
 }
 
 // ---- Ruins (dungeon entrances) ---------------------------------------------------------------

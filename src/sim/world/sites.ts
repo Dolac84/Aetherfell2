@@ -1,7 +1,9 @@
-import type { HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind, VillageStyle } from '../../types';
+import type { HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind } from '../../types';
 import { CONTENT, fillText } from '../../content';
 import { cityLayout } from './city';
-import { structuredHouse } from './cityParts';
+import type { Line } from './cityParts';
+import { finish } from './siteFeatures';
+import { villageLayout } from './siteVillage';
 import { gateRule } from './gateRule';
 import { hash2 } from './noise';
 import { isWater } from './water';
@@ -35,6 +37,28 @@ export interface House extends Rect {
   geometry: HouseGeometry;
 }
 
+/** A raised mound of earth under a building: a flat top over the box (inclusive), `h` m high, sloping out `skirt` m. */
+export interface Mound extends Rect {
+  h: number;
+  skirt: number;
+}
+
+/** A sign to set up: which thing, where, and what it reads (`{place}` is the place's name). */
+export interface Signpost {
+  thing: string;
+  x: number;
+  y: number;
+  text: string;
+}
+
+/** A street along `axis` (its line `c` across, wandering as cityParts `wander` says) from `a` to `b` along. */
+export interface StreetRun {
+  axis: 'x' | 'y';
+  line: Line;
+  a: number;
+  b: number;
+}
+
 export interface SiteLayout {
   kind: LocationKind;
   rx: number;
@@ -59,6 +83,14 @@ export interface SiteLayout {
   footprint: Rect[];
   /** Where its wall's gates open (cities); empty for places without a wall. */
   gates: Pt[];
+  /** Earth raised under buildings that stand on a mound (terrain.ts lifts the ground over them). */
+  mounds: Mound[];
+  /** Buildings with people working in them (shops, inns, barracks), nearest the middle first; their staff live there. */
+  workplaces: House[];
+  /** Signposts and shop signs to set up once its buildings stand. */
+  signs: Signpost[];
+  /** Straight (or wandering) street runs: where one meets a river it crosses on a bridge (crossings.ts). */
+  streets: StreetRun[];
   /** Tile laid at a spot by the layout itself, or null to leave it (cities draw streets this way). */
   paint?: (x: number, y: number) => TileKind | null;
 }
@@ -159,7 +191,7 @@ export function siteInRegion(seed: number, rx: number, ry: number, rawGround: (x
     const open = gateRule.current(seed, site);
     if (!open) return site;
     const c = cityLayout(seed, rx, ry, site.cx, site.cy, site.layout, (x, y) => isWetAt(seed, x, y), open);
-    const out: SiteLayout = { ...site, plan: c.plan, index: indexPlan(c.plan), paint: c.paint, mouths: c.mouths, gates: c.gates, houses: c.houses, square: c.square };
+    const out = finish({ ...site, plan: c.plan, index: indexPlan(c.plan), paint: c.paint, mouths: c.mouths, gates: c.gates, houses: c.houses, square: c.square, signs: c.signs, streets: c.streets });
     if (finalCache.size > 1024) finalCache.clear();
     finalCache.set(key, out);
     return out;
@@ -186,89 +218,16 @@ export function rawSiteInRegion(seed: number, rx: number, ry: number, rawGround:
 }
 
 function layout(seed: number, kind: LocationKind, def: SiteDef, rx: number, ry: number, cx: number, cy: number): SiteLayout {
-  const houses: House[] = [];
-  const plan: PlannedStructure[] = [];
-  const taken: Rect[] = [];
   const l = def.layout;
+  const wet = (x: number, y: number): boolean => isWetAt(seed, x, y);
+  const name = siteName(seed, rx, ry, kind);
   if (l.shape === 'city') {
-    const c = cityLayout(seed, rx, ry, cx, cy, l, (x, y) => isWetAt(seed, x, y));
-    return { kind, rx, ry, cx, cy, radius: c.radius, name: siteName(seed, rx, ry, kind), layout: l, houses: c.houses, plan: c.plan, index: indexPlan(c.plan), square: c.square, paint: c.paint, mouths: c.mouths, footprint: c.footprint, gates: c.gates };
+    const c = cityLayout(seed, rx, ry, cx, cy, l, wet);
+    return finish({ kind, rx, ry, cx, cy, radius: c.radius, name, layout: l, houses: c.houses, plan: c.plan, index: indexPlan(c.plan), square: c.square, paint: c.paint, mouths: c.mouths, footprint: c.footprint, gates: c.gates, signs: c.signs, streets: c.streets, mounds: [], workplaces: [] });
   }
-  if (l.shape === 'village') {
-    // The village rolls one of its layout styles by weight; a style can change the pattern, size and building mix.
-    const style = pickStyle(l.styles, hash2(seed + 9, rx, ry));
-    const [lo, hi] = style?.houses ?? l.houses;
-    const n = lo + Math.floor(hash2(seed + 6, rx, ry) * (hi - lo + 1));
-    const [rin, rout] = style?.ring ?? l.ring ?? [14, 22];
-    const mix = style?.buildings ?? l.buildings;
-    const pattern = style?.pattern ?? 'ring';
-    const axis = hash2(seed + 10, rx, ry) * Math.PI;
-    // Each house gets a few tries at a free spot, so a big village fills up instead of losing houses to overlaps.
-    let placed = 0;
-    // Every kind the mix names is raised at least once (a village that lists a smithy has one), then the rest by weight.
-    const owed = Object.keys(mix).filter((k) => (mix[k] ?? 0) > 0);
-    for (let t = 0; placed < n && t < n * 6; t++) {
-      const salt = seed + 1000 + t * 37;
-      const id = owed.length ? (owed[t % owed.length] ?? null) : pickBuilding(mix, hash2(salt, rx, ry));
-      if (!id) continue;
-      const u = hash2(seed + 7 + t * 5, rx, ry);
-      const v = hash2(seed + 8 + t * 3, rx, ry);
-      // Where it goes, and the spot its front faces (the square, or the lane).
-      let mx: number;
-      let my: number;
-      let fx = cx;
-      let fy = cy;
-      if (pattern === 'street' || pattern === 'cross') {
-        const a0 = axis + (pattern === 'cross' && t % 2 === 1 ? Math.PI / 2 : 0);
-        const s = u * 2 - 1;
-        const along = s * rout;
-        const side = (t % 4 < 2 ? -1 : 1) * (rin + v * 4);
-        // A curved lane bows out `curve` of its reach at the middle; houses turn with it.
-        const bow = (style?.curve ?? 0) * rout * (1 - s * s);
-        const a = a0 + Math.atan(-2 * (style?.curve ?? 0) * s);
-        fx = cx + Math.cos(a0) * along - Math.sin(a0) * bow;
-        fy = cy + Math.sin(a0) * along + Math.cos(a0) * bow;
-        mx = fx - Math.sin(a) * side;
-        my = fy + Math.cos(a) * side;
-      } else {
-        const d = pattern === 'scatter' ? Math.sqrt(v) * rout : rin + Math.sqrt(v) * (rout - rin);
-        mx = cx + Math.cos(u * Math.PI * 2) * d;
-        my = cy + Math.sin(u * Math.PI * 2) * d;
-      }
-      const sdef = CONTENT.structures[id];
-      if (!sdef) continue;
-      const h = structuredHouse(id, sdef, (k) => hash2(salt + k, rx, ry), mx, my, fx, fy);
-      // Leave room: nothing built on top of an earlier house, or in a river or lake.
-      if (taken.some((o) => h.bounds.x0 <= o.x1 && h.bounds.x1 >= o.x0 && h.bounds.y0 <= o.y1 && h.bounds.y1 >= o.y0)) continue;
-      if (isWetAt(seed, mx, my) || isWetAt(seed, h.x0, h.y0) || isWetAt(seed, h.x1, h.y1)) continue;
-      taken.push(h.bounds);
-      plan.push(h.structure);
-      placed++;
-      owed.splice(owed.indexOf(id), 1);
-      if (sdef.dwelling !== false) houses.push(h);
-    }
-  }
+  const v = l.shape === 'village' ? villageLayout(seed, l, rx, ry, cx, cy, wet) : { houses: [], plan: [] };
   const r = def.radius;
-  return { kind, rx, ry, cx, cy, radius: r, name: siteName(seed, rx, ry, kind), layout: l, houses, plan, index: indexPlan(plan), square: { x: cx, y: cy }, footprint: [{ x0: cx - r, y0: cy - r, x1: cx + r, y1: cy + r }], gates: [] };
-}
-
-/** Picks one layout style by weight from a roll in 0..1 (none: the layout's own numbers). */
-function pickStyle(styles: readonly VillageStyle[] | undefined, roll: number): VillageStyle | undefined {
-  if (!styles || styles.length === 0) return undefined;
-  const id = pickBuilding(Object.fromEntries(styles.map((st, i) => [String(i), st.weight])), roll);
-  return id !== null ? styles[Number(id)] : undefined;
-}
-
-/** Picks a building kind by weight from a roll in 0..1. */
-function pickBuilding(weights: Readonly<Record<string, number>>, roll: number): string | null {
-  let total = 0;
-  for (const w of Object.values(weights)) total += Math.max(0, w);
-  let upto = 0;
-  for (const [id, w] of Object.entries(weights)) {
-    upto += Math.max(0, w) / (total || 1);
-    if (roll < upto) return id;
-  }
-  return Object.keys(weights)[0] ?? null;
+  return finish({ kind, rx, ry, cx, cy, radius: r, name, layout: l, houses: v.houses, plan: v.plan, index: indexPlan(v.plan), square: { x: cx, y: cy }, footprint: [{ x0: cx - r, y0: cy - r, x1: cx + r, y1: cy + r }], gates: [], signs: [], streets: [], mounds: [], workplaces: [] });
 }
 
 const BUCKET = 16;

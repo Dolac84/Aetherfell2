@@ -43,6 +43,8 @@
 - Creature: `things` + `habitats` entries; new behaviour kind = type + one function in `BEHAVIOURS`.
 - Skill growth, currency, start kit, hours, factions: `content/rules.ts`.
 - Villager job: `roles` entry listed in a site's `villagers`; its day = `routine` place words (building recipe ids work).
+- Town trades (`content/rolesTown.ts`): a recipe's `staff` puts its roles to work there (living over the shop, at most
+  the site's `staffed` buildings); `RoleDef.body` picks the creature (guards: `guard`, armed, brain `guard`), `sign` the shop sign.
 
 ## Checks
 `scripts/mechanicsSmoke.ts`, `simSmoke.ts`, `cheatsSmoke.ts`, `dataSmoke.ts`, `gearSmoke.ts`, `senseSmoke.ts`, `handsSmoke.ts`, `townSmoke.ts` (paths, routines, topics), `partySmoke.ts` (hire, follow, fight, dress).

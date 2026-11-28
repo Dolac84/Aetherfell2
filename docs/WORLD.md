@@ -30,4 +30,12 @@
 `scripts/worldSmoke.ts` (terrain, far view), `settlementSmoke.ts` (villages), `citySmoke.ts` (cities; both use `siteKit.ts`), `waysSmoke.ts`, `waterSmoke.ts`, `matterSmoke.ts`, `matterFireSmoke.ts`.
 
 - Gates and roads agree: ways are routed from the all-gates layout (`rawSiteInRegion`); `siteInRegion` then returns a walled city with gates only where a way leaves (`setGateRule` in roads.ts), so no gate leads nowhere. A route that would run through a city wall is dropped (`crossesWall` in wayRoute.ts). Checked in waysSmoke.
+- Town features (`siteFeatures.ts`, from recipe data): a recipe's `mound` raises it on a flat-topped hill (`SiteLayout.mounds`,
+  added in `groundWith`); workplaces (`staff`) hang their trade's sign by the door; villages get a signpost on the square,
+  city wards one on the plaza naming the districts down each main street and one where a main street enters a district
+  (`DistrictDef.sign`). Signs are things whose `Entity.label` is read on use. Main streets wander by `mainBend`, straight
+  across the plaza and through the gates. Villages are laid out in `siteVillage.ts`.
+- Rivers run THROUGH places (lakes still keep out): inside, the surface settles `water.town.sink` m under the plateau
+  between `town.bank` m banks; every wet run along a city street (`SiteLayout.streets`) gets a bridge (`streetBridges`).
+  No river or lake ever lies where the raw land is under the sea; near the shore a river sinks to meet it.
 - Water vs places/rivers: water keeps out of a place and fades out over 60 m beyond its radius (`waterSpotAt`), and water cuts its bed BEFORE the plateau levels the ground (`groundWith`, plateau blend 80 m), so no cliff stands beside a levelled place. A river inside or beside a lake becomes the lake and its surface settles to the lake's level (`waterSpot`). Checked in waterSmoke / settlementSmoke.

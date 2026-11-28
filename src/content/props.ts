@@ -86,6 +86,31 @@ function urn(o: { sealed: boolean }): ArtDef {
 const FURN_COLORS = { wood: ['@plank'], dark: ['#2a1c12', '#241810'], sheet: ['#cfc7ae', '#bdb59c', '#d8d0b8'], blanket: ['#8a3a30', '#3a4a78', '#4a6a3a', '#7a5a2a'], brass: ['@brass'], stone: ['@stone'], ember: ['@ember'], log: ['@bark'] };
 
 export const PROPS: Record<ArtId, ArtDef> = {
+  // Town signs (content/thingsTown.ts): a post with pointing boards, and a bracket with a painted board hung from it.
+  signpost: {
+    ppm: 20,
+    variants: 3,
+    vary: 0.05,
+    colors: { wood: ['@plank'], board: ['#b89868', '#a8885a', '#c8a878'], ink: ['#2a1c14'] },
+    parts: [
+      { shape: 'box', align: true, size: [0.06, 1.15, 0.06], color: 'wood', surface: 'wood' },
+      { shape: 'box', align: true, size: [0.04, 0.1, 0.42], raise: 1.85, offset: [0, 0, 0.3], color: 'board', surface: 'wood' },
+      { shape: 'box', align: true, turn: 90, size: [0.04, 0.1, 0.38], raise: 1.6, offset: [0.28, 0, 0], color: 'board', surface: 'wood' },
+      { shape: 'box', align: true, size: [0.045, 0.02, 0.3], raise: 1.93, offset: [0, 0, 0.3], color: 'ink', surface: 'wood' },
+    ],
+  },
+  shopSign: {
+    ppm: 20,
+    variants: 4,
+    vary: 0.05,
+    colors: { wood: ['@plank'], iron: ['#3a3a3e'], board: ['#7a2a22', '#2a4a6a', '#3a5a2a', '#8a6a2a'], ink: ['#e0c878', '#d8d0b8'] },
+    parts: [
+      { shape: 'box', align: true, size: [0.06, 1.2, 0.06], color: 'wood', surface: 'wood' },
+      { shape: 'box', align: true, size: [0.03, 0.03, 0.4], raise: 2.3, offset: [0, 0, 0.36], color: 'iron', surface: 'metal' },
+      { shape: 'box', align: true, size: [0.03, 0.26, 0.3], raise: 1.66, offset: [0, 0, 0.42], color: 'board', surface: 'wood' },
+      { shape: 'ball', align: true, size: [0.08, 0.08, 0], raise: 1.86, offset: [0.035, 0, 0.42], color: 'ink', surface: 'metal' },
+    ],
+  },
   bed: {
     ppm: 20,
     variants: 3,

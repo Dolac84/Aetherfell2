@@ -245,6 +245,8 @@ export interface Entity {
   player?: PlayerData;
   ai?: AiData;
   npc?: NpcData;
+  /** What it reads when used (a signpost or shop sign); replaces its definition's `use.text`. */
+  label?: string;
   item?: ItemStack;
   container?: ContainerData;
   projectile?: ProjectileData;

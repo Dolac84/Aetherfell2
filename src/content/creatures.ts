@@ -78,6 +78,29 @@ export const CREATURES: Record<ThingId, ThingDef> = {
     voice: 'grunt',
     bleeds: true,
   },
+  /** The town watch: a villager in mail with a spear, who walks the streets and gates and goes for anything that threatens the town. */
+  guard: {
+    name: 'guard',
+    body: { radius: 0.34, height: 1.75, mass: 80, solid: true },
+    material: 'flesh',
+    health: { hp: 75, armor: 1 },
+    faction: 'village',
+    actor: { speed: 3.4, weapon: FISTS },
+    brain: 'guard',
+    wears: HUMANOID,
+    outfit: [
+      { chance: 1, roll: { region: 'hand', form: 'spear', materials: ['iron', 'bronze'], qualities: ['common'] } },
+      { chance: 1, roll: { region: 'torso', form: 'cuirass', materials: ['leather', 'iron'], qualities: ['common'] } },
+      { chance: 0.85, roll: { region: 'head', form: 'helm', materials: ['leather', 'iron'], qualities: ['common'] } },
+      { chance: 0.6, roll: { region: 'legs', materials: ['leather', 'wool'], qualities: ['common'] } },
+    ],
+    talk: true,
+    carries: 'villager',
+    sprite: 'villager',
+    speech: { voice: FOLK_VOICE, barks: 'folk' },
+    voice: 'grunt',
+    bleeds: true,
+  },
   /**
    * A hedge-magician who haunts old ruins. Keeps its distance and throws spells written as rune
    * lists in its brain (content/living.ts, brain 'caster'); swings its staff when cornered.

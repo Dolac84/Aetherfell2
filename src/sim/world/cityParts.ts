@@ -1,5 +1,5 @@
 import { type CompassSide, type PlannedStructure, type StructureDef, type TileKind, houseGeometry, turnToward } from '../../types';
-import type { House, Pt, Rect } from './sites';
+import type { House, Pt, Rect, Signpost, StreetRun } from './sites';
 import { structureSize } from '../../content/structures';
 
 
@@ -35,6 +35,9 @@ export interface CityPlan {
   /** The ground each ward covers (cells), and where its wall's gates open: for things that must fit round a city (water, ports). */
   footprint: Rect[];
   gates: Pt[];
+  /** A signpost on each ward's plaza, and every street run (for bridges). */
+  signs: Signpost[];
+  streets: StreetRun[];
 }
 
 export function planned(id: string, x: number, y: number, rot: number, w: number, d: number, seed: number): PlannedStructure {
@@ -82,6 +85,8 @@ export interface Line {
   bend?: number;
   ph?: number;
   f?: number;
+  /** Runs straight for `inner` metres round `mid` (a plaza) and within `ease` metres of its ends at `mid ± outer` (the gates), easing between. */
+  calm?: { mid: number; inner: number; outer: number; ease: number };
 }
 
 /** How far a crooked street has wandered off its line at `t` along it (whole metres, so its width never changes). */
@@ -89,7 +94,9 @@ export function wander(q: Line, t: number): number {
   if (!q.bend) return 0;
   const f = q.f ?? 0.1;
   const ph = q.ph ?? 0;
-  return Math.round(q.bend * (0.65 * Math.sin(t * f + ph) + 0.35 * Math.sin(t * f * 2.7 + ph * 1.9)));
+  const c = q.calm;
+  const k = c ? Math.max(0, Math.min(1, (Math.abs(t - c.mid) - c.inner) / c.ease, (c.outer - Math.abs(t - c.mid)) / c.ease)) : 1;
+  return Math.round(q.bend * k * (0.65 * Math.sin(t * f + ph) + 0.35 * Math.sin(t * f * 2.7 + ph * 1.9)));
 }
 
 /** Front normals: rot0 faces north (-y), rot1 east, rot2 south, rot3 west. */

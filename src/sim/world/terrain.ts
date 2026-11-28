@@ -78,27 +78,50 @@ export class Terrain implements WorldSampler {
   /** As `ground`, with water widened by `spread` metres (distant samples, so rivers still show). */
   groundWith(x: number, y: number, octaves: number, spread: number): number {
     let g = this.rawGround(x, y, octaves);
-    // Water cuts its bed first (it keeps out of places, see waterSpotAt), then the places level what is left, so no bed is ever left hanging beside a plateau.
+    // A lake cuts its bed first (it keeps out of places, see waterSpotAt), then the places level what is left, so no bed is
+    // left hanging beside a plateau. A river is cut after: it runs on through a place, just under its levelled ground.
     const ws = this.waterSpotAt(x, y, spread);
-    if (ws) g = carve(g, ws);
+    if (ws && !ws.flows) g = carve(g, ws);
     for (const s of this.sitesNear(x, y)) {
       const d = Math.hypot(x - s.cx, y - s.cy);
       const outer = s.radius + PLATEAU_EDGE;
       if (d >= outer) continue;
-      // Whole metres, so floors raised on the plateau sit flush with the ground.
-      const flat = Math.max(2, Math.round(this.rawGround(s.cx, s.cy, 3)));
-      g = g + (flat - g) * (1 - smoothstep(s.radius, outer, d));
+      g = g + (this.flatOf(s) - g) * (1 - smoothstep(s.radius, outer, d));
+      // Mounds raise a building (a keep, a manor) on a flat top with sloping sides.
+      for (const m of s.mounds) {
+        const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));
+        if (md < m.skirt) g += m.h * (1 - smoothstep(0, m.skirt, md));
+      }
     }
+    if (ws && ws.flows) g = carve(g, ws);
     return g;
+  }
+
+  /** The whole-metre height a place is levelled to, so floors raised on it sit flush with the ground. */
+  flatOf(s: SiteLayout): number {
+    return Math.max(2, Math.round(this.rawGround(s.cx, s.cy, 3)));
   }
 
   /** The water at or beside a point (sim/world/water.ts), or null. */
   waterSpotAt(x: number, y: number, spread = 0): WaterSpot | null {
     const s = waterSpot(this, x, y, spread);
     if (!s) return null;
-    // Water keeps out of a place and its levelled margin, shrinking away so no bed ends in a cliff beside the plateau.
+    // Never over the sea: where the land lies under it the sea is the water, and near the shore a river sinks to meet it.
+    const raw = this.rawGround(x, y, 6);
+    if (raw < 0) return null;
+    if (s.flows && raw < 3) s.level = Math.min(s.level, -0.3 + (s.level + 0.3) * smoothstep(0, 3, raw));
+    const T = CONTENT.world.water.town;
     let k = 1;
-    for (const p of this.sitesNear(x, y)) k = Math.min(k, 1 - Math.min(1, (1 - smoothstep(p.radius, p.radius + PLATEAU_EDGE, Math.hypot(x - p.cx, y - p.cy))) / 0.125));
+    for (const p of this.sitesNear(x, y)) {
+      const near = 1 - smoothstep(p.radius, p.radius + PLATEAU_EDGE, Math.hypot(x - p.cx, y - p.cy));
+      if (near <= 0) continue;
+      if (s.flows) {
+        // A river runs on through, its surface settling just under the levelled ground between low banks.
+        s.level += (this.flatOf(p) - T.sink - s.level) * near;
+        s.bank += (T.bank - s.bank) * near;
+      } else k = Math.min(k, 1 - Math.min(1, near / 0.125));
+    }
+    // A lake keeps out of a place and its levelled margin, shrinking away so no bed ends in a cliff beside the plateau.
     if (k <= 0) return null;
     if (k < 1) s.edge = s.bank + 1 + (s.edge - s.bank - 1) * k;
     return s;

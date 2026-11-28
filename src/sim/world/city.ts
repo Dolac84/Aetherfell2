@@ -1,6 +1,6 @@
 import type { CityLayout, CompassSide, DistrictDef, Landmark, PlannedStructure, StreetStyle, TileKind } from '../../types';
 import type { CityPlan } from './cityParts';
-import type { House, Pt, Rect } from './sites';
+import type { House, Pt, Rect, Signpost, StreetRun } from './sites';
 import { hash2 } from './noise';
 import { CONTENT } from '../../content';
 import { raiseWard } from './cityWard';
@@ -28,6 +28,8 @@ export interface Ward {
   main: boolean;
   /** Which sides open onto an avenue to another ward. */
   linked: Set<CompassSide>;
+  /** What its signpost calls it ('{place}' for the first ward). */
+  name: string;
 }
 
 interface Link {
@@ -51,7 +53,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     const id = weighted(Object.fromEntries(styles.map((st, i) => [String(i), st.weight])), roll);
     return (id !== null ? styles[Number(id)] : undefined) ?? l.streets;
   };
-  const wards: Ward[] = [{ cx, cy, hx, hy, round: false, streets: streetFor(r(3)), plaza: l.centre.plaza, landmarks: l.centre.landmarks, districts: l.districts, main: true, linked: new Set() }];
+  const wards: Ward[] = [{ cx, cy, hx, hy, round: false, streets: streetFor(r(3)), plaza: l.centre.plaza, landmarks: l.centre.landmarks, districts: l.districts, main: true, linked: new Set(), name: '{place}' }];
   const links: Link[] = [];
 
   // A megacity grows more wards beside the first, each touching its parent across a gap, none on water.
@@ -90,7 +92,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
         }
       }
       if (!kind) continue;
-      const w: Ward = { cx: ncx, cy: ncy, hx: nhx, hy: nhy, round: kind.round === true, streets: kind.streets ?? streetFor(q(7)), plaza: kind.plaza, landmarks: kind.landmarks, districts: kind.districts, main: false, linked: new Set() };
+      const w: Ward = { cx: ncx, cy: ncy, hx: nhx, hy: nhy, round: kind.round === true, streets: kind.streets ?? streetFor(q(7)), plaza: kind.plaza, landmarks: kind.landmarks, districts: kind.districts, main: false, linked: new Set(), name: kind.name };
       wards.push(w);
       parent.linked.add(side);
       w.linked.add(OPPOSITE[side]);
@@ -124,7 +126,9 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
   const wall = cityWall(wards.map((w) => ({ cx: w.cx, cy: w.cy, hx: w.hx, hy: w.hy, gates: SIDES })), M, l.walls, Math.floor(r(7) * 2147483647), gateOk);
   wall.pieces.forEach(push);
   const painters: ((x: number, y: number) => TileKind | null)[] = [];
-  wards.forEach((w, wi) => painters.push(raiseWard(w, rr(wi), l, push, dwellings)));
+  const signs: Signpost[] = [];
+  const streets: StreetRun[] = [];
+  wards.forEach((w, wi) => painters.push(raiseWard(w, rr(wi), l, push, dwellings, signs, streets)));
 
   // Only so many people live here: spread them over the dwellings.
   const houses: House[] = [];
@@ -173,9 +177,8 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     }
     return false;
   };
-  const rawPaint = (x: number, y: number): TileKind | null => {
-    // Water is never paved over.
-    if (wet(x, y)) return null;
+  // What the layout lays at a spot, water or not; water itself is never paved over (streets cross it on bridges).
+  const dryPaint = (x: number, y: number): TileKind | null => {
     for (let i = 0; i < wards.length; i++) {
       const w = wards[i];
       if (w && inside(w, x, y)) return painters[i]?.(x, y) ?? null;
@@ -183,6 +186,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     if (onLink(x, y) || onStub(x, y)) return l.tiles.street;
     return wards.some((w) => inside(w, x, y, M + 14)) ? l.tiles.ground : null;
   };
+  const rawPaint = (x: number, y: number): TileKind | null => (wet(x, y) ? null : dryPaint(x, y));
 
   // A street tile counts only if it runs back to a ward's middle or a gate road: no stray fragments (cut by water or rounded corners).
   const pad = M + 14;
@@ -197,7 +201,8 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
   let linked: Uint8Array | null = null;
   const isStreet = (x: number, y: number): boolean => {
     if (x < bx0 || y < by0 || x > bx1 || y > by1) return false;
-    const t = rawPaint(x, y);
+    // A street joins up across water too (it is bridged there), so a river does not cut off half the town.
+    const t = dryPaint(x, y);
     return t !== null && streetTiles.has(t);
   };
   const link = (): Uint8Array => {
@@ -237,5 +242,5 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     footprint.push({ x0: w.cx - w.hx, y0: w.cy - w.hy, x1: w.cx + w.hx, y1: w.cy + w.hy });
   }
   for (const g of wall.gates) gates.push({ x: g.x, y: g.y });
-  return { plan, houses, paint, radius, square: { x: cx, y: cy + Math.floor(l.centre.plaza * 0.6) }, mouths, footprint, gates };
+  return { plan, houses, paint, radius, square: { x: cx, y: cy + Math.floor(l.centre.plaza * 0.6) }, mouths, footprint, gates, signs, streets };
 }

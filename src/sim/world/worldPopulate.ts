@@ -75,7 +75,7 @@ export function spot(ctx: SimContext, site: SiteLayout, p: Placement, houseIdx: 
 }
 
 export function populate(ctx: SimContext, loc: Location, site: SiteLayout): void {
-  const { state, rng } = ctx;
+  const { rng } = ctx;
   const def = ctx.content.sites[site.kind];
   if (!def) return;
   // The population list, as data.
@@ -91,58 +91,72 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout): void
       }
     }
   }
-  // One villager per house, taking the site's roles in turn. What each role sells and asks is data.
-  const roles = def.villagers ?? [];
-  if (roles.length === 0) return;
-  const names = ctx.content.villagerNames;
+  // Signposts and shop signs, reading what the layout wrote on them.
+  for (const sg of site.signs) place(ctx, sg.thing, sg.x, sg.y, { site: loc.id, label: fillText(sg.text, { place: loc.name }) });
   // Where each kind of building stands (outside its door), for giving directions; the nearest to the middle of each kind.
   const sq = { x: site.square.x + 0.5, y: site.square.y + 0.5 };
   const landmarks: Record<string, { x: number; y: number }> = { square: sq };
-  for (const h of site.houses) {
+  for (const h of [...site.houses, ...site.workplaces]) {
     const at = { x: h.geometry.out.x + 0.5, y: h.geometry.out.y + 0.5 };
     const was = landmarks[h.building];
     if (!was || Math.hypot(at.x - sq.x, at.y - sq.y) < Math.hypot(was.x - sq.x, was.y - sq.y)) landmarks[h.building] = at;
   }
   loc.landmarks = landmarks;
-  site.houses.forEach((h, idx) => {
-    const role = roles[idx % roles.length] ?? 'farmer';
-    const job = ctx.content.roles[role];
-    const name = names[(loc.id * 7 + idx * 3) % names.length] ?? 'Nell';
-    const g = h.geometry;
-    const home = { x: g.home.x + 0.5, y: g.home.y + 0.5 };
-    const door = { out: { x: g.out.x + 0.5, y: g.out.y + 0.5 }, in: { x: g.in.x + 0.5, y: g.in.y + 0.5 }, room: g.interior };
-    // Their own spot at every place their routine (or the shared one) names.
-    const haunts: Record<string, { x: number; y: number }> = { home };
-    const words = new Set([...Object.values(job?.routine ?? {}), ...Object.values(ctx.content.rules.routine)].flat());
-    for (const w of words) {
-      const spot = hauntSpot(ctx, site, w, home);
-      if (spot) haunts[w] = spot;
+  // One villager per house, taking the site's roles in turn; then the staff of each workplace, who live over the shop.
+  // What each role sells, asks and wears, and the body it has, is data.
+  const roles = def.villagers ?? [];
+  let n = 0;
+  if (roles.length > 0) site.houses.forEach((h, idx) => settle(ctx, loc, site, roles[idx % roles.length] ?? 'farmer', h, n++));
+  for (const h of site.workplaces) {
+    const staff = ctx.content.structures[h.building]?.staff;
+    if (!staff) continue;
+    for (let k = 0; k < staff.count; k++) {
+      const role = staff.roles[(h.structure.seed + k) % staff.roles.length];
+      if (role) settle(ctx, loc, site, role, h, n++);
     }
-    const stock = (job?.stock ?? []).map((st) => ({ ...st }));
-    let questId: number | null = null;
-    const qt = job?.quest;
-    if (qt) {
-      questId = state.nextQuestId++;
-      state.quests.push({
-        id: questId,
-        title: fillText(qt.title, { place: loc.name }),
-        giver: 0,
-        giverName: name,
-        kind: qt.kind,
-        targetKind: qt.kind === 'cull' ? qt.target : qt.kind === 'fetch' ? qt.item : qt.site,
-        ...(qt.kind === 'explore' ? { what: qt.what } : {}),
-        targetLocation: loc.id,
-        needed: qt.kind === 'explore' ? 1 : qt.count,
-        progress: 0,
-        state: 'offered',
-        reward: qt.reward,
-      });
-    }
-    // They start the day at home and walk out to wherever their routine sends them.
-    const v = place(ctx, 'villager', home.x, home.y, { site: loc.id, npc: { name, role, home, haunts, door, locationId: loc.id, questId, stock } });
-    const q = questId === null ? undefined : state.quests.find((qq) => qq.id === questId);
-    if (q) q.giver = v.id;
-  });
+  }
+}
+
+/** Someone who lives in house `h` and works as `role`: their routine spots, rack, quest and body. */
+function settle(ctx: SimContext, loc: Location, site: SiteLayout, role: string, h: House, idx: number): void {
+  const { state } = ctx;
+  const job = ctx.content.roles[role];
+  const names = ctx.content.villagerNames;
+  const name = names[(loc.id * 7 + idx * 3) % names.length] ?? 'Nell';
+  const g = h.geometry;
+  const home = { x: g.home.x + 0.5, y: g.home.y + 0.5 };
+  const door = { out: { x: g.out.x + 0.5, y: g.out.y + 0.5 }, in: { x: g.in.x + 0.5, y: g.in.y + 0.5 }, room: g.interior };
+  // Their own spot at every place their routine (or the shared one) names.
+  const haunts: Record<string, { x: number; y: number }> = { home };
+  const words = new Set([...Object.values(job?.routine ?? {}), ...Object.values(ctx.content.rules.routine)].flat());
+  for (const w of words) {
+    const spot = hauntSpot(ctx, site, w, home);
+    if (spot) haunts[w] = spot;
+  }
+  const stock = (job?.stock ?? []).map((st) => ({ ...st }));
+  let questId: number | null = null;
+  const qt = job?.quest;
+  if (qt) {
+    questId = state.nextQuestId++;
+    state.quests.push({
+      id: questId,
+      title: fillText(qt.title, { place: loc.name }),
+      giver: 0,
+      giverName: name,
+      kind: qt.kind,
+      targetKind: qt.kind === 'cull' ? qt.target : qt.kind === 'fetch' ? qt.item : qt.site,
+      ...(qt.kind === 'explore' ? { what: qt.what } : {}),
+      targetLocation: loc.id,
+      needed: qt.kind === 'explore' ? 1 : qt.count,
+      progress: 0,
+      state: 'offered',
+      reward: qt.reward,
+    });
+  }
+  // They start the day at home and walk out to wherever their routine sends them.
+  const v = place(ctx, job?.body ?? 'villager', home.x, home.y, { site: loc.id, npc: { name, role, home, haunts, door, locationId: loc.id, questId, stock } });
+  const q = questId === null ? undefined : state.quests.find((qq) => qq.id === questId);
+  if (q) q.giver = v.id;
 }
 
 /** Open ground here: no tile obstacle near and nothing of the 3D layer overhead. */

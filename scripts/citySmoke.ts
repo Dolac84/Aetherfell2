@@ -64,7 +64,20 @@ import { tileCode } from '../src/content/tiles';
     const fresh = ['brickWall', 'halfTimber', 'ochrePlaster', 'rosePlaster', 'daub', 'logWall', 'fieldstone'].filter((t) => built.has(tileCode(t)));
     check('new materials stand in the built walls', fresh.length >= 2, fresh.join(', '));
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === l?.id);
-    check('its people live in its houses', folk.length > 0 && folk.length <= 30, `${folk.length} residents`);
+    // Residents (at most 30) plus the staff of its busiest workplaces (at most 16, up to 3 each).
+    check('its people live in its houses', folk.length > 0 && folk.length <= 30 + 16 * 3, `${folk.length} residents`);
+    // Its trades: guards from the keep and barracks, keepers in the inns and shops, each shop's sign by its door.
+    const roles = new Set(folk.map((e) => e.npc?.role));
+    check('guards, innkeepers and makers work in their buildings', folk.some((e) => e.def === 'guard') && roles.has('innkeeper') && ['smith', 'tailor', 'carpenter', 'alchemist'].some((r) => roles.has(r)), [...roles].join(', '));
+    const signs = [...sim.state.entities.values()].filter((e) => (e.def === 'signpost' || e.def === 'shopSign') && e.label);
+    check('signposts name its quarters and shops hang their signs', signs.some((e) => e.def === 'signpost' && /quarter/i.test(e.label ?? '')) && signs.some((e) => e.def === 'shopSign'), `${signs.length} signs, e.g. "${signs[0]?.label ?? ''}"`);
+    // A mound lifts its building (the keep on its motte, a manor on its rise) over the ground round it.
+    let rise = 0;
+    for (const m of c.mounds) {
+      const my = (m.y0 + m.y1) / 2;
+      rise = Math.max(rise, sim.tiles.ground((m.x0 + m.x1) / 2, my) - sim.tiles.ground(m.x1 + m.skirt + 2, my) - m.h);
+    }
+    check('buildings stand raised on their mounds', c.mounds.length > 0 && rise > -0.6, `${c.mounds.length} mounds`);
     // A city full of furniture and people still ticks well inside the 50 ms budget.
     {
       const things = sim.state.entities.size;

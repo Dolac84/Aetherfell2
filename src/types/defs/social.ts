@@ -55,6 +55,10 @@ export interface RoleDef {
   routine?: Routine;
   /** What they say when asked about themselves. */
   about?: string;
+  /** The creature they are (content/creatures.ts); default 'villager'. Guards are armed and armoured. */
+  body?: ThingId;
+  /** What the sign beside the door of the building they work in reads (a shop's sign); none, no sign. */
+  sign?: string;
 }
 
 /** The four parts of the day (content/day.ts tells which it is). */

@@ -170,6 +170,8 @@ export interface WaterGenDef {
     readonly rimDrop: number;
     readonly wetter: number;
   };
+  /** A river through a place: its surface `sink` m under the levelled ground, banks `bank` m wide, streets crossing on `bridge` decks. */
+  readonly town: { readonly sink: number; readonly bank: number; readonly bridge: DeckLook };
   /** First rule that fits a tile beside water wins. */
   readonly shore: readonly ShoreRule[];
   /** Where a bank sits above the waterline (metres) and the longest bridge. */

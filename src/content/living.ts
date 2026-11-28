@@ -92,6 +92,20 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'wander', roam: 14, chance: 0.06 },
     ],
   },
+  /** The watch: keeps its rounds, and goes for whatever the town hates (wolves, raiders) or whoever attacks a townsperson. */
+  guard: {
+    sense: 16,
+    nightSense: 1.2,
+    hate: -0.3,
+    behaviours: [
+      { do: 'fleeFire', chance: 0.6, distance: 10 },
+      { do: 'retreat', below: 0.15, distance: 16 },
+      { do: 'defend' },
+      { do: 'hunt', growl: 0.15 },
+      { do: 'routine', potter: 6, chance: 0.04 },
+      { do: 'wander', roam: 6, chance: 0.08 },
+    ],
+  },
   /** Keeps a daily routine and steers clear of danger, but fights back once someone attacks them. */
   villager: {
     sense: 10,

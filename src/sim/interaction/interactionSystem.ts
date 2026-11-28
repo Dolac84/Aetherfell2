@@ -196,7 +196,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         } else {
           t.cooldown = tdef.use.cooldown;
           state.queues.effects.push({ target: { kind: 'entity', id: pl.id }, effects: tdef.use.effects, source: t.id, from: { x: t.pos.x, y: t.pos.y } });
-          ctx.emit({ type: 'notice', player: pl.id, text: tdef.use.text });
+          ctx.emit({ type: 'notice', player: pl.id, text: t.label ?? tdef.use.text });
         }
         continue;
       }

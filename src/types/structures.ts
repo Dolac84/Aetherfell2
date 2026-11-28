@@ -43,6 +43,10 @@ export interface StructureDef {
   open?: boolean;
   /** 0..1: how much has fallen down. */
   decay?: number;
+  /** Stands on a mound of earth `height` whole metres high, this likely (a keep on its motte, a manor on its rise). */
+  mound?: { height: number; chance: number };
+  /** People who work here and live over the shop: `count` of them, each in one of `roles` (content/roles.ts). */
+  staff?: { roles: readonly string[]; count: number };
   /** What stands inside (house form): beds, tables, chests, torches… each placed on a kind of spot. */
   furnish?: readonly Furnish[];
   /** The tile shown for it in the far distance (a tall block). Default: the first wall material. */

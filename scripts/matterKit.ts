@@ -50,3 +50,20 @@ export function run(sim: Simulation, ticks: number, input?: (i: number) => Parti
 export const gz = (sim: Simulation, x: number, y: number): number => Math.floor(sim.tiles.ground(x + 0.5, y + 0.5));
 export const types = (ev: SimEvent[]): string[] => ev.map((e) => e.type);
 
+/** The nearest spot to (x, y) with no tree, rock or water within 14 m and level ground (within 2 m) for 56 m round. */
+export function openSpot(sim: Simulation, x0: number, y0: number): { x: number; y: number } {
+  const open = (x: number, y: number): boolean => {
+    const g = sim.tiles.ground(x, y);
+    for (let dy = -14; dy <= 14; dy++) for (let dx = -14; dx <= 14; dx++) if (sim.tiles.blocked(x + dx, y + dy) || sim.tiles.info(x + dx, y + dy).liquid) return false;
+    for (let dy = -56; dy <= 56; dy += 4) for (let dx = -56; dx <= 56; dx += 4) if (Math.abs(sim.terrain.ground(x + dx, y + dy) - g) > 2) return false;
+    return true;
+  };
+  for (let r = 0; r < 400; r += 6) {
+    for (let a = 0; a < 6.28; a += 0.5) {
+      const x = Math.floor(x0 + Math.cos(a) * r) + 0.5;
+      const y = Math.floor(y0 + Math.sin(a) * r) + 0.5;
+      if (open(x, y)) return { x, y };
+    }
+  }
+  return { x: x0, y: y0 };
+}

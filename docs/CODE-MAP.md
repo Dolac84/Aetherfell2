@@ -14,10 +14,10 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `fireSmoke.ts` (21) Headless check that a grass/brush fire spreads with wind and stops in rain.
 - `gearSmoke.ts` (274) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
 - `matterSmoke.ts` (245) MATTER: ground tiles and cells of the 3D layer obey the same rules. A timber wall burns like brush,
-- `mechanicsSmoke.ts` (523) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
+- `mechanicsSmoke.ts` (525) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
 - `realmSmoke.ts` (239) REALMS: the underworld is a second set of tiles, cells and things swapped in for the surface; every
 - `runebookSmoke.ts` (275) Headless checks for the runebook: composing spells from runes, preparing them, learning runes
-- `settlementSmoke.ts` (198) Settlements and cities in the 3D layer: villages raise real buildings with furniture inside,
+- `settlementSmoke.ts` (232) Settlements and cities in the 3D layer: villages raise real buildings with furniture inside,
 - `simSmoke.ts` (26) Headless smoke test: run the sim for a while and report what happened.
 - `bootSmoke.mjs` (46) Boots the bundled game in a real browser (`npm run check:boot`, needs Playwright): no load errors, journey starts, a world swap keeps one view canvas
 - `skySmoke.ts` (285) Sky checks: cloud layers as data, rain only under storm cells, clouds drifting with the wind,
@@ -33,17 +33,17 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `outfitSmoke.ts` (105) Headless checks: creatures are found wearing and holding real gear (their outfit), fight with what they hold
 - `smokeKit.ts` (63) Shared helpers for the headless smoke checks: seeded rng, flat arena, a joined traveller, PASS/FAIL counting
 - `matterFireSmoke.ts` (89) MATTER and fire: a timber wall burns like brush, thatch catches from burning grass, fire climbs, and fire
-- `matterKit.ts` (52) Shared helpers for the matter checks: a calm world, flat ground, stepping, PASS/FAIL counting, common cells
+- `matterKit.ts` (69) Shared helpers for the matter checks: a calm world, flat ground, stepping, PASS/FAIL counting, common cells
 - `handsSmoke.ts` (96) Headless checks: creatures carry a bag (players' own kind), spill all of it when they die, and their brains
 - `musicSmoke.ts` (188) Music checks (no WebAudio needed): cues land on the beat in the key, events pick the right cue, combos climb,
 - `craftSmoke.ts` (253) CRAFTS: the airship is cells of the 3D layer flown as one frame: decks hold you up and carry you, stations, fu
 - `fineSmoke.ts` (64) FINE CELLS: a 3D cell split into 2 x 2 x 2 half-metre cells; the shape palette, splitting, standing, saving, f
 - `doorSmoke.ts` (70) DOORS: one rule for a door tile on the ground and a door leaf in a wall of the 3D layer: open, shut, burn, fre
 - `hullTight.ts` (74) Is a swept hull tight? Fills its fine cells' real shapes at an eighth of a metre and floods the outside air: n
-- `shipSmoke.ts` (298) THE AIRSHIP'S BUILD: a tight hull and envelope, stations on both decks, a hold among crates, lanterns, windsoc
+- `shipSmoke.ts` (300) THE AIRSHIP'S BUILD: a tight hull and envelope, stations on both decks, a hold among crates, lanterns, windsoc
 - `glideSmoke.ts` (77) GLIDERS: each cloth flies its own way (data): burlap only slows your fall, wyvern hide soars, dives and climbs
-- `townSmoke.ts` (147) Townsfolk: they find their way round walls and in through doors (ground and 3D cells), keep routines, and answ
-- `citySmoke.ts` (157) Walled cities and megacities in the 3D layer: walls, gates, streets, districts and a keep, with no buildings o
+- `townSmoke.ts` (148) Townsfolk: they find their way round walls and in through doors (ground and 3D cells), keep routines, and answ
+- `citySmoke.ts` (170) Walled cities and megacities in the 3D layer: walls, gates, streets, districts and a keep, with no buildings o
 - `siteKit.ts` (64) Shared helpers for the settlement and city checks: a calm world, stepping, finding a site of a kind, walking i
 - `partySmoke.ts` (99) Party: townsfolk join for a fee, follow and fight with the travellers, and carry and wear what they are given
 - `underSmoke.ts` (133) UNDERWORLD BIOMES: regions dug their own way, rooms, galleries, pits and pools, dark rivers, doors and locks,
@@ -107,38 +107,38 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `itemDefs.ts` (117) itemDef for every id (wear `@N`, durability), held-item weapon stats, break reactions, wear helpers
 - `helpers.ts` (124) content lookups: thingDef, weaponStats, rollLoot, fillText, isDisabled...
 - `hud.ts` (45) Colours of the screen furniture (bars, panels, menus, map marks). The interface turns each into a
-- `index.ts` (96) collects every table into CONTENT, re-exports helpers, runs validation
+- `index.ts` (98) collects every table into CONTENT, re-exports helpers, runs validation
 - `items.ts` (112) Inventory goods. A new potion, food, throwable or weapon is just a new entry here.
-- `living.ts` (133) Creature minds. Each brain lists behaviours from the shared library (sim/ai/behaviours.ts) in
+- `living.ts` (147) Creature minds. Each brain lists behaviours from the shared library (sim/ai/behaviours.ts) in
 - `looks.ts` (175) creature looks as solid parts (D)
 - `loot.ts` (134) Drop tables: each entry rolls on its own.
 - `materials.ts` (30) How stuff reacts physically. Every tile and thing made of a material behaves the same way.
 - `palettes.ts` (62) Palettes: the colours that fill the colour regions of every picture (creatures, trees, rocks,
-- `props.ts` (232) Props as forms: barrels, crates, chests, urns, torches, campfires and trap plates are put
+- `props.ts` (257) Props as forms: barrels, crates, chests, urns, torches, campfires and trap plates are put
 - `realms.ts` (66) The spaces the world is made of. A realm is a place with its own ground, light and sky; the whole
-- `roles.ts` (124) Villager jobs: what they add to a greeting, what they keep on the rack, the trouble they ask
+- `roles.ts` (125) Villager jobs: what they add to a greeting, what they keep on the rack, the trouble they ask
 - `rules.ts` (131) World-wide rules that are not one definition: how bodies react to heat, water and cold, how
 - `runes.ts` (254) Runes, the syllables of magic. Up to three make a spell in the runebook:
 - `shapes.ts` (268) The simple shapes every 3D structure is snapped together from. A shape is one or more convex
-- `sites.ts` (287) named places: odds, layout, population (D)
+- `sites.ts` (289) named places: odds, layout, population (D)
 - `sky.ts` (41) The sky and air. Each cloud/mist layer is a sheet of drifting shapes at its own height, size and speed, and
 - `skyField.ts` (262) Where the clouds are (`airColumn`: every layer into air cells). One pure function of the sky data, the weather (cover, storminess, how far
 - `spellcraft.ts` (286) composes a spell from up to 3 runes; spell descriptions
 - `matterStates.ts` (20) How soot, wet, oil, frost and fire look blended over the stuff they are on (never replacing it).
 - `statuses.ts` (38) Ongoing conditions. Each one can cancel or block others, tick effects and change movement.
-- `structures.ts` (213) building recipes for the 3D layer (D)
+- `structures.ts` (220) building recipes for the 3D layer (D)
 - `surfaces.ts` (248) Procedural surfaces: every ground, wall and floor look, as a base colour plus layers of noise,
 - `things.ts` (300) entity archetypes by trait (D)
 - `tileCodes.ts` (22) The tile ledger: the lasting number of each tile kind, which chunks and saves store.
 - `tiles.ts` (229) all tile kinds + code assignment from the ledger
 - `validate.ts` (288) validateContent: every reference must point at something that exists
 - `viewmodel.ts` (36) held-item hand poses (viewmodel thread)
-- `world.ts` (54) World-wide generation choices. The land is the sum of its layers (continents, hills, ridged
+- `world.ts` (55) World-wide generation choices. The land is the sum of its layers (continents, hills, ridged
 - `artCheck.ts` (41) Checks every art recipe (creatures, trees, props): known colour slots, parents and features, sane gait
 - `smallForms.ts` (253) Bushes, rocks, plants and small heaps (haystacks, woodpiles, wells, rubble) grown from parts, like trees (form
 - `itemGearArt.ts` (124) Gear pictures as art pieces: weapon parts (grip, guard, blade, haft, heads) and the four kinds of armour
 - `itemGoodsArt.ts` (137) Everyday item pictures as art pieces: vessels, torch, coin, key, food, pelt, shard, rune stone, bundle, lump
-- `creatures.ts` (158) Creatures and people as thing definitions: bodies, natural weapons, brains, and the outfit (real gear) they ar
+- `creatures.ts` (181) Creatures and people as thing definitions: bodies, natural weapons, brains, and the outfit (real gear) they ar
 - `handling.ts` (87) How a weapon handles, worked out: its damage kind's profile, its weight, then its own overrides (data in rules
 - `bodyPlans.ts` (172) Body plans as reusable parts (two legs, four legs, hopper, antlers): segmented limbs on joints, roles for body
 - `moves.ts` (78) Body moves seen from outside: how arms, torso, head (or a beast's neck) turn through each swing direction and
@@ -149,7 +149,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `routine.ts` (30) Where a townsperson means to be right now: their role's routine for this part of the day, one place per day.
 - `talk.ts` (23) The words of conversation: topic labels and answer templates for asking townsfolk about places and people.
 - `sitesWards.ts` (107) City districts and megacity wards as data: what each quarter builds, what it is built of, how it is paved and
-- `structuresCivic.ts` (242) Recipes for stone and civic buildings in the 3D layer: towers, ruins, gatehouses, barracks, church, keep, city
+- `structuresCivic.ts` (245) Recipes for stone and civic buildings in the 3D layer: towers, ruins, gatehouses, barracks, church, keep, city
 - `surfacesBuild.ts` (179) Building surfaces: brick, dressed stone, timber frame, daub, washes, roofs, floors and street paving (merged i
 - `propsUnder.ts` (103) Underworld prop pictures: sarcophagus, bones, candles, lectern, altar, weapon rack, trap plates (merged into t
 - `surfacesUnder.ts` (88) Underworld surfaces: tomb stone, grave slabs, hewn rock, ore, flowstone, books, iron-bound boards, great pavin
@@ -160,6 +160,8 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `barksFoes.ts` (65) Bark lines of raiders and hexers, by moment (see BarkSet in types/defs/speech.ts)
 - `speech.ts` (43) Speaking voices (ranges each person picks from) and how often talkers bark; the lines are in barks*.ts
 - `airWet.ts` (77) How damp the air is over a map spot: the land's moisture (coarse) and open water close by (fine), which clouds
+- `rolesTown.ts` (77) Town trades: the people who keep the inns, workshops and the watch (content/structures.ts `staff` puts them to
+- `thingsTown.ts` (23) Town furniture as things: signposts at crossings and the signs hung by shop doors (each reads its own `label`)
 
 ## src/input/
 - `input.ts` (185) keyboard+mouse -> InputSnapshot per tick and local UI actions
@@ -360,27 +362,27 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/sim/world/
 - `chunkgen.ts` (219) Builds a chunk from the seed alone. Same seed, same chunk — on every machine.
-- `city.ts` (241) cityLayout: walls, gates, streets, wards
-- `cityParts.ts` (96) city constants, houses
+- `city.ts` (246) cityLayout: walls, gates, streets, wards
+- `cityParts.ts` (103) city constants, houses
 - `cityWall.ts` (153) one wall round the merged outline of rectangles: towers, runs, gates
-- `cityWard.ts` (175) one ward: keep, landmarks, blocks
-- `crossings.ts` (201) Where water meets people. Bridges come with the ways (sim/world/roads.ts routes each way straight across the water it
+- `cityWard.ts` (209) one ward: keep, landmarks, blocks
+- `crossings.ts` (249) Where water meets people. Bridges come with the ways (sim/world/roads.ts routes each way straight across the water it
 - `decks.ts` (174) Decks over water: bridges where a way crosses a river or lake, piers where a port meets the water. One shape of thing
 - `matter.ts` (258) ctx.matter: stuff at (x,y,z) for tiles and cells
 - `noise.ts` (59) Small, fast, seedable noise helpers. Pure functions of (seed, coords).
 - `realms.ts` (94) Who goes along when the party changes realm: the travellers and what they carry.
 - `roads.ts` (112) ways per region: waysTouching, wayHit
-- `sites.ts` (301) World is divided into 256 m regions; each may hold one site (kinds and odds in content/sites.ts).
-- `terrain.ts` (223) The shape of the land: continents, rolling hills, ridged mountains, a moisture field for biomes,
+- `sites.ts` (260) World is divided into 256 m regions; each may hold one site (kinds and odds in content/sites.ts).
+- `terrain.ts` (246) The shape of the land: continents, rolling hills, ridged mountains, a moisture field for biomes,
 - `underworld.ts` (168) The underworld's chunks: tiles, water and ground from `underAt`, a sealed rock roof as 3D cells, hall spots, far sampler
 - `underSpot.ts` (188) `underAt`: what the underworld is at a tile (river, deck, cave, ruin street, hall, corridor, way artery, rock), read from the land
 - `underPlan.ts` (112) per-region plan of what the places above ask of the rock: caves, great halls, denser tunnels
 - `volume.ts` (280) VolumeStore: sparse 3D brick store (C)
 - `brickData.ts` (97) a brick as data: run-packing for saves/network, fresh cell-state arrays
-- `water.ts` (224) Rivers and lakes: a pure function of the seed that reads no places (cities and roads read it, never the other way).
+- `water.ts` (226) Rivers and lakes: a pure function of the seed that reads no places (cities and roads read it, never the other way).
 - `wayParts.ts` (137) way types, site neighbours, nets
 - `wayRoute.ts` (213) route cost, bridging, way between two places
-- `worldPopulate.ts` (192) raises buildings, furnishes halls, spawns people
+- `worldPopulate.ts` (206) raises buildings, furnishes halls, spawns people
 - `worldSystem.ts` (145) keeps world around the party: places, chunk unloading
 - `worldTiles.ts` (239) The tile world: lazily generated chunks held in SimState, with change tracking.
 - `gateRule.ts` (13) Says which street ends of a walled place roads really use (set by roads.ts, which knows the land). A gate open
@@ -391,13 +393,15 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `underFurnish.ts` (119) Furnishes underworld halls, corridors and old roads near the party, once per chunk: realm, biome and room scat
 - `underLevels.ts` (29) Upper levels of underworld halls as cells of the 3D layer: a gallery walkway along two walls and the stair up
 - `underRooms.ts` (146) Underworld halls and corridors on the 16 m grid: which links are open, each hall's size and shape, and what is
+- `siteFeatures.ts` (64) What a place gets once laid out: mounds under raised buildings, its workplaces (staffed), shop signs and a vil
+- `siteVillage.ts` (88) Lays out a village-shaped place (houses round a square, along lanes, or scattered) from its layout data and st
 
 ## src/types/
 - `cheats.ts` (71) Debug cheats: shapes only. The list of cheats is data (src/content/cheats.ts), the menu builds
 - `commands.ts` (10) The only way the outside world (input, network) changes the simulation.
 - `defs.ts` (90) Content type + re-exports of defs/*
 - `effects.ts` (63) Kinds of harm. Materials scale each one (stone shrugs off cuts, wood hates fire).
-- `entities.ts` (263) Entity and its components
+- `entities.ts` (265) Entity and its components
 - `events.ts` (72) Things that happened during a tick. Audio, render effects, UI and the network react to these.
 - `gear.ts` (200) gear types: body parts, HAND_SLOT, forms, materials, qualities, enchantments, rolls, wear requests
 - `index.ts` (21) re-exports all types
@@ -409,12 +413,12 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `palettes.ts` (22) Colour as data. Pictures are never painted in fixed colours: every part of a creature, tree,
 - `sky.ts` (109) RGB, 0..255.
 - `state.ts` (138) SimState and queues
-- `structures.ts` (181) StructureDef, planned structures, house geometry
+- `structures.ts` (185) StructureDef, planned structures, house geometry
 - `tiles.ts` (219) tile/chunk types, TileInfo, keys
 - `vfx.ts` (86) World motes that are not spells: fire, smoke, sparks, splashes, blood, dust, frost glitter.
 - `volume.ts` (200) 3D layer brick/volume types
 - `world.ts` (72) A named place in the world. Registered by the world system as players come near.
-- `worldgen.ts` (204) surface, biome, water and world-generation defs
+- `worldgen.ts` (206) surface, biome, water and world-generation defs
 - `art.ts` (203) One recipe type for every picture built from parts: creatures, people, trees, rocks, plants, props (one assemb
 - `craft.ts` (120) Crafts (an airship): a box of 3D cells flown as one body, worked from stations by named control channels
 
@@ -424,8 +428,8 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `items.ts` (116) ItemDef, ItemLook
 - `magic.ts` (198) SpellDef, RuneDef, StatusDef and spell look
 - `rules.ts` (236) RulesDef, SwingDef, DayRules, HudTheme
-- `sites.ts` (160) SiteDef, layouts, city, districts
-- `social.ts` (102) quests, trade, roles, factions
+- `sites.ts` (166) SiteDef, layouts, city, districts
+- `social.ts` (106) quests, trade, roles, factions
 - `things.ts` (223) MaterialDef, ThingDef, RealmDef, light, weapon stats
 - `handling.ts` (51) How a weapon handles: per-angle timing, damage, knockback and stamina, charging, impact and throwing (all mult
 - `under.ts` (64) Underworld data shapes: biomes (regions that change how the rock is dug), their rooms and what lies in them

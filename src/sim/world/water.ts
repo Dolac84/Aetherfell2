@@ -28,6 +28,8 @@ export interface WaterSpot {
   span: number;
   depth: number;
   bank: number;
+  /** A river (it may run on through a place, under its levelled ground); a lake keeps out of places. */
+  flows: boolean;
 }
 
 function smoothstep(a: number, b: number, x: number): number {
@@ -74,7 +76,7 @@ function riverSpot(land: LandShape, x: number, y: number, spread: number): Water
   const spring = 1 - smoothstep(R.highest * 0.55, R.highest, land2);
   const half = ((R.width[0] + (R.width[1] - R.width[0]) * wn) * (0.4 + 0.6 * damp) * (0.25 + 0.75 * spring)) / 2;
   if (half < 0.7) return null;
-  return { level, edge: dist - half - spread, span: half, depth: R.depth * (0.5 + 0.5 * damp), bank: R.bank };
+  return { level, edge: dist - half - spread, span: half, depth: R.depth * (0.5 + 0.5 * damp), bank: R.bank, flows: true };
 }
 
 interface Lake {
@@ -155,7 +157,7 @@ function lakeSpot(land: LandShape, x: number, y: number, spread: number): WaterS
       const rad = lake.r * (1 + 0.26 * Math.sin(3 * a + lake.p1) + 0.16 * Math.sin(5 * a + lake.p2) + 0.09 * Math.sin(8 * a + lake.p3));
       const edge = dist - rad - spread;
       if (edge >= L.bank) continue;
-      if (best === null || edge < best.edge) best = { level: lake.level, edge, span: Math.max(8, rad * 0.55), depth: lake.depth, bank: L.bank };
+      if (best === null || edge < best.edge) best = { level: lake.level, edge, span: Math.max(8, rad * 0.55), depth: lake.depth, bank: L.bank, flows: false };
     }
   }
   return best;

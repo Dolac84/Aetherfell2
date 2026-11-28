@@ -35,6 +35,7 @@ export const STRUCTURES: Record<string, StructureDef> = {
   hall: {
     name: 'long hall',
     form: 'house',
+    mound: { height: 2, chance: 0.5 },
     width: [10, 14],
     depth: [6, 7],
     storeys: [1, 2],
@@ -61,6 +62,7 @@ export const STRUCTURES: Record<string, StructureDef> = {
       { thing: 'bed', count: 1, at: 'corner' },
       { thing: 'chest', count: 1, at: 'corner', chance: 0.6 },
     ],
+    staff: { roles: ['smith'], count: 1 },
     materials: { wall: ['stoneWall', 'plaster', 'brickWall', 'fieldstone'], trim: ['post'], floor: ['flagstone', 'setts'], roof: ['slate', 'shingles'], foundation: ['stoneWall'] },
   },
   farmhouse: {
@@ -161,11 +163,14 @@ export const STRUCTURES: Record<string, StructureDef> = {
       { thing: 'bed', count: 1, at: 'corner', floors: 'upper' },
       { thing: 'chest', count: 1, at: 'corner', chance: 0.5 },
     ],
+    // One maker works each workshop: which trade is rolled per building.
+    staff: { roles: ['tailor', 'carpenter', 'alchemist'], count: 1 },
     materials: { wall: ['woodWall', 'plaster', 'halfTimber', 'brickWall'], trim: ['post'], floor: ['woodFloor', 'flagstone'], roof: ['roofTile', 'thatch', 'shingles'], foundation: ['stoneWall'] },
   },
   manor: {
     name: 'manor house',
     form: 'house',
+    mound: { height: 3, chance: 0.5 },
     width: [8, 10],
     depth: [7, 9],
     storeys: [2, 3],
@@ -185,6 +190,8 @@ export const STRUCTURES: Record<string, StructureDef> = {
   tavern: {
     name: 'tavern',
     form: 'house',
+    // An inn: the keeper sells food and drink; the beds upstairs are for travellers.
+    staff: { roles: ['innkeeper'], count: 1 },
     width: [10, 12],
     depth: [7, 8],
     storeys: [2, 2],
