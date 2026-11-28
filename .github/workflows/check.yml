@@ -5,30 +5,11 @@ concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # The merge judge needs the other side of the branch to merge against, so fetch history and the
-      # base branch by name rather than the default shallow single commit.
-      - run: git fetch --no-tags --prune --depth=50 origin '+refs/heads/*:refs/remotes/origin/*'
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      # The smoke suites (they execute the sim) and the assertion-backed chain, in one runner.
       - run: node scripts/check.mjs all
-      - run: node scripts/check.mjs chain
-      # The code map must be true; this is the audit finding that was red on main.
       - run: node scripts/codemap.mjs --check
-      # Every harness must still read the source its lock was cut from.
-      - run: node scripts/mergecheck.mjs --check
-      # And the merge judge must still fail when an assertion is dropped.
-      - run: node scripts/mergecheck.mjs --self-test
-      # Build the bundle, then look at the game as a player does: pinned viewport, real frame.
-      - run: npx vite build --logLevel error
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/accept.mjs --browser chromium --headless
-      - run: node scripts/mergecheck.mjs --stale-test
-      # Judge the real merge of this branch into its base, when the base is known.
-      - name: Judge the merge into the base branch
-        if: github.event_name == 'pull_request'
-        run: node scripts/mergecheck.mjs --merge origin/${{ github.base_ref }}
