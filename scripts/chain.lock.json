@@ -425,7 +425,7 @@
     "hashes": {
       "docs/CODE-MAP.md": "b7a0aefe",
       "index.html": "1bf79820",
-      "scripts/accept.mjs": "19e82779",
+      "scripts/accept.mjs": "40d6b2de",
       "scripts/artSmoke.ts": "1c5ccc8c",
       "scripts/bootSmoke.mjs": "724fc8f7",
       "scripts/buildPlay.mjs": "54985cc4",

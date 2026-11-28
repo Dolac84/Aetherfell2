@@ -21,6 +21,10 @@ jobs:
       - run: node scripts/mergecheck.mjs --check
       # And the merge judge must still fail when an assertion is dropped.
       - run: node scripts/mergecheck.mjs --self-test
+      # Build the bundle, then look at the game as a player does: pinned viewport, real frame.
+      - run: npx vite build --logLevel error
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/accept.mjs --browser chromium --headless
       - run: node scripts/mergecheck.mjs --stale-test
       # Judge the real merge of this branch into its base, when the base is known.
       - name: Judge the merge into the base branch

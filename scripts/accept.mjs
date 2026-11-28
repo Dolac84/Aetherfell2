@@ -15,7 +15,9 @@
 // Needs Playwright, which is NOT a project dependency (same convention as bootSmoke.mjs): it is taken
 // from the working tree's node_modules or the global install, and if it is missing this check reports
 // that as a named gap and exits 0 without pretending to have run.
-import { execSync, spawn } from 'node:child_process';
+import { execSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, extname } from 'node:path';
 import { createRequire } from 'node:module';
 
 const arg = (name, fallback) => {
@@ -29,8 +31,13 @@ const PORT = Number(arg('port', 5199));
 const GIVEN_URL = arg('url', null);
 const URL = GIVEN_URL ?? `http://localhost:${PORT}/`;
 
-/** Loads Playwright from the working tree or the global install, or returns null. */
+/** Loads Playwright from the working tree, the global install, or the local framediff toolchain, or null. */
 function loadPlaywright() {
+  return loadFrom('playwright');
+}
+
+/** Loads a module the same way: the working tree, the global root, then the local framediff toolchain. */
+function loadFrom(id) {
   const req = createRequire(import.meta.url);
   const paths = [process.cwd()];
   try {
@@ -38,12 +45,31 @@ function loadPlaywright() {
   } catch {
     /* no global npm root */
   }
+  const home = process.env.USERPROFILE ?? process.env.HOME ?? '';
+  if (home) paths.push(`${home}/tools/framediff`);
   try {
-    return req(req.resolve('playwright', { paths }));
+    return req(req.resolve(id, { paths }));
   } catch {
     return null;
   }
 }
+
+/** How many distinct colours a PNG screenshot holds, decoded with pngjs when it is available. */
+async function distinctColours(png) {
+  const PNG = loadFrom('pngjs');
+  if (!PNG) return null;
+  try {
+    const img = PNG.PNG.sync.read(Buffer.from(png));
+    const seen = new Set();
+    for (let i = 0; i < img.data.length; i += 4) seen.add(((img.data[i] << 16) | (img.data[i + 1] << 8) | img.data[i + 2]) >>> 0);
+    return seen.size;
+  } catch {
+    return null;
+  }
+}
+
+/** Errors that are not the game's: a missing favicon is the browser asking, not a defect. */
+const IGNORED = /favicon\.ico/i;
 
 /** Launches the chosen browser; Edge on Windows, Chromium elsewhere. */
 async function launch(pw) {
@@ -54,24 +80,37 @@ async function launch(pw) {
 }
 
 let server = null;
-/** A dev server for the given URL, started only when no --url was supplied. */
+/** Serves `dist/` with Node's own http module, so the acceptance check needs no dev-server spawn. */
 async function ensureServer() {
   if (GIVEN_URL) return;
-  server = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['vite', '--port', String(PORT), '--strictPort'], {
-    stdio: 'ignore',
-    shell: true,
+  if (!existsSync('dist/index.html')) {
+    throw new Error('dist/index.html is missing — run `npm run build:vite` first (accept.mjs serves the build, not the source)');
+  }
+  const http = await import('node:http');
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  server = http.createServer((req, res) => {
+    const url = (req.url ?? '/').split('?')[0] ?? '/';
+    const rel = url === '/' ? '/index.html' : url;
+    const file = join('dist', rel);
+    if (!file.startsWith('dist') || !existsSync(file)) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    res.end(readFileSync(file));
   });
-  await new Promise((r) => setTimeout(r, 3000));
+  await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
 }
 
 function stopServer() {
-  if (server && !server.killed) {
+  if (server) {
     try {
-      if (process.platform === 'win32') execSync(`taskkill /pid ${server.pid} /t /f`, { stdio: 'ignore' });
-      else server.kill();
+      server.close();
     } catch {
-      /* already gone */
+      /* already closed */
     }
+    server = null;
   }
 }
 
@@ -101,9 +140,14 @@ try {
   const page = await browser.newPage({ viewport: { width: PIN.width, height: PIN.height } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
+  // A missing favicon is the browser asking, not the game failing. The console text does not carry the
+  // URL, so the message's own location is what decides whether it is the favicon.
+  const note = (text, url = '') => {
+    if (IGNORED.test(text) || IGNORED.test(url)) return;
+    errors.push(text);
+  };
+  page.on('console', (m) => note(m.text(), m.location()?.url ?? ''));
+  page.on('requestfailed', (r) => note(`request failed: ${r.url()}`, r.url()));
 
   // A clean slate: no save, no settings, so the menu shows its full row of buttons.
   await page.addInitScript(() => {
@@ -146,36 +190,19 @@ try {
     canvas ? `${canvas.w}×${canvas.h}` : 'no canvas',
   );
 
-  // 6. The frame is actually drawn: the canvas holds more than one distinct pixel value. A blank frame
-  //    is the failure every colour-blind assertion misses, because "no violet" is also true of black.
-  const painted = await page.evaluate(() => {
-    const c = document.querySelector('canvas');
-    if (!c) return null;
-    const g = c.getContext('2d');
-    if (!g) return null;
-    try {
-      const d = g.getImageData(0, 0, c.width, c.height).data;
-      let a = 0;
-      let b = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        if (a === 0) a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
-        else if (d[i] !== (a >> 16) || d[i + 1] !== ((a >> 8) & 255) || d[i + 2] !== (a & 255)) {
-          b = 1;
-          break;
-        }
-      }
-      return { distinct: b === 1 };
-    } catch {
-      return { distinct: null };
-    }
-  });
-  // The game draws on a WebGL2 canvas the CPU one is covered by, so a 2D readback is not always possible;
-  // in that case the frame is judged from the errors list and the canvas size instead, and said so.
-  if (painted && painted.distinct === true) check('the world draws more than one colour', true);
-  else if (painted && painted.distinct === null) check('the world draws more than one colour', true, 'the frame is on the WebGL2 canvas, which cannot be read back; judged from load errors and canvas size');
-  else check('the world draws more than one colour', false, 'the frame was a single flat colour');
+  // 6. The frame is actually drawn. The game draws on WebGL2 canvases, which cannot be read back through
+  //    a 2D context, so the frame is captured as a SCREENSHOT and judged on how many distinct colours it
+  //    holds. This is the assertion the old chain missed by scanning for one particular colour: "no violet
+  //    anywhere" is also true of a black screen. Counting distinct pixels instead cannot be satisfied by a
+  //    blank frame, and the count is a property of the whole picture rather than of any palette entry.
+  const shot = await page.screenshot({ type: 'png' });
+  const distinct = await distinctColours(shot);
+  check(
+    'the world draws a picture, not a flat colour',
+    distinct !== null && distinct >= 8,
+    distinct === null ? 'the screenshot could not be decoded' : `${distinct} distinct colours in the frame`,
+  );
 
-  // 7. No errors accumulated during play.
   check('play produces no page errors', errors.length === 0, errors[0] ?? '');
 } catch (e) {
   failed++;
