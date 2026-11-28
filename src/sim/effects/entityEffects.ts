@@ -1,5 +1,6 @@
 import { type ArmourStats, type Effect, type ItemDef, type EffectRequest, type Entity, GROUND_Z, type MaterialDef, type ReactionDef, type SimContext } from '../../types';
 import { applyToSpot } from './spotEffects';
+import { hurtLimb, limbGone } from './limbs';
 import { gearEffect, itemDef, pickRegion, rollLoot, takeBlows, thingDef } from '../../content';
 
 
@@ -57,15 +58,16 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
     }
   }
 
-  // Armour: each request's blow lands on one part of the body (by how much of the fight lands there,
-  // leaning with the way it was swung); whatever is worn there turns it, and wears.
+  // Armour and limbs: each request's blow lands on one part of the body still there (by how much of the fight lands
+  // there, leaning with the way it was swung); whatever is worn there turns it, and wears; a limb there takes the harm.
+  let part: string | null | undefined;
+  const struck = (): string | null => (part ??= def.wears ? pickRegion(content.gear, def.wears.filter((g) => !limbGone(ctx, def, e, g)), r.swing ?? null, ctx.rng) : null);
   let guard: Guard | null | undefined;
   const piece = (): Guard | null => {
     if (guard !== undefined) return guard;
     guard = null;
-    const regions = def.wears;
-    if (!e.worn || !regions || Object.keys(e.worn).length === 0) return null;
-    const region = pickRegion(content.gear, regions, r.swing ?? null, ctx.rng);
+    if (!e.worn || Object.keys(e.worn).length === 0) return null;
+    const region = struck();
     const id = region ? e.worn[region] : undefined;
     const item = id ? itemDef(content, id) : undefined;
     if (region && id && item?.armour) guard = { region, id, armour: item.armour, def: item };
@@ -75,6 +77,8 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
   // 2 + 3. Material reactions and statuses.
   let dmg = 0;
   let hurt = false;
+  // Harm a limb can take from this blow (only blows from somewhere, of kinds that cut), the most it could have been, how well it severs.
+  const limb = { harm: 0, gap: 0, sever: 0 };
   for (const eff of friendly(ctx, src, e) ? r.effects.filter((f) => !harms(ctx, f)) : r.effects) {
     if (parried) break;
     switch (eff.type) {
@@ -88,6 +92,12 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
         if (PHYSICAL.has(eff.kind)) d -= (def.health.armor + (g ? g.armour.armor * gearEffect(content.gear, g.def) : 0)) * (1 - (eff.pierce ?? 0));
         if (raw > 0) {
           dmg += Math.max(1, Math.round(d));
+          const sv = r.from ? combat.sever.kinds[eff.kind] : undefined;
+          if (sv) {
+            limb.harm += Math.max(1, Math.round(d));
+            limb.gap += eff.amount * (r.full ?? scale);
+            limb.sever = Math.max(limb.sever, sv);
+          }
           if (g) guard = wearDown(ctx, e, g, raw);
         }
         break;
@@ -177,6 +187,8 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
   }
   if (dmg <= 0) return;
   e.hp -= dmg;
+  const region = limb.harm > 0 ? struck() : null;
+  if (region) hurtLimb(ctx, e, region, limb.harm, limb.gap, limb.sever);
   if (dmg >= combat.heavyHit.damage && e.actor) addStatus(ctx, e, combat.heavyHit.status, combat.heavyHit.ticks);
   // Hitstun: whoever takes a clean blow flinches (more for a hard, wound-up or chopping one), which also breaks their own swing.
   if (r.swing && !blocked && !parried && e.actor && !killed) {

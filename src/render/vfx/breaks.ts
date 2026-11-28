@@ -1,5 +1,5 @@
 // What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow that broke it
-import { GROUND_Z, type ItemId, type ReadonlyTiles, type ReadonlyVolume, type SimEvent, type SimState } from '../../types';
+import { type Entity, GROUND_Z, type ItemId, type ReadonlyTiles, type ReadonlyVolume, type SimEvent, type SimState } from '../../types';
 import { TILES } from '../../content/tiles';
 import { itemSprite, type Sprite } from '../entities/sprites';
 import { surfaceTexture, TEX } from '../materials/textures';
@@ -9,6 +9,7 @@ import type { Crumble, CrumbleBlow, DrawnBody } from './crumble';
 export interface DrawnSource {
   takeDrawn(id: number, time: number): DrawnBody | null;
   tileDrawn(x: number, y: number): DrawnBody | null;
+  limbDrawn(e: Entity, region: string, k: number, time: number): DrawnBody | null;
 }
 
 /**
@@ -33,6 +34,13 @@ export class Breaks {
       case 'shatter':
         spawn(drawn.takeDrawn(e.entity, time), this.blowOn(e.entity, time));
         break;
+      case 'severed': {
+        // A cut-off limb crumbles from the body along the blow that took it (kept: the body may die of it too).
+        const body = state.entities.get(e.entity);
+        const blow = this.blows.get(e.entity);
+        if (body) spawn(drawn.limbDrawn(body, e.region, e.lost - 1, time), blow && time - blow.at < 0.5 ? blow : null);
+        break;
+      }
       case 'itemBroke': {
         const b = e.entity !== undefined ? drawn.takeDrawn(e.entity, time) : null;
         spawn(b ?? this.item(e.item, e.x, e.y, e.z, state));

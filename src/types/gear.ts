@@ -36,6 +36,22 @@ export interface BodyRegionDef {
    * `hides` are the features it covers up (a helm hides a hat).
    */
   fit: { grow: Vec3; shift: Vec3; hides?: readonly string[] };
+  /** A limb here (or several: both arms) that takes its own share of blows and can be cut off (sim/effects/limbs.ts). */
+  limb?: LimbDef;
+}
+
+/** Limbs of one body part: how much each can take, and what losing one does. */
+export interface LimbDef {
+  /** Share of the body's full health one limb can take; harm past that is overkill, which may sever it. */
+  share: number;
+  /** How many a body has (a body's own `limbs` overrides: four legs). */
+  count: number;
+  /** Losing it kills (the head). */
+  fatal?: boolean;
+  /** Losing the first one drops whatever is held (the weapon hand comes off first). */
+  holds?: boolean;
+  /** Effects on the body each time one comes off (bleeding, a limp). */
+  effects?: readonly Effect[];
 }
 
 /**

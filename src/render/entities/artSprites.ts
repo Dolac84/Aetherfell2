@@ -5,7 +5,8 @@ import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { ArtBank, VIEW_DIRS, artVariants, assemble, poseFrames, variantSeed, type Pose } from './assembler';
 import { artColours, artFeatures } from './artGrow';
-import { outfitted } from './gearArt';
+import { dressed, outfitted } from './gearArt';
+import { limbAlone } from './limbArt';
 import { itemCard } from './itemCard';
 import type { Sprite } from './sprites';
 
@@ -32,6 +33,9 @@ export function moveFrame(e: Entity, threwAt: number | undefined, time: number):
 }
 
 interface Tracked {
+  /** Its recipe, bare of gear (a lost limb is painted from it). */
+  art: ArtId;
+  bare: ArtDef;
   def: ArtDef;
   variant: number;
   /** Picture key without handedness (recipe, variant, features). */
@@ -65,6 +69,16 @@ export class ArtSprites {
   private lastPrune = 0;
   /** When each thrower let go (NaN until its next picture takes the time). */
   private throws = new Map<number, number>();
+
+  /** Limb `k` of `region` of `e` alone, in what is worn there, from the side it was last seen: what flies off as it is cut. */
+  limb(e: Entity, region: string, k: number): { sprite: Sprite; scale: number; colours: Uint32Array } | null {
+    const tr = this.tracked.get(e.id);
+    const alone = tr ? limbAlone(tr.bare, region, k) : null;
+    if (!tr || !alone) return null;
+    const def = dressed(`${tr.art}#${region}${k}`, alone, e.worn ?? {}, null, null).def;
+    const bank = new ArtBank(assemble(tr.art, def, tr.variant, e.npc ? CONTENT.roles[e.npc.role]?.dress : undefined), 1, itemCard);
+    return { sprite: bank.sprite('idle', 0, Math.max(0, tr.dir)), scale: tr.scale, colours: tr.colours };
+  }
 
   /** Someone let an item go (the 'thrown' event): they play the throw from its release. */
   thrown(id: number): void {
@@ -102,6 +116,8 @@ export class ArtSprites {
       const variant = Math.floor(rhash(e.id, 1, 211) * artVariants(def));
       const features = artFeatures(def, variantSeed(id, variant), dress);
       tr = {
+        art: id,
+        bare,
         def,
         variant,
         key: `${outfit?.id ?? id}|${variant}|${features.join(',')}`,

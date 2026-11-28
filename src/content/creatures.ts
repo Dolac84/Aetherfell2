@@ -40,6 +40,8 @@ export const CREATURES: Record<ThingId, ThingDef> = {
     despawn: 140,
     sprite: 'wolf',
     voice: 'howl',
+    wears: ['head', 'torso', 'legs'],
+    limbs: { legs: 4 },
     bleeds: true,
   },
   deer: {
@@ -54,6 +56,8 @@ export const CREATURES: Record<ThingId, ThingDef> = {
     despawn: 140,
     sprite: 'deer',
     voice: 'bleat',
+    wears: ['head', 'torso', 'legs'],
+    limbs: { legs: 4 },
     bleeds: true,
   },
   villager: {
@@ -176,6 +180,7 @@ export const CREATURES: Record<ThingId, ThingDef> = {
     despawn: 140,
     sprite: 'toad',
     voice: 'grunt',
+    wears: ['head', 'torso'],
     bleeds: true,
   },
 };

@@ -95,6 +95,11 @@ export interface RulesDef {
     block: { status: StatusId; ticks: number; damage: number; stamina: number };
     /** A hit at least this strong staggers an actor. */
     heavyHit: { damage: number; status: StatusId; ticks: number };
+    /**
+     * Cutting off limbs: chance = `chance` x (overkill / the blow's most possible harm) ^ `curve` x `kinds[kind]`.
+     * Only kinds listed here hurt limbs at all (a burn or fall does not).
+     */
+    sever: { chance: number; curve: number; kinds: Partial<Record<DamageKind, number>> };
     /** What each way of swinging does. */
     swings: Record<SwingDir, SwingDef>;
     /** Holding the button winds a blow up: more stamina, more damage and knockback. Lengths in ticks. */

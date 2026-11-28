@@ -23,6 +23,12 @@
   charge time, charge damage, stamina, hitstop, hitstun and thrown damage. Worked out from `rules.combat.handling` (profile per
   damage kind, then weight and push), then the weapon's own `handling` overrides (gear forms). Melee, effects and thrown
   impacts read it via `actorHandling` / `thrownDamage`; creatures use the same.
+- Limbs (`sim/effects/limbs.ts`, data: `limb` on each body part in `content/gear.ts`, numbers in `combat.sever`): the part a blow
+  lands on (`pickRegion`, armour or not) takes the harm on its limb (up to `share` of full health). Harm past that is overkill;
+  chance to sever = `chance` x (overkill / the blow's `full` strength: the weapon's full charge on that swing) ^ `curve` x kind.
+  Losing one: `effects` (bleeding, lame), `holds` drops the weapon, the last one drops its armour, `fatal` kills. `Entity.severed`
+  counts lost limbs; a body's own `limbs` overrides the count (four legs). Pictures leave them out and crumble the lost one
+  (`render/entities/limbArt.ts`: parts marked `wear`). Revived players get theirs back.
 - Creatures are geared like travellers: a thing's `outfit` rolls armour onto `worn` and a HAND_SLOT roll into `actor.weapon`
   at spawn (`rollOutfit`), so they swing, wear and drop real items. `actor.weapon` in a definition (`content/creatures.ts`)
   is only the bare body (FISTS for people, fangs for a wolf).
@@ -49,4 +55,4 @@
 - The first-person weapon picture is render-side (see RENDER.md); combat never reads it.
 
 ## Checks
-`scripts/mechanicsSmoke.ts`, `runebookSmoke.ts`, `fireSmoke.ts`, `gearSmoke.ts`, `outfitSmoke.ts`, `torchSmoke.ts`, `senseSmoke.ts`.
+`scripts/mechanicsSmoke.ts`, `runebookSmoke.ts`, `fireSmoke.ts`, `gearSmoke.ts`, `outfitSmoke.ts`, `limbSmoke.ts`, `torchSmoke.ts`, `senseSmoke.ts`.

@@ -69,4 +69,6 @@ export type SimEvent =
   | { type: 'equip'; entity: number; item: ItemId | null; /** Set when the hands changed by sheathing (R): put away or drawn. */ sheathe?: 'in' | 'out' }
   /** Armour put on (`item`), taken off (`item` null) or broken (`broke`) on one part of the body. */
   | { type: 'armour'; entity: number; region: string; item: ItemId | null; broke?: boolean }
+  /** A limb of `region` was cut off; `lost` of them are gone now. */
+  | { type: 'severed'; entity: number; region: string; lost: number; x: number; y: number; z: number }
   | { type: 'statusOn'; entity: number; status: string };

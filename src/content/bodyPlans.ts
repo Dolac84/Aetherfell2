@@ -60,9 +60,9 @@ export function fourLegs(p: FourLegs): ArtPart[] {
   const h = headOf(p);
   const b = p.body;
   const limb = (id: string, at: number, thick: number, phase: number): ArtPart[] => [
-    { id, shape: 'box', at: v(at, (cy + knee) / 2, p.legApart), size: v(thick * 1.3, (cy - knee) / 2 + thick * 0.5, thick), pivot: v(at, cy, p.legApart), color: 'coat', surface: 'fur', mirror: true, stride: { swing: p.swing, phase, lift: 0.05 } },
-    { id: `${id}Low`, parent: id, shape: 'box', at: v(at, knee / 2 + p.leg * 0.3, p.legApart), size: v(thick * 0.7, knee / 2, thick * 0.7), pivot: v(at, knee, p.legApart), color: 'legs', surface: 'fur', mirror: true, stride: { swing: p.swing * 1.2, phase: phase + 0.12, fold: true } },
-    { parent: `${id}Low`, shape: 'box', at: v(at + p.leg * 0.25, p.leg * 0.32, p.legApart), size: v(p.leg * 0.95, p.leg * 0.32, p.leg * 0.75), color: p.foot, surface: 'smooth', mirror: true },
+    { id, shape: 'box', at: v(at, (cy + knee) / 2, p.legApart), size: v(thick * 1.3, (cy - knee) / 2 + thick * 0.5, thick), pivot: v(at, cy, p.legApart), color: 'coat', surface: 'fur', mirror: true, wear: 'legs', stride: { swing: p.swing, phase, lift: 0.05 } },
+    { id: `${id}Low`, parent: id, shape: 'box', at: v(at, knee / 2 + p.leg * 0.3, p.legApart), size: v(thick * 0.7, knee / 2, thick * 0.7), pivot: v(at, knee, p.legApart), color: 'legs', surface: 'fur', mirror: true, wear: 'legs', stride: { swing: p.swing * 1.2, phase: phase + 0.12, fold: true } },
+    { parent: `${id}Low`, shape: 'box', at: v(at + p.leg * 0.25, p.leg * 0.32, p.legApart), size: v(p.leg * 0.95, p.leg * 0.32, p.leg * 0.75), color: p.foot, surface: 'smooth', mirror: true, wear: 'legs' },
   ];
   const parts: ArtPart[] = [
     // The barrel is a block (reads side-on or head-on), rounded off by a deep chest and a haunch.
@@ -74,8 +74,8 @@ export function fourLegs(p: FourLegs): ArtPart[] {
     // Legs trot in diagonal pairs; the lower half folds back as it lifts.
     ...limb('foreleg', p.legAt, p.leg, 0),
     ...limb('hindleg', -p.legAt, p.leg * 1.2, 0.5),
-    { id: 'neck', shape: 'box', at: neckMid, size: v(p.neckThick, p.neck * 0.62, p.neckThick * 0.8), tilt: p.neckTilt, pivot: neckBase, color: 'coat', surface: 'fur', idle: 3, act: 'neck' },
-    { id: 'head', parent: 'neck', shape: 'ball', at: h, size: p.head, color: 'coat', surface: 'fur' },
+    { id: 'neck', shape: 'box', at: neckMid, size: v(p.neckThick, p.neck * 0.62, p.neckThick * 0.8), tilt: p.neckTilt, pivot: neckBase, color: 'coat', surface: 'fur', wear: 'head', idle: 3, act: 'neck' },
+    { id: 'head', parent: 'neck', shape: 'ball', at: h, size: p.head, color: 'coat', surface: 'fur', wear: 'head' },
     { parent: 'head', shape: 'box', at: v(h[0] - p.head[0] * 0.1, h[1] + p.head[1] * 0.3, 0), size: v(p.head[0] * 0.8, p.head[1] * 0.55, p.head[2] * 0.85), color: 'back', surface: 'fur' },
     { parent: 'head', shape: 'ball', at: v(h[0] + p.head[0] * 0.55, h[1] + p.head[1] * 0.4, p.head[2] * 0.58), size: v(p.eyeSize, p.eyeSize, p.eyeSize), color: 'eye', surface: 'glow', mirror: true },
     { parent: 'head', shape: 'cone', at: v(h[0] - p.head[0] * 0.25, h[1] + p.head[1] * 0.65, p.head[2] * 0.55), size: p.ears, roll: 18, tilt: -10, color: 'coat', surface: 'fur', mirror: true },
@@ -149,7 +149,7 @@ export function hopper(size: number): ArtPart[] {
     { id: 'body', shape: 'ball', at: p(-0.04, 0.2, 0), size: p(0.25, 0.16, 0.22), color: 'coat', surface: 'scales', idle: 2 },
     { parent: 'body', shape: 'ball', at: p(0.02, 0.13, 0), size: p(0.24, 0.1, 0.19), color: 'belly', surface: 'smooth' },
     { parent: 'body', shape: 'ball', at: p(-0.1, 0.3, 0.08), size: p(0.05, 0.03, 0.05), color: 'belly', surface: 'scales', mirror: true },
-    { id: 'head', parent: 'body', shape: 'ball', at: p(0.16, 0.24, 0), size: p(0.14, 0.11, 0.18), pivot: p(0.05, 0.2, 0), color: 'coat', surface: 'scales', act: 'neck' },
+    { id: 'head', parent: 'body', shape: 'ball', at: p(0.16, 0.24, 0), size: p(0.14, 0.11, 0.18), pivot: p(0.05, 0.2, 0), color: 'coat', surface: 'scales', wear: 'head', act: 'neck' },
     { parent: 'head', shape: 'ball', at: p(0.18, 0.34, 0.1), size: p(0.055, 0.055, 0.055), color: 'eye', surface: 'smooth', mirror: true },
     { parent: 'head', shape: 'ball', at: p(0.225, 0.35, 0.115), size: p(0.022, 0.03, 0.02), color: 'pupil', surface: 'glow', mirror: true },
     { parent: 'head', shape: 'box', at: p(0.25, 0.2, 0), size: p(0.04, 0.008, 0.14), color: 'pupil', surface: 'smooth' },

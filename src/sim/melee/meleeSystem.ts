@@ -178,7 +178,8 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
   const reach = w.reach * sh.reach * (1 + frac * (rules.charge.reach - 1));
   const might = e.player?.stats.might ?? 4;
   const blade = e.player?.skills.blade.level ?? 1;
-  const skill = (1 + might * 0.04 + (blade - 1) * 0.06) * (1 + frac * (hd.chargeDamage - 1));
+  const prowess = 1 + might * 0.04 + (blade - 1) * 0.06;
+  const skill = prowess * (1 + frac * (hd.chargeDamage - 1));
   const cos = Math.cos(e.angle);
   const sin = Math.sin(e.angle);
   // Which way "to the right" is from where this one faces; a left sweep throws foes to the left.
@@ -218,6 +219,7 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
         ...(w.effects ?? []),
       ],
       scale: sh.damage * ang.damage * skill * (0.9 + ctx.rng.next() * 0.2),
+      full: sh.damage * ang.damage * prowess * hd.chargeDamage * 1.1,
       source: e.id,
       from: { x: e.pos.x, y: e.pos.y },
       swing: sw.dir,

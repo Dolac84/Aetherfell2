@@ -33,6 +33,8 @@ export function applyCheat(ctx: SimContext, e: Entity, def: CheatDef, value: Che
       p.stamina = p.maxStamina;
       p.downed = 0;
       e.status = {};
+      delete e.severed;
+      delete e.limbHarm;
       tell('fully healed.');
       break;
     case 'addSkill':

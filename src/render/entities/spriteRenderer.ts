@@ -96,6 +96,12 @@ export class SpriteRenderer {
     this.drawn.delete(id);
     return b && time - b.at < 0.5 ? b : null;
   }
+  /** Limb `k` of `region` of `e` alone, where `e` was last drawn: its crumble as it is cut off. */
+  limbDrawn(e: Entity, region: string, k: number, time: number): DrawnBody | null {
+    const b = this.drawn.get(e.id);
+    const c = b && time - b.at < 0.5 ? this.art.limb(e, region, k) : null;
+    return b && c ? { ...b, sprite: c.sprite, scale: c.scale, colours: c.colours } : null;
+  }
   /** A tile's picture as last drawn (a fence, a haystack…), for its crumble. */
   tileDrawn(x: number, y: number): DrawnBody | null {
     return this.flora.at(x, y);

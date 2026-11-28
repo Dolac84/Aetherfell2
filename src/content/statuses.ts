@@ -28,6 +28,9 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Warm right through (a hot drink): cold cannot get a grip, and it shakes off a chill. */
   warmed: status({ name: 'Warmed', tags: ['warm'], cancels: ['chilled'], blockedBy: ['wet'], tint: { r: 255, g: 200, b: 150 } }),
   staggered: status({ name: 'Staggered', tags: ['stun'], move: 0.2, disables: true }),
+  // A cut-off limb bleeds a while; losing a leg leaves a limp.
+  bleeding: status({ name: 'Bleeding', tags: ['wound'], every: [{ ticks: 10, effects: [{ type: 'damage', amount: 1, kind: 'cut' }], at: 'self' }], motes: { fx: 'blood', rate: 10, rise: -1 } }),
+  lame: status({ name: 'Lame', tags: ['wound'], move: 0.55 }),
   poisoned: status({
     name: 'Poisoned',
     tags: ['poison'],

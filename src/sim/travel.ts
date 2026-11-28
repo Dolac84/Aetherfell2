@@ -23,6 +23,9 @@ export function checkWipe(ctx: SimContext): void {
   for (const e of party) {
     if (!e.player) continue;
     e.player.downed = 0;
+    // Back on their feet whole: lost limbs grow back.
+    delete e.severed;
+    delete e.limbHarm;
     e.hp = Math.round(e.maxHp * 0.5);
     e.status = {};
     ctx.emit({ type: 'notice', player: e.id, text: 'Darkness takes you… and you wake on the surface, battered but alive.' });

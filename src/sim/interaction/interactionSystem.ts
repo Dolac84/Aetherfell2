@@ -179,6 +179,9 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
       // Reviving a downed friend.
       if (t.player && t.player.downed > 0) {
         t.player.downed = 0;
+        // Back on their feet whole: lost limbs grow back.
+        delete t.severed;
+        delete t.limbHarm;
         t.hp = Math.round(t.maxHp * 0.35);
         t.invuln = 40;
         ctx.emit({ type: 'notice', player: t.id, text: `${pl.player?.name ?? 'A friend'} pulled you back to your feet.` });

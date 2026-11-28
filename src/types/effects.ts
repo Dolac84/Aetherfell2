@@ -56,6 +56,8 @@ export interface EffectRequest {
   hitstun?: number;
   /** Multiplies every amount (spell power, swing strength). Default 1. */
   scale?: number;
+  /** `scale` the blow would have at its strongest (a full charge on that swing): limbs measure overkill against it. */
+  full?: number;
   /** Bodies of this faction are spared (friendly spells). */
   spare?: FactionId;
   /** Never affects this entity (the caster of an area). */

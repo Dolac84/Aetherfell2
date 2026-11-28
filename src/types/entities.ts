@@ -243,6 +243,10 @@ export interface Entity {
   kb?: Vec2;
   /** Armour on each part of the body (region → item id; wear left is part of the id). Anything whose definition `wears` regions can have it. */
   worn?: Record<BodyRegionId, ItemId>;
+  /** Limbs cut off, per body part (how many of its `limb.count`). Pictures leave them out. */
+  severed?: Record<BodyRegionId, number>;
+  /** Harm the next limb of each body part has taken (up to its share of full health). */
+  limbHarm?: Record<BodyRegionId, number>;
   actor?: ActorData;
   player?: PlayerData;
   ai?: AiData;

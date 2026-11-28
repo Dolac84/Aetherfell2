@@ -3,6 +3,7 @@ import type { ArtDef, ArtId, ArtPart, Entity, ItemDef, Span, Surface, Vec3 } fro
 import { HAND_SLOT } from '../../types';
 import { CONTENT, itemDef } from '../../content';
 import { itemRecipe, itemWorldSize } from './itemArt';
+import { withoutLost } from './limbArt';
 
 /**
  * Nothing here knows a creature or an item. Body parts marked `wear` (content/looks.ts) say which
@@ -60,16 +61,24 @@ function heldCard(h: ArtPart, id: string): ArtPart | null {
 /** Strips the wear count off an item id: the same piece looks the same however worn. */
 const base = (id: string): string => id.split('@')[0] ?? id;
 
-/** Recipe `id` dressed in what entity `e` wears and holds (the recipe itself when it shows no gear). */
+/** Recipe `id` dressed in what entity `e` wears and holds, without the limbs it lost (the recipe itself when none of that shows). */
 export function outfitted(id: ArtId, def: ArtDef, e: Entity): Outfitted | null {
   let can = wearable.get(def);
   if (can === undefined) wearable.set(def, (can = def.parts.some((p) => p.wear)));
   const held = e.actor?.weapon ?? null;
-  if (!can || (!e.worn && !held)) return null;
-  const worn = Object.entries(e.worn ?? {}).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const key = `${id}|${worn.map(([r, i]) => `${r}=${base(i)}`).join(',')}|${held ? base(held) : ''}`;
+  const cut = e.severed && Object.keys(e.severed).length ? e.severed : null;
+  if (!can || (!e.worn && !held && !cut)) return null;
+  return dressed(id, def, e.worn ?? {}, held, cut);
+}
+
+/** Recipe `id` with the limbs in `cut` taken off (limbArt.ts), wearing `wornBy` and holding `held`: shared by all alike. */
+export function dressed(id: ArtId, def: ArtDef, wornBy: Readonly<Record<string, string>>, held: string | null, cut: Readonly<Record<string, number>> | null): Outfitted {
+  const worn = Object.entries(wornBy).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const lost = cut ? Object.entries(cut).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([r, n]) => `${r}${n}`).join(',') : '';
+  const key = `${id}|${worn.map(([r, i]) => `${r}=${base(i)}`).join(',')}|${held ? base(held) : ''}${lost ? `|-${lost}` : ''}`;
   let o = built.get(key);
   if (o) return o;
+  const parts = cut ? withoutLost(def, cut) : def.parts;
   const extra: ArtPart[] = [];
   const hides: string[] = [];
   for (const [region, item] of worn) {
@@ -80,17 +89,17 @@ export function outfitted(id: ArtId, def: ArtDef, e: Entity): Outfitted | null {
     const shellSlot = Object.keys(art.colors).indexOf('shell') + 1;
     const color = hexOf(colours[shellSlot] ?? 0x808080);
     const surface = dress.surfaces?.shell ?? 'cloth';
-    for (const p of def.parts) if (p.wear === region) {
+    for (const p of parts) if (p.wear === region) {
       const s = shell(p, fit, color, surface);
       if (s) extra.push(s);
     }
     hides.push(...(fit.hides ?? []));
   }
-  const hand = def.parts.find((p) => p.wear === HAND_SLOT);
+  const hand = parts.find((p) => p.wear === HAND_SLOT);
   const card = held && hand ? heldCard(hand, base(held)) : null;
   if (card) extra.push(card);
   if (built.size > 400) built.clear();
-  o = { id: key, def: extra.length ? { ...def, parts: [...def.parts, ...extra] } : def, hides };
+  o = { id: key, def: extra.length || parts !== def.parts ? { ...def, parts: [...parts, ...extra] } : def, hides };
   built.set(key, o);
   return o;
 }

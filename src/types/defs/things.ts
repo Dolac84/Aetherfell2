@@ -204,6 +204,8 @@ export interface ThingDef {
   talk?: boolean;
   /** Parts of the body that can wear armour (the same rules for people, travellers and anything else with arms and legs). */
   wears?: BodyRegionId[];
+  /** How many limbs a body part has when not the usual (`limb.count`): four legs. */
+  limbs?: Record<BodyRegionId, number>;
   /** Armour it is found wearing: each entry is tried on its own when it first appears. */
   outfit?: OutfitEntry[];
   /** What it carries in its bag (a loot table rolled when it first appears). The whole bag drops when it dies. */
