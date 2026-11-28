@@ -14,7 +14,7 @@ export class InputSystem {
   readonly keyboard: Keyboard;
   readonly mouse: Mouse;
   private seq = 0;
-  private latched = { interact: false, grab: false, cast: false, jump: false, throwHeld: false };
+  private latched = { interact: false, grab: false, cast: false, jump: false, throwHeld: false, sheathe: false };
   private prepare: RuneId[] | null = null;
   private useItem: ItemId | null = null;
   private dropItem: ItemId | null = null;
@@ -48,6 +48,7 @@ export class InputSystem {
     if (k.consume('KeyE')) this.latched.interact = true;
     if (k.consume('KeyF')) this.latched.grab = true;
     if (k.consume('KeyG')) this.latched.throwHeld = true;
+    if (k.consume('KeyR')) this.latched.sheathe = true;
     if (k.consume('KeyQ') || m.consume(1)) this.latched.cast = true;
     if (k.consume('Space')) this.latched.jump = true;
     for (let i = 0; i < 6; i++) {
@@ -161,16 +162,17 @@ export class InputSystem {
       dropItem: this.dropItem,
       throwItem: this.throwItem,
       throwHeld: this.latched.throwHeld,
+      sheathe: this.latched.sheathe,
       pickUp: this.pickUp,
       wear: this.wear,
       choice: this.choice,
       stow: this.stow,
     };
-    this.latched = { interact: false, grab: false, cast: false, jump: false, throwHeld: false };
+    this.latched = { interact: false, grab: false, cast: false, jump: false, throwHeld: false, sheathe: false };
     if (frozen) {
       snap.forward = snap.strafe = 0;
       snap.sprint = snap.jump = snap.jumpHeld = snap.attack = snap.block = false;
-      snap.interact = snap.grab = snap.cast = snap.throwHeld = false;
+      snap.interact = snap.grab = snap.cast = snap.throwHeld = snap.sheathe = false;
     }
     this.prepare = null;
     this.useItem = null;

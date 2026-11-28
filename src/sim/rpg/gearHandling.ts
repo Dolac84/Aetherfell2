@@ -43,6 +43,17 @@ export function hold(ctx: SimContext, e: Entity, id: ItemId): void {
   ctx.emit({ type: 'notice', player: e.id, text: `You take the ${def.name.toLowerCase()} in hand.` });
 }
 
+/** R: puts what is in the hands away at the hip, or draws what is there (the two swap). Not mid-swing. */
+export function sheathe(ctx: SimContext, e: Entity): void {
+  const a = e.actor;
+  if (!a || a.swing || (!a.weapon && !a.sheathed)) return;
+  const drawn = a.sheathed ?? null;
+  a.sheathed = a.weapon;
+  a.weapon = drawn;
+  a.charge = null;
+  ctx.emit({ type: 'equip', entity: e.id, item: drawn, sheathe: drawn ? 'out' : 'in' });
+}
+
 /** Puts what is in the hands back in the pack. */
 function letGoOfHeld(ctx: SimContext, e: Entity): void {
   const a = e.actor;

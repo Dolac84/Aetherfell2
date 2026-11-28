@@ -12,7 +12,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
 - `fireBench.ts` (30) Benchmark (manual): lights a big brush field, prints burning count, burn-out time and tick cost.
 - `fireSmoke.ts` (21) Headless check that a grass/brush fire spreads with wind and stops in rain.
-- `gearSmoke.ts` (274) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
+- `gearSmoke.ts` (280) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
 - `matterSmoke.ts` (245) MATTER: ground tiles and cells of the 3D layer obey the same rules. A timber wall burns like brush,
 - `mechanicsSmoke.ts` (525) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
 - `realmSmoke.ts` (239) REALMS: the underworld is a second set of tiles, cells and things swapped in for the surface; every
@@ -54,7 +54,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gameAudio.ts` (243) GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
 - `ambience.ts` (187) The ambient bed: wind, rain, fire, water and cave air that follow your surroundings, plus one-shots from ambie
 - `ambientSounds.ts` (77) Ambient one-shots as data: birds, owls, frogs, drips, rumbles… each says where it belongs (under open sky or d
-- `bodySounds.ts` (195) Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear
+- `bodySounds.ts` (210) Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear
 - `craftSounds.ts` (211) The airship's sounds: a hum, drive rumble and rigging wind that follow its speed, creaks aboard, lever notches
 - `worldSounds.ts` (163) Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech,
 
@@ -132,7 +132,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `tileCodes.ts` (22) The tile ledger: the lasting number of each tile kind, which chunks and saves store.
 - `tiles.ts` (229) all tile kinds + code assignment from the ledger
 - `validate.ts` (288) validateContent: every reference must point at something that exists
-- `viewmodel.ts` (36) held-item hand poses (viewmodel thread)
+- `viewmodel.ts` (54) held-item hand poses (viewmodel thread)
 - `world.ts` (55) World-wide generation choices. The land is the sum of its layers (continents, hills, ridged
 - `artCheck.ts` (41) Checks every art recipe (creatures, trees, props): known colour slots, parents and features, sane gait
 - `smallForms.ts` (253) Bushes, rocks, plants and small heaps (haystacks, woodpiles, wells, rubble) grown from parts, like trees (form
@@ -164,7 +164,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `thingsTown.ts` (23) Town furniture as things: signposts at crossings and the signs hung by shop doors (each reads its own `label`)
 
 ## src/input/
-- `input.ts` (185) keyboard+mouse -> InputSnapshot per tick and local UI actions
+- `input.ts` (187) keyboard+mouse -> InputSnapshot per tick and local UI actions
 - `keyboard.ts` (37) Tracks held keys and keys pressed since the last poll (edge-triggered).
 - `mouse.ts` (61) Pointer-lock mouse look plus button state. Yaw is applied instantly so looking feels smooth at any sim rate.
 - `quickSlots.ts` (37) The quick-use keys 1..4 (H and G still work as keys 1 and 2). Each holds an item id, or
@@ -174,7 +174,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `settingsLink.ts` (66) Hands the remembered settings to sound, view and controls (on start and on every change), and sizes the view's
 
 ## src/net/
-- `messages.ts` (201) validate and shape every co-op message
+- `messages.ts` (202) validate and shape every co-op message
 - `net.ts` (275) PeerJS transport: host/guest connections, snapshots
 - `prediction.ts` (76) guest-side view and input replay
 
@@ -197,7 +197,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `itemArt.ts` (165) paints an item: its parts in order (one picture per item), other base forms, world size
 - `spriteRenderer.ts` (234) gathers billboards (trees, creatures, props, items) for the GPU
 - `sprites.ts` (55) sprite type and registry
-- `viewModel.ts` (272) held weapon as small 3D scene (being replaced by sprites)
+- `viewModel.ts` (265) held item in first person: warped picture on swing paths, sheathing, trail, flash
 - `spriteWarp.ts` (168) Flat sprites made to read as 3D motion. A held item is just its item picture (itemArt.ts); a
 - `artGrow.ts` (264) Builds one individual of any art recipe into placed solids: fixed parts at their spots (joints), grown parts b
 - `artSprites.ts` (173) Picks the picture for any entity drawn from art (creature, person, prop): which individual, pose, frame and si
@@ -209,6 +209,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `itemCard.ts` (46) An item's bag picture as a card a body holds: where its grip is and which way it points on the picture
 - `paintFinish.ts` (117) Last touches on a painted body picture: dark outlines, and flat item pictures (held items) stamped facing the
 - `viewGlider.ts` (235) Your own open glider in first person: a cloth canopy that snaps open overhead, ripples with your speed and ban
+- `viewKick.ts` (65) Jolts of the held item: one spring rung by blows you land and by blows caught on your guard (from the strike's
 
 ## src/render/gpu/
 - `gpuRenderer.ts` (220) GPU pipeline orchestration: one WebGL2 canvas, passes sky, terrain, air, post (docs/GPU-RENDER.md)
@@ -333,9 +334,9 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gliding.ts` (32) Gliding as data: how a glider's cloth turns your heading and look into flight, from a gentle drift down to a s
 
 ## src/sim/rpg/
-- `gearHandling.ts` (81) put on / take off armour, hold anything in the hands
+- `gearHandling.ts` (92) put on / take off armour, hold anything in the hands
 - `throwing.ts` (113) throw from the bag, G throw/drop from the hands, pick up from the view
-- `rpgSystem.ts` (222) Progression: skills that grow by doing (blade, evocation, athletics, speech), picking things up,
+- `rpgSystem.ts` (223) Progression: skills that grow by doing (blade, evocation, athletics, speech), picking things up,
 - `carrying.ts` (29) Lifting and heaving big things (crates, pots, barrels) in both hands: one way for players and creatures (actor
 
 ## src/sim/social/
@@ -401,11 +402,11 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `commands.ts` (10) The only way the outside world (input, network) changes the simulation.
 - `defs.ts` (90) Content type + re-exports of defs/*
 - `effects.ts` (63) Kinds of harm. Materials scale each one (stone shrugs off cuts, wood hates fire).
-- `entities.ts` (265) Entity and its components
+- `entities.ts` (267) Entity and its components
 - `events.ts` (72) Things that happened during a tick. Audio, render effects, UI and the network react to these.
 - `gear.ts` (200) gear types: body parts, HAND_SLOT, forms, materials, qualities, enchantments, rolls, wear requests
 - `index.ts` (21) re-exports all types
-- `input.ts` (96) Letting go of an item from the bag over the view: where the cursor was decides the throw.
+- `input.ts` (99) Letting go of an item from the bag over the view: where the cursor was decides the throw.
 - `items.ts` (48) Inventory helpers shared by every system that touches items.
 - `math.ts` (10) 
 - `matter.ts` (104) MATTER — one way to talk about "the stuff at a place", whatever holds it.
@@ -415,7 +416,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `state.ts` (138) SimState and queues
 - `structures.ts` (185) StructureDef, planned structures, house geometry
 - `tiles.ts` (219) tile/chunk types, TileInfo, keys
-- `vfx.ts` (86) World motes that are not spells: fire, smoke, sparks, splashes, blood, dust, frost glitter.
+- `vfx.ts` (94) World motes that are not spells: fire, smoke, sparks, splashes, blood, dust, frost glitter.
 - `volume.ts` (200) 3D layer brick/volume types
 - `world.ts` (72) A named place in the world. Registered by the world system as players come near.
 - `worldgen.ts` (206) surface, biome, water and world-generation defs

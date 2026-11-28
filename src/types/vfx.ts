@@ -79,6 +79,14 @@ export interface ViewmodelDef {
   sway: { walk: number; breath: number; turn: number; follow: number };
   /** Blows ring through the weapon: spring stiffness and damping, how far a blow kicks it back (metres) and twists it (radians). */
   kick: { stiff: number; damp: number; push: number; twist: number };
+  /**
+   * A blow caught on your guard throws the item the way that strike travelled: a jolt per way of swinging
+   * (m/s on screen x / y / depth, rad/s of roll), times base + charge x `charge` + damage / `damage` (at most `cap`);
+   * `shove` adds the blow's own push turned into the view. A parry jolts `parry` times as hard; flashes scale by `flash`/`parryFlash`.
+   */
+  block: { dirs: Readonly<Record<string, { x: number; y: number; z: number; roll: number }>>; base: number; charge: number; damage: number; cap: number; shove: number; parry: number; flash: number; parryFlash: number };
+  /** Sheathing and drawing (R): seconds for the whole move, and the pose at the hip the item dips to between. */
+  stow: { time: number; pose: HandPose };
   /** A fast sweep leaves a ribbon: how many frames it remembers, the tip speed (screen heights per second) it begins at, and its strength. */
   trail: { frames: number; from: number; strength: number };
   /** The flash, sparks and shock that mark a blow: how long they last (s), how many sparks per unit of power, how far they fly (screen heights). */

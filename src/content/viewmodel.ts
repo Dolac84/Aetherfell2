@@ -31,6 +31,24 @@ export const VIEWMODEL: ViewmodelDef = {
   carry: { y: -0.12 },
   sway: { walk: 0.012, breath: 0.004, turn: 0.35, follow: 9 },
   kick: { stiff: 260, damp: 14, push: 0.07, twist: 0.35 },
+  // A caught blow pushes the guard the way it travelled: a sweep to the attacker's left comes from your left and shoves right, a chop drives it down, a thrust back at you.
+  block: {
+    dirs: {
+      left: { x: 1.3, y: -0.2, z: -0.3, roll: 4 },
+      right: { x: -1.3, y: -0.2, z: -0.3, roll: -4 },
+      overhead: { x: 0.1, y: -1.5, z: -0.2, roll: 1.5 },
+      thrust: { x: 0.15, y: 0.1, z: -1.6, roll: 0.5 },
+    },
+    base: 0.6,
+    charge: 1.1,
+    damage: 12,
+    cap: 0.8,
+    shove: 0.12,
+    parry: 0.45,
+    flash: 0.8,
+    parryFlash: 1.6,
+  },
+  stow: { time: 0.55, pose: pose(0.36, -0.78, 0.45, 0.5, 1.0, 1.1) },
   trail: { frames: 9, from: 1.1, strength: 0.5 },
   impact: { flash: 0.16, sparks: 7, fly: 0.35, gravity: 1.6 },
 };

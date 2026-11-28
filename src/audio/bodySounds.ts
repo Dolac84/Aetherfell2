@@ -175,9 +175,24 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       e.tone(out, 'triangle', f, t + jit(0.12, 0.2), 0.3, 0.05, { to: f * 1.5 });
       break;
     }
-    case 'equip':
-      if (ev.entity === localId) e.burst(e.sfx, t, jit(0.35, 0.15), 0.08, 'bandpass', jit(3000, 0.1), { q: 2, to: jit(5000, 0.1) });
+    case 'equip': {
+      if (!ev.sheathe) {
+        if (ev.entity === localId) e.burst(e.sfx, t, jit(0.35, 0.15), 0.08, 'bandpass', jit(3000, 0.1), { q: 2, to: jit(5000, 0.1) });
+        break;
+      }
+      // Sheathing: a long scrape along the scabbard, rising as it is drawn (a hard blade rings free), falling as it goes home (a soft clack).
+      const ent = state.entities.get(ev.entity);
+      const out = ev.entity === localId ? e.sfx : ent ? a.at(ent.pos.x, ent.pos.y, 15) : null;
+      if (!out) break;
+      const drawn = ev.sheathe === 'out';
+      const id = drawn ? ev.item : (ent?.actor?.sheathed ?? null);
+      const hard = ((id ? itemDef(CONTENT, id)?.look?.plate : undefined) ?? 0) > 0.5;
+      const len = jit(drawn ? 0.3 : 0.26, 0.1);
+      e.burst(out, t, len, hard ? 0.07 : 0.05, 'bandpass', jit(drawn ? 2400 : 5200, 0.1), { q: hard ? 7 : 2, to: jit(drawn ? 6200 : 2200, 0.1), attack: 0.04 });
+      if (drawn && hard) e.tone(out, 'triangle', jit(1900, 0.05), t + len, 0.6, 0.02);
+      else if (!drawn) strike(e, out, t + len, 'wood', { strength: 0.3, mass: 4 });
       break;
+    }
     case 'armour': {
       // Buckles and plate: a hard piece clinks, cloth and hide rustle; a piece that breaks clatters.
       const ent = state.entities.get(ev.entity);

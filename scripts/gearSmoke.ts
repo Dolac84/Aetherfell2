@@ -67,6 +67,12 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   check('anything in hand is swung as it is', weaponStats(CONTENT, CONTENT.things['player'] ?? ({} as never), 'bread')?.kind === 'blunt');
   run(sim, 2, { wear: { do: 'remove', region: HAND_SLOT } });
   check('the hands can be emptied into the bag', me.actor?.weapon === null && countItem(inv, 'bread') === loaves);
+  // R puts what is held away at the hip and draws it again; a swing in hand is never put away mid-blow.
+  run(sim, 2, { wear: { do: 'wear', item: 'gear:sword:iron:common', slot: HAND_SLOT } });
+  run(sim, 1, { sheathe: true });
+  const put = me.actor?.weapon === null && me.actor?.sheathed === 'gear:sword:iron:common';
+  run(sim, 1, { sheathe: true });
+  check('R sheathes the held weapon and draws it again', put && me.actor?.weapon === 'gear:sword:iron:common' && !me.actor?.sheathed && countItem(inv, 'gear:sword:iron:common') === 0, JSON.stringify(me.actor?.sheathed));
 }
 
 // Protection: armour turns blows, wears with each one and breaks at last; fire goes through cloth.

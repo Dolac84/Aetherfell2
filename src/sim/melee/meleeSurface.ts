@@ -56,7 +56,7 @@ export function strikeSurface(ctx: SimContext, e: Entity, sw: SwingState, w: Wea
   // Blunt weapons jar less than edges on hard things; a wound-up blow jars more.
   const jar = hard * (w.kind === 'blunt' ? 0.8 : 1) * (1 + frac * 0.3);
   const recoil = jar >= surf.recoil.hardness;
-  ctx.emit({ type: 'strike', x: hit.x, y: hit.y, z: e.z + 1.1, tile: inf.code, material: inf.material, weapon: w.kind, power: frac, recoil });
+  ctx.emit({ type: 'strike', source: e.id, x: hit.x, y: hit.y, z: e.z + 1.1, tile: inf.code, material: inf.material, weapon: w.kind, power: frac, recoil });
 
   // Hard things wear what is in the hands down faster, and by how its edge meets them.
   const raw = hard * (surf.wear[w.kind] ?? 1) * (1 + frac * 0.6);

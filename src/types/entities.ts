@@ -50,6 +50,8 @@ export interface ActorData {
    * the definition. Whatever it is gets swung; how worn it is rides in its id (`id@wear`).
    */
   weapon: ItemId | null;
+  /** Put away at the hip (R swaps it with what is in the hands). */
+  sheathed?: ItemId | null;
   /** The bag: everything carried but not worn or held. Players and creatures alike; it all drops when a creature dies. */
   inventory: ItemStack[];
   swing: SwingState | null;

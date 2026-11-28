@@ -1,4 +1,4 @@
-// The held item in first person: its picture warped along the swing paths, with trail, impact flash and flame.
+// The held item in first person: its picture warped along the swing paths, sheathing, trail, impact flash and flame.
 import type { Entity, HandPose, SimEvent, SimState, SwingDir } from '../../types';
 import { CONTENT, actorHandling, chargeTicks, heldLight, itemDef, thingDef } from '../../content';
 import type { Env, LightMap } from '../lighting';
@@ -6,6 +6,7 @@ import { glowDisc, glowLine, glowTriangle } from '../vfx/glow';
 import type { Surface } from '../vfx/glow';
 import { blitWarped, heldSprite, warpPoints } from './spriteWarp';
 import type { Warp, WarpPoints } from './spriteWarp';
+import { ViewKick } from './viewKick';
 import { ViewMotes } from './viewFx';
 import { arcAt, fromHand, mix, settle, smooth, swingIn, swingOut, toHand } from './viewPose';
 import type { Pose3, SwingStart } from './viewPose';
@@ -47,10 +48,10 @@ export class ViewModel {
   private drawn = 0;
   /** Remembered tip and ribbon-start positions on screen, newest last. */
   private readonly trail: { tx: number; ty: number; mx: number; my: number; t: number }[] = [];
-  private kick = { z: 0, vz: 0, r: 0, vr: 0 };
-  /** Seconds left of the flash where a blow landed, and how hard it was. */
-  private flash = 0;
-  private flashPower = 0;
+  private readonly kick = new ViewKick();
+  /** Putting away / drawing (R): what was in the hand before, and how far along the move is (0..1; past half the new item rises). */
+  private swapFrom: string | null = null;
+  private swapT = 1;
   private swayX = 0;
   private swayY = 0;
   private lastYaw = 0;
@@ -64,27 +65,21 @@ export class ViewModel {
     if (localId === null) return;
     const me = state.entities.get(localId);
     if (!me?.actor) return;
-    if (e.type === 'hit' && e.source === localId) {
+    // Only your own swings ring the item (a hit with a way of swinging); a thrown thing landing or breaking does not.
+    if (e.type === 'hit' && e.source === localId && e.dir) {
       // Heavier blows (longer hitstop) ring harder.
-      const power = clamp((e.power ?? 0) + Math.min(0.6, e.damage / 40) + (e.hold ?? 0) * 0.08, 0, 1.4);
-      this.blow(power);
-    } else if (e.type === 'strike' && Math.hypot(me.pos.x - e.x, me.pos.y - e.y) < 3.5) {
-      this.blow(clamp(e.power, 0, 1.2));
+      this.kick.landed(clamp((e.power ?? 0) + Math.min(0.6, e.damage / 40) + (e.hold ?? 0) * 0.08, 0, 1.4));
+    } else if (e.type === 'hit' && e.target === localId && (e.blocked || e.parried)) {
+      this.kick.caught(e, me.angle);
+    } else if (e.type === 'strike' && e.source === localId) {
+      this.kick.landed(clamp(e.power, 0, 1.2));
     } else if (e.type === 'equip' && e.entity === localId) {
       this.trail.length = 0;
       this.lastTip = null;
+      // Sheathing lowers what was held first; taking a thing in hand just raises it.
+      this.swapFrom = e.sheathe ? this.lastWeapon ?? null : null;
+      this.swapT = this.swapFrom ? 0 : e.item ? 0.5 : 1;
     }
-  }
-
-  /** A blow you land rings through the weapon. What flies off is drawn in the world (vfx/particles.ts), from material and weapon data. */
-  private blow(power: number): void {
-    const vm = CONTENT.viewmodel;
-    // The blow rings through the weapon: back along its axis and twisting.
-    const kk = vm.kick;
-    this.kick.vz -= kk.push * (0.5 + power) * 14;
-    this.kick.vr += (Math.random() < 0.5 ? -1 : 1) * kk.twist * (0.5 + power) * 8;
-    this.flash = Math.max(this.flash, vm.impact.flash * (0.6 + power * 0.6));
-    this.flashPower = power;
   }
 
   draw(vp: Surface, e: Entity, env: Env, lm: LightMap, f: ViewFrame): void {
@@ -95,7 +90,9 @@ export class ViewModel {
     const W = vp.width;
     const H = vp.height;
     const dt = Math.max(0.0005, Math.min(0.1, f.dt));
-    const item = a.weapon === null ? null : itemDef(CONTENT, a.weapon) ?? null;
+    this.swapT = Math.min(1, this.swapT + dt / Math.max(0.05, vm.stow.time));
+    const shown = this.swapT < 0.5 && this.swapFrom ? this.swapFrom : a.weapon;
+    const item = shown === null ? null : itemDef(CONTENT, shown) ?? null;
     if (a.weapon !== this.lastWeapon) {
       this.lastWeapon = a.weapon;
       this.trail.length = 0;
@@ -147,7 +144,9 @@ export class ViewModel {
         settle(cur, rest, a.guard ? mo.aim : mo.home, dt);
       }
     }
-    const pose: HandPose = toHand(cur);
+    // Sheathing: down to the hip and the new item back up.
+    const dip = this.swapT < 1 ? smooth(1 - Math.abs(this.swapT * 2 - 1)) : 0;
+    const pose: HandPose = toHand(dip > 0 ? mix(cur, fromHand(vm.stow.pose), dip) : cur);
     const walk = Math.abs(Math.sin(f.bob));
     if (!sw && !c) {
       // Walking bobs the hand in a figure of eight; breathing lifts it a little.
@@ -167,14 +166,7 @@ export class ViewModel {
     pose.y += this.swayY;
     pose.roll += this.swayX * 2;
     // A blow rings through it (spring), and a held-still blow trembles.
-    const k = this.kick;
-    k.vz += (-vm.kick.stiff * k.z - vm.kick.damp * k.vz) * dt;
-    k.z += k.vz * dt;
-    k.vr += (-vm.kick.stiff * k.r - vm.kick.damp * k.vr) * dt;
-    k.r += k.vr * dt;
-    pose.z += k.z;
-    pose.pitch += k.z * 3;
-    pose.roll += k.r;
+    this.kick.apply(pose, dt);
     const buzz = frozen ? 0.006 : shake;
     if (buzz) {
       pose.x += Math.sin(f.time * 90) * buzz;
@@ -208,7 +200,7 @@ export class ViewModel {
     const pts = this.pts;
     pts.tip.x = pts.mid.x = gx;
     pts.tip.y = pts.mid.y = gy;
-    const sprite = item && a.weapon !== null ? heldSprite(a.weapon, item) : null;
+    const sprite = item && shown !== null ? heldSprite(shown, item) : null;
     const tx = (): number => pts.tip.x;
     const ty = (): number => pts.tip.y;
     // Measure first (the trail is painted under the item), then paint the item.
@@ -254,16 +246,17 @@ export class ViewModel {
       glowDisc(vp, pts.tip.x, pts.tip.y, H * (0.02 + glow * 0.05), lerp(gr.r, 255, 0.5), lerp(gr.g, 255, 0.5), lerp(gr.b, 255, 0.4), 0.25 + glow * 0.4);
     }
     // A landed blow flashes where the weapon meets it: a bright core and a short star of streaks.
-    if (this.flash > 0 && sprite) {
-      const k = this.flash / Math.max(0.01, vm.impact.flash);
-      const r = H * (0.025 + this.flashPower * 0.03) * (1.4 - k * 0.4);
+    const kick = this.kick;
+    if (kick.flash > 0 && sprite) {
+      const k = Math.min(1.5, kick.flash / Math.max(0.01, vm.impact.flash));
+      const r = H * (0.025 + Math.min(1.5, kick.flashPower) * 0.03) * (1.4 - k * 0.4);
       glowDisc(vp, pts.tip.x, pts.tip.y, r * 1.8, 255, 236, 200, 0.35 * k);
       glowDisc(vp, pts.tip.x, pts.tip.y, r * 0.6, 255, 255, 255, 0.8 * k);
       for (let i = 0; i < 4; i++) {
         const an = i * 1.5708 + 0.4;
         glowLine(vp, pts.tip.x, pts.tip.y, pts.tip.x + Math.cos(an) * r * 2.4, pts.tip.y + Math.sin(an) * r * 2.4, 255, 245, 220, 0.7 * k, 0.15);
       }
-      this.flash = Math.max(0, this.flash - dt);
+      kick.flash = Math.max(0, kick.flash - dt);
     }
     this.motes.fx(vp, dt, H);
   }

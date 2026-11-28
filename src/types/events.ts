@@ -20,7 +20,7 @@ export type SimEvent =
   | { type: 'charge'; entity: number; stage: 'start' | 'full'; x: number; y: number }
   | { type: 'hit'; target: number; source: number; damage: number; blocked: boolean; parried: boolean; x: number; y: number; z: number; dir?: SwingDir; power?: number; /** Ticks of hitstop. */ hold?: number; killed?: boolean; /** The blow's shove (m/s, along the ground). */ knock?: { x: number; y: number } }
   /** A weapon struck a wall, door, tree or stone. */
-  | { type: 'strike'; x: number; y: number; z: number; tile: number; material: string; weapon: DamageKind; power: number; recoil: boolean }
+  | { type: 'strike'; /** Who swung. */ source: number; x: number; y: number; z: number; tile: number; material: string; weapon: DamageKind; power: number; recoil: boolean }
   | { type: 'tileBroken'; x: number; y: number; tile: number; z?: number }
   | { type: 'death'; entity: number; def: ThingId; x: number; y: number }
   | { type: 'spellCast'; entity: number; spell: SpellId; x: number; y: number }
@@ -66,7 +66,7 @@ export type SimEvent =
   | { type: 'station'; entity: number; station: number; act: 'take' | 'leave' | 'feed' }
   | { type: 'locked'; entity: number; x: number; y: number }
   | { type: 'unlocked'; entity: number; x: number; y: number }
-  | { type: 'equip'; entity: number; item: ItemId | null }
+  | { type: 'equip'; entity: number; item: ItemId | null; /** Set when the hands changed by sheathing (R): put away or drawn. */ sheathe?: 'in' | 'out' }
   /** Armour put on (`item`), taken off (`item` null) or broken (`broke`) on one part of the body. */
   | { type: 'armour'; entity: number; region: string; item: ItemId | null; broke?: boolean }
   | { type: 'statusOn'; entity: number; status: string };

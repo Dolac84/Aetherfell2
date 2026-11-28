@@ -1,7 +1,7 @@
 import type { Entity, ItemId, PlayerData, SimContext, SimSystem, SkillId } from '../../types';
 import { bagOf, addItem, countItem, removeItem } from '../../types';
 import { itemDef, pluralName, skillXp, thingDef } from '../../content';
-import { changeClothes, followerNear, hold, putOn } from './gearHandling';
+import { changeClothes, followerNear, hold, putOn, sheathe } from './gearHandling';
 import { pickFromView, throwFromBag, throwHeld } from './throwing';
 import { heave, lift } from './carrying';
 
@@ -63,6 +63,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     }
     if (p.input.throwItem) throwFromBag(ctx, e, p.input.throwItem);
     if (p.input.throwHeld) throwHeld(ctx, e, p);
+    if (p.input.sheathe && p.downed <= 0) sheathe(ctx, e);
     if (p.input.pickUp !== null) pickFromView(ctx, e, p.input.pickUp);
     if (p.input.wear) changeClothes(ctx, e, p, p.input.wear);
     if (p.input.stow) stow(ctx, e, p.input.stow);
