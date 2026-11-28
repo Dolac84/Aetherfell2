@@ -99,12 +99,52 @@ function codeOnly(text) {
   return out;
 }
 
-/** How many assertion sites a file holds. */
+/** Strips comments but KEEPS string literals, so keys written as `name: '...'` stay countable. */
+function noComments(text) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '/' && text[i + 1] === '/') {
+      const nl = text.indexOf('\n', i);
+      i = nl < 0 ? text.length : nl;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? text.length : end + 2;
+      out += ' ';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      const start = i;
+      i++;
+      while (i < text.length && text[i] !== q) {
+        if (text[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      out += text.slice(start, i);
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+/** How many assertion sites a file holds. Two forms count: a bare `check(...)`/`assert(...)` call, and a
+ *  `Trial` or `KnownDefect` object, which this chain writes as `{ name: '...', good, broken, test }` or
+ *  `{ name: '...', where: '...', probe }`. A suite that uses trials would otherwise read as zero
+ *  assertions, which is exactly the silent undercount this tool exists to catch. */
 export function assertionsIn(text) {
   const code = codeOnly(text);
-  const call = (name) => new RegExp(`\\b${name}\\s*\\(`, 'g');
   let n = 0;
-  for (const name of ['check', 'assert', 'expect', 'it', 'trial']) n += (code.match(call(name)) ?? []).length;
+  for (const name of ['check', 'assert', 'expect', 'it', 'trial']) n += (code.match(new RegExp(`\\b${name}\\s*\\(`, 'g')) ?? []).length;
+  // Trial and defect literals keep their string values, so they are counted on comment-free text.
+  const bare = noComments(text);
+  n += (bare.match(/^\s{2,8}name:\s*'/gm) ?? []).length;
   return n;
 }
 
