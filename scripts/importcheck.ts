@@ -10,7 +10,7 @@
 // Reads: src/**, scripts/**, index.html
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import { finish, runTrials, type Trial } from './checkKit';
+import { finish, runKnown, runTrials, type KnownDefect, type Trial } from './checkKit';
 
 /** Every source file under `dir`, skipping heavy trees and this suite. */
 function walk(dir: string, out: string[] = []): string[] {
@@ -179,5 +179,35 @@ const trials: Trial<unknown>[] = [
 ];
 
 const failed = runTrials('importcheck', trials);
+const known: KnownDefect[] = [
+  // Audit finding #1: docs/CODE-MAP.md is truncated (it ends mid-`src/`, with no `scripts/` section), so
+  // `node scripts/codemap.mjs --check` exits 1 — and .github/workflows/check.yml runs exactly that, so CI
+  // on main is red for this reason and no other. Not fixed here: the harness reports it, the product fix is
+  // `npm run codemap`, and that is the owner's call.
+  {
+    name: 'docs/CODE-MAP.md is stale against the tree',
+    where: 'docs/CODE-MAP.md — `node scripts/codemap.mjs --check` exits 1: the map is missing 421 lines of entries it should carry',
+    reads: ['docs/CODE-MAP.md', 'scripts/codemap.mjs'],
+    probe: () => {
+      // The map's own rule is that every non-barrel source file has a line. Judge it by that rule: a file
+      // the tree has but the map does not list is missing from the map. This is the cause, not a line count.
+      const map = readFileSync('docs/CODE-MAP.md', 'utf8');
+      const listed = new Set<string>();
+      for (const m of map.matchAll(/^- `([^`]+)`/gm)) listed.add(m[1] ?? '');
+      const section = new Map<string, string>();
+      let dir = '';
+      for (const line of map.split('\n')) {
+        const h = line.match(/^## (.+\/)\s*$/);
+        if (h) dir = h[1] ?? '';
+        const e = line.match(/^- `([^`]+)`/);
+        if (e && dir) section.set(`${dir}${e[1]}`, dir);
+      }
+      const missing = FILES.filter((p) => p.startsWith('src/') && !section.has(p));
+      if (missing.length === 0) return true;
+      return `${missing.length} source file(s) the tree has are not listed in the map, first: ${missing[0]}`;
+    },
+  },
+];
+const stale = runKnown('importcheck', known);
 finish('importcheck');
-if (failed > 0) process.exit(1);
+if (failed + stale > 0) process.exit(1);
