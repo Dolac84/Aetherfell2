@@ -38,12 +38,12 @@ float smokeAt(vec3 p){
   if (uSW.w < 0.5 || r.x < 0 || r.y < 0 || r.z < 0 || r.x >= SN || r.y >= SN || r.z >= ST) return 0.0;
   return texelFetch(uSmokeTex, ivec3(((g.x % SN) + SN) % SN, ((g.y % SN) + SN) % SN, ((g.z % ST) + ST) % ST), 0).r;
 }
-// The air at p seen from distance t: the level for that distance, blended into the next over the second half of the doubling.
-vec4 airView(vec3 p, float t, out vec3 c, out int k){
+// The air at p seen from distance t: the level for that distance, blended into the next over the last 70% of the doubling (b = how far).
+vec4 airView(vec3 p, float t, out vec3 c, out int k, out float b){
   float lk = log2(max(1.0, t) / (uCell * uLod)); k = int(max(0.0, floor(lk)));
   vec4 a = airAt(p, k, c);
-  float b = lk < 0.0 ? 0.0 : smoothstep(0.5, 1.0, fract(lk));
-  if (b > 0.0 && k + 1 < ${nl}){ vec3 c2; a = mix(a, airAt(p, k + 1, c2), b); }
+  b = lk < 0.0 || k + 1 >= ${nl} ? 0.0 : smoothstep(0.3, 1.0, fract(lk));
+  if (b > 0.0){ vec3 c2; a = mix(a, airAt(p, k + 1, c2), b); }
   return a;
 }
 vec3 exitT(vec3 lo, vec3 c, vec3 p, vec3 d){
@@ -75,7 +75,7 @@ void main(){
     if (t >= t1) break;
     float tp = t + max(0.01, t * 2e-5);
     vec3 p = q0 + d * tp;
-    vec3 c; int k; vec4 a = airView(p, t, c, k);
+    vec3 c; int k; float b; vec4 a = airView(p, t, c, k, b);
     vec3 lo = floor(p / c) * c;
     vec3 tt = exitT(lo, c, p, d);
     float tc = min(tt.x, min(tt.y, tt.z));
@@ -107,9 +107,14 @@ void main(){
                       d.z > 0.0 ? (lo.z - p.z) / d.z : d.z < 0.0 ? (lo.z + c.z - p.z) / d.z : -1e9);
       int f = t0 > 0.0 || i > 0 ? (tin.x >= tin.y && tin.x >= tin.z ? 0 : (tin.y >= tin.z ? 1 : 2)) : 3;
       float fs = f == 2 ? (d.z < 0.0 ? 1.06 : 0.62) : f == 0 ? 0.8 - 0.16 * sign(d.x) * sd.x : f == 1 ? 0.8 - 0.16 * sign(d.y) * sd.y : 0.86;
-      // Self-shadow: the cloud between this cell and the sun, a few cells out (1, 2, 4, 8 cells).
-      float block = 0.0; vec3 cs;
-      for (int j = 0; j < 4; j++){ float u = exp2(float(j)); block += airAt(p + sd * (u * c.x), k, cs).r * max(1.0, u * 0.5); }
+      // Self-shadow: the cloud between this cell and the sun, a few cells out (1, 2, 4, 8 cells). In a level's blend
+      // band the reach and the cells grow smoothly into the next level's, so the light has no step at the switch.
+      float block = 0.0; vec3 cs; float cw = c.x * (1.0 + b);
+      for (int j = 0; j < 4; j++){
+        float u = exp2(float(j)); vec3 ps = p + sd * (u * cw); float s = airAt(ps, k, cs).r;
+        if (b > 0.0) s = mix(s, airAt(ps, k + 1, cs).r, b);
+        block += s * max(1.0, u * 0.5);
+      }
       float sunT = sd.z > -0.1 ? exp(-uSelf * block) : 0.0;
       col = uLit * a.g * fs * mix(0.5, 1.0, sunT) * (1.0 - 0.2 * uRain) + uSky * 0.16 * (1.0 - sunT) + uSunCol * silver * sunT * (1.2 - cd) * 0.5 + vec3(uFlash);
     }
