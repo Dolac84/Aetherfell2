@@ -12,10 +12,11 @@
 // function is the vacuous case, and it fails the suite.
 //
 // Reads: src/net/messages.ts, src/net/**
-import { applySharedLog, cleanCheatValue, cleanFriendId, cleanInput, isGuestMessage, isHostMessage, packFast, snapshotFor, unpackFast } from '../src/net/messages';
+import { applySharedLog, applyWorld, cleanCheatValue, cleanFriendId, cleanInput, isGuestMessage, isHostMessage, packFast, snapshotFor, unpackFast, worldFor } from '../src/net/messages';
 import { Simulation, createState } from '../src/sim';
 import { emptyInput } from '../src/types';
 import type { EntitySnapshot, SimState } from '../src/types';
+import { GuestView } from '../src/net/prediction';
 import { finish, runTrials, type Trial } from './checkKit';
 
 /** A world with one joined traveller, for the snapshot trials. */
@@ -153,6 +154,102 @@ const trials: Trial<unknown>[] = [
       applySharedLog(sim.state, log as never);
       const head = sim.state.journal.slice(0, 2).map((j) => j.text);
       return head.join('|') === keep.join('|') ? true : `entries before journalFrom were lost: ${keep.join('|')} became ${head.join('|')}`;
+    },
+  },
+  // 17. A guest takes the host's world state (what is alight, soaked, warm, changing by itself and
+  //     worn) from the snapshot it arrives in. The injection is the defect this assertion exists for:
+  //     a guest that adopts entities and leaves the world behind — its fire light, its heat and its
+  //     broken doors stay as they were at join. Applying is what makes them the host's; `applyWorld`
+  //     returning false for a stale snapshot is the second half, because the fast road may reorder.
+  {
+    name: 'a guest takes the world state out of the snapshot it adopts',
+    reads: [M, 'src/net/prediction.ts', 'src/types/net.ts'],
+    good: () => ({ dropWorld: false }),
+    broken: () => ({ dropWorld: true }),
+    test: (f) => {
+      const { dropWorld } = f as { dropWorld: boolean };
+      const host = joined(3131).sim;
+      const guest = Simulation.fromSave(host.save());
+      if (!guest) return 'the guest copy did not load';
+      // The host's world, in the shape a real fire, a wet tile and a battered door leave it.
+      const burning = 22011;
+      const damp = 22012;
+      const spot = 22013;
+      const later = 22014;
+      const wear = 22015;
+      host.state.burning.add(burning);
+      host.state.damp.add(damp);
+      host.state.temp.set(spot, 420);
+      host.state.later.set(later, host.state.tick + 900);
+      host.state.tileWear.set(wear, 7);
+
+      const snap = snapshotFor(host.state, 'local', 220) as EntitySnapshot;
+      if (!snap.world) return 'the snapshot carries no world state at all';
+      if (dropWorld) snap.world = undefined; // the injection: entities only, as the tree did before
+      // A frame later, so the snapshot is newer than the guest's own clock.
+      guest.state.tick = snap.tick - 1;
+      new GuestView().adopt(guest, 'local', snap);
+
+      const missing: string[] = [];
+      if (!guest.state.burning.has(burning)) missing.push('burning');
+      if (!guest.state.damp.has(damp)) missing.push('damp');
+      if (guest.state.temp.get(spot) !== 420) missing.push('temp');
+      if (guest.state.later.get(later) !== host.state.tick + 900) missing.push('later');
+      if (guest.state.tileWear.get(wear) !== 7) missing.push('tileWear');
+      return missing.length === 0 ? true : `the guest did not take: ${missing.join(', ')}`;
+    },
+  },
+
+  // 18. A world snapshot older than the world the guest already holds is not applied. The fast road
+  //     may reorder, so a late packet must not roll the guest's fire back to where it was. The
+  //     injection is the guard's defect: an `applyWorld` with no tick test, which applies every packet
+  //     it is handed, however old. The assertion asks whether the live fire survives that packet.
+  {
+    name: 'a stale world snapshot does not roll a guest back',
+    reads: [M, 'src/net/prediction.ts', 'src/types/net.ts'],
+    good: () => ({ guard: true }),
+    broken: () => ({ guard: false }),
+    test: (f) => {
+      const { guard } = f as { guard: boolean };
+      const host = joined(3132).sim;
+      const guest = Simulation.fromSave(host.save());
+      if (!guest) return 'the guest copy did not load';
+      // The guest already holds one tile alight at its own tick.
+      guest.state.tick = 500;
+      const now = 33001;
+      guest.state.burning = new Set([now]);
+      // An older packet whose world has nothing alight.
+      const old = worldFor(host.state);
+      old.tick = guest.state.tick - 1;
+      // The real function guards on tick; the mutant applies without looking.
+      const apply = guard ? applyWorld : (s: typeof guest.state, w: typeof old): boolean => {
+        s.burning = new Set(w.burning);
+        s.damp = new Set(w.damp);
+        s.temp = new Map(w.temp);
+        s.later = new Map(w.later);
+        s.tileWear = new Map(w.wear);
+        return true;
+      };
+      apply(guest.state, old);
+      return guest.state.burning.has(now) ? true : 'a stale world snapshot wiped the live fire';
+    },
+  },
+
+
+  // 19. A snapshot that claims a world state must carry one that is shaped like a world state, because
+  //     `applyWorld` rebuilds Sets and Maps straight out of those arrays. The injection is the guard's
+  //     defect: an `isHostMessage` that waves the snapshot through without looking at `world` at all.
+  {
+    name: 'a snapshot carrying a malformed world state is refused',
+    reads: [M, 'src/types/net.ts'],
+    good: () => ({ guard: true }),
+    broken: () => ({ guard: false }),
+    test: (f) => {
+      const { guard } = f as { guard: boolean };
+      // `burning` is not an array: a guest rebuilding a Set from it would throw, or hold nothing.
+      const msg = { t: 'snap', snap: { tick: 5, entities: [], weather: {}, players: {}, world: { tick: 5, burning: 'nope', damp: [], temp: [], later: [], wear: [] } } };
+      const accepted = guard ? isHostMessage(msg) : true; // the mutant accepts every host message
+      return accepted ? 'a snapshot with a malformed world state was accepted' : true;
     },
   },
 ];

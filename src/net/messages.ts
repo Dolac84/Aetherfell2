@@ -4,7 +4,7 @@
  * `unknown` until it has been checked here.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
-import type { CheatValue, Entity, EntitySnapshot, GuestMessage, HostMessage, InputSnapshot, SharedLog, SimState, ThrowAim, WearRequest } from '../types';
+import type { CheatValue, Entity, EntitySnapshot, GuestMessage, HostMessage, InputSnapshot, SharedLog, SimState, ThrowAim, WearRequest, WorldSnapshot } from '../types';
 
 export function isGuestMessage(v: unknown): v is GuestMessage {
   if (typeof v !== 'object' || v === null) return false;
@@ -22,6 +22,21 @@ export function isGuestMessage(v: unknown): v is GuestMessage {
   return false;
 }
 
+/**
+ * A world snapshot must be shaped like one before a guest trusts it: the five collections must be
+ * arrays and the tick a number. Its contents are still checked by `applyWorld`, which rebuilds every
+ * value into a Set or a Map, so an array of junk cannot become world state.
+ */
+export function isWorldSnapshot(v: unknown): v is WorldSnapshot {
+  if (typeof v !== 'object' || v === null) return false;
+  const w = v as Record<string, unknown>;
+  return (
+    typeof w.tick === 'number' && Number.isFinite(w.tick) &&
+    Array.isArray(w.burning) && Array.isArray(w.damp) &&
+    Array.isArray(w.temp) && Array.isArray(w.later) && Array.isArray(w.wear)
+  );
+}
+
 export function isHostMessage(v: unknown): v is HostMessage {
   if (typeof v !== 'object' || v === null) return false;
   const t = (v as { t?: unknown }).t;
@@ -29,7 +44,13 @@ export function isHostMessage(v: unknown): v is HostMessage {
     const log = (v as { log?: unknown }).log;
     return typeof log === 'object' && log !== null && Array.isArray((log as { journal?: unknown }).journal) && typeof (log as { journalFrom?: unknown }).journalFrom === 'number';
   }
-  return t === 'welcome' || t === 'snap' || t === 'events';
+  // A snapshot may carry the world's state; when it does, it must be shaped like one before a guest
+  // rebuilds Sets and Maps out of it. A snapshot with none is still fine (an older host, or a test).
+  if (t === 'snap') {
+    const world = (v as { snap?: { world?: unknown } }).snap?.world;
+    return world === undefined || isWorldSnapshot(world);
+  }
+  return t === 'welcome' || t === 'events';
 }
 
 /** A cheat's argument from a peer: a short id, a finite number, or nothing (undefined = refused). */
@@ -141,6 +162,39 @@ export function applySharedLog(state: SimState, log: SharedLog): void {
   if (log.factions) state.factions = log.factions;
 }
 
+/** A host's snapshot of the world's own state, taken at the tick it names. */
+export function worldFor(state: SimState): WorldSnapshot {
+  return {
+    tick: state.tick,
+    burning: [...state.burning],
+    damp: [...state.damp],
+    temp: [...state.temp],
+    later: [...state.later],
+    wear: [...state.tileWear],
+  };
+}
+
+/**
+ * Guest side: take the host's world state as the truth of the tick it was taken at.
+ *
+ * Sent whole rather than as a delta. Every one of these is sparse in ordinary play — the tiles
+ * actually alight, the spots warm beyond their surroundings, the doors that have been hit — and the
+ * whole of them deflates to a few hundred bytes. A delta would need a baseline that survives a lost
+ * packet; a set that arrives whole cannot drift, because whatever the guest had is replaced.
+ *
+ * Returns false when the snapshot is older than the world already holds (the fast road may reorder),
+ * which is the same rule `GuestView.adopt` follows for entities.
+ */
+export function applyWorld(state: SimState, world: WorldSnapshot): boolean {
+  if (world.tick < state.tick) return false;
+  state.burning = new Set(world.burning);
+  state.damp = new Set(world.damp);
+  state.temp = new Map(world.temp);
+  state.later = new Map(world.later);
+  state.tileWear = new Map(world.wear);
+  return true;
+}
+
 /** A friend's lasting id as they sent it: short letters and digits only, or null (then their connection id is used). */
 export function cleanFriendId(v: unknown): string | null {
   return typeof v === 'string' && /^[a-z0-9]{8,32}$/.test(v) ? `f-${v}` : null;
@@ -171,7 +225,7 @@ export function snapshotFor(state: SimState, playerId: string, radius: number): 
     const dy = e.pos.y - me.pos.y;
     if (dx * dx + dy * dy <= r2) entities.push(e);
   }
-  return { tick: state.tick, entities, weather: state.weather, players: state.players };
+  return { tick: state.tick, entities, weather: state.weather, players: state.players, world: worldFor(state) };
 }
 
 /**

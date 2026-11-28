@@ -4,6 +4,11 @@
 **Never:** put rules in net; send non-plain objects; rename released ids (saves and messages store them).
 
 - Join: host sends a compressed save, then 10 Hz entity snapshots (within 220 m of that friend plus all travellers) and events.
+- **World state rides in the snapshot.** `EntitySnapshot.world` carries the world's own state at the same tick: what is alight,
+  soaked, warm, changing by itself and worn (`WorldSnapshot`, built by `worldFor`, taken by `applyWorld`). It goes whole rather
+  than as a delta, because these sets are sparse and a set that arrives whole cannot drift. Measured marginal cost: **34 B** on a
+  ~2.9 KB snapshot with nothing going on (1.2%), **4,164 B** on a 1,600-tile fire (61.3 KiB/s at 10 Hz). Building it costs
+  **0.007 ms** with 1,600 tiles alight.
 - Two roads per friend: reliable/ordered (join, presses, events, shared record) and unreliable `fast` (movement, snapshots).
   The fast road is PeerJS `raw` carrying `packFast` (JSON + deflate): PeerJS's own packer cost ~5 ms per snapshot per friend.
 - Prediction: `net/prediction.ts` + `Simulation.predict` run the host's own rules on the guest; replay unanswered inputs by `seq`.

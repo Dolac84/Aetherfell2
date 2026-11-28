@@ -21,6 +21,8 @@ export interface EntitySnapshot {
   entities: Entity[];
   weather: WeatherState;
   players: Record<string, number>;
+  /** The world's own state at `tick`: what is alight, soaked, warm, changing by itself and worn. */
+  world?: WorldSnapshot;
 }
 
 /**
@@ -36,7 +38,31 @@ export interface SharedLog {
   factions?: Record<FactionId, Record<FactionId, number>>;
 }
 
-/** Host → guest */
+/**
+ * The world's own state, apart from its entities: what is on fire, what is soaked, what is warm and
+ * what will change by itself. Packed keys (`packKey`), so a tile costs one number per set, not a pair.
+ */
+export interface WorldSnapshot {
+  tick: number;
+  /** Tile keys currently on fire. Drives the fire light and the embers on a guest's screen. */
+  burning: number[];
+  /** Tile keys whose own dampness is drying out. */
+  damp: number[];
+  /** Spot key → degrees, for spots warmer or colder than their surroundings. */
+  temp: [number, number][];
+  /** Tile keys that change by themselves (ash greening over) → the tick each turns. */
+  later: [number, number][];
+  /** Damage taken by breakable tiles: tile key → wear. */
+  wear: [number, number][];
+}
+
+/**
+ * Host → guest
+ *
+ * The world's own state rides inside `EntitySnapshot.world` rather than in a message of its own: one
+ * deflate stream instead of two, and the two are then always from the same tick, so a guest cannot
+ * see a body standing in a fire it has not been told about.
+ */
 export type HostMessage =
   | { t: 'welcome'; playerId: string; save: Uint8Array }
   | { t: 'shared'; log: SharedLog }

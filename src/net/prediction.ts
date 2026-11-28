@@ -5,6 +5,7 @@
  * with the inputs it has not seen yet played again on top. Kept free of the browser so the
  * co-op checks can run it (scripts/coopSmoke.ts).
  */
+import { applyWorld } from './messages';
 import type { EntitySnapshot, InputSnapshot, SimState } from '../types';
 
 /** What the guest view needs from the replica simulation. */
@@ -54,6 +55,9 @@ export class GuestView {
     sim.state.weather = snap.weather;
     sim.state.players = snap.players;
     sim.state.tick = snap.tick;
+    // The world's own state rides with the entities: a guest must not draw a body standing in a fire
+    // it has not been told about. Applied before the guest's own foresight is replayed below.
+    if (snap.world) applyWorld(sim.state, snap.world);
 
     const me = myId !== undefined ? next.get(myId) : undefined;
     if (!me?.player) return true;

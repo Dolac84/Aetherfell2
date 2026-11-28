@@ -571,9 +571,9 @@
       "src/input/quickSlots.ts": "40d252ee",
       "src/main.ts": "1fba0873",
       "src/net/index.ts": "c4745c43",
-      "src/net/messages.ts": "6cc9421d",
+      "src/net/messages.ts": "09c88ab7",
       "src/net/net.ts": "0838d126",
-      "src/net/prediction.ts": "4960d665",
+      "src/net/prediction.ts": "0d35bf50",
       "src/render/adaptiveRes.ts": "2a70c70c",
       "src/render/airCells.ts": "90b3a2e4",
       "src/render/airSmoke.ts": "1510b589",
@@ -776,7 +776,7 @@
       "src/types/items.ts": "f8331853",
       "src/types/math.ts": "f54a59b6",
       "src/types/matter.ts": "886ed173",
-      "src/types/net.ts": "6e680c49",
+      "src/types/net.ts": "9bb6f16e",
       "src/types/palettes.ts": "5c2da8df",
       "src/types/sky.ts": "b7ce368f",
       "src/types/state.ts": "20aa6a14",
@@ -800,7 +800,7 @@
     ],
     "hashes": {
       "src/content/validate.ts": "cabdcca6",
-      "src/net/messages.ts": "6cc9421d",
+      "src/net/messages.ts": "09c88ab7",
       "src/sim/persistence/persistence.ts": "c1af1a8f",
       "src/sim/simLoop.ts": "0b7c9954",
       "src/sim/world/realms.ts": "4a02e501",
@@ -866,9 +866,15 @@
     "own": "ee88b34e"
   },
   "scripts/nettest.ts": {
-    "reads": [],
-    "hashes": {},
-    "own": "c0cbb206"
+    "reads": [
+      "src/net/prediction.ts",
+      "src/types/net.ts"
+    ],
+    "hashes": {
+      "src/net/prediction.ts": "0d35bf50",
+      "src/types/net.ts": "9bb6f16e"
+    },
+    "own": "a30229f4"
   },
   "scripts/rendercheck.ts": {
     "reads": [
