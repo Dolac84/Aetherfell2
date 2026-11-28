@@ -175,11 +175,13 @@ export function readsDeclared(text) {
   return [...out].sort();
 }
 
-/** The files a declared path covers: an exact file, or every tracked file under a folder prefix. */
+/** The files a declared path covers: an exact file, or every tracked file under a folder prefix. Generated
+ *  artifacts (the lock this tool writes) are excluded, or the lock would make itself stale on every run. */
 function expand(declared, files) {
   const clean = declared.replace(/\/+$/, '');
-  if (files.includes(clean)) return [clean];
-  return files.filter((f) => f.startsWith(`${clean}/`));
+  const ok = (f) => f !== 'scripts/chain.lock.json';
+  if (files.includes(clean)) return ok(clean) ? [clean] : [];
+  return files.filter((f) => f.startsWith(`${clean}/`) && ok(f));
 }
 
 /** The lock: for each harness, the sources it reads and a hash of each one. */
