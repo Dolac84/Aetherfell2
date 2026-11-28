@@ -158,6 +158,10 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
     }
   }
   if (hurt || r.swing) {
+    // The blow's shove, as the push below will give it: which way and how hard (the crumble of a broken body reads it).
+    const pf = r.swing ? r.effects.find((f) => f.type === 'push') : undefined;
+    const ka = pf?.type === 'push' ? (pf.angle ?? (r.from ? Math.atan2(e.pos.y - r.from.y, e.pos.x - r.from.x) : 0)) : 0;
+    const kf = pf?.type === 'push' ? pf.force * scale : 0;
     ctx.emit({
       type: 'hit',
       target: e.id,
@@ -168,7 +172,7 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
       x: e.pos.x,
       y: e.pos.y,
       z: e.z + def.body.height * 0.6,
-      ...(r.swing ? { dir: r.swing, power: r.charge ?? 0, hold, killed } : {}),
+      ...(r.swing ? { dir: r.swing, power: r.charge ?? 0, hold, killed, knock: { x: Math.cos(ka) * kf, y: Math.sin(ka) * kf } } : {}),
     });
   }
   if (dmg <= 0) return;

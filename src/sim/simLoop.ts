@@ -130,7 +130,7 @@ export class Simulation {
           spawn('looseItem', x, y, { z, prevZ: z, vz: rng.range(2.5, 4.5), vel: { x: Math.cos(a) * v, y: Math.sin(a) * v }, item: { id: s.id, count: s.count } });
         }
       },
-      breakItem: (item, x, y, z, by) => breakItem(this.ctx, item, x, y, z, by),
+      breakItem: (item, x, y, z, by, entity) => breakItem(this.ctx, item, x, y, z, by, entity),
     };
   }
 

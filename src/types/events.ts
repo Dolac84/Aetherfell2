@@ -18,7 +18,7 @@ export type SimEvent =
   | { type: 'swing'; entity: number; dir: SwingDir; x: number; y: number; /** 0..1 how wound up it was. */ power: number }
   /** Winding a blow up: `start` when the button goes down, `full` when it can be wound no further. */
   | { type: 'charge'; entity: number; stage: 'start' | 'full'; x: number; y: number }
-  | { type: 'hit'; target: number; source: number; damage: number; blocked: boolean; parried: boolean; x: number; y: number; z: number; dir?: SwingDir; power?: number; /** Ticks of hitstop. */ hold?: number; killed?: boolean }
+  | { type: 'hit'; target: number; source: number; damage: number; blocked: boolean; parried: boolean; x: number; y: number; z: number; dir?: SwingDir; power?: number; /** Ticks of hitstop. */ hold?: number; killed?: boolean; /** The blow's shove (m/s, along the ground). */ knock?: { x: number; y: number } }
   /** A weapon struck a wall, door, tree or stone. */
   | { type: 'strike'; x: number; y: number; z: number; tile: number; material: string; weapon: DamageKind; power: number; recoil: boolean }
   | { type: 'tileBroken'; x: number; y: number; tile: number; z?: number }
@@ -56,7 +56,7 @@ export type SimEvent =
   | { type: 'thawed'; x: number; y: number; z?: number }
   | { type: 'shatter'; entity: number; x: number; y: number }
   /** An item broke (in the hands or flying into something). */
-  | { type: 'itemBroke'; item: ItemId; x: number; y: number; z: number }
+  | { type: 'itemBroke'; item: ItemId; x: number; y: number; z: number; /** The loose item that broke, if it was one. */ entity?: number }
   | { type: 'glide'; entity: number; open: boolean }
   /** A horn blown to call a craft. */
   | { type: 'call'; entity: number; x: number; y: number }

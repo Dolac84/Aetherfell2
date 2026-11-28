@@ -69,7 +69,7 @@ function itemImpact(ctx: SimContext, e: Entity, by: number): void {
     e.item.id = next;
     return;
   }
-  ctx.breakItem(e.item.id, e.pos.x, e.pos.y, e.z, by);
+  ctx.breakItem(e.item.id, e.pos.x, e.pos.y, e.z, by, e.id);
   e.dead = true;
 }
 

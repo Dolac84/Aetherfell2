@@ -17,8 +17,6 @@ export const EFFECTS: Record<string, BurstDef> = {
   recoil: { kind: 'spark', count: 6, speed: 4.5, colour: 0xfff5c8, glow: true, life: 0.25, size: 0.05 },
   chargeGleam: { kind: 'spark', count: 5, speed: 1.2, colour: 0xfff0be, glow: true, life: 0.3, size: 0.04 },
   // Things breaking and falling
-  rubbleDust: { kind: 'dust', count: 10, speed: 1.5, colour: 0x968c7d, life: 1.6, size: 0.18 },
-  propBroken: { kind: 'dust', count: 20, speed: 3, colour: 0x825c38, life: 0.9, size: 0.12 },
   impact: { kind: 'dust', count: 4, speed: 2, colour: 0x8c785a, life: 0.6, size: 0.1 },
   death: { kind: 'dust', count: 16, speed: 2, colour: 0x786450, life: 1, size: 0.12 },
   splash: { kind: 'water', count: 10, speed: 3, colour: 0xaac8f0, life: 0.7, size: 0.1 },

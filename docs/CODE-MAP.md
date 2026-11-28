@@ -12,7 +12,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
 - `fireBench.ts` (30) Benchmark (manual): lights a big brush field, prints burning count, burn-out time and tick cost.
 - `fireSmoke.ts` (21) Headless check that a grass/brush fire spreads with wind and stops in rain.
-- `gearSmoke.ts` (269) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
+- `gearSmoke.ts` (274) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
 - `matterSmoke.ts` (245) MATTER: ground tiles and cells of the 3D layer obey the same rules. A timber wall burns like brush,
 - `mechanicsSmoke.ts` (523) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
 - `realmSmoke.ts` (239) REALMS: the underworld is a second set of tiles, cells and things swapped in for the surface; every
@@ -99,7 +99,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `biomes.ts` (102) Kinds of landscape. Each point of land takes the first biome (in this order) whose `when` fits
 - `cheats.ts` (72) Every debug cheat, as data. The Debug cheats menu builds one row per entry (in this order, under
 - `day.ts` (41) The one day-and-night clock. Times are a share of the day: 0 is midnight, 0.25 six in the
-- `effects.ts` (42) Bursts of motes for things that happen in the world (not spells: those have their own look in
+- `effects.ts` (40) Bursts of motes for things that happen in the world (not spells: those have their own look in
 - `forms.ts` (187) trees, bushes, rocks, stones, plants as pieces (D)
 - `gear.ts` (63) gear as data: body parts, hand slot, forms (garments + weapons), materials, qualities, enchantments
 - `gearItems.ts` (164) gear ids -> item definitions, random rolls, outfits, which body part a blow lands on
@@ -193,7 +193,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `bodyMath.ts` (49) 3x3 matrix helpers for posing parts
 - `bodyPaint.ts` (294) ray-intersect solids into colour-region pixels
 - `itemArt.ts` (165) paints an item: its parts in order (one picture per item), other base forms, world size
-- `spriteRenderer.ts` (224) gathers billboards (trees, creatures, props, items) for the GPU
+- `spriteRenderer.ts` (234) gathers billboards (trees, creatures, props, items) for the GPU
 - `sprites.ts` (55) sprite type and registry
 - `viewModel.ts` (272) held weapon as small 3D scene (being replaced by sprites)
 - `spriteWarp.ts` (168) Flat sprites made to read as 3D motion. A held item is just its item picture (itemArt.ts); a
@@ -245,7 +245,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `lodLooks.ts` (57) far colours of biomes
 - `terrainLod.ts` (187) cached LOD pyramid for far land (C)
 - `terrainLodPaint.ts` (184) paints changed chunks (tiles, matter states) over a LOD block's seed picture
-- `tileBillboards.ts` (169) tree/rock billboards from tiles
+- `tileBillboards.ts` (179) tree/rock billboards from tiles
 - `terrainLodBuild.ts` (145) Builds one far-land block a row at a time (seed samples first, then colours), so a block never stalls a frame.
 
 ## src/render/ui/
@@ -264,13 +264,14 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/render/vfx/
 - `particleKinds.ts` (90) particle kinds, physics, mote look tables
-- `particles.ts` (280) Particles: visual effects from events and state (C)
+- `particles.ts` (257) Particles: visual effects from events and state (C)
 - `fireEmitter.ts` (47) Where fire's motes go: the particle system draws them from the palette in the fire rules.
 - `glow.ts` (86) Light painted straight over the frame: glows, lines, specks. Shared by the held item and its sparks.
 - `spellEmitters.ts` (161) Spell motes: the bloom of a bolt bursting, cones, novas, wards, the casting hand and a bolt's trail, all from
 - `thingEmitters.ts` (63) Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burnin
 - `glideTrails.ts` (44) Light trails behind open gliders: a line of glowing motes left hanging in the air from each wingtip (the glide
-- `crumble.ts` (178) Death crumble: a dying body's picture falls apart into its own pixels, which tumble down, blow about, settle a
+- `crumble.ts` (227) Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and f
+- `breaks.ts` (87) What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow th
 
 ## src/settings/
 - `settings.ts` (184) settings as data + localStorage store
@@ -292,7 +293,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/sim/effects/
 - `effectsSystem.ts` (87) effect queue loop
-- `entityEffects.ts` (278) effects on bodies: guard, armour, reactions, death
+- `entityEffects.ts` (282) effects on bodies: guard, armour, reactions, death
 - `spotEffects.ts` (127) effects on tiles/cells: ignite, strike, soak, coat
 - `temperature.ts` (107) temperature of tiles/cells: heat dries then burns, cold freezes wet, spots settle back
 - `touch.ts` (53) What bodies get from what they stand in or on: one data-driven pass over ground tiles and 3D cells alike

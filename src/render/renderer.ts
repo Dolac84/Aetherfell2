@@ -11,6 +11,7 @@ import type { Surface } from './vfx/glow';
 import { ViewGlider } from './entities/viewGlider';
 import { Particles } from './vfx/particles';
 import { Crumble } from './vfx/crumble';
+import { Breaks } from './vfx/breaks';
 import { GpuRenderer } from './gpu/gpuRenderer';
 import { LIGHT_DEFAULT, type LightQuality } from './gpu/gpuLight';
 
@@ -45,6 +46,7 @@ export class Renderer {
   readonly particles = new Particles();
   /** Dying bodies falling apart into their pixels. */
   private readonly crumble = new Crumble();
+  private readonly breaks = new Breaks();
   private readonly world: ReadonlyTiles;
   private lightmap = new LightMap();
   private viewModel = new ViewModel();
@@ -82,10 +84,8 @@ export class Renderer {
 
   onEvent(e: SimEvent, state: SimState, localId: number | null): void {
     this.particles.onEvent(e, state);
-    if (e.type === 'death' && this.lastProjection) {
-      const b = this.sprites.lastDrawn(e.entity, this.time);
-      if (b) this.crumble.spawn(b, this.lastProjection.cam.x, this.lastProjection.cam.y, this.world, state.volume);
-    }
+    const cam = this.lastProjection?.cam;
+    if (cam) this.breaks.onEvent(e, state, this.sprites, this.crumble, cam.x, cam.y, this.time, this.world, state.volume);
     this.viewModel.onEvent(e, state, localId);
     if (e.type === 'thunder') this.flash = 1;
     const by = e.type === 'thrown' ? state.entities.get(e.entity)?.thrownBy : null;

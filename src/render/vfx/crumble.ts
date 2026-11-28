@@ -1,10 +1,18 @@
-// Death crumble: a dying body's picture falls apart into its own pixels, which tumble down, blow about, settle and fade
-import type { ReadonlyTiles, ReadonlyVolume, Vec2 } from '../../types';
+// Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and fade
+import type { ReadonlyTiles, ReadonlyVolume, SwingDir, Vec2 } from '../../types';
 import type { Sprite } from '../entities/sprites';
 import { SHADE_ONE } from '../palette';
 
 /** All numbers live here. */
-export const CRUMBLE = { max: 24000, hold: 0.3, spread: 0.45, hop: 0.7, gravity: 9.8, windGrip: 1.6, bounce: 0.25, rest: 0.5, life: [1.6, 3.4] } as const;
+export const CRUMBLE = {
+  max: 24000, hold: 0.3, spread: 0.45, hop: 0.7, gravity: 9.8, windGrip: 1.6, bounce: 0.25, rest: 0.5, life: [1.6, 3.4],
+  /** A body moving this fast (m/s) lets go at once and its crumbs fly on with it. */
+  carry: 3,
+  /** A weapon's cut: half its band (sweep, chop) or its hole's radius (thrust), as a share of the picture, from a tap to full charge. */
+  cut: [0.07, 0.24], hole: [0.1, 0.3],
+  /** Crumbs in the cut fly off at the blow's shove times this (random spread `knockSpread`), and a little up. */
+  knock: 1.2, knockSpread: 0.6, knockLift: 1.2, knockMax: 14,
+} as const;
 /** Floats per pixel in `data`, laid out as the motes' vertex (gpuParticles.ts): x y z size, r g b glow, life soft palette solid. */
 export const CRUMB_STRIDE = 12;
 
@@ -17,6 +25,18 @@ export interface DrawnBody {
   scale: number;
   flip: boolean;
   colours: Uint32Array | null;
+  /** How fast it was moving (m/s); its crumbs carry this on. */
+  vx?: number;
+  vy?: number;
+  vz?: number;
+}
+
+/** The weapon blow that broke it: its swing, charge (0..1) and shove (m/s along the ground). */
+export interface CrumbleBlow {
+  dir: SwingDir;
+  power: number;
+  kx: number;
+  ky: number;
 }
 
 /**
@@ -38,9 +58,23 @@ export class Crumble {
   private readonly cell = new Int32Array(CRUMBLE.max * 2);
   private readonly resting = new Uint8Array(CRUMBLE.max);
 
-  /** Breaks this drawn body into crumbs, seen from (eyeX, eyeY) as it was drawn. */
-  spawn(b: DrawnBody, eyeX: number, eyeY: number, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
+  /**
+   * Breaks this drawn body into crumbs, seen from (eyeX, eyeY) as it was drawn. They carry on with its own motion; a
+   * weapon blow knocks the crumbs along its path (a sweep: a band across the middle, a chop: one down it, a thrust: a hole).
+   */
+  spawn(b: DrawnBody, eyeX: number, eyeY: number, tiles: ReadonlyTiles, volume: ReadonlyVolume, blow: CrumbleBlow | null = null): void {
     const s = b.sprite;
+    const bvx = b.vx ?? 0;
+    const bvy = b.vy ?? 0;
+    const bvz = b.vz ?? 0;
+    const hold = CRUMBLE.hold * Math.max(0, 1 - Math.hypot(bvx, bvy, bvz) / CRUMBLE.carry);
+    const ch = Math.min(1, Math.max(0, blow?.power ?? 0));
+    const cut = blow ? (blow.dir === 'thrust' ? CRUMBLE.hole : CRUMBLE.cut) : null;
+    const reach = cut ? cut[0] + (cut[1] - cut[0]) * ch : 0;
+    const kn = blow ? Math.min(CRUMBLE.knockMax, Math.hypot(blow.kx, blow.ky) * CRUMBLE.knock) : 0;
+    const kl = kn > 0 && blow ? Math.hypot(blow.kx, blow.ky) : 1;
+    const kux = blow ? blow.kx / kl : 0;
+    const kuy = blow ? blow.ky / kl : 0;
     const W = s.worldW * b.scale;
     const H = s.worldH * b.scale;
     const size = W / s.w;
@@ -76,10 +110,18 @@ export class Crumble {
         d[o + 11] = 1;
         // Out from the middle of the body and a little up; the top lets go last, as if it crumbles from the feet.
         const out = (Math.random() - 0.5) * CRUMBLE.spread;
-        this.vel[n * 3] = rx * (qx * 1.5 + out) + (Math.random() - 0.5) * 0.3;
-        this.vel[n * 3 + 1] = ry * (qx * 1.5 + out) + (Math.random() - 0.5) * 0.3;
-        this.vel[n * 3 + 2] = Math.random() * CRUMBLE.hop;
-        this.hold[n] = Math.random() * CRUMBLE.hold + qy * CRUMBLE.hold;
+        this.vel[n * 3] = bvx + rx * (qx * 1.5 + out) + (Math.random() - 0.5) * 0.3;
+        this.vel[n * 3 + 1] = bvy + ry * (qx * 1.5 + out) + (Math.random() - 0.5) * 0.3;
+        this.vel[n * 3 + 2] = bvz + Math.random() * CRUMBLE.hop;
+        this.hold[n] = Math.random() * hold + qy * hold;
+        // In the weapon's path: knocked away at once, as fast as the blow shoved.
+        if (blow && kn > 0 && inCut(blow.dir, qx, qy - 0.5, reach)) {
+          const sp = kn * (1 - CRUMBLE.knockSpread * 0.5 + Math.random() * CRUMBLE.knockSpread);
+          this.vel[n * 3] = bvx + kux * sp + (Math.random() - 0.5) * 0.4;
+          this.vel[n * 3 + 1] = bvy + kuy * sp + (Math.random() - 0.5) * 0.4;
+          this.vel[n * 3 + 2] = bvz + Math.random() * CRUMBLE.knockLift;
+          this.hold[n] = 0;
+        }
         this.max[n] = this.life[n] = CRUMBLE.life[0] + Math.random() * (CRUMBLE.life[1] - CRUMBLE.life[0]);
         this.resting[n] = 0;
         this.settleFloor(n, d[o] ?? 0, d[o + 1] ?? 0, b.z + 0.1, tiles, volume);
@@ -163,6 +205,13 @@ export class Crumble {
     this.floor[to] = this.floor[from] ?? 0;
     this.resting[to] = this.resting[from] ?? 0;
   }
+}
+
+/** Whether a pixel at (u, v) from the picture's middle (each -0.5..0.5) lies in the weapon's path. */
+function inCut(dir: SwingDir, u: number, v: number, reach: number): boolean {
+  if (dir === 'thrust') return u * u + v * v < reach * reach;
+  if (dir === 'overhead') return Math.abs(u) < reach;
+  return Math.abs(v) < reach;
 }
 
 /** The colour (0xAABBGGRR) a body's pixel was drawn in, or -1 where the picture is empty. */

@@ -202,6 +202,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   check('a spear swung sideways is weaker and slower than its thrust', !!spear && spear.angles.left.damage < spear.angles.thrust.damage && spear.angles.left.windup > spear.angles.thrust.windup);
   check('a spear is better thrown than a sword', thrownDamage(CONTENT, 'gear:spear:iron:common') > thrownDamage(CONTENT, 'gear:sword:iron:common'));
   // A real blow: the hammer's hitstop holds longer than the sword's.
+  let knock = 0;
   const blow = (weapon: string, onCell: boolean): number => {
     const { sim, me } = world();
     const x = Math.floor(me.pos.x);
@@ -218,7 +219,10 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
     let hold = 0;
     for (let i = 0; i < 30 && hold === 0; i++) {
       sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(nextSeq(), 0), attack: i < 2, swingDir: 'left' } });
-      for (const ev of sim.step() as SimEvent[]) if (ev.type === 'hit' && ev.target === foe.id && !ev.blocked) hold = ev.hold ?? 0;
+      for (const ev of sim.step() as SimEvent[]) if (ev.type === 'hit' && ev.target === foe.id && !ev.blocked) {
+        hold = ev.hold ?? 0;
+        knock = Math.hypot(ev.knock?.x ?? 0, ev.knock?.y ?? 0);
+      }
       // Keep the foe standing still in reach, not fighting back.
       foe.pos.x = foe.prev.x = me.pos.x + 1.3;
       foe.pos.y = foe.prev.y = me.pos.y;
@@ -230,6 +234,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
     const sword = blow('gear:sword:iron:common', onCell);
     const hammer = blow('gear:hammer:iron:common', onCell);
     check(`a hammer blow holds longer than a sword's${onCell ? ' (3D cell)' : ''}`, hammer > sword && sword > 0, `${hammer} vs ${sword} ticks`);
+    check(`a blow tells how hard it shoves (its crumble knocks pixels that fast)${onCell ? ' (3D cell)' : ''}`, knock > 0, `${knock}`);
   }
 }
 

@@ -5,6 +5,7 @@ import { TILES } from '../../content/tiles';
 import { rhash } from '../color';
 import { missingSprite } from '../entities/sprites';
 import type { Sprite } from '../entities/sprites';
+import type { DrawnBody } from '../vfx/crumble';
 import { ArtBank, artVariants, assemble } from '../entities/assembler';
 import { artColours } from '../entities/artGrow';
 
@@ -71,6 +72,15 @@ export class TileBillboards {
       if (!this.ranges.has(formId)) this.ranges.set(formId, rangeFor(b.top));
     }
     return b;
+  }
+
+  /** The billboard last drawn on tile (x, y), as it looked then (a broken fence crumbles from it); null if none. */
+  at(x: number, y: number): DrawnBody | null {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cy = Math.floor(y / CHUNK_SIZE);
+    const idx = (y - cy * CHUNK_SIZE) * CHUNK_SIZE + (x - cx * CHUNK_SIZE);
+    const t = this.cache.get(packKey(cx, cy))?.items.find((b) => b.idx === idx);
+    return t ? { x: t.x, y: t.y, z: t.z, sprite: t.sprite, scale: t.scale, flip: false, colours: t.colours } : null;
   }
 
   private chunkFlora(tiles: ReadonlyTiles, cx: number, cy: number): ChunkFlora {

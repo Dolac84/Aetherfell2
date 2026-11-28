@@ -77,18 +77,28 @@ export class SpriteRenderer {
     this.list.push(b);
   }
 
-  /** How each creature was last drawn, so a death can crumble that very picture (vfx/crumble.ts). */
+  /** How each thing was last drawn, so its breaking can crumble that very picture (vfx/crumble.ts). */
   private drawn = new Map<number, DrawnBody & { at: number }>();
-  private remember(id: number, x: number, y: number, z: number, sprite: Sprite, scale: number, flip: boolean, colours: Uint32Array | null, time: number): void {
-    const b = this.drawn.get(id);
-    if (b) Object.assign(b, { x, y, z, sprite, scale, flip, colours, at: time });
-    else this.drawn.set(id, { x, y, z, sprite, scale, flip, colours, at: time });
-    if (this.drawn.size > 400) for (const [k, o] of this.drawn) if (time - o.at > 2) this.drawn.delete(k);
+  private pruned = 0;
+  private remember(e: Entity, x: number, y: number, z: number, sprite: Sprite, scale: number, flip: boolean, colours: Uint32Array | null, time: number): void {
+    const b = this.drawn.get(e.id);
+    const v = { x, y, z, sprite, scale, flip, colours, at: time, vx: e.vel.x + (e.kb?.x ?? 0), vy: e.vel.y + (e.kb?.y ?? 0), vz: e.vz };
+    if (b) Object.assign(b, v);
+    else this.drawn.set(e.id, v);
+    if (this.drawn.size > 400 && time - this.pruned > 1) {
+      this.pruned = time;
+      for (const [k, o] of this.drawn) if (time - o.at > 2) this.drawn.delete(k);
+    }
   }
-  /** The body as drawn in the last moment it was seen (null if not lately). */
-  lastDrawn(id: number, time: number): DrawnBody | null {
+  /** The thing as drawn in the last moment it was seen (null if not lately); handed over once, as it breaks. */
+  takeDrawn(id: number, time: number): DrawnBody | null {
     const b = this.drawn.get(id);
+    this.drawn.delete(id);
     return b && time - b.at < 0.5 ? b : null;
+  }
+  /** A tile's picture as last drawn (a fence, a haystack…), for its crumble. */
+  tileDrawn(x: number, y: number): DrawnBody | null {
+    return this.flora.at(x, y);
   }
 
   /** Someone threw an item: their body plays the throw. */
@@ -154,7 +164,7 @@ export class SpriteRenderer {
         else if (st.tint) tint = st.tint;
       }
       this.add(x, y, z - sink, s, p, facing, glow, flash, scale, tint, fade, colours);
-      if (e.actor) this.remember(e.id, x, y, z - sink, s, scale, facing, colours, time);
+      this.remember(e, x, y, z - sink, s, scale, facing, colours, time);
     }
     // Flora last: when a dense forest passes the GPU's billboard cap, trees drop out, never creatures or items.
     this.flora.each(tiles, p.cam.x, p.cam.y, p.FX, p.FY, p.RX, p.RY, (t, fade, burning) => {

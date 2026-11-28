@@ -123,7 +123,7 @@ export interface SimContext {
   /** Tumbles items out into the world as loose objects. */
   dropItems(x: number, y: number, z: number, items: readonly ItemStack[]): void;
   /** Breaks an item here: its `onBreak` burst lands on the spot and what it breaks into tumbles out (`by` caused it). */
-  breakItem(item: ItemId, x: number, y: number, z: number, by: number | null): void;
+  breakItem(item: ItemId, x: number, y: number, z: number, by: number | null, entity?: number): void;
   /** Raises a building from a recipe into the 3D layer. */
   build(def: StructureDef, site: StructureSite, seed?: number): StructureReport;
   /** Every definition registry. */

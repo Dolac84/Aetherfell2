@@ -1,12 +1,11 @@
 import { type BurstDef, GROUND_Z, type MoteLook, type ParticleKind, type ReadonlyTiles, type SimEvent, type SimState, type SpellLook } from '../../types';
-import { CONTENT, heldLight, itemDef, spellFor, thingDef } from '../../content';
+import { CONTENT, heldLight, spellFor, thingDef } from '../../content';
 import type { Env } from '../lighting';
 import { emitFire, type FireSink } from './fireEmitter';
 import { emitThings, type MoteSink } from './thingEmitters';
 import { emitGlideTrails } from './glideTrails';
 import { spellBurst, spellCone, spellHand, spellNova, spellTrail, spellWard, type SpellSink } from './spellEmitters';
 import { KINDS, type KindMote, MAX, type Particle, TAU, fx } from './particleKinds';
-import { TILES } from '../../content/tiles';
 
 
 export type { ParticleKind };
@@ -135,14 +134,6 @@ export class Particles implements FireSink, MoteSink, SpellSink {
         if (e.recoil) this.play(fx('recoil'), e.x, e.y, e.z);
         break;
       }
-      case 'tileBroken': {
-        const tm = CONTENT.materials[TILES[e.tile]?.material ?? 'wood'];
-        const deb = tm?.debris;
-        const col = deb?.colour ?? 0x8a6a48;
-        this.burst('dust', e.x + 0.5, e.y + 0.5, e.z !== undefined && e.z !== GROUND_Z ? e.z + 0.8 : 0.8, 26, 3.5, (col >> 16) & 255, (col >> 8) & 255, col & 255, false, 1, (deb?.size ?? 0.08) * 1.6);
-        this.play(fx('rubbleDust'), e.x + 0.5, e.y + 0.5, e.z !== undefined && e.z !== GROUND_Z ? e.z + 0.5 : 0.3);
-        break;
-      }
       case 'charge': {
         const c = state.entities.get(e.entity);
         if (!c) break;
@@ -183,22 +174,8 @@ export class Particles implements FireSink, MoteSink, SpellSink {
       case 'froze':
         if (Math.random() < 0.35) this.play(fx('frostCreep'), e.x + 0.5, e.y + 0.5, e.z !== undefined && e.z !== GROUND_Z ? e.z + 0.5 : 0.1);
         break;
-      case 'shatter': {
-        const it = state.entities.get(e.entity);
-        const tint = it?.item ? (itemDef(CONTENT, it.item.id)?.tint ?? 0xa0a0a0) : 0xa06040;
-        this.burst('dust', e.x, e.y, (it?.z ?? 0) + 0.2, 16, 3.5, (tint >> 16) & 255, (tint >> 8) & 255, tint & 255, false, 0.6, 0.06);
-        break;
-      }
-      case 'itemBroke': {
-        const tint = itemDef(CONTENT, e.item)?.tint ?? 0xa0a0a0;
-        this.burst('dust', e.x, e.y, e.z + 0.2, 16, 3.5, (tint >> 16) & 255, (tint >> 8) & 255, tint & 255, false, 0.6, 0.06);
-        break;
-      }
       case 'splash':
         this.play(fx('splash'), e.x, e.y, 0.1, 1 + e.size * 3, 1 + e.size);
-        break;
-      case 'propBroken':
-        this.play(fx('propBroken'), e.x, e.y, 0.6);
         break;
       case 'ignited':
         this.play(fx('ignite'), e.x + 0.5, e.y + 0.5, e.z !== undefined && e.z !== GROUND_Z ? e.z + 0.5 : 0.3);
