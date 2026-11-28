@@ -23,7 +23,7 @@ import { SpriteRenderer } from '../src/render/entities/spriteRenderer';
 import type { Camera, Projection } from '../src/render/raycaster/camera';
 import { Simulation, createState } from '../src/sim';
 import type { ArtDef, Entity } from '../src/types';
-import { changedIn, finish, maskFromGeometry, runTrials, type Rect, type Trial } from './checkKit';
+import { finish, maskFromGeometry, runTrials, type Rect, type Trial } from './checkKit';
 
 /** The camera the trials project through: standing at the origin, looking along +x, at eye height. */
 function cam(yaw = 0): Camera {
@@ -36,11 +36,6 @@ function rectOf(p: Projection, x: number, y: number, z: number, size: number): R
   const ok = toScreen(p, x, y, z, out);
   if (!ok) throw new Error(`point ${x},${y},${z} is behind the camera`);
   return { x: out.sx - size / 2, y: out.sy - size / 2, w: size, h: size };
-}
-
-/** A blank frame of the same dimensions the projection uses. */
-function blank(p: Projection): Uint32Array {
-  return new Uint32Array(p.W * p.H);
 }
 
 const wolf = CONTENT.art['wolf'] as ArtDef;

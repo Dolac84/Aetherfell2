@@ -10,7 +10,7 @@ import { Simulation, createState } from '../src/sim';
 import { SpatialHash } from '../src/sim/physics';
 import { makeRng } from '../src/sim/simState';
 import { TICK_DT, emptyInput } from '../src/types';
-import type { Entity, InputSnapshot, SimState } from '../src/types';
+import type { Entity, SimState } from '../src/types';
 import { finish, runTrials, type Trial } from './checkKit';
 
 /** A world with one joined traveller, ready to step. */
