@@ -76,7 +76,8 @@ export const playerSystem: SimSystem = (ctx: SimContext) => {
     if (swimming) speed *= 0.5;
     if (a.guard) speed *= 0.5;
     if (winding) speed *= content.rules.combat.charge.slow;
-    if (load > carryLimit) speed *= 0.55;
+    if (load > carryLimit && !p.cheats?.feather) speed *= 0.55;
+    speed *= p.cheats?.speed ?? 1;
     speed *= moveFactor(content, e.status);
 
     // Gliding: hold jump while falling to open the glider worn on your back. Wind carries you; fires below lift you.

@@ -12,6 +12,8 @@ import { sense } from './senses';
  */
 export const aiSystem: SimSystem = (ctx: SimContext) => {
   const { state, rng } = ctx;
+  // The "stop every mind" cheat: nobody thinks (sim/cheats holds them still).
+  if (state.cheats?.stopAi) return;
   const night = isDark(ctx.content, state.realm, state.weather.time);
   for (const e of state.entities.values()) {
     if (!isCreature(e) || e.dead || e.heldBy !== null) continue;

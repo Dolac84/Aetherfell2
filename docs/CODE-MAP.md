@@ -7,7 +7,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 ## scripts/
 - `buildPlay.mjs` (24) `npm run build`: typecheck + one-file play.html (CI also runs it; see docs/PIPELINE.md)
 - `artSmoke.ts` (179) check: every picture is built from parts, none hand-drawn
-- `cheatsSmoke.ts` (182) Headless checks for the settings list and the debug cheats (which travel as sim commands).
+- `cheatsSmoke.ts` (238) Headless checks for the settings list and the debug cheats (which travel as sim commands).
 - `coopSmoke.ts` (385) check: host/guest inputs, snapshots, prediction, shared record
 - `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
 - `fireBench.ts` (30) Benchmark (manual): lights a big brush field, prints burning count, burn-out time and tick cost.
@@ -99,7 +99,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/content/
 - `biomes.ts` (102) Kinds of landscape. Each point of land takes the first biome (in this order) whose `when` fits
-- `cheats.ts` (72) Every debug cheat, as data. The Debug cheats menu builds one row per entry (in this order, under
+- `cheats.ts` (114) Every debug cheat, as data. The Debug cheats menu builds one row per entry (in this order, under
 - `day.ts` (41) The one day-and-night clock. Times are a share of the day: 0 is midnight, 0.25 six in the
 - `effects.ts` (40) Bursts of motes for things that happen in the world (not spells: those have their own look in
 - `forms.ts` (187) trees, bushes, rocks, stones, plants as pieces (D)
@@ -259,7 +259,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `bagParts.ts` (149) bag constants, icon urls, item description, layout store
 - `paperdoll.ts` (266) C key: armour slots and the hand slot, drag to take off
 - `paperdollStats.ts` (52) the paperdoll's side panel: health, protection, hands, skills
-- `settingsMenu.ts` (258) Esc/O menu built from settings data + cheat tab
+- `settingsMenu.ts` (147) Esc/O menu built from settings data + cheat tab
 - `style.ts` (132) HUD CSS from content/hud.ts
 - `ui.ts` (626) GameUI: HUD, dialogue, journal, map, runebook (C)
 - `paperdollFigure.ts` (81) The paperdoll's figure: your own body sprite in what you wear and hold, turned with the mouse wheel
@@ -267,6 +267,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `storeWindow.ts` (101) The hold window: what a store keeps (a ship's hold) beside what is in your bag; click a stack to move it acros
 - `bagArea.ts` (246) A bag's leather area: one picture per stack lying where you put it, click to name, double-click to use, drag t
 - `movable.ts` (38) Windows you drag by their title bar: kept on screen, told where they ended up so they can remember it
+- `cheatMenu.ts` (162) The Debug cheats tab of the settings menu: one row per cheat in content/cheats.ts, a search box, and the picke
 
 ## src/render/vfx/
 - `particleKinds.ts` (90) particle kinds, physics, mote look tables
@@ -284,7 +285,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `videoSettings.ts` (153) Video settings as data: pixel size, view feel, and each part of the lighting with presets that set them all at
 
 ## src/sim/ai/
-- `aiSystem.ts` (204) Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
+- `aiSystem.ts` (206) Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
 - `behaviours.ts` (175) The shared library of behaviours every creature brain picks from (content/living.ts).
 - `handling.ts` (51) Brain behaviours for hands: grabbing loose items into the bag and throwing them at enemies (the player's own p
 - `senses.ts` (151) What a creature notices when it stops to think, and the small moves every behaviour shares.
@@ -292,7 +293,10 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `carrying.ts` (57) Brain behaviours for big things: lifting crates and pots, heaving them at enemies, and smashing loot boxes ope
 
 ## src/sim/cheats/
-- `cheatSystem.ts` (227) debug cheats executed as sim actions
+- `cheatSystem.ts` (44) Keeps the ongoing debug cheats going every tick: flying, noclip, endless aether, minds held still
+- `applyCheat.ts` (145) Runs one debug cheat for one traveller: the verbs about yourself, your bag and the sky (the rest in cheatWorld
+- `cheatAim.ts` (109) Debug cheats aimed along your view: look at something to inspect it, zap it with effects, or jump to it
+- `cheatWorld.ts` (155) Debug cheats about places and the world around you: travel, spawning, building, banishing, unlocking
 
 ## src/sim/ecology/
 - `ecologySystem.ts` (107) The living world: wildlife comes and goes around the party according to habitat and time of
@@ -333,7 +337,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `spatialHash.ts` (41) Uniform grid of entities, rebuilt once per tick. Answers "what is near here?" cheaply.
 
 ## src/sim/player/
-- `playerSystem.ts` (235) First-person control: walking, sprinting, swimming, jumping, gliding, carrying and throwing,
+- `playerSystem.ts` (236) First-person control: walking, sprinting, swimming, jumping, gliding, carrying and throwing,
 - `climbing.ts` (82) Holding on to a chain (an anchor's): touch one off the ground and you hold it; forward climbs the way you look
 - `gliding.ts` (32) Gliding as data: how a glider's cloth turns your heading and look into flight, from a gentle drift down to a s
 
@@ -402,7 +406,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `siteVillage.ts` (88) Lays out a village-shaped place (houses round a square, along lanes, or scattered) from its layout data and st
 
 ## src/types/
-- `cheats.ts` (71) Debug cheats: shapes only. The list of cheats is data (src/content/cheats.ts), the menu builds
+- `cheats.ts` (128) Debug cheats: shapes only. The list of cheats is data (src/content/cheats.ts), the menu builds
 - `commands.ts` (10) The only way the outside world (input, network) changes the simulation.
 - `defs.ts` (90) Content type + re-exports of defs/*
 - `effects.ts` (65) Kinds of harm. Materials scale each one (stone shrugs off cuts, wood hates fire).
@@ -417,7 +421,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `net.ts` (53) co-op message types
 - `palettes.ts` (22) Colour as data. Pictures are never painted in fixed colours: every part of a creature, tree,
 - `sky.ts` (109) RGB, 0..255.
-- `state.ts` (138) SimState and queues
+- `state.ts` (141) SimState and queues
 - `structures.ts` (185) StructureDef, planned structures, house geometry
 - `tiles.ts` (219) tile/chunk types, TileInfo, keys
 - `vfx.ts` (94) World motes that are not spells: fire, smoke, sparks, splashes, blood, dust, frost glitter.

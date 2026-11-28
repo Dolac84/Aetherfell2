@@ -6,6 +6,7 @@ import type { SimEvent } from './events';
 import type { JournalEntry, Location, Quest, WeatherState } from './world';
 import type { ItemStack } from './items';
 import type { MatterAccess } from './matter';
+import type { WorldCheats } from './cheats';
 import type { StructureDef, StructureReport, StructureSite, Volume } from './volume';
 
 export const TICK_RATE = 20;
@@ -79,6 +80,8 @@ export interface SimState {
   /** Region keys whose locations are registered. */
   regions: Set<number>;
   weather: WeatherState;
+  /** World-wide debug cheats (frozen minds, day speed). Optional: absent = none. */
+  cheats?: WorldCheats;
   /** How each faction feels about each other one, -1..1. */
   factions: Record<FactionId, Record<FactionId, number>>;
   journal: JournalEntry[];

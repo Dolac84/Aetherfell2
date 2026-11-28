@@ -75,7 +75,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
       continue;
     }
     if (o === me || o.dead || !o.actor) continue;
-    if (o.player && o.player.downed > 0) continue;
+    if (o.player && (o.player.downed > 0 || o.player.cheats?.unseen)) continue;
     // Height counts (a foe on a rampart above is farther than its shadow), and walls, floors and hills hide
     // what is behind them. Whoever just hurt it is noticed anyway.
     const oz = o.z + thingDef(ctx.content, o.def).body.height * 0.85;

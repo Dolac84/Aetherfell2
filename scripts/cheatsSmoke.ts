@@ -5,7 +5,7 @@ import { CONTENT, tunedValue } from '../src/content';
 import { CHEATS } from '../src/content/cheats';
 import { SETTINGS, SettingsStore } from '../src/settings';
 import type { CheatValue, Entity, InputSnapshot } from '../src/types';
-import { bagOf, emptyInput } from '../src/types';
+import { GROUND_Z, bagOf, emptyInput } from '../src/types';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -176,6 +176,62 @@ function cheat(sim: Simulation, id: string, value: CheatValue = null, who = 'loc
   check('held-item cheat sets one angle', knock === 3.5 && tunedValue(CONTENT, me, { angle: 'right', key: 'knock' }) !== 3.5, `${knock}`);
   check('held-item cheat sets the whole weapon', tunedValue(CONTENT, me, { key: 'hitstop' }) === 2);
   check('held-item cheat keeps damage within its slider', tunedValue(CONTENT, me, { angle: 'overhead', key: 'damage' }) === 1);
+}
+
+// More cheats: numbers on yourself, money, map-spot travel, still minds, a stopped sun, and zaps on ground and on a cell.
+{
+  const { sim, me } = world();
+  const p = me.player;
+  cheat(sim, 'maxHp', 500);
+  cheat(sim, 'gold', 300);
+  cheat(sim, 'toCoords', '40 -25');
+  run(sim, 1);
+  check('set max health fills it', me.maxHp === 500 && me.hp === 500);
+  check('give money', (bagOf(me).find((s) => s.id === CONTENT.rules.currency)?.count ?? 0) >= 300);
+  check('teleport to a map spot', Math.abs(me.pos.x - 40) < 1 && Math.abs(me.pos.y + 25) < 1, `${me.pos.x.toFixed(0)}, ${me.pos.y.toFixed(0)}`);
+  cheat(sim, 'toCoords', 'nowhere');
+  run(sim, 1);
+  check('bad map spots are refused', Math.abs(me.pos.x - 40) < 1);
+  cheat(sim, 'daySpeed', 0);
+  run(sim, 1);
+  const t0 = sim.state.weather.time;
+  run(sim, 40);
+  check('day speed 0 stops the sun', sim.state.weather.time === t0);
+
+  const wolf = Object.entries(CONTENT.things).find(([, d]) => !!d.brain && !!d.health && !d.talk)?.[0] ?? '';
+  cheat(sim, 'stopAi');
+  cheat(sim, 'spawn', wolf);
+  run(sim, 2);
+  const it = [...sim.state.entities.values()].find((e) => e.def === wolf && !e.dead && Math.hypot(e.pos.x - me.pos.x, e.pos.y - me.pos.y) < 8);
+  const at = it ? { ...it.pos } : null;
+  run(sim, 30);
+  check('stop every mind holds creatures still', !!it && !!at && Math.hypot(it.pos.x - at.x, it.pos.y - at.y) < 0.3, wolf);
+  if (it && p) {
+    const aim = -Math.atan2(me.z + 1.5 - (it.z + 0.5), Math.hypot(it.pos.x - me.pos.x, it.pos.y - me.pos.y)) / 0.9;
+    run(sim, 1, { pitch: aim });
+    cheat(sim, 'zap', 'kill');
+    run(sim, 3, { pitch: aim });
+    check('zap kills what you look at', it.dead || it.hp <= 0, `hp ${it.hp}`);
+  }
+
+  // Ground: look at your feet and soak the tile there.
+  run(sim, 1, { pitch: -1.6 });
+  cheat(sim, 'zap', 'soak');
+  run(sim, 2, { pitch: -1.6 });
+  let wet = 0;
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) wet = Math.max(wet, sim.matter.get('wet', Math.floor(me.pos.x) + dx, Math.floor(me.pos.y) + dy, GROUND_Z));
+  check('zap soaks the ground', wet > 0, `${wet}`);
+
+  // A cell of the 3D layer: raise a building ahead, look at its wall, soak it.
+  const house = Object.keys(CONTENT.structures)[0] ?? '';
+  run(sim, 1, { pitch: 0 });
+  cheat(sim, 'build', house);
+  run(sim, 2);
+  let cell: { x: number; y: number; z: number } | null = null;
+  for (let s = 0.5; s < 30 && !cell; s += 0.25) cell = sim.matter.cellAt(me.pos.x + s, me.pos.y, me.z + 1.5);
+  cheat(sim, 'zap', 'soak');
+  run(sim, 2);
+  check('zap soaks a wall cell', !!cell && sim.matter.get('wet', cell.x, cell.y, cell.z) > 0, house);
 }
 
 if (failed) throw new Error(`${failed} cheat check(s) failed`);

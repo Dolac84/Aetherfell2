@@ -10,7 +10,7 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
   const w = state.weather;
   const before = w.time;
   const day = ctx.content.rules.day;
-  w.time += 1 / (day.minutes * 60 * TICK_RATE);
+  w.time += (state.cheats?.daySpeed ?? 1) / (day.minutes * 60 * TICK_RATE);
   if (w.time >= 1) {
     w.time -= 1;
     w.day++;

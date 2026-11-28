@@ -38,6 +38,10 @@
 - `persistence/`: fflate save; also how the world is sent to joining friends. Version bump refuses old saves (fine in dev).
 - `cheats/`: debug menu entries from `content/cheats.ts`, each names an action the sim knows. "Held item" rows (generated from
   lists there) set one handling number of what you hold (`tuneHeld` in `content/handling.ts`), live until reload.
+  Menu (`render/ui/cheatMenu.ts`) has a search box (Enter runs the first match). Your switches live in `PlayerCheats`
+  (god, fly, noclip, one-hit, unseen, no load, speed); world ones in `SimState.cheats` (stop every mind, day speed).
+  "Look at it" cheats march along your view (`sim/cheats/cheatAim.ts`): inspect (health, limbs, mind) or zap with plain
+  effects from `content/cheats.ts` ZAPS, so creatures, tiles and 3D cells all react.
 
 ## Add / change
 - Creature: `things` + `habitats` entries; new behaviour kind = type + one function in `BEHAVIOURS`.

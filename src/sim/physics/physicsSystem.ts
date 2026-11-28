@@ -118,8 +118,8 @@ export const physicsSystem: SimSystem = (ctx: SimContext) => {
         continue;
       }
     }
-    if (d.body.ghost) {
-      // Light things drift freely; their own systems decide when they land.
+    if (d.body.ghost || e.player?.cheats?.noclip) {
+      // Light things (and noclip cheaters) drift freely; their own systems decide when they land.
       e.pos.x += e.vel.x * dt;
       e.pos.y += e.vel.y * dt;
       e.z += e.vz * dt;
