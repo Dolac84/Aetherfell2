@@ -25,13 +25,19 @@ const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const names = args.filter((a) => !a.startsWith('--'));
 const allSmokes = readdirSync('scripts').filter((f) => f.endsWith('Smoke.ts')).map((f) => f.slice(0, -3)).sort();
+// The assertion-backed chain, written as <area>check.ts beside the <area>Smoke.ts suites.
+const allChecks = readdirSync('scripts')
+  .filter((f) => /check\.ts$/.test(f) && !/Smoke/.test(f) && !/^checkKit\./.test(f) && !/^shaderScan\./.test(f))
+  .map((f) => f.slice(0, -3))
+  .sort();
+const allSuites = [...allSmokes, ...allChecks].sort();
 
 const wanted = new Set();
 for (const n of names.length ? names : ['all']) {
-  if (n === 'all') allSmokes.forEach((s) => wanted.add(s));
+  if (n === 'all') allSuites.forEach((s) => wanted.add(s));
   else if (n in AREAS) AREAS[n].forEach((s) => wanted.add(s));
-  else if (allSmokes.includes(n)) wanted.add(n);
-  else if (allSmokes.includes(`${n}Smoke`)) wanted.add(`${n}Smoke`);
+  else if (allSuites.includes(n)) wanted.add(n);
+  else if (allSuites.includes(`${n}Smoke`)) wanted.add(`${n}Smoke`);
   else {
     console.error(`unknown area/script "${n}". Areas: ${Object.keys(AREAS).join(', ')}, all`);
     process.exit(2);
