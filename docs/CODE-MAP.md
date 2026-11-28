@@ -222,11 +222,11 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuStructures.ts` (286) 3D bricks in an atlas texture; each brick box is rasterised, pixels walk its cells, shared depth
 - `gpuStructShader.ts` (165) shader text for structures: shapes, DDA, surface textures, sun/cover light
 - `gpuTileBlocks.ts` (159) tile walls/doors/windows as boxes from tile data, with their matter states
-- `gpuSprites.ts` (256) billboards: sprite atlas + instanced quads
+- `gpuSprites.ts` (262) billboards: sprite atlas + instanced quads
 - `gpuLight.ts` (253) THE light pass: every pixel's sky light + AO, sun/moon and nearest point lights, each with shadow rays
-- `gpuCasters.ts` (125) every drawn sprite as a shadow-casting card of its own shape, filed per 1 m column
+- `gpuCasters.ts` (139) every drawn sprite as a shadow-casting card of its own shape, filed per 1 m column
 - `gpuFarShade.ts` (70) cloud shade + sun rays over terrain height levels far from the eye
-- `gpuSolid.ts` (243) 1 m solid field + ground heights around the eye for shadow rays (`shadowRay` GLSL)
+- `gpuSolid.ts` (244) 1 m solid field + ground heights around the eye for shadow rays (`shadowRay` GLSL)
 - `gpuSurfaces.ts` (116) shared tile surface atlas (+ the surfaces matter states cover things with); `SURFACE_OUT` for the light pass
 - `gpuParticles.ts` (169) motes as point sprites and rain streaks
 - `gpuOverlay.ts` (61) held item buffer composited on top
@@ -238,7 +238,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuFrameShade.ts` (125) Shadows of moving frames (an airship): each frame's cells as a small 1 m grid the light rays march through, tu
 - `gpuSpeedLines.ts` (81) Speed lines: thin streaks hanging still in the air around the eye, each drawn stretched along how fast the eye
 - `gpuLightSpread.ts` (105) Smoothed lighting: light worked out at half or quarter resolution, spread to every pixel only from samples on
-- `gpuReflect.ts` (134) Reflections: shiny surfaces (shine from surface and matter-state data, written beside each pixel's normal) mir
+- `gpuReflect.ts` (153) Reflections: shiny surfaces (shine from surface and matter-state data, written beside each pixel's normal) mir
 - `gpuAirFill.ts` (215) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
 - `gpuCloudShade.ts` (129) Cloud shadows: sun light walked up through the air cells into two maps round the eye, which the light pass rea
 - `gpuGodRays.ts` (126) Sun rays (god rays): light streaming past clouds, hills, trees and walls toward the eye, from the depth and cl

@@ -18,6 +18,7 @@ const ROW = 64;
  */
 export const CASTER_SHADER = `
 uniform highp sampler2D uCastGrid, uCasters; uniform highp sampler2D uAtlas; uniform vec2 uCastFace;
+int gCastK = -1; ivec2 gCastTx; // the last sprite a ray met and the picture texel it met (reflections colour it)
 vec4 castT(int k, int j){ return texelFetch(uCasters, ivec2((k % ${ROW}) * 3 + j, k / ${ROW}), 0); }
 bool castBlocks(int k, vec3 o, vec3 d, float len, vec3 e){
   vec4 a = castT(k, 0); vec4 c = castT(k, 2);
@@ -32,8 +33,10 @@ bool castBlocks(int k, vec3 o, vec3 d, float len, vec3 e){
   if ((c.y > 0.5) != (dot(a.xy - uEye.xy, dh) < 0.0)) u = 1.0 - u;
   vec4 b = castT(k, 1);
   ivec2 tx = ivec2(b.xy) + clamp(ivec2(vec2(u, 1.0 - v) * b.zw), ivec2(0), ivec2(b.zw) - 1);
-  return texelFetch(uAtlas, tx, 0).a > 0.5;
+  if (texelFetch(uAtlas, tx, 0).a <= 0.5) return false;
+  gCastK = k; gCastTx = tx; return true;
 }
+int castPal(int k){ return int(castT(k, 2).z); }
 bool castersAt(ivec2 col, vec3 o, vec3 d, float len, vec3 e, int self, float zLo, float zHi){
   ivec2 q = col - uSolid0.xy; if (q.x < 0 || q.y < 0 || q.x >= ${S} || q.y >= ${S}) return false;
   vec4 s = texelFetch(uCastGrid, q, 0);
@@ -47,6 +50,7 @@ export interface CasterList {
   count: number;
   stride: number;
   atlas: WebGLTexture;
+  pal: WebGLTexture;
 }
 
 export class GpuCasters {
@@ -55,6 +59,7 @@ export class GpuCasters {
   private readonly g = new Float32Array(S * S * 4);
   private readonly c = new Float32Array(ROW * 3 * (GPU_CASTERS.max / ROW) * 4);
   private atlas: WebGLTexture | null = null;
+  private pal: WebGLTexture | null = null;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.grid = makeTexture(gl, gl.RGBA32F, S, S, gl.RGBA, gl.FLOAT);
@@ -84,7 +89,7 @@ export class GpuCasters {
       for (let k = 4; k < 8; k++) c[q + k] = d[o + k] ?? 0;
       c[q + 8] = h;
       c[q + 9] = d[o + 15] ?? 0;
-      c[q + 10] = 0;
+      c[q + 10] = d[o + 3] ?? -1; // palette row, for reflections
       c[q + 11] = 0;
       if ((d[o + 14] ?? 0) < GPU_CASTERS.minFade || hw <= 0 || h <= 0) continue;
       const i0 = Math.max(0, Math.floor(x - hw) - ox);
@@ -109,6 +114,7 @@ export class GpuCasters {
     const rows = Math.max(1, Math.ceil(n / ROW));
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW * 3, rows, gl.RGBA, gl.FLOAT, c.subarray(0, rows * ROW * 3 * 4));
     this.atlas = list.atlas;
+    this.pal = list.pal;
   }
 
   /** Binds three units for a program that includes CASTER_SHADER; `face` is the card direction for rays going straight up. */
@@ -121,5 +127,13 @@ export class GpuCasters {
       gl.uniform1i(loc(gl, p, name), unit + i);
     });
     gl.uniform2f(loc(gl, p, 'uCastFace'), face[0], face[1]);
+  }
+
+  /** Binds the sprites' palette as \`uPal\` (for \`SPRITE_COLOUR\` on a caster's texel). */
+  bindPalette(p: WebGLProgram, unit: number): void {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, this.pal);
+    gl.uniform1i(loc(gl, p, 'uPal'), unit);
   }
 }

@@ -21,6 +21,15 @@ const PAL_LINES = GPU_SPRITES.palRows / PAL_PER_LINE;
 /** Atlas alpha byte marking a colour-region pixel (r = region, g = shade); still > 0.5 for shadow casters. */
 const REGION_A = 254;
 
+/** GLSL (needs \`uPal\`): an atlas texel's colour, its colour region filled from palette row \`pal\` (-1: as painted). */
+export const SPRITE_COLOUR = `
+vec3 spriteColour(vec4 c, int pal){
+  if (c.a >= ${(REGION_A + 0.5) / 255} || pal < 0) return c.rgb;
+  int reg = int(c.r * 255.0 + 0.5);
+  vec3 col = texelFetch(uPal, ivec2((pal % ${PAL_PER_LINE}) * ${GPU_SPRITES.palW} + reg, pal / ${PAL_PER_LINE}), 0).rgb;
+  return min(vec3(1.0), col * (c.g * 255.0 / ${SHADE_ONE}.0));
+}`;
+
 const VS = `#version 300 es
 uniform mat4 uVP; uniform vec3 uRight, uEye;
 in vec4 aPos; in vec4 aRect; in vec4 aTint; in vec4 aFx; in vec4 aSize;
@@ -38,6 +47,7 @@ const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uAtlas, uPal; uniform vec3 uEye, uFog; uniform float uFogDist;
 ${SURFACE_OUT}
+${SPRITE_COLOUR}
 in vec2 vUv; flat in int fId, fPal; flat in vec4 fRect; flat in vec4 fTint; flat in vec4 fFx; flat in vec3 fBase; in vec3 vWorld; layout(location = 0) out vec4 o;
 const float BAYER[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){
@@ -47,11 +57,7 @@ void main(){
   vec4 c = texelFetch(uAtlas, t, 0);
   if (c.a < 0.5) discard;
   // A colour-region pixel: this individual's colour for the region, at the picture's shade there.
-  if (c.a < ${(REGION_A + 0.5) / 255} && fPal >= 0) {
-    int reg = int(c.r * 255.0 + 0.5);
-    vec3 col = texelFetch(uPal, ivec2((fPal % ${PAL_PER_LINE}) * ${GPU_SPRITES.palW} + reg, fPal / ${PAL_PER_LINE}), 0).rgb;
-    c.rgb = min(vec3(1.0), col * (c.g * 255.0 / ${SHADE_ONE}.0));
-  }
+  c.rgb = spriteColour(c, fPal);
   // Burning and hit flashes glow on their own; the light pass lights the rest.
   vec3 alb = c.rgb * fTint.rgb;
   vec3 emit = alb * (vec3(fFx.x, fFx.x * 0.45, fFx.x * 0.1) + vec3(fFx.y * 2.0, fFx.y * 0.4, fFx.y * 0.4));
@@ -92,8 +98,8 @@ export class GpuSprites {
   /** Billboards drawn in the last frame. */
   drawn = 0;
   /** Last frame's billboards as shadow casters: per billboard x,y,z, atlas rect, size, flip (see `draw`), and the atlas. */
-  get casters(): { data: Float32Array; count: number; stride: number; atlas: WebGLTexture } {
-    return { data: this.data, count: this.drawn, stride: STRIDE, atlas: this.atlas };
+  get casters(): { data: Float32Array; count: number; stride: number; atlas: WebGLTexture; pal: WebGLTexture } {
+    return { data: this.data, count: this.drawn, stride: STRIDE, atlas: this.atlas, pal: this.pal };
   }
 
   constructor(private readonly gl: WebGL2RenderingContext) {

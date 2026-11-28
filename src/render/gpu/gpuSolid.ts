@@ -87,6 +87,7 @@ float groundAt(vec2 p){
 }
 // How far along the ray the first blocker is (-1: nothing in the way). Reflections use it to know what they mirror.
 float rayHit(vec3 o, vec3 d, float len, int steps, bool sprites, int self){
+  gCastK = -1;
   if (uFrameN > 0 && frameBlocks(o, d, len)) return 0.0; // a moving frame (an airship) in the way
   ivec3 cell = ivec3(floor(o)); vec3 st = sign(d); vec3 ad = max(abs(d), vec3(1e-5));
   vec3 tMax = (st * (vec3(cell) + 0.5 - o) + 0.5) / ad; vec3 tDelta = 1.0 / ad; float t = 0.0; vec3 e = o + d * len;

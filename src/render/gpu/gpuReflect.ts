@@ -6,14 +6,18 @@ import { SOLID_SHADER, SOLID_UNIFORMS } from './gpuSolid';
 import type { GpuSolid } from './gpuSolid';
 import { CASTER_SHADER } from './gpuCasters';
 import type { GpuCasters } from './gpuCasters';
+import { SPRITE_COLOUR } from './gpuSprites';
 
 /**
  * Runs after the light pass on a copy of the lit scene. Screen space walks the mirrored ray across the depth buffer and
  * takes the colour where it goes behind a surface. Ray traced walks it through the same solid field the shadow rays use
  * (`rayHit`), so it knows what it really hits: seen on screen, that pixel's colour; hidden or off screen, dim unseen
- * stuff; nothing, the sky. Strength = shine x a Fresnel rise toward grazing angles.
+ * stuff; nothing, the sky. Strength = shine x a Fresnel rise toward grazing angles. The traced ray meets sprites too
+ * (the shadow casters' cards): seen on screen, their pixel; hidden, their own picture lit by sky and sun. Two cheap extras
+ * from the same ray: a mirrored ray that reaches open sky near the sun or moon makes a bright glint (`glint` sharpness,
+ * `glintGain`), and hits fade into the sky over the last `fade` share of the ray, so the end of its reach never pops.
  */
-export const GPU_REFLECT = { ssrSteps: 20, ssrStart: 0.3, ssrGrow: 1.28, rayLen: 48, raySteps: 48, max: 0.85, unseen: 0.45, edge: 0.08 } as const;
+export const GPU_REFLECT = { ssrSteps: 20, ssrStart: 0.3, ssrGrow: 1.28, rayLen: 48, raySteps: 48, max: 0.85, unseen: 0.45, edge: 0.08, glint: 900, glintGain: 3, fade: 0.35 } as const;
 
 const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -21,8 +25,8 @@ const fs = (traced: boolean): string => `#version 300 es
 #define TRACED ${traced ? 1 : 0}
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 uniform sampler2D uAlb, uNrm, uDepth, uScene; uniform mat4 uVP;
-uniform vec3 uEye, uFwd, uRight, uUp, uZenith, uHorizon, uAmb; uniform vec2 uTan, uSize; uniform float uNear, uFar, uOpen;
-${traced ? `${SOLID_UNIFORMS}\n${CASTER_SHADER}\n${SOLID_SHADER}` : ''}
+uniform vec3 uEye, uFwd, uRight, uUp, uZenith, uHorizon, uAmb, uSunDir, uSun; uniform vec2 uTan, uSize; uniform float uNear, uFar, uOpen;
+${traced ? `${SOLID_UNIFORMS}\n${CASTER_SHADER}\n${SOLID_SHADER}\nuniform sampler2D uPal;\n${SPRITE_COLOUR}` : ''}
 out vec4 o;
 float lin(ivec2 q){ float zn = texelFetch(uDepth, q, 0).r * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear)); }
 vec3 skyCol(vec3 d){ return uOpen > 0.5 ? mix(uHorizon, uZenith, clamp(d.z * 1.5, 0.0, 1.0)) : uAmb * ${GPU_REFLECT.unseen.toFixed(2)}; }
@@ -41,13 +45,22 @@ void main(){
   vec3 p = uEye + r * lin(px); vec3 v = normalize(r); vec3 R = reflect(v, n);
   float k = min(${GPU_REFLECT.max.toFixed(2)}, nr.a * (0.2 + 0.8 * pow(1.0 - max(0.0, dot(-v, n)), 4.0)));
   vec3 from = p + n * 0.08; vec3 col = skyCol(R); ivec2 sp; float w, edge;
+  // Sun or moon glint: the mirrored ray points at it (open sky only). Screen space can't trace it, so it asks the lit
+  // scene whether this pixel stands in the sun (its light over its albedo, past the ambient).
+  vec3 sd = normalize(uSunDir); vec3 sc = texelFetch(uScene, px, 0).rgb;
+  float glint = sd.z > 0.0 ? uOpen * pow(max(0.0, dot(R, sd)), ${GPU_REFLECT.glint.toFixed(1)}) : 0.0;
 #if TRACED == 1
-  float t = rayHit(from, R, ${GPU_REFLECT.rayLen.toFixed(1)}, ${GPU_REFLECT.raySteps}, false, -1);
+  float t = rayHit(from, R, ${GPU_REFLECT.rayLen.toFixed(1)}, ${GPU_REFLECT.raySteps}, true, -1);
   if (t >= 0.0) {
+    vec3 miss = R.z < 0.0 ? uHorizon : col;
     col = uAmb * ${GPU_REFLECT.unseen.toFixed(2)};
+    // A sprite: its own picture, lit by sky and sun the way the light pass lights sprites (no shadow).
+    if (gCastK >= 0) col = spriteColour(texelFetch(uAtlas, gCastTx, 0), castPal(gCastK)) * (uAmb + uSun * uOpen * (0.25 + 0.55 * max(0.0, sd.z)));
     vec3 h = from + R * t;
     if (onScreen(h, sp, w, edge) && abs(lin(sp) - w) < 0.4 + 0.04 * w) col = mix(col, texelFetch(uScene, sp, 0).rgb, edge);
-  } else if (R.z < 0.0) col = uHorizon; // down past the near field: the far land, faded into the horizon
+    col = mix(col, miss, smoothstep(${(GPU_REFLECT.rayLen * (1 - GPU_REFLECT.fade)).toFixed(1)}, ${GPU_REFLECT.rayLen.toFixed(1)}, t));
+    glint = 0.0;
+  } else if (R.z < 0.0) { col = uHorizon; glint = 0.0; } // down past the near field: the far land, faded into the horizon
 #else
   float t = ${GPU_REFLECT.ssrStart.toFixed(2)}; bool hit = false;
   for (int i = 0; i < ${GPU_REFLECT.ssrSteps}; i++){
@@ -57,7 +70,10 @@ void main(){
     t = t * ${GPU_REFLECT.ssrGrow.toFixed(2)} + 0.1;
   }
   if (!hit && R.z < 0.05) k = 0.0; // a ray down that left the screen: nothing known to mirror
+  vec3 lt = sc / max(al.rgb, vec3(0.04)); float sunLum = max(0.05, dot(uSun, vec3(0.33)));
+  if (hit) glint = 0.0; else glint *= clamp((dot(lt - uAmb, vec3(0.33))) / sunLum, 0.0, 1.0);
 #endif
+  if (glint > 0.004) { col += uSun * glint * ${GPU_REFLECT.glintGain.toFixed(1)}; k = max(k, min(1.0, glint * nr.a * 4.0)); }
   if (k <= 0.0) discard;
   o = vec4(col, k);
 }`;
@@ -107,6 +123,7 @@ export class GpuReflect {
       const fl = Math.hypot(cam.fwd[0], cam.fwd[1]) || 1;
       casters.bind(p, 8, [cam.fwd[0] / fl || 1, cam.fwd[1] / fl]);
       solid.bindFrames(p, 11);
+      casters.bindPalette(p, 14);
     }
     const v3 = (n: string, v: readonly number[], k = 1): void => gl.uniform3f(loc(gl, p, n), (v[0] ?? 0) * k, (v[1] ?? 0) * k, (v[2] ?? 0) * k);
     v3('uEye', [eye.x, eye.y, eye.z]);
@@ -116,6 +133,8 @@ export class GpuReflect {
     v3('uZenith', env.zenith, 1 / 255);
     v3('uHorizon', env.horizon, 1 / 255);
     v3('uAmb', [env.ambR, env.ambG, env.ambB]);
+    v3('uSunDir', [env.lx, env.ly, env.lz]);
+    v3('uSun', [env.sunR, env.sunG, env.sunB]);
     gl.uniformMatrix4fv(loc(gl, p, 'uVP'), false, vp);
     gl.uniform2f(loc(gl, p, 'uTan'), cam.tanY * cam.aspect, cam.tanY);
     gl.uniform2f(loc(gl, p, 'uSize'), w, h);
