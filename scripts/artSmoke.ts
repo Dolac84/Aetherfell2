@@ -201,8 +201,8 @@ for (const onCell of [false, true]) {
   for (let t = 0; t < 240; t++) {
     c.update(1 / 60, { x: 0, y: 0 }, sim.tiles, sim.state.volume);
     for (let n = 0; n < c.count; n++) topZ = Math.max(topZ, c.data[n * 12 + 2] ?? 0);
-    // One second on, before any fade: how many came back off the wall.
-    if (t === 59) for (let n = 0; n < c.count; n++) if ((c.data[n * 12] ?? 0) < wallX - 1) back++;
+    // One second on, before any fade: how many came back off the wall (a little: the hit soaks up most of the speed).
+    if (t === 59) for (let n = 0; n < c.count; n++) if ((c.data[n * 12] ?? 0) < wallX - 0.3) back++;
   }
   let past = 0, y0 = Infinity, y1 = -Infinity, off = 0;
   for (let n = 0; n < c.count; n++) {
@@ -214,7 +214,7 @@ for (const onCell of [false, true]) {
   }
   const at = onCell ? ' (3D cell)' : '';
   check(`crumbs of a thing thrown into a wall stay this side of it${at}`, c.count > 0 && past === 0, `${past} past of ${c.count}`);
-  check(`they burst back off the wall and spread out${at}`, back > 10 && y1 - y0 > 0.6, `${back} back, spread ${(y1 - y0).toFixed(2)} m`);
+  check(`they burst back off the wall and spread out${at}`, back > 10 && y1 - y0 > 0.2, `${back} back, spread ${(y1 - y0).toFixed(2)} m`);
   check(`they bounce, then most lie on the floor${at}`, topZ > fz + 0.7 && off * 5 < c.count, `top ${(topZ - fz).toFixed(2)} m, ${off} of ${c.count} still tumbling`);
 }
 
@@ -232,7 +232,7 @@ for (const onCell of [false, true]) {
   const at = onCell ? ' (3D cell)' : '';
   const sprite = { w: 20, h: 20, px: new Uint32Array(400).fill(0xff4080c0), worldW: 1, worldH: 1 };
   const body = (vx: number): DrawnBody => ({ x, y, z, sprite, scale: 1, flip: false, colours: null, vx, vy: 0, vz: 0 });
-  const kx = 4;
+  const kx = 12;
   const fastest = kx * CRUMBLE.knock * (1 + CRUMBLE.knockSpread / 2) + 0.8; // + the body's own 0.5 m/s and a little jitter
   const cuts = (dir: SwingDir, power: number): { cut: number; wrong: number; tooFast: number } => {
     const c = new Crumble();

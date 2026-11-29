@@ -14,13 +14,13 @@ export const CRUMBLE = {
   grid: 0.5,
   /** A thrown thing breaking on impact: each crumb keeps a random share of its speed (below 0 = flung back off what it hit),
    * plus a spray all round and up (shares of its speed); no crumb leaves faster than `energy` x the thing's own speed. */
-  shatter: { keep: [-0.4, 0.3], spray: 0.3, lift: 0.25, energy: 0.6 },
+  shatter: { keep: [-0.15, 0.12], spray: 0.1, lift: 0.08, energy: 0.2 },
   /** A body moving this fast (m/s) lets go at once and its crumbs fly on with it. */
   carry: 3,
   /** A weapon's cut: half its band (sweep, chop) or its hole's radius (thrust), as a share of the picture, from a tap to full charge. */
   cut: [0.07, 0.24], hole: [0.1, 0.3],
   /** Crumbs in the cut fly off at the blow's shove times this (random spread `knockSpread`), and a little up. */
-  knock: 1, knockSpread: 0.6, knockLift: 1.2, knockMax: 14,
+  knock: 0.3, knockSpread: 0.6, knockLift: 0.6, knockMax: 5,
 } as const;
 /** Floats per pixel in `data`, laid out as the motes' vertex (gpuParticles.ts): x y z size, r g b glow, life soft palette solid. */
 export const CRUMB_STRIDE = 12;
