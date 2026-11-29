@@ -19,8 +19,10 @@ allocate in hot loops. Look is **sprites + procedural textures**; perspective on
 - Matter states (soot, wet, oil, frost, fire) are never drawn by swapping materials: `content/matterStates.ts` says how each blends (shade, cover colour or surface, glint, glow, rain), `gpu/gpuStates.ts` `blendStates` draws them on ground, tile walls and 3D cells; far land gets `stateLooks.tintFar`.
 - `vfx/particles.ts` + `particleKinds.ts`: spell/effect looks come from rune `look` data.
 - `vfx/crumble.ts`: THE break look. A thing's last drawn picture (`SpriteRenderer.takeDrawn`, any entity) falls apart 1:1
-  into its pixels: flat typed arrays in the motes' vertex layout, drawn in the motes' call as solid squares; gravity, wind
-  while airborne, land on ground or 3D floors (`floorBelow`), stop at walls, then dither out. Crumbs carry the thing's
+  into its pixels: flat typed arrays in the motes' vertex layout, drawn by `gpu/gpuCrumbs.ts` as solid squares in the
+  surface pass, so the one light pass lights them like sprites (torches, spells, shadow). Gravity, light wind drag; they
+  bounce off ground, 3D floors, walls and ceilings (checked per 0.5 m grid line, skittering sideways), slide to rest, dither
+  out. A thrown thing breaking on impact (`shatter`, thrown `itemBroke`) bursts: some flung back off what it hit, a spray round. Crumbs carry the thing's
   velocity; a weapon hit (`hit.knock`, `dir`, `power`) knocks the pixels in its path (sweep: middle band, overhead: vertical
   band, thrust: centre hole; size by charge). Numbers in `CRUMBLE`.
 - `vfx/breaks.ts`: routes every break event (death, shatter, itemBroke, tileBroken) to the crumble, no per-thing code:

@@ -12,6 +12,10 @@ import { SpriteRenderer } from '../src/render/entities/spriteRenderer';
 import { moveFrame } from '../src/render/entities/artSprites';
 import { project, type Camera } from '../src/render/raycaster/camera';
 import { spawner, world } from './smokeKit';
+import { Crumble } from '../src/render/vfx/crumble';
+import { Tile, shapeByte } from '../src/types';
+import { shapeId } from '../src/content/shapes';
+import { tileCode } from '../src/content/tiles';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -173,6 +177,44 @@ check('content (palettes, prop forms, dress colours) validates', validateContent
   const th = moveFrame(actor({}), 10, 10.03);
   check('a throw plays from the moment the item leaves the hand, then ends', th?.[0] === 'throw' && th[1] === 3 && moveFrame(actor({}), 10, 12) === null);
   check('every move role a body uses is known to the moves table', validateContent(CONTENT).every((p) => !p.includes('move')));
+}
+
+// Crumble: a thrown thing breaking against a wall bursts off it, spreads out, bounces and comes to rest; on ground and on a 3D cell.
+for (const onCell of [false, true]) {
+  const { sim, me } = world();
+  const x = Math.floor(me.pos.x) + 0.5;
+  const y = Math.floor(me.pos.y) + 0.5;
+  let fz = sim.tiles.ground(x, y);
+  if (onCell) {
+    const z0 = Math.floor(fz) + 2;
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) sim.state.volume.set(Math.floor(x) + i, Math.floor(y) + j, z0, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
+    for (let j = -3; j <= 3; j++) for (let k = 1; k <= 3; k++) sim.state.volume.set(Math.floor(x) + 2, Math.floor(y) + j, z0 + k, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
+    fz = z0 + 1;
+  } else for (let j = -3; j <= 3; j++) sim.tiles.setKind(Math.floor(x) + 2, Math.floor(y) + j, Tile.StoneWall as 0);
+  const wallX = Math.floor(x) + 2;
+  const sprite = { w: 8, h: 8, px: new Uint32Array(64).fill(0xff4080c0), worldW: 0.4, worldH: 0.4 };
+  const c = new Crumble();
+  c.spawn({ x: wallX - 0.3, y, z: fz + 0.6, sprite, scale: 1, flip: false, colours: null, vx: 9, vy: 0, vz: -1 }, x - 6, y, sim.state.volume, null, true);
+  let topZ = 0;
+  let back = 0;
+  for (let t = 0; t < 240; t++) {
+    c.update(1 / 60, { x: 0, y: 0 }, sim.tiles, sim.state.volume);
+    for (let n = 0; n < c.count; n++) topZ = Math.max(topZ, c.data[n * 12 + 2] ?? 0);
+    // One second on, before any fade: how many came back off the wall.
+    if (t === 59) for (let n = 0; n < c.count; n++) if ((c.data[n * 12] ?? 0) < wallX - 1) back++;
+  }
+  let past = 0, y0 = Infinity, y1 = -Infinity, off = 0;
+  for (let n = 0; n < c.count; n++) {
+    const cx = c.data[n * 12] ?? 0, cy = c.data[n * 12 + 1] ?? 0, cz = c.data[n * 12 + 2] ?? 0;
+    if (cx > wallX && Math.abs(cy - y) < 3) past++;
+    y0 = Math.min(y0, cy);
+    y1 = Math.max(y1, cy);
+    if (Math.abs(cz - Math.max(sim.tiles.ground(cx, cy), sim.state.volume.floorBelow(cx, cy, cz + 0.1))) > 0.05) off++;
+  }
+  const at = onCell ? ' (3D cell)' : '';
+  check(`crumbs of a thing thrown into a wall stay this side of it${at}`, c.count > 0 && past === 0, `${past} past of ${c.count}`);
+  check(`they burst back off the wall and spread out${at}`, back > 10 && y1 - y0 > 0.6, `${back} back, spread ${(y1 - y0).toFixed(2)} m`);
+  check(`they bounce, then most lie on the floor${at}`, topZ > fz + 0.7 && off * 5 < c.count, `top ${(topZ - fz).toFixed(2)} m, ${off} of ${c.count} still tumbling`);
 }
 
 if (failed) throw new Error(`${failed} art check(s) failed`);

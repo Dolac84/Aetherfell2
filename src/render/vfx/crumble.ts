@@ -5,7 +5,15 @@ import { SHADE_ONE } from '../palette';
 
 /** All numbers live here. */
 export const CRUMBLE = {
-  max: 24000, hold: 0.3, spread: 0.45, hop: 0.7, gravity: 9.8, windGrip: 1.6, bounce: 0.25, rest: 0.5, life: [1.6, 3.4],
+  max: 24000, hold: 0.3, spread: 0.45, hop: 0.7, gravity: 9.8, windGrip: 0.5, life: [1.6, 3.4],
+  /** Hitting a floor: share of the fall speed kept upward; a wall or ceiling: share kept going back off it. */
+  bounce: 0.4, wall: 0.45,
+  /** On every hit a crumb skitters sideways by this share of the hit speed. Slower than `rest` (m/s) up: it slides, losing `slide` a second. */
+  scatter: 0.5, rest: 0.6, slide: 7,
+  /** Walls and 3D cells are checked each time a crumb crosses a line of this grid (m). */
+  grid: 0.5,
+  /** A thrown thing breaking on impact: each crumb keeps a random share of its speed (below 0 = flung back off what it hit), plus a spray all round and up. */
+  shatter: { keep: [-0.4, 0.3], spray: 0.3, lift: 1.4 },
   /** A body moving this fast (m/s) lets go at once and its crumbs fly on with it. */
   carry: 3,
   /** A weapon's cut: half its band (sweep, chop) or its hole's radius (thrust), as a share of the picture, from a tap to full charge. */
@@ -41,7 +49,7 @@ export interface CrumbleBlow {
 
 /**
  * Every pixel of the body's last picture becomes one crumb, 1:1 in size, colour and place. Crumbs hold still a moment,
- * then fall; in the air the wind carries them; they land on the ground or any 3D floor, bounce once and stop at walls,
+ * then fall; in the air the wind carries them; they bounce off the ground, 3D floors, walls and ceilings and slide to rest,
  * then fade out in a dither. All crumbs live in flat typed arrays (no object per crumb) and are written straight in
  * the motes' vertex layout, so the GPU draws them with the motes in the same call.
  */
@@ -62,12 +70,13 @@ export class Crumble {
    * Breaks this drawn body into crumbs, seen from (eyeX, eyeY) as it was drawn. They carry on with its own motion; a
    * weapon blow knocks the crumbs along its path (a sweep: a band across the middle, a chop: one down it, a thrust: a hole).
    */
-  spawn(b: DrawnBody, eyeX: number, eyeY: number, tiles: ReadonlyTiles, volume: ReadonlyVolume, blow: CrumbleBlow | null = null): void {
+  spawn(b: DrawnBody, eyeX: number, eyeY: number, volume: ReadonlyVolume, blow: CrumbleBlow | null = null, impact = false): void {
     const s = b.sprite;
     const bvx = b.vx ?? 0;
     const bvy = b.vy ?? 0;
     const bvz = b.vz ?? 0;
-    const hold = CRUMBLE.hold * Math.max(0, 1 - Math.hypot(bvx, bvy, bvz) / CRUMBLE.carry);
+    const speed = Math.hypot(bvx, bvy, bvz);
+    const hold = impact ? 0 : CRUMBLE.hold * Math.max(0, 1 - speed / CRUMBLE.carry);
     const ch = Math.min(1, Math.max(0, blow?.power ?? 0));
     const cut = blow ? (blow.dir === 'thrust' ? CRUMBLE.hole : CRUMBLE.cut) : null;
     const reach = cut ? cut[0] + (cut[1] - cut[0]) * ch : 0;
@@ -122,9 +131,11 @@ export class Crumble {
           this.vel[n * 3 + 2] = bvz + Math.random() * CRUMBLE.knockLift;
           this.hold[n] = 0;
         }
+        // Broken on impact: the bits burst off what it hit, some flung back, some on past, all spread round.
+        if (impact) this.burst(n, bvx, bvy, bvz, speed);
         this.max[n] = this.life[n] = CRUMBLE.life[0] + Math.random() * (CRUMBLE.life[1] - CRUMBLE.life[0]);
         this.resting[n] = 0;
-        this.settleFloor(n, d[o] ?? 0, d[o + 1] ?? 0, b.z + 0.1, tiles, volume);
+        this.settleFloor(n, d[o] ?? 0, d[o + 1] ?? 0, b.z + 0.1, volume);
       }
     }
   }
@@ -147,40 +158,78 @@ export class Crumble {
     this.count = w;
   }
 
+  private burst(n: number, vx: number, vy: number, vz: number, speed: number): void {
+    const sh = CRUMBLE.shatter;
+    const keep = sh.keep[0] + Math.random() * (sh.keep[1] - sh.keep[0]);
+    const sp = speed * sh.spray;
+    this.vel[n * 3] = vx * keep + (Math.random() - 0.5) * 2 * sp;
+    this.vel[n * 3 + 1] = vy * keep + (Math.random() - 0.5) * 2 * sp;
+    this.vel[n * 3 + 2] = vz * keep + (Math.random() - 0.3) * sp + Math.random() * sh.lift;
+  }
+
   private fall(n: number, dt: number, wind: Vec2, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
     const d = this.data;
     const v = this.vel;
     const o = n * CRUMB_STRIDE;
+    const G = CRUMBLE.grid;
     const g = Math.min(1, CRUMBLE.windGrip * dt);
     let vx = (v[n * 3] ?? 0) + (wind.x - (v[n * 3] ?? 0)) * g;
     let vy = (v[n * 3 + 1] ?? 0) + (wind.y - (v[n * 3 + 1] ?? 0)) * g;
     let vz = (v[n * 3 + 2] ?? 0) - CRUMBLE.gravity * dt;
-    const x = (d[o] ?? 0) + vx * dt;
-    const y = (d[o + 1] ?? 0) + vy * dt;
-    let z = (d[o + 2] ?? 0) + vz * dt;
-    const cx = Math.floor(x);
-    const cy = Math.floor(y);
-    // Into a new 1 m cell: a wall there stops it sideways; the floor under it is looked up again.
-    if (cx !== this.cell[n * 2] || cy !== this.cell[n * 2 + 1]) {
-      if (tiles.blocked(cx, cy) || volume.solidBetween(x, y, z, z + 0.05)) {
-        vx *= -0.2;
-        vy *= -0.2;
-      } else {
-        d[o] = x;
-        d[o + 1] = y;
-        this.settleFloor(n, x, y, z + 0.05, tiles, volume);
-      }
-    } else {
-      d[o] = x;
-      d[o + 1] = y;
+    const ox = d[o] ?? 0;
+    const oy = d[o + 1] ?? 0;
+    const oz = d[o + 2] ?? 0;
+    let x = ox + vx * dt;
+    let y = oy + vy * dt;
+    let z = oz + vz * dt;
+    let moved = false;
+    // Crossing a grid line on an axis: a wall or 3D cell there throws it back off that face, skittering along it.
+    const cx = Math.floor(x / G);
+    if (cx !== this.cell[n * 2]) {
+      if (solidAt(tiles, volume, x, oy, z)) {
+        const k = Math.abs(vx) * CRUMBLE.scatter;
+        x = ox;
+        vx = -vx * CRUMBLE.wall;
+        vy += (Math.random() - 0.5) * 2 * k;
+        vz += Math.random() * k;
+      } else moved = true;
     }
-    const fl = Math.max(this.floor[n] ?? 0, tiles.ground(d[o] ?? 0, d[o + 1] ?? 0));
+    const cy = Math.floor(y / G);
+    if (cy !== this.cell[n * 2 + 1]) {
+      if (solidAt(tiles, volume, x, y, z)) {
+        const k = Math.abs(vy) * CRUMBLE.scatter;
+        y = oy;
+        vy = -vy * CRUMBLE.wall;
+        vx += (Math.random() - 0.5) * 2 * k;
+        vz += Math.random() * k;
+      } else moved = true;
+    }
+    // Going up into a ceiling (a 3D cell above): back down off it.
+    if (vz > 0 && Math.floor(z / G) !== Math.floor(oz / G) && volume.solidBetween(x, y, z, z + 0.05)) {
+      z = oz;
+      vz = -vz * CRUMBLE.wall;
+    }
+    d[o] = x;
+    d[o + 1] = y;
+    if (moved) this.settleFloor(n, x, y, oz + 0.05, volume);
+    const fl = Math.max(this.floor[n] ?? -Infinity, tiles.ground(x, y));
     if (z <= fl) {
       z = fl;
-      vz = -vz * CRUMBLE.bounce;
-      vx *= 0.4;
-      vy *= 0.4;
-      if (vz < CRUMBLE.rest) this.resting[n] = 1;
+      const hit = -vz;
+      if (hit > CRUMBLE.rest) {
+        // A real bounce: back up, and knocked off sideways a little.
+        const k = hit * CRUMBLE.scatter;
+        vz = hit * CRUMBLE.bounce;
+        vx = vx * 0.7 + (Math.random() - 0.5) * k;
+        vy = vy * 0.7 + (Math.random() - 0.5) * k;
+      } else {
+        // Too slow to bounce: it slides to a stop.
+        vz = 0;
+        const f = Math.max(0, 1 - CRUMBLE.slide * dt);
+        vx *= f;
+        vy *= f;
+        if (Math.hypot(vx, vy) < CRUMBLE.rest) this.resting[n] = 1;
+      }
     }
     d[o + 2] = z;
     v[n * 3] = vx;
@@ -188,10 +237,11 @@ export class Crumble {
     v[n * 3 + 2] = vz;
   }
 
-  private settleFloor(n: number, x: number, y: number, z: number, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
-    this.cell[n * 2] = Math.floor(x);
-    this.cell[n * 2 + 1] = Math.floor(y);
-    this.floor[n] = Math.max(tiles.ground(x, y), volume.floorBelow(x, y, z));
+  private settleFloor(n: number, x: number, y: number, z: number, volume: ReadonlyVolume): void {
+    this.cell[n * 2] = Math.floor(x / CRUMBLE.grid);
+    this.cell[n * 2 + 1] = Math.floor(y / CRUMBLE.grid);
+    // Only the 3D floor is kept; the land under it is read where the crumb is now (it slopes within a cell).
+    this.floor[n] = volume.floorBelow(x, y, z);
   }
 
   /** Copies crumb `from` into slot `to` (the list stays packed). */
@@ -205,6 +255,11 @@ export class Crumble {
     this.floor[to] = this.floor[from] ?? 0;
     this.resting[to] = this.resting[from] ?? 0;
   }
+}
+
+/** Whether a crumb at (x, y, z) is inside a wall tile or a solid 3D cell. */
+function solidAt(tiles: ReadonlyTiles, volume: ReadonlyVolume, x: number, y: number, z: number): boolean {
+  return tiles.blocked(Math.floor(x), Math.floor(y)) || volume.solidBetween(x, y, z, z + 0.05);
 }
 
 /** Whether a pixel at (u, v) from the picture's middle (each -0.5..0.5) lies in the weapon's path. */

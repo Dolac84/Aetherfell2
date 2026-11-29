@@ -18,6 +18,7 @@ import { GpuClouds } from './gpuClouds';
 import { GpuGodRays } from './gpuGodRays';
 import { GpuOverlay } from './gpuOverlay';
 import { GpuParticles } from './gpuParticles';
+import { GpuCrumbs } from './gpuCrumbs';
 import { GpuLight, type LightQuality } from './gpuLight';
 import { GpuReflect } from './gpuReflect';
 import { GpuSolid } from './gpuSolid';
@@ -59,7 +60,7 @@ export interface GpuFrame {
   burning: ReadonlySet<number>;
   billboards: readonly Billboard[];
   motes: readonly Particle[];
-  /** Crumbs of dying bodies, already in the motes' vertex layout (vfx/crumble.ts). */
+  /** Crumbs of broken things, in the motes' vertex layout (vfx/crumble.ts), lit in the surface pass. */
   crumbs?: { readonly data: Float32Array; readonly count: number };
   /** Wind across your view (for the rain slant). */
   windSide: number;
@@ -88,6 +89,7 @@ export class GpuRenderer {
   private readonly farShade: GpuFarShade;
   private readonly sprites: GpuSprites;
   private readonly fx: GpuParticles;
+  private readonly crumbs: GpuCrumbs;
   private readonly overlay: GpuOverlay;
   private readonly sky: GpuSky;
   private readonly clouds: GpuClouds;
@@ -118,6 +120,7 @@ export class GpuRenderer {
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuParticles(gl);
+    this.crumbs = new GpuCrumbs(gl);
     this.overlay = new GpuOverlay(gl);
     this.sky = new GpuSky(gl);
     this.clouds = new GpuClouds(gl);
@@ -180,6 +183,7 @@ export class GpuRenderer {
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time);
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards);
+    if (f.crumbs) this.crumbs.draw(vp, cam, f.env, h, f.crumbs);
     this.post.surfaces(false);
     this.casters.update(this.sprites.casters, this.solid.origin.x, this.solid.origin.y);
     // Every pixel's surface is known now: light all of them in one pass (sky, sun, lights, each with its shadow rays).
@@ -195,7 +199,7 @@ export class GpuRenderer {
     const air = CONTENT.realms[f.realm]?.air ?? this.biomeAir;
     this.air.draw(vp, f.eye, air, f.time, 0.35 + 0.65 * f.env.day, f.env.open ? f.weather.wind : STILL);
     this.speedLines.draw(vp, f.eye, f.time, 0.35 + 0.65 * f.env.day);
-    this.fx.drawMotes(vp, cam, f.env, f.motes, f.time, h, f.crumbs);
+    this.fx.drawMotes(vp, cam, f.env, f.motes, f.time, h);
     this.fx.drawRain(f.env, w, h, f.windSide, f.time);
     const hand = this.overlay.begin(w, h);
     if (f.paintHand) {

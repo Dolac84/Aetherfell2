@@ -22,8 +22,8 @@ export class Breaks {
   private walls = new Map<number, Sprite>();
 
   onEvent(e: SimEvent, state: SimState, drawn: DrawnSource, crumble: Crumble, eyeX: number, eyeY: number, time: number, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
-    const spawn = (b: DrawnBody | null, blow: CrumbleBlow | null = null): void => {
-      if (b) crumble.spawn(b, eyeX, eyeY, tiles, volume, blow);
+    const spawn = (b: DrawnBody | null, blow: CrumbleBlow | null = null, impact = false): void => {
+      if (b) crumble.spawn(b, eyeX, eyeY, volume, blow, impact);
     };
     switch (e.type) {
       case 'hit':
@@ -32,7 +32,7 @@ export class Breaks {
         break;
       case 'death':
       case 'shatter':
-        spawn(drawn.takeDrawn(e.entity, time), this.blowOn(e.entity, time));
+        spawn(drawn.takeDrawn(e.entity, time), this.blowOn(e.entity, time), true);
         break;
       case 'severed': {
         // A cut-off limb crumbles from the body along the blow that took it (kept: the body may die of it too).
@@ -43,7 +43,8 @@ export class Breaks {
       }
       case 'itemBroke': {
         const b = e.entity !== undefined ? drawn.takeDrawn(e.entity, time) : null;
-        spawn(b ?? this.item(e.item, e.x, e.y, e.z, state));
+        // Thrown and broken where it struck: it bursts off what it hit.
+        spawn(b ?? this.item(e.item, e.x, e.y, e.z, state), null, b !== null);
         break;
       }
       case 'tileBroken': {

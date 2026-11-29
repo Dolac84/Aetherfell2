@@ -6,7 +6,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## scripts/
 - `buildPlay.mjs` (24) `npm run build`: typecheck + one-file play.html (CI also runs it; see docs/PIPELINE.md)
-- `artSmoke.ts` (179) check: every picture is built from parts, none hand-drawn
+- `artSmoke.ts` (221) check: every picture is built from parts, none hand-drawn
 - `cheatsSmoke.ts` (238) Headless checks for the settings list and the debug cheats (which travel as sim commands).
 - `coopSmoke.ts` (385) check: host/guest inputs, snapshots, prediction, shared record
 - `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
@@ -215,7 +215,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `limbArt.ts` (71) Limbs in pictures: which parts of a recipe make each limb of a body part, the body without the ones cut off, a
 
 ## src/render/gpu/
-- `gpuRenderer.ts` (220) GPU pipeline orchestration: one WebGL2 canvas, passes sky, terrain, air, post (docs/GPU-RENDER.md)
+- `gpuRenderer.ts` (224) GPU pipeline orchestration: one WebGL2 canvas, passes sky, terrain, air, post (docs/GPU-RENDER.md)
 - `gpuTerrain.ts` (278) LOD clipmap: height/colour textures from `TerrainLod` blocks, displaced grids, tile edge blend, far lift + canopy, depth fog
 - `gpuTerrainState.ts` (54) every matter state of live ground cells as a texture array for the finest levels
 - `gpuStates.ts` (65) STATE_SHADER `blendStates` + uniform looks + packing; used by terrain, tile blocks, structures
@@ -228,7 +228,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuFarShade.ts` (70) cloud shade + sun rays over terrain height levels far from the eye
 - `gpuSolid.ts` (244) 1 m solid field + ground heights around the eye for shadow rays (`shadowRay` GLSL)
 - `gpuSurfaces.ts` (116) shared tile surface atlas (+ the surfaces matter states cover things with); `SURFACE_OUT` for the light pass
-- `gpuParticles.ts` (169) motes as point sprites and rain streaks
+- `gpuParticles.ts` (163) motes as point sprites and rain streaks
 - `gpuOverlay.ts` (61) held item buffer composited on top
 - `gpuSky.ts` (82) full-screen sky: gradient, sun, moon, stars, aurora
 - `gpuClouds.ts` (260) air cells in a texture array, walked nearest first per pixel; each clump one solid shape (look set at its entry face, no inside faces), cut at the scene depth
@@ -242,6 +242,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuAirFill.ts` (215) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
 - `gpuCloudShade.ts` (129) Cloud shadows: sun light walked up through the air cells into two maps round the eye, which the light pass rea
 - `gpuGodRays.ts` (126) Sun rays (god rays): light streaming past clouds, hills, trees and walls toward the eye, from the depth and cl
+- `gpuCrumbs.ts` (71) GPU crumbs: the crumble's pixels (vfx/crumble.ts) as solid squares in the surface pass, so the one light pass
 
 ## src/render/materials/
 - `textures.ts` (197) tileable procedural textures from surface layers
@@ -277,8 +278,8 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `spellEmitters.ts` (161) Spell motes: the bloom of a bolt bursting, cones, novas, wards, the casting hand and a bolt's trail, all from
 - `thingEmitters.ts` (63) Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burnin
 - `glideTrails.ts` (44) Light trails behind open gliders: a line of glowing motes left hanging in the air from each wingtip (the glide
-- `crumble.ts` (227) Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and f
-- `breaks.ts` (95) What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow th
+- `crumble.ts` (282) Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and f
+- `breaks.ts` (96) What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow th
 
 ## src/settings/
 - `settings.ts` (184) settings as data + localStorage store

@@ -25,7 +25,7 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 1. Sky dome: gradient, sun/moon/stars, ray-marched cloud slabs (depth 1.0, far plane).
 2. Terrain + water: near live chunks as a displaced grid (vertex shader fetches height); far LOD rings as coarser grids. Water = flat quad per level with depth fade, refraction-style dither.
 3. Structures: brick pages ray-marched in a fragment shader over the bounding boxes of loaded bricks, writing `gl_FragDepth`.
-4. Sprites: instanced billboards, discard on alpha (dithered), depth-tested, tinted by light + hit flash.
+4. Sprites: instanced billboards, discard on alpha (dithered), depth-tested, tinted by light + hit flash. Then crumble pixels (`gpuCrumbs.ts`) as solid points, also lit by the light pass.
 5. Particles, rain streaks: instanced additive/alpha quads, depth-tested no write.
 6. Held item: sprite quad drawn with depth cleared (always on top), same lighting.
 7. Fog + ambient air: depth-based fog in each shader (`1-exp(-d/fogDist)`, colour from `Env`); **air motes** (dust, pollen, ash) as particles in a camera-local box, count/colour/drift from data per biome and realm (`RealmDef`, biome tables), cheap depth cue. **Speed lines** (`gpuSpeedLines.ts`): world-fixed streaks in the same kind of box, stretched by the eye's own measured speed (glider, airship, falling).
