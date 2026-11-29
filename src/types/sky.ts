@@ -72,9 +72,10 @@ export interface SkyDef {
    * bottom to top of a level; `lod`: cells along a view before they blend smoothly into cells twice as wide (the next
    * level, over the second half of each doubling of distance); `ext`: how much a metre of full-density air hides;
    * `self`: how much a cell's worth of cloud between it and the sun darkens a cloud (self-shadow); `perFrame`: levels
-   * rebuilt per frame; `refresh`: seconds before level 0 is rebuilt for the weather (level k waits (k + 1) times as long).
+   * rebuilt per frame; `slices`: cell layers of a rebuild drawn per frame (a rebuild is spread over frames and swapped in
+   * whole when done, so it never costs one frame much); `refresh`: seconds before level 0 is rebuilt for the weather (level k waits (k + 1) times as long).
    */
-  air: { cell: number; count: number; tall: number; lod: number; ext: number; self: number; perFrame: number; refresh: number };
+  air: { cell: number; count: number; tall: number; lod: number; ext: number; self: number; perFrame: number; slices: number; refresh: number };
   /**
    * Damp air over open water: `count` × `count` cells `cell` wide round the eye hold how close a river or lake is (1 on
    * the water, 0 beyond `reach` metres); a layer's `water` × `shift` moves its edge there, so mist gathers over water.

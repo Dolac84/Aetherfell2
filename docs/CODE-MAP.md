@@ -194,7 +194,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `renderer.ts` (218) frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
 - `viewport.ts` (33) the low-resolution frame size; the GPU canvas lies over it
 - `airGrids.ts` (45) A square grid of map cells round the eye, stored wrapped and filled nearest first within a time budget (moistu
-- `airLevels.ts` (89) Plans the air cells round the eye: LOD levels (each twice as wide), where each sits and which to rebuild this
+- `airLevels.ts` (90) Plans the air cells round the eye: LOD levels (each twice as wide), where each sits and which to rebuild this
 - `airFog.ts` (58) Fog's source: damp places (open water close by, wet land, soaked ground) breathe fog into the live air cell ab
 
 ## src/render/entities/
@@ -235,7 +235,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuParticles.ts` (163) motes as point sprites and rain streaks
 - `gpuOverlay.ts` (61) held item buffer composited on top
 - `gpuSky.ts` (82) full-screen sky: gradient, sun, moon, stars, aurora
-- `gpuClouds.ts` (289) air cells in a texture array, walked nearest first per pixel; each clump one solid shape (look set at its entry face, no inside faces), cut at the scene depth
+- `gpuClouds.ts` (291) air cells in a texture array, walked nearest first per pixel; each clump one solid shape (look set at its entry face, no inside faces), cut at the scene depth
 - `gpuPost.ts` (142) low-res colour+depth target and the dither/vignette/tint finish
 - `gpuAir.ts` (65) floating air motes from `AirDef` (biome/realm data)
 - `glUtil.ts` (96) shader/texture helpers, camera basis and view-projection
@@ -243,7 +243,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuSpeedLines.ts` (81) Speed lines: thin streaks hanging still in the air around the eye, each drawn stretched along how fast the eye
 - `gpuLightSpread.ts` (105) Smoothed lighting: light worked out at half or quarter resolution, spread to every pixel only from samples on
 - `gpuReflect.ts` (153) Reflections: shiny surfaces (shine from surface and matter-state data, written beside each pixel's normal) mir
-- `gpuAirFill.ts` (226) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
+- `gpuAirFill.ts` (255) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
 - `gpuCloudShade.ts` (129) Cloud shadows: sun light walked up through the air cells into two maps round the eye, which the light pass rea
 - `gpuGodRays.ts` (126) Sun rays (god rays): light streaming past clouds, hills, trees and walls toward the eye, from the depth and cl
 - `gpuCrumbs.ts` (71) GPU crumbs: the crumble's pixels (vfx/crumble.ts) as solid squares in the surface pass, so the one light pass
@@ -427,7 +427,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `matter.ts` (104) MATTER — one way to talk about "the stuff at a place", whatever holds it.
 - `net.ts` (53) co-op message types
 - `palettes.ts` (22) Colour as data. Pictures are never painted in fixed colours: every part of a creature, tree,
-- `sky.ts` (124) RGB, 0..255.
+- `sky.ts` (125) RGB, 0..255.
 - `state.ts` (141) SimState and queues
 - `structures.ts` (185) StructureDef, planned structures, house geometry
 - `tiles.ts` (219) tile/chunk types, TileInfo, keys

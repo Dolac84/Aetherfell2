@@ -49,11 +49,13 @@ float fogAt(vec3 p){
   return texture(uFogTex, (g - 0.5) / dim).r * min(1.0, edge);
 }
 // The air at p seen from distance t: the level for that distance, blended into the next over the last 70% of the doubling (b = how far).
-vec4 airView(vec3 p, float t, out vec3 c, out int k, out float b){
+// pr = how much of a clump is here: each level's own "is there cloud" blended, never a cut on the blended density, so a
+// clump only one level holds fades in or out over the band instead of snapping along a line of fixed distance.
+vec4 airView(vec3 p, float t, out vec3 c, out int k, out float b, out float pr){
   float lk = log2(max(1.0, t) / (uCell * uLod)); k = int(max(0.0, floor(lk)));
-  vec4 a = airAt(p, k, c);
+  vec4 a = airAt(p, k, c); pr = step(CUT, a.r);
   b = lk < 0.0 || k + 1 >= ${nl} ? 0.0 : smoothstep(0.3, 1.0, fract(lk));
-  if (b > 0.0){ vec3 c2; a = mix(a, airAt(p, k + 1, c2), b); }
+  if (b > 0.0){ vec3 c2; vec4 a2 = airAt(p, k + 1, c2); a = mix(a, a2, b); pr = mix(pr, step(CUT, a2.r), b); }
   return a;
 }
 vec3 exitT(vec3 lo, vec3 c, vec3 p, vec3 d){
@@ -86,7 +88,7 @@ void main(){
     if (t >= t1) break;
     float tp = t + max(0.01, t * 2e-5);
     vec3 p = q0 + d * tp;
-    vec3 c; int k; float b; vec4 a = airView(p, t, c, k, b);
+    vec3 c; int k; float b, pr; vec4 a = airView(p, t, c, k, b, pr);
     vec3 lo = floor(p / c) * c;
     vec3 tt = exitT(lo, c, p, d);
     float tc = min(tt.x, min(tt.y, tt.z));
@@ -115,7 +117,7 @@ void main(){
     // A clump is one solid shape: its look is fixed where the ray enters it from clear air and stays the same right
     // through it, so cells inside a clump never show as faces or seams. A sliver of clear air (a ray slipping along
     // the edge where two cells meet) does not end the clump.
-    if (a.r < CUT){ gap += seg; if (gap > 0.5 * min(c.x, c.z)) inC = false; continue; }
+    if (pr <= 0.0){ gap += seg; if (gap > 0.5 * min(c.x, c.z)) inC = false; continue; }
     gap = 0.0;
     if (!inC){
       inC = true; cd = clamp(a.r * 2.5, 0.3, 1.0);
@@ -136,7 +138,7 @@ void main(){
       float sunT = sd.z > -0.1 ? exp(-uSelf * block) : 0.0;
       col = uLit * a.g * fs * mix(0.5, 1.0, sunT) * (1.0 - 0.2 * uRain) + uSky * 0.16 * (1.0 - sunT) + uSunCol * silver * sunT * (1.2 - cd) * 0.5 + vec3(uFlash);
     }
-    float al = (1.0 - exp(-uExt * cd * seg)) * fade;
+    float al = (1.0 - exp(-uExt * cd * seg)) * fade * pr;
     if (al < 0.002) continue;
     acc += mix(col, uHaze, haze) * trans * al; trans *= 1.0 - al; if (trans < 0.03) break;
   }

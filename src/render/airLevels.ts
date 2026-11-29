@@ -65,8 +65,9 @@ export class AirLevels {
     return [Math.floor((ex - dx) / lv.cell) - this.n / 2, Math.floor((ey - dy) / lv.cell) - this.n / 2, oz];
   }
 
-  /** The levels to rebuild this frame (at most `air.perFrame`), already moved to their new windows. */
-  plan(w: WeatherState, ex: number, ey: number, ez: number, time: number): AirLevel[] {
+  /** The levels to rebuild this frame (at most `air.perFrame`), already moved to their new windows. `busy`: a rebuild is
+   * still being drawn, so only empty levels are taken. */
+  plan(w: WeatherState, ex: number, ey: number, ez: number, time: number, busy = false): AirLevel[] {
     const n = this.n;
     const scored = this.levels.map((lv) => {
       const [tx, ty, tz] = this.target(lv, w, ex, ey, ez);
@@ -74,7 +75,7 @@ export class AirLevels {
       const age = time - lv.builtAt;
       // Empty first (coarse before fine: the far sky shows at once), then left behind (fine first), then old.
       const s = Number.isNaN(lv.ox) ? 3000 + lv.k : moved ? 2000 - lv.k : age >= this.sky.air.refresh * (lv.k + 1) ? 1000 + age / 1e6 : 0;
-      return { lv, s, t: [tx, ty, tz] as const };
+      return { lv, s: busy && !Number.isNaN(lv.ox) ? 0 : s, t: [tx, ty, tz] as const };
     });
     const out: AirLevel[] = [];
     for (const { lv, t } of scored.filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, this.sky.air.perFrame)) {

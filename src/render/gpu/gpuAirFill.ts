@@ -1,15 +1,16 @@
 // Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField rule.
 /**
- * The levels (render/airLevels.ts) live in one texture array: level k is rows k·n .. k·n + n − 1, one array layer per
- * cell height. A level is rebuilt whole in one frame by drawing its layers, so nothing is ever half built and nothing is
- * read back. The shader is content/skyField.ts `airColumn` in GLSL: the same layer patterns (uploaded once), the same
+ * The levels (render/airLevels.ts) live in one texture array of n-row bands, one array layer per cell height, plus one
+ * spare band. An empty level is built whole at once; a rebuild is drawn into the spare band `air.slices` layers a frame
+ * and swapped in whole when done (the old band becomes the spare), so nothing is ever seen half built, no frame pays
+ * for a whole level, and nothing is read back. The shader is content/skyField.ts `airColumn` in GLSL: the same layer patterns (uploaded once), the same
  * cloud edge per layer (`layerEdge`, set each frame from the weather), the land's moisture and open water close by
  * (render/airGrids.ts, read from the same cached cells), so the sky drawn matches the rain and the in-cloud fog. Each
  * cell keeps density, brightness and how much of it casts a shadow (by each layer's `shadow`).
  */
 import { CONTENT, MOIST_CELL, MOIST_SHIFT, cloudPattern, frontPhase, layerCover, layerEdge, moistCell, waterCell } from '../../content';
 import type { WeatherState } from '../../types';
-import { AirLevels } from '../airLevels';
+import { AirLevels, type AirLevel } from '../airLevels';
 import { WrapGrid } from '../airGrids';
 import { compile, loc } from './glUtil';
 
@@ -18,7 +19,7 @@ const MOIST_N = 160;
 /** A flat sheet is kept as a slab this tall (skyField's FLAT). */
 const FLAT = 30;
 
-/** GLSL for a drawer of the air: `airAt(p, k, c)` = the cell holding p (drifting frame) at level k, or at the first coarser
+/** GLSL for a drawer of the air (`uW[k]` = window corner and 1 + the texture row the level sits in): `airAt(p, k, c)` = the cell holding p (drifting frame) at level k, or at the first coarser
  * level that holds it (density, brightness, shadow share; zero outside them all); `c` = that cell's size. Uniforms set by `bind`. */
 export const airLookup = (nl: number, n: number, tall: number): string => `
 uniform highp sampler2DArray uAir; uniform vec4 uW[${nl}]; uniform float uCell, uCapZ;
@@ -28,7 +29,7 @@ vec4 airAt(vec3 p, int k, out vec3 c){
     vec4 W = uW[k]; if (W.w < 0.5) continue;
     ivec3 r = ivec3(floor(p / c)) - ivec3(W.xyz);
     if (r.x < 0 || r.y < 0 || r.z < 0 || r.x >= ${n} || r.y >= ${n} || r.z >= ${tall}) continue;
-    return texelFetch(uAir, ivec3(r.x, k * ${n} + r.y, r.z), 0);
+    return texelFetch(uAir, ivec3(r.x, (int(W.w) - 1) * ${n} + r.y, r.z), 0);
   }
   float w = uCell * exp2(float(${nl - 1})); c = vec3(w, w, min(w, uCapZ)); return vec4(0.0, 1.0, 0.0, 0.0);
 }`;
@@ -88,9 +89,9 @@ void main(){
 
 export class GpuAirFill {
   readonly levels = new AirLevels();
-  /** RGBA8 array: density, brightness, shadow share; level k in rows k·n.., one layer per cell height. */
+  /** RGBA8 array: density, brightness, shadow share; n-row bands (one per level and a spare), one layer per cell height. */
   readonly tex: WebGLTexture;
-  /** Each level's window corner in whole cells (x, y, z) and 1 once built. */
+  /** Each level's window corner in whole cells (x, y, z) and 1 + its band once built (0 before). */
   readonly win: Float32Array;
   private readonly prog: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
@@ -101,6 +102,9 @@ export class GpuAirFill {
   private readonly moistTex: WebGLTexture;
   private readonly waterTex: WebGLTexture;
   private readonly sent = [-1, -1];
+  /** The band free for the next rebuild, and the rebuilds being drawn (oldest first; layers drawn so far). */
+  private spare: number;
+  private readonly jobs: { lv: AirLevel; ox: number; oy: number; oz: number; dx: number; dy: number; z: number }[] = [];
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     const L = this.levels;
@@ -110,7 +114,8 @@ export class GpuAirFill {
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.win = new Float32Array(nl * 4);
-    this.tex = this.array(gl.RGBA8, L.n, L.n * nl, L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
+    this.spare = nl;
+    this.tex = this.array(gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
     const N = 256;
     const pats = new Float32Array(N * N * (layers.length + 1));
     layers.forEach((l, i) => pats.set(cloudPattern(l), i * N * N));
@@ -172,8 +177,11 @@ export class GpuAirFill {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.n, g.n, gl.RED, gl.UNSIGNED_BYTE, g.data);
     });
-    const due = this.levels.plan(w, ex, ey, ez, time);
-    if (!due.length) return;
+    // Empty levels are built whole at once (only at the start); rebuilds queue and are drawn a few layers a frame.
+    const due = this.levels.plan(w, ex, ey, ez, time, this.jobs.length > 0);
+    for (const lv of due) if (this.win[lv.k * 4 + 3]) this.jobs.push({ lv, ox: lv.ox, oy: lv.oy, oz: lv.oz, dx: lv.dx, dy: lv.dy, z: 0 });
+    const whole = due.filter((lv) => !this.win[lv.k * 4 + 3]);
+    if (!whole.length && !this.jobs.length) return;
     const p = this.prog;
     const S = CONTENT.sky;
     gl.useProgram(p);
@@ -207,20 +215,41 @@ export class GpuAirFill {
     gl.uniform2f(loc(gl, p, 'uGrid'), MOIST_N * MOIST_CELL, 0);
     gl.uniform1f(loc(gl, p, 'uWaterSpan'), S.damp.count * S.damp.cell);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    const n = this.levels.n;
-    for (const lv of due) {
-      gl.uniform3f(loc(gl, p, 'uWin'), lv.ox, lv.oy, lv.oz);
-      gl.uniform2f(loc(gl, p, 'uCellSz'), lv.cell, lv.cellZ);
-      gl.uniform2f(loc(gl, p, 'uDrift'), lv.dx, lv.dy);
-      gl.uniform1f(loc(gl, p, 'uRow'), lv.k * n);
-      gl.viewport(0, lv.k * n, n, n);
-      for (let z = 0; z < this.levels.tall; z++) {
-        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tex, 0, z);
-        gl.uniform1f(loc(gl, p, 'uZ'), z);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+    for (const lv of whole) {
+      this.draw(lv, lv.k, 0, this.levels.tall);
+      this.win.set([lv.ox, lv.oy, lv.oz, lv.k + 1], lv.k * 4);
+    }
+    const job = this.jobs[0];
+    if (job) {
+      const z1 = Math.min(this.levels.tall, job.z + S.air.slices);
+      this.draw(job, this.spare, job.z, z1);
+      job.z = z1;
+      if (z1 >= this.levels.tall) {
+        const k = job.lv.k;
+        const old = (this.win[k * 4 + 3] as number) - 1;
+        this.win.set([job.ox, job.oy, job.oz, this.spare + 1], k * 4);
+        this.spare = old;
+        this.jobs.shift();
       }
-      this.win.set([lv.ox, lv.oy, lv.oz, 1], lv.k * 4);
     }
     gl.enable(gl.DEPTH_TEST);
+  }
+
+  /** Draws cell layers z0..z1 of a level's window into texture band `row`. */
+  private draw(c: { lv: AirLevel; ox: number; oy: number; oz: number; dx: number; dy: number } | AirLevel, row: number, z0: number, z1: number): void {
+    const gl = this.gl;
+    const p = this.prog;
+    const lv = 'lv' in c ? c.lv : c;
+    const n = this.levels.n;
+    gl.uniform3f(loc(gl, p, 'uWin'), c.ox, c.oy, c.oz);
+    gl.uniform2f(loc(gl, p, 'uCellSz'), lv.cell, lv.cellZ);
+    gl.uniform2f(loc(gl, p, 'uDrift'), c.dx, c.dy);
+    gl.uniform1f(loc(gl, p, 'uRow'), row * n);
+    gl.viewport(0, row * n, n, n);
+    for (let z = z0; z < z1; z++) {
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.tex, 0, z);
+      gl.uniform1f(loc(gl, p, 'uZ'), z);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
   }
 }

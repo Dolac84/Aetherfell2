@@ -33,7 +33,7 @@ export const SKY: SkyDef = {
   aurora: { colour: [40, 190, 120], edge: [0, 0, 60] },
   cloudRange: 40000,
   haze: 6,
-  air: { cell: 1, count: 96, tall: 32, lod: 18, ext: 0.05, self: 0.6, perFrame: 2, refresh: 4 },
+  air: { cell: 1, count: 96, tall: 32, lod: 18, ext: 0.05, self: 0.6, perFrame: 2, slices: 4, refresh: 4 },
   damp: { cell: 32, count: 128, reach: 90, shift: 0.5 },
   shade: { size: 256, near: 24, far: 192, ext: 0.0066, floor: 0.3 },
   rays: { strength: 0.55, samples: 28, decay: 0.955, reach: 0.6 },
