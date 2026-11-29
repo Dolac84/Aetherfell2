@@ -176,7 +176,7 @@ export class Ambience {
       if (o.dead || !o.ai || o.id === me.id) continue;
       const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y);
       // Calls come from creatures at a distance; ones in your face growl and cry instead.
-      if (d < 12 || d > 100 || o.ai.mode === 'chase' || o.ai.mode === 'flee') continue;
+      if (d < 12 || d > 100 || o.ai.mode === 'chase' || o.ai.mode === 'spar' || o.ai.mode === 'flee') continue;
       const v = this.voiceOf(o);
       if (v && v.calls !== 'never') callers.push({ x: o.pos.x, y: o.pos.y, voice: v });
     }

@@ -29,6 +29,9 @@
   Losing one: `effects` (bleeding, lame), `holds` drops the weapon, the last one drops its armour, `fatal` kills. `Entity.severed`
   counts lost limbs; a body's own `limbs` overrides the count (four legs). Pictures leave them out and crumble the lost one
   (`render/entities/limbArt.ts`: parts marked `wear`). Revived players get theirs back.
+- Fight length: health is high (raider 160, player 250) and limb `share`s small (arms .08), so limbs usually go first
+  (`fightSmoke`: ~7 charged axe blows per raider, nearly all lose a limb). Armour (`combat.armour`): each point takes off
+  `flat` plus `share` of the blow (at most `most`).
   Core health: a limb blow passes only `sever.core` of its harm to `hp`; losing a limb costs `sever.shock` of full health;
   bleeding, fire, poison and torso blows hit `hp` in full, so limbs usually go first. A hit lands at the struck part
   (`limbSpot`: its paperdoll box), so its blood spurts there (`hit.region`). Wounds show: `woundsOf` (render/entities/gearArt.ts)

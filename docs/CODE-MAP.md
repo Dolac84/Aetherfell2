@@ -49,6 +49,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `underSmoke.ts` (133) UNDERWORLD BIOMES: regions dug their own way, rooms, galleries, pits and pools, dark rivers, doors and locks,
 - `barkSmoke.ts` (63) Barks: talkers say a line from their bark set when hurt or when their plan changes, keep quiet a while after,
 - `limbSmoke.ts` (135) Headless checks: limbs take their own share of blows; overkill past a limb's end cuts it off (more overkill, m
+- `fightSmoke.ts` (112) Headless checks: fights last (several charged blows, limbs go before death) and creatures fight with tactics:
 
 ## src/audio/
 - `engine.ts` (269) Sound building blocks. Every sound in the game is made from three things: an oscillator,
@@ -111,7 +112,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `hud.ts` (45) Colours of the screen furniture (bars, panels, menus, map marks). The interface turns each into a
 - `index.ts` (98) collects every table into CONTENT, re-exports helpers, runs validation
 - `items.ts` (112) Inventory goods. A new potion, food, throwable or weapon is just a new entry here.
-- `living.ts` (147) Creature minds. Each brain lists behaviours from the shared library (sim/ai/behaviours.ts) in
+- `living.ts` (161) Creature minds. Each brain lists behaviours from the shared library (sim/ai/behaviours.ts) in
 - `looks.ts` (175) creature looks as solid parts (D)
 - `loot.ts` (134) Drop tables: each entry rolls on its own.
 - `materials.ts` (30) How stuff reacts physically. Every tile and thing made of a material behaves the same way.
@@ -119,7 +120,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `props.ts` (257) Props as forms: barrels, crates, chests, urns, torches, campfires and trap plates are put
 - `realms.ts` (66) The spaces the world is made of. A realm is a place with its own ground, light and sky; the whole
 - `roles.ts` (125) Villager jobs: what they add to a greeting, what they keep on the rack, the trouble they ask
-- `rules.ts` (134) World-wide rules that are not one definition: how bodies react to heat, water and cold, how
+- `rules.ts` (136) World-wide rules that are not one definition: how bodies react to heat, water and cold, how
 - `runes.ts` (254) Runes, the syllables of magic. Up to three make a spell in the runebook:
 - `shapes.ts` (268) The simple shapes every 3D structure is snapped together from. A shape is one or more convex
 - `sites.ts` (289) named places: odds, layout, population (D)
@@ -286,12 +287,13 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `videoSettings.ts` (153) Video settings as data: pixel size, view feel, and each part of the lighting with presets that set them all at
 
 ## src/sim/ai/
-- `aiSystem.ts` (206) Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
-- `behaviours.ts` (175) The shared library of behaviours every creature brain picks from (content/living.ts).
+- `aiSystem.ts` (212) Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
+- `behaviours.ts` (178) The shared library of behaviours every creature brain picks from (content/living.ts).
 - `handling.ts` (51) Brain behaviours for hands: grabbing loose items into the bag and throwing them at enemies (the player's own p
 - `senses.ts` (151) What a creature notices when it stops to think, and the small moves every behaviour shares.
 - `paths.ts` (210) Finds a walkable way between two points (A* over 1 m cells: ground, walls of the 3D layer, doors, deep water)
 - `carrying.ts` (57) Brain behaviours for big things: lifting crates and pots, heaving them at enemies, and smashing loot boxes ope
+- `tactics.ts` (83) How a creature fights once close to a foe (FightStyle): spacing, circling, flanking with friends, guarding, le
 
 ## src/sim/cheats/
 - `cheatSystem.ts` (44) Keeps the ongoing debug cheats going every tick: flying, noclip, endless aether, minds held still
@@ -304,7 +306,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## src/sim/effects/
 - `effectsSystem.ts` (87) effect queue loop
-- `entityEffects.ts` (297) effects on bodies: guard, armour, reactions, death
+- `entityEffects.ts` (300) effects on bodies: guard, armour, reactions, death
 - `spotEffects.ts` (127) effects on tiles/cells: ignite, strike, soak, coat
 - `temperature.ts` (107) temperature of tiles/cells: heat dries then burns, cold freezes wet, spots settle back
 - `touch.ts` (53) What bodies get from what they stand in or on: one data-driven pass over ground tiles and 3D cells alike
@@ -411,7 +413,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `commands.ts` (10) The only way the outside world (input, network) changes the simulation.
 - `defs.ts` (90) Content type + re-exports of defs/*
 - `effects.ts` (65) Kinds of harm. Materials scale each one (stone shrugs off cuts, wood hates fire).
-- `entities.ts` (271) Entity and its components
+- `entities.ts` (273) Entity and its components
 - `events.ts` (74) Things that happened during a tick. Audio, render effects, UI and the network react to these.
 - `gear.ts` (216) gear types: body parts, HAND_SLOT, forms, materials, qualities, enchantments, rolls, wear requests
 - `index.ts` (21) re-exports all types
@@ -433,11 +435,11 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `craft.ts` (120) Crafts (an airship): a box of 3D cells flown as one body, worked from stations by named control channels
 
 ## src/types/defs/
-- `brains.ts` (129) BehaviourDef, BrainDef, loot, habitats, population
+- `brains.ts` (154) BehaviourDef, BrainDef, loot, habitats, population
 - `ids.ts` (23) id string types
 - `items.ts` (116) ItemDef, ItemLook
 - `magic.ts` (198) SpellDef, RuneDef, StatusDef and spell look
-- `rules.ts` (242) RulesDef, SwingDef, DayRules, HudTheme
+- `rules.ts` (244) RulesDef, SwingDef, DayRules, HudTheme
 - `sites.ts` (166) SiteDef, layouts, city, districts
 - `social.ts` (106) quests, trade, roles, factions
 - `things.ts` (225) MaterialDef, ThingDef, RealmDef, light, weapon stats

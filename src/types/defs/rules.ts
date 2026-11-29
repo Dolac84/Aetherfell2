@@ -101,6 +101,8 @@ export interface RulesDef {
      * to the body's own health; losing a limb costs `shock` of full health (bleeding, fire and poison hit it in full).
      */
     sever: { chance: number; curve: number; core: number; shock: number; kinds: Partial<Record<DamageKind, number>> };
+    /** Armour against a physical blow: each point takes off `flat` and also `share` of what is left, at most `most` of it. */
+    armour: { flat: number; share: number; most: number };
     /** What each way of swinging does. */
     swings: Record<SwingDir, SwingDef>;
     /** Holding the button winds a blow up: more stamina, more damage and knockback. Lengths in ticks. */

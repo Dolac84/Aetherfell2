@@ -141,7 +141,7 @@ export interface PlayerData {
  * How a creature is moving right now. Behaviours (sim/ai/behaviours.ts) choose one; the steering
  * in sim/ai carries it out. Audio and music read it to tell when something is chasing you.
  */
-export type AiMode = 'idle' | 'wander' | 'graze' | 'chase' | 'flee' | 'goto' | 'run' | 'attack' | 'cast';
+export type AiMode = 'idle' | 'wander' | 'graze' | 'chase' | 'flee' | 'goto' | 'run' | 'attack' | 'cast' | 'spar';
 
 export interface AiData {
   mode: AiMode;
@@ -158,6 +158,8 @@ export interface AiData {
   aim?: Vec2;
   /** Ticks spent pressing on a found way without getting anywhere (caught on a wall corner): past a second and a half the way is found again from here. */
   stuck?: number;
+  /** Which way round it circles a foe in a fight (mode 'spar': moving to a spot near the foe while facing it). */
+  side?: 1 | -1;
   /** A spell being gathered (mode 'cast'): when `t` reaches the telegraph time it is let go. */
   cast?: { spell: SpellId; t: number };
   /** What a talker last barked about (sim/social/barks.ts): the tick, the behaviour and place it was on, if it followed the party, the loot it remarked on, when it last greeted. */

@@ -21,8 +21,11 @@ export type BehaviourDef =
    * running once something attacks it (and its other behaviours take over, e.g. `defend`).
    */
   | { do: 'avoid'; within: number; distance: number; trust: number; untilProvoked?: boolean }
-  /** Chases and attacks the nearest enemy (see BrainDef.hate), or whoever hurt it. `growl` is a chance per bite to snarl. */
-  | { do: 'hunt'; growl: number }
+  /**
+   * Chases and attacks the nearest enemy (see BrainDef.hate), or whoever hurt it. `growl` is a chance per bite to snarl.
+   * With a `style` it fights like someone who wants to live (sim/ai/tactics.ts); without one it just runs in and bites.
+   */
+  | { do: 'hunt'; growl: number; style?: FightStyle }
   /**
    * Casts spells at enemies it can see. Each entry is a spell written as a rune list (the same
    * runes and rules as the runebook, content/spellcraft.ts), the distance band it likes to cast
@@ -35,9 +38,9 @@ export type BehaviourDef =
    * Goes with the nearest traveller of its own side (someone who joined the party): fights what threatens the party
    * within `guard` metres of them, keeps within `near`, and hurries once more than `far` behind.
    */
-  | { do: 'follow'; near: number; far: number; guard: number }
+  | { do: 'follow'; near: number; far: number; guard: number; style?: FightStyle }
   /** Fights back against whoever hurt it, if they are still close. */
-  | { do: 'defend' }
+  | { do: 'defend'; style?: FightStyle }
   /** Keeps a daily routine: work place by day, home by night, pottering about at work. Needs a home and work place. */
   | { do: 'routine'; potter: number; chance: number }
   /** Stops to graze now and then, for a while. */
@@ -67,6 +70,28 @@ export type BehaviourDef =
   | { do: 'heave'; range: [number, number]; chance: number }
   /** Goes to a thing within `within` metres that spills loot when broken (crates, urns) and hits it until it breaks. */
   | { do: 'smash'; within: number; chance: number };
+
+/**
+ * How a creature fights once it closes with a foe (`hunt`, `defend` and `follow` take one), the same for beasts and people.
+ * It sizes the foe up from just out of reach, circles, spreads round the foe with others of its side, steps in to strike
+ * and back out again, guards or backs off from a blow being wound up, and fights warily when hurt or maimed.
+ */
+export interface FightStyle {
+  /** Metres beyond striking distance it hangs back at while it circles and looks for an opening. */
+  space: [number, number];
+  /** 0..1 how readily it steps in to strike each time it thinks (else it circles and waits). */
+  press: number;
+  /** 0..1 chance, each time it thinks, that it changes which way round it circles. */
+  turn: number;
+  /** 0..1 chance it raises its guard against a foe winding up or swinging close by (only with a weapon in hand). */
+  guard: number;
+  /** 0..1 chance it steps back out of the foe's reach while a blow is wound up or thrown, to let it miss. */
+  wait: number;
+  /** Radians it keeps between itself and others of its side fighting the same foe: they fan out and come from the sides. */
+  flank: number;
+  /** Below this share of health, or with a limb lost, it fights warily: presses half as often, keeps further off, backs towards friends. */
+  wary: number;
+}
 
 /** Every behaviour name in the library. */
 export type BehaviourKind = BehaviourDef['do'];

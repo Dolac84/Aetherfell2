@@ -13,6 +13,9 @@
   Big things (crates, pots, barrels) are lifted and heaved by everyone through `actor.holding` + `wantLift/wantHeave` (`rpg/carrying.ts`); the player's F key asks the same way.
 - `ai/` : one thinking loop for every creature. `senses.ts` gathers what it notices; `handling.ts` = `grab`/`throw` behaviours; `carrying.ts` = `lift`/`heave`/`smash` (senses gather `props` for them). `behaviours.ts` is the library (`BehaviourDef` in `types/defs/brains.ts`);
   a creature's brain is an ordered data list in `content/living.ts`. Villagers are creatures with a brain + role.
+  Fighting: `hunt`, `defend` and `follow` take a `style` (FightStyle, `STYLES` in living.ts) run by `tactics.ts`: mode
+  'spar' circles just out of reach facing the foe, steps in to strike and back out, guards (`wantGuard`) or backs off from
+  a wound-up blow, fans out round a foe with its side (`flank`), and when hurt or maimed (`wary`) keeps off towards friends.
   `paths.ts`: A* over 1 m cells (tiles, 3D walls, floors within a step, doors count as open), straightened; `goVia` walks it
   (`ai.path`/`ai.aim`), opening shut doors ahead. Long ways come back partial and are searched again from nearer.
   Townsfolk routines: `RoleDef.routine` (else `rules.routine`) lists place words per day part + `rain`; `hauntNow`

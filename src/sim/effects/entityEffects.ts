@@ -89,7 +89,10 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
         const g = piece();
         const raw = eff.amount * scale * mult * (mat?.resist[eff.kind] ?? 1) * (g?.armour.resist[eff.kind] ?? 1);
         let d = src?.player?.cheats?.oneHit ? raw + 1e4 : raw;
-        if (PHYSICAL.has(eff.kind)) d -= (def.health.armor + (g ? g.armour.armor * gearEffect(content.gear, g.def) : 0)) * (1 - (eff.pierce ?? 0));
+        if (PHYSICAL.has(eff.kind)) {
+          const pts = (def.health.armor + (g ? g.armour.armor * gearEffect(content.gear, g.def) : 0)) * (1 - (eff.pierce ?? 0));
+          d = d * (1 - Math.min(combat.armour.most, pts * combat.armour.share)) - pts * combat.armour.flat;
+        }
         if (raw > 0) {
           dmg += Math.max(1, Math.round(d));
           const sv = r.from ? combat.sever.kinds[eff.kind] : undefined;

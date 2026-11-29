@@ -48,7 +48,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       ai.target = null;
       target = undefined;
       delete ai.cast;
-      if (ai.mode === 'chase' || ai.mode === 'attack' || ai.mode === 'cast') {
+      if (ai.mode === 'chase' || ai.mode === 'attack' || ai.mode === 'cast' || ai.mode === 'spar') {
         ai.mode = 'idle';
         ai.think = 0;
       }
@@ -70,6 +70,11 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       case 'chase':
       case 'attack':
         if (target) goal = target.pos;
+        break;
+      case 'spar':
+        // Fighting: steps to a spot near the foe (tactics.ts) without striking, facing it all the while.
+        goal = target ? ai.goal : null;
+        speed = goal && Math.hypot(goal.x - e.pos.x, goal.y - e.pos.y) > 3 ? base : base * 0.65;
         break;
       case 'flee':
         goal = ai.goal;
@@ -117,7 +122,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       const d = Math.hypot(dx, dy);
       const tr = target ? thingDef(ctx.content, target.def).body.radius : 0;
       const onWay = ai.path !== undefined;
-      const stop = target ? reach * 0.7 + tr : onWay && ai.path?.length ? 0.6 : 0.4;
+      const stop = ai.mode === 'spar' ? 0.3 : target ? reach * 0.7 + tr : onWay && ai.path?.length ? 0.6 : 0.4;
       if (onWay) openAhead(ctx, e, dx, dy, d);
       // Pressing on along a found way but held fast (a wall corner the straight line grazes): find the way again from here.
       ai.stuck = onWay && d > stop && Math.hypot(e.vel.x, e.vel.y) < speed * 0.2 ? (ai.stuck ?? 0) + 1 : 0;
@@ -133,6 +138,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
         e.vel.x += (Math.cos(dir) * speed - e.vel.x) * 0.3;
         e.vel.y += (Math.sin(dir) * speed - e.vel.y) * 0.3;
         e.angle = dir;
+        if (ai.mode === 'spar' && target) e.angle = Math.atan2(target.pos.y - e.pos.y, target.pos.x - e.pos.x);
       } else {
         e.vel.x *= 0.5;
         e.vel.y *= 0.5;
@@ -165,8 +171,8 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
         if (wp?.charge && rng.chance(wp.charge)) a.wantCharge = ch.tap + 3 + rng.int(Math.max(1, ch.full - ch.tap - 2));
         e.vel.x *= 0.5;
         e.vel.y *= 0.5;
-        const growl = ai.doing === 'hunt' ? brain.behaviours.find((b) => b.do === 'hunt') : undefined;
-        if (growl?.do === 'hunt' && rng.chance(growl.growl)) ctx.emit({ type: 'growl', entity: e.id, x: e.pos.x, y: e.pos.y });
+        const rule = brain.behaviours.find((b) => b.do === ai.doing);
+        if (rule && 'growl' in rule && rng.chance(rule.growl)) ctx.emit({ type: 'growl', entity: e.id, x: e.pos.x, y: e.pos.y });
       }
     } else {
       e.vel.x *= 0.6;

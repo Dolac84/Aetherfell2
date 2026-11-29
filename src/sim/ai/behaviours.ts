@@ -3,6 +3,7 @@ import { hauntNow, isPanicking, looksDangerous, spellFor, spellKey, thingDef } f
 import { type Senses, busy, clearShot, go, goVia, isEnemy, runAlong, runFrom } from './senses';
 import { grab, throwAt } from './handling';
 import { heaveAt, liftUp, smash } from './carrying';
+import { engage } from './tactics';
 
 /**
  * The shared library of behaviours every creature brain picks from (content/living.ts).
@@ -38,9 +39,9 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     return scary ? runFrom(s, scary.e, b.distance) : false;
   },
 
-  hunt(s) {
+  hunt(s, b) {
     const prey = s.seen.find((o) => isEnemy(s, o));
-    return prey ? go(s, 'chase', null, prey.e.id) : false;
+    return prey ? engage(s, prey.e, b.style) : false;
   },
 
   cast(s, b) {
@@ -82,7 +83,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
       const theirs = aim !== null && aim !== undefined && ctx.state.entities.get(aim)?.faction === me.faction;
       return (isEnemy(s, o) || theirs) && Math.hypot(o.e.pos.x - by.pos.x, o.e.pos.y - by.pos.y) < b.guard;
     });
-    if (foe) return go(s, 'chase', null, foe.e.id);
+    if (foe) return engage(s, foe.e, b.style);
     // A spot a little short of them, on this side (not into their back).
     const k = ld > 0 ? (b.near * 0.6) / ld : 0;
     const spot = { x: by.pos.x + (me.pos.x - by.pos.x) * k, y: by.pos.y + (me.pos.y - by.pos.y) * k };
@@ -97,9 +98,9 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     return go(s, 'idle', null);
   },
 
-  defend(s) {
+  defend(s, b) {
     const foe = s.seen.find((o) => o.provoked);
-    return foe ? go(s, 'chase', null, foe.e.id) : false;
+    return foe ? engage(s, foe.e, b.style) : false;
   },
 
   routine(s, b) {
@@ -164,6 +165,8 @@ export function attempt(s: Senses, b: BehaviourDef): boolean {
 /** Goes down the brain's list and lets the first behaviour that applies take charge. */
 export function decide(s: Senses): void {
   const ai = s.me.ai;
+  // A guard stays up only while a behaviour keeps raising it (tactics.ts).
+  s.me.actor.wantGuard = false;
   for (const b of s.brain.behaviours) {
     if (attempt(s, b)) {
       ai.doing = b.do;

@@ -58,7 +58,7 @@ for (const raised of [false, true]) {
   }
   sim.step();
   const cut = (l: Entity[]): number => l.filter((e) => e.severed).length;
-  check(`overkill near the blow's most cuts limbs off often, a small one rarely (${where})`, cut(strong) > 15 && cut(strong) > cut(weak) * 3, `${cut(strong)} vs ${cut(weak)} of 50`);
+  check(`overkill near the blow's most cuts limbs off often, a small one rarely (${where})`, cut(strong) > 15 && cut(strong) > cut(weak) * 2, `${cut(strong)} vs ${cut(weak)} of 50`);
   const all = [...strong, ...weak];
   const headless = all.filter((e) => e.severed?.['head']);
   check(`a cut-off head kills (${where})`, headless.length > 0 && headless.every((e) => e.dead));

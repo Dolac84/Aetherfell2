@@ -160,7 +160,7 @@ export const creaturesProbe: SignalProbe = ({ state, me }, o) => {
     if (!e.actor) continue;
     const theirs = state.factions[e.faction]?.[me.faction] ?? mine[e.faction] ?? 0;
     if (theirs < -0.25) {
-      const aware = e.ai !== undefined && (e.ai.target === me.id || e.ai.mode === 'chase' || e.ai.mode === 'attack');
+      const aware = e.ai !== undefined && (e.ai.target === me.id || e.ai.mode === 'chase' || e.ai.mode === 'attack' || e.ai.mode === 'spar');
       const w = 1 / (1 + d / 12);
       if (aware && d < 40) danger += w * 1.4;
       else threat += w;

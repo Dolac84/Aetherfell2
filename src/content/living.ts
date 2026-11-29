@@ -1,5 +1,19 @@
-import type { BrainDef, BrainId, FactionDef, FactionId, HabitatDef } from '../types';
+import type { BrainDef, BrainId, FactionDef, FactionId, FightStyle, HabitatDef } from '../types';
 import { Tile } from '../types';
+
+/** Ways of fighting (sim/ai/tactics.ts): how far off they circle, how readily they strike, guard, let blows miss, fan out. */
+const STYLES: Record<'beast' | 'brawler' | 'soldier' | 'mage' | 'folk', FightStyle> = {
+  /** Wolves: circle close, dart in and out, surround with the pack. */
+  beast: { space: [0.6, 1.8], press: 0.35, turn: 0.15, guard: 0, wait: 0.5, flank: 1.1, wary: 0.45 },
+  /** Raiders: press hard, guard now and then, gang up from the sides. */
+  brawler: { space: [0.4, 1.4], press: 0.45, turn: 0.2, guard: 0.35, wait: 0.35, flank: 0.9, wary: 0.4 },
+  /** The watch: patient, guards well, steady. */
+  soldier: { space: [0.5, 1.5], press: 0.35, turn: 0.15, guard: 0.6, wait: 0.3, flank: 1, wary: 0.35 },
+  /** Casters cornered: keep well off, dodge, strike seldom. */
+  mage: { space: [1.5, 3], press: 0.2, turn: 0.25, guard: 0.3, wait: 0.6, flank: 1.2, wary: 0.5 },
+  /** Townsfolk and hired hands: careful, back off a lot. */
+  folk: { space: [0.6, 1.8], press: 0.3, turn: 0.2, guard: 0.3, wait: 0.5, flank: 1, wary: 0.5 },
+};
 
 /**
  * Creature minds. Each brain lists behaviours from the shared library (sim/ai/behaviours.ts) in
@@ -15,8 +29,8 @@ export const BRAINS: Record<BrainId, BrainDef> = {
     behaviours: [
       { do: 'panic' },
       { do: 'fleeFire', chance: 0.7, distance: 14 },
-      { do: 'retreat', below: 0.3, distance: 16 },
-      { do: 'hunt', growl: 0.15 },
+      { do: 'retreat', below: 0.25, distance: 16 },
+      { do: 'hunt', growl: 0.15, style: STYLES.beast },
       { do: 'wander', roam: 20, chance: 0.08 },
     ],
   },
@@ -70,7 +84,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
         telegraph: 8,
         cooldown: [24, 50],
       },
-      { do: 'hunt', growl: 0.1 },
+      { do: 'hunt', growl: 0.1, style: STYLES.mage },
       { do: 'wander', roam: 10, chance: 0.06 },
     ],
   },
@@ -85,7 +99,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'retreat', below: 0.2, distance: 16 },
       { do: 'heave', range: [1, 9], chance: 0.6 },
       { do: 'throw', range: [4, 12], chance: 0.35, anything: false },
-      { do: 'hunt', growl: 0.2 },
+      { do: 'hunt', growl: 0.2, style: STYLES.brawler },
       { do: 'grab', within: 8, keep: 8, chance: 0.6 },
       { do: 'smash', within: 8, chance: 0.4 },
       { do: 'lift', within: 6, chance: 0.15, setDown: 0.05 },
@@ -100,8 +114,8 @@ export const BRAINS: Record<BrainId, BrainDef> = {
     behaviours: [
       { do: 'fleeFire', chance: 0.6, distance: 10 },
       { do: 'retreat', below: 0.15, distance: 16 },
-      { do: 'defend' },
-      { do: 'hunt', growl: 0.15 },
+      { do: 'defend', style: STYLES.soldier },
+      { do: 'hunt', growl: 0.15, style: STYLES.soldier },
       { do: 'routine', potter: 6, chance: 0.04 },
       { do: 'wander', roam: 6, chance: 0.08 },
     ],
@@ -115,9 +129,9 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'panic' },
       { do: 'fleeFire', chance: 0.9, distance: 14 },
       { do: 'retreat', below: 0.3, distance: 16 },
-      { do: 'follow', near: 2.5, far: 6, guard: 14 },
+      { do: 'follow', near: 2.5, far: 6, guard: 14, style: STYLES.folk },
       { do: 'avoid', within: 0.8, distance: 16, trust: 0.1, untilProvoked: true },
-      { do: 'defend' },
+      { do: 'defend', style: STYLES.folk },
       { do: 'grab', within: 5, keep: 12, chance: 0.15 },
       { do: 'routine', potter: 4, chance: 0.03 },
       { do: 'wander', roam: 4, chance: 0.08 },
