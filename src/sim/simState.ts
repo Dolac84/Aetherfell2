@@ -54,7 +54,6 @@ export function createState(seed: number): SimState {
       rain: 0,
       rainTarget: 0,
       cloud: 0.2,
-      wetness: 0,
       aurora: 0,
       nextShift: 20 * 120,
       drift: { x: 0, y: 0 },

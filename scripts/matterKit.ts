@@ -27,7 +27,7 @@ export function world(seed = 4242): { sim: Simulation; me: Entity } {
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
   const w = sim.state.weather;
-  w.rain = w.rainTarget = w.wetness = 0;
+  w.rain = w.rainTarget = 0;
   w.wind = { x: 0, y: 0 };
   w.windTarget = { x: 0, y: 0 };
   w.nextShift = 1e9;

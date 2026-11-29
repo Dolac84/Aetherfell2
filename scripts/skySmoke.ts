@@ -22,7 +22,7 @@ check('there are several cloud layers at different heights', SKY.layers.length >
 check('exactly the storm layers carry rain', SKY.layers.some((l) => l.rain));
 
 function weather(cloud: number, rain: number): WeatherState {
-  return { time: 0.5, day: 1, wind: { x: 3, y: 1 }, windTarget: { x: 3, y: 1 }, rain, rainTarget: rain, cloud, wetness: 0, aurora: 0, nextShift: 1e9, drift: { x: 0, y: 0 } };
+  return { time: 0.5, day: 1, wind: { x: 3, y: 1 }, windTarget: { x: 3, y: 1 }, rain, rainTarget: rain, cloud, aurora: 0, nextShift: 1e9, drift: { x: 0, y: 0 } };
 }
 const grid = (f: (x: number, y: number) => number): number[] => {
   const out: number[] = [];

@@ -2,7 +2,7 @@
 import type { CloudLayerDef } from '../types';
 
 export const N = 256;
-/** What a pattern is made from: a layer, or the weather fronts (`SkyDef.front`). */
+/** What a pattern is made from (a sky layer). */
 type PatternDef = Pick<CloudLayerDef, 'seed' | 'detail'>;
 const patterns = new Map<PatternDef, Float32Array>();
 

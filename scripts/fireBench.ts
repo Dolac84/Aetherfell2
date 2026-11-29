@@ -7,7 +7,7 @@ const sim = new Simulation(createState(99));
 const st = sim.state;
 for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) sim.tiles.setKind(5000 + x, 5000 + y, (x + y) % 5 === 0 ? Tile.Grass : Tile.Brush);
 st.weather.wind = { x: 3, y: 0 }; st.weather.windTarget = { x: 3, y: 0 };
-st.weather.rain = 0; st.weather.rainTarget = 0; st.weather.wetness = 0; st.weather.nextShift = 999999;
+st.weather.rain = 0; st.weather.rainTarget = 0; st.weather.nextShift = 999999;
 st.queues.effects.push({ target: { kind: 'tile', x: 5002, y: 5060 }, effects: [{ type: 'heat', amount: 1 }], source: null, from: null });
 const lit = new Map<string, number>(); let rebur = 0, dur = 0, durN = 0; const since = new Map<string, number>();
 let ev1 = 0, evPeak = 0; let burnt = 0, ms = 0, peak = 0, last = 0;

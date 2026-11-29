@@ -18,7 +18,7 @@ function world(): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = sim.state.weather.rainTarget = sim.state.weather.wetness = 0;
+  sim.state.weather.rain = sim.state.weather.rainTarget = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }

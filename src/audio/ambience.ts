@@ -2,7 +2,7 @@
 import type { Entity, ReadonlyTiles, SimState } from '../types';
 import { unpackKey, unpackSpot } from '../types';
 import { TILES } from '../content/tiles';
-import { CONTENT, isNight, rainAt } from '../content';
+import { CONTENT, isNight, rainAt, soakAt } from '../content';
 import type { AudioEngine } from './engine';
 import { AMBIENT_SOUNDS } from './ambientSounds';
 import type { AmbientNeed, AmbientPart, AmbientSound } from './ambientSounds';
@@ -88,7 +88,7 @@ export class Ambience {
       e.burst(e.amb, now, 0.02, 0.08 * Math.min(s.fire, CONTENT.rules.fire.audio.crackle), 'highpass', rnd(2000, 5000), { q: 1 });
     }
     s.wind = Math.min(1, wind / 8);
-    s.dry = 1 - Math.min(1, rain * 2 + (sky ? w.rain * 0.5 : 0));
+    s.dry = 1 - Math.min(1, rain * 2 + (sky ? soakAt(w, me.pos.x, me.pos.y) * 0.5 : 0));
     const day = !isNight(CONTENT.rules.day, w.time);
     for (const [id, snd] of Object.entries(AMBIENT_SOUNDS)) this.maybe(id, snd, sky, day, now);
     // Creatures out there call now and then in their own voices: hunters by night, shy things by day.

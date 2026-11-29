@@ -39,9 +39,7 @@ export interface CloudLayerDef {
   wet?: number;
   /** 0..1: how much open water close by (rivers, lakes: `SkyDef.damp`) thickens this layer (ground mist over a river). */
   water?: number;
-  /** 0..1: how much the weather fronts (`SkyDef.front`) gather this layer (storms and overcast come with the front, clear sky between). */
-  front?: number;
-  /** Rain falls only under this layer (storm cells). */
+  /** Rain falls from this layer where it is thick enough (storm cells), see `SkyDef.rain`. */
   rain?: boolean;
   /** Pattern seed, so layers never line up with each other. */
   seed: number;
@@ -101,10 +99,10 @@ export interface SkyDef {
    */
   fog: LiveAirDef & { rate: number };
   /**
-   * Weather fronts: one pattern `scale` metres across (`seed`, `detail` like a layer) carried by the wind; a layer's
-   * `front` × `shift` moves its edge with it, so storms are local and seen coming. It turns into a new look every `days`.
+   * Rain from the clouds: a `rain` layer rains where its column density passes `from` (lower in wetter air), and the
+   * falling rain is a grey veil of air density `veil` × how hard it rains, brightness `lite`, from the cloud's base to the ground.
    */
-  front: { seed: number; detail: number; scale: number; days: number; shift: number };
+  rain: { from: number; veil: number; lite: number };
 }
 
 /** A live level of air cells (smoke, fog): see `SkyDef.smoke`. */

@@ -131,7 +131,7 @@ function world(seed = 4242): { sim: Simulation; me: Entity; friend: Entity } {
   const friend = sim.state.entities.get(sim.state.players['pal'] ?? -1);
   if (!me || !friend) throw new Error('no players');
   const w = sim.state.weather;
-  w.rain = w.rainTarget = w.wetness = 0;
+  w.rain = w.rainTarget = 0;
   w.wind = { x: 0, y: 0 };
   w.windTarget = { x: 0, y: 0 };
   w.nextShift = 1e9;

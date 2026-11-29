@@ -1,14 +1,14 @@
-// Weather checks: storms are local (fronts carried by the wind, seen coming), weather turns without a jump, ground is soaked only where the weather is, and damp places breathe fog the wind rolls away.
-import { CONTENT, frontAt, rainAt, setAirWater, soakAt } from '../src/content';
+// Weather checks: rain falls only from thick storm cells the wind carries (a veil seen from afar), dry air never rains, ground stays wet where a shower passed, and damp places breathe fog.
+import { CONTENT, airAt, rainAt, setAirWater, soakAt } from '../src/content';
 import { AirSmoke } from '../src/render/airSmoke';
 import { fogFeed } from '../src/render/airFog';
 import type { ReadonlyTiles, WeatherState } from '../src/types';
 import { check, failures } from './smokeKit';
 
 const SKY = CONTENT.sky;
-const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day: 1, wind: { x: 5, y: 0 }, windTarget: { x: 5, y: 0 }, rain, rainTarget: rain, cloud: 0.7, wetness: 0.8, aurora: 0, nextShift: 1e9, drift: { x: dx, y: 0 } });
+const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day: 1, wind: { x: 5, y: 0 }, windTarget: { x: 5, y: 0 }, rain, rainTarget: rain, cloud: 0.7, aurora: 0, nextShift: 1e9, drift: { x: dx, y: 0 } });
 
-// Across 60 km, a stormy spell rains in some places and leaves others dry.
+// Across 60 km, wet air rains under some storm cells and leaves the rest dry.
 {
   const w = weather(0.8);
   let wet = 0;
@@ -18,7 +18,7 @@ const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day
     if (r > 0.3) wet++;
     else if (r < 0.02) dry++;
   }
-  check('a stormy spell rains under the fronts and stays dry between them', wet > 40 && dry > 400, `${wet} wet, ${dry} dry of 1600`);
+  check('wet air rains under thick storm cells and stays dry between them', wet > 40 && dry > 400, `${wet} wet, ${dry} dry of 1600`);
   // The storms ride the wind: what rains at x now rains 3 km downwind once the wind has carried the air 3 km.
   const moved = weather(0.8, 3000);
   let same = 0;
@@ -30,11 +30,19 @@ const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day
     if (Math.abs(rainAt(SKY, moved, i * 1500 + 3000, j * 1500) - a) < 0.05) same++;
   }
   check('a storm drifts with the wind, so it is seen coming', n > 0 && same / n > 0.8, `${same}/${n}`);
-  // The fronts turn slowly: a minute later they barely differ anywhere (no jump).
-  const later = weather(0.8, 0, 0.5 + 60 / (CONTENT.rules.day.minutes * 60));
-  let jump = 0;
-  for (let i = 0; i < 400; i++) jump = Math.max(jump, Math.abs(frontAt(later, i * 997, i * 613) - frontAt(w, i * 997, i * 613)));
-  check('the weather turns without a jump', jump < 0.025, jump.toFixed(3));
+  check('dry air rains nowhere', Array.from({ length: 400 }, (_, i) => rainAt(SKY, weather(0), i * 1500, (i % 20) * 1500)).every((r) => r === 0));
+  // Rain is seen from afar: below a raining cloud the air holds a veil of falling rain; below a dry sky it is clear.
+  let veil = 0;
+  let clear = 0;
+  for (let i = 0; i < 400; i++) {
+    const x = i * 1500;
+    const y = (i % 20) * 1500;
+    const r = rainAt(SKY, w, x, y);
+    const d = airAt(SKY, w, x, y, 120).dens;
+    if (r > 0.5 && d > 0.005) veil++;
+    if (r === 0 && d < 0.001) clear++;
+  }
+  check('a raining cloud shows a veil of rain beneath it, a dry sky none', veil > 5 && clear > 100, `${veil} veils, ${clear} clear`);
   let soaked = 0;
   let parched = 0;
   for (let i = 0; i < 400; i++) {
@@ -42,14 +50,13 @@ const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day
     if (s > 0.6) soaked++;
     if (s < 0.1) parched++;
   }
-  check('open ground is soaked only where the weather has been', soaked > 20 && parched > 20, `${soaked} soaked, ${parched} dry`);
+  check('open ground stays wet only where a shower has passed', soaked > 20 && parched > 20, `${soaked} soaked, ${parched} dry`);
 }
 
 // Fog: a river breathes fog into the cells just above it; the wind rolls it away downwind and it thins slowly.
 {
   const tiles = { surface: () => 10, ground: () => 10 } as unknown as ReadonlyTiles;
   const w = weather(0, 0, 0.1);
-  w.wetness = 0;
   const fog = new AirSmoke(SKY.fog);
   // A river along x = 0 (setAirWater is the world's hook; here a straight band).
   setAirWater((x) => Math.abs(x) - 4);

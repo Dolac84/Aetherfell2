@@ -24,7 +24,6 @@ function world(): { sim: Simulation; me: Entity } {
   if (!me) throw new Error('no player');
   sim.state.weather.rain = 0;
   sim.state.weather.rainTarget = 0;
-  sim.state.weather.wetness = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }

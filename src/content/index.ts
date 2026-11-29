@@ -41,7 +41,7 @@ import { validateContent } from './validate';
 export { fillText, pluralName, siteBaseName, thingDef, isCreature, isFollower, looksDangerous, moveFactor, isDisabled, isPanicking, rollLoot, skillXp, stackWeight, throwSpeed, liftable, heaveSpeed, holdsLoot } from './helpers';
 export { validateContent } from './validate';
 
-export { cloudDensity3, layerCover, layerDensity, layerEdge, levelFor, MOIST_SHIFT, airColumn, airAt, rainAt, sunThrough, frontAt, frontPhase, frontShare, soakAt } from './skyField';
+export { cloudDensity3, layerCover, layerDensity, layerEdge, levelFor, MOIST_SHIFT, airColumn, airAt, rainAt, rainFrom, sunThrough, soakAt, overcastAt } from './skyField';
 export { cloudPattern } from './cloudPatterns';
 export { airMoisture, airWater, setAirMoisture, setAirWater, moistCell, waterCell, MOIST_CELL } from './airWet';
 export { dayPart, isDark, isNight, nightFalls, sunAngle, sunHeight } from './day';

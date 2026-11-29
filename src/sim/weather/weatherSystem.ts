@@ -1,13 +1,14 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
 import { TICK_RATE } from '../../types';
-import { nightFalls, rainAt, sunHeight } from '../../content';
+import { nightFalls, rainAt } from '../../content';
 
 /** One in-game day lasts this many real seconds. */
 
 /**
- * Sun and moon, drifting wind, thunder, and auroras on clear nights. Weather is local: `rain` and `cloud` say how
- * strong the storms and overcast are wherever the weather fronts are (content/skyField frontAt), and the wind carries
- * the fronts across the land, so a storm is seen coming. They turn slowly, so the sky never jumps.
+ * Sun and moon, drifting wind, thunder, and auroras on clear nights. There is no weather event: the wind carries the
+ * clouds (content/skyField), they swell over damp land, and rain falls wherever a storm cell is thick enough
+ * (`rainAt`), so a shower is seen coming and the ground stays wet where it passed (`soakAt`). `cloud` and `rain` only say
+ * how much cloud and water the air holds; they wander slowly with the wind, so the sky never jumps.
  */
 export const weatherSystem: SimSystem = (ctx: SimContext) => {
   const { state, rng } = ctx;
@@ -24,11 +25,10 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
 
   if (--w.nextShift <= 0) {
     w.nextShift = Math.round(rng.range(300, 900) * TICK_RATE);
-    // Storms only rage under the fronts, so most spells have some somewhere.
-    const storm = rng.chance(0.6);
-    w.rainTarget = storm ? rng.range(0.4, 1) : 0;
+    // The wind turns and brings air holding more or less water: wetter air grows more cloud, and its storm cells rain sooner.
+    w.rainTarget = rng.range(0.2, 1);
     const a = rng.range(0, Math.PI * 2);
-    const sp = storm ? rng.range(4, 11) : rng.range(0.5, 6);
+    const sp = rng.range(0.5, 4 + 7 * w.rainTarget);
     w.windTarget = { x: Math.cos(a) * sp, y: Math.sin(a) * sp };
     ctx.emit({ type: 'weatherShift', rain: w.rainTarget, wind: sp });
   }
@@ -41,13 +41,8 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
   w.rain += (w.rainTarget - w.rain) * k;
   w.wind.x += (w.windTarget.x - w.wind.x) * k * 2;
   w.wind.y += (w.windTarget.y - w.wind.y) * k * 2;
-  const cloudTarget = Math.min(1, w.rainTarget * 1.2 + 0.15);
+  const cloudTarget = Math.min(1, w.rainTarget * 0.8 + 0.15);
   w.cloud += (cloudTarget - w.cloud) * k;
-  if (w.rain > 0.15) w.wetness = Math.min(1, w.wetness + w.rain * 0.0009);
-  else {
-    const sun = Math.max(0, sunHeight(day, w.time));
-    w.wetness = Math.max(0, w.wetness - 0.00008 - sun * 0.00025);
-  }
 
   if (w.rain > 0.7 && rng.chance(0.0025)) {
     const players = Object.values(state.players).map((id) => state.entities.get(id)).filter((e): e is Entity => !!e);

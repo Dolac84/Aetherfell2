@@ -9,12 +9,12 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `artSmoke.ts` (270) check: every picture is built from parts, none hand-drawn
 - `cheatsSmoke.ts` (238) Headless checks for the settings list and the debug cheats (which travel as sim commands).
 - `coopSmoke.ts` (385) check: host/guest inputs, snapshots, prediction, shared record
-- `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
+- `dataSmoke.ts` (139) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
 - `fireBench.ts` (30) Benchmark (manual): lights a big brush field, prints burning count, burn-out time and tick cost.
-- `fireSmoke.ts` (21) Headless check that a grass/brush fire spreads with wind and stops in rain.
+- `fireSmoke.ts` (20) Headless check that a grass/brush fire spreads with wind and stops in rain.
 - `gearSmoke.ts` (281) check: gear (weapons, armour, enchantments), hand slot, wear/break on ground and 3D cell, G throw
-- `matterSmoke.ts` (247) MATTER: ground tiles and cells of the 3D layer obey the same rules. A timber wall burns like brush,
-- `mechanicsSmoke.ts` (525) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
+- `matterSmoke.ts` (243) MATTER: ground tiles and cells of the 3D layer obey the same rules. A timber wall burns like brush,
+- `mechanicsSmoke.ts` (524) check: core mechanics (combat, items, fire, traps, statuses) on ground and cells
 - `realmSmoke.ts` (239) REALMS: the underworld is a second set of tiles, cells and things swapped in for the surface; every
 - `runebookSmoke.ts` (275) Headless checks for the runebook: composing spells from runes, preparing them, learning runes
 - `settlementSmoke.ts` (232) Settlements and cities in the 3D layer: villages raise real buildings with furniture inside,
@@ -50,14 +50,14 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `barkSmoke.ts` (63) Barks: talkers say a line from their bark set when hurt or when their plan changes, keep quiet a while after,
 - `limbSmoke.ts` (135) Headless checks: limbs take their own share of blows; overkill past a limb's end cuts it off (more overkill, m
 - `fightSmoke.ts` (112) Headless checks: fights last (several charged blows, limbs go before death) and creatures fight with tactics:
-- `weatherSmoke.ts` (73) Weather checks: storms are local (fronts carried by the wind, seen coming), weather turns without a jump, grou
+- `weatherSmoke.ts` (80) Weather checks: storms are local (fronts carried by the wind, seen coming), weather turns without a jump, grou
 
 ## src/audio/
 - `engine.ts` (269) Sound building blocks. Every sound in the game is made from three things: an oscillator,
 - `gameAudio.ts` (248) GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
 - `ambience.ts` (187) The ambient bed: wind, rain, fire, water and cave air that follow your surroundings, plus one-shots from ambie
 - `ambientSounds.ts` (77) Ambient one-shots as data: birds, owls, frogs, drips, rumbles… each says where it belongs (under open sky or d
-- `bodySounds.ts` (210) Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear
+- `bodySounds.ts` (211) Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear
 - `craftSounds.ts` (211) The airship's sounds: a hum, drive rumble and rigging wind that follow its speed, creaks aboard, lever notches
 - `worldSounds.ts` (163) Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech,
 
@@ -126,7 +126,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `shapes.ts` (268) The simple shapes every 3D structure is snapped together from. A shape is one or more convex
 - `sites.ts` (289) named places: odds, layout, population (D)
 - `sky.ts` (45) The sky and air. Each cloud/mist layer is a sheet of drifting shapes at its own height, size and speed, and
-- `skyField.ts` (225) Where the clouds are (`airColumn`: every layer into air cells). One pure function of the sky data, the weather (cover, storminess, how far
+- `skyField.ts` (224) Where the clouds are (`airColumn`: every layer into air cells). One pure function of the sky data, the weather (cover, storminess, how far
 - `spellcraft.ts` (286) composes a spell from up to 3 runes; spell descriptions
 - `matterStates.ts` (20) How soot, wet, oil, frost and fire look blended over the stuff they are on (never replacing it).
 - `statuses.ts` (41) Ongoing conditions. Each one can cancel or block others, tick effects and change movement.
@@ -235,7 +235,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuParticles.ts` (163) motes as point sprites and rain streaks
 - `gpuOverlay.ts` (61) held item buffer composited on top
 - `gpuSky.ts` (82) full-screen sky: gradient, sun, moon, stars, aurora
-- `gpuClouds.ts` (291) air cells in a texture array, walked nearest first per pixel; each clump one solid shape (look set at its entry face, no inside faces), cut at the scene depth
+- `gpuClouds.ts` (305) air cells in a texture array, walked nearest first per pixel; each clump one solid shape (look set at its entry face, no inside faces), cut at the scene depth
 - `gpuPost.ts` (142) low-res colour+depth target and the dither/vignette/tint finish
 - `gpuAir.ts` (65) floating air motes from `AirDef` (biome/realm data)
 - `glUtil.ts` (96) shader/texture helpers, camera basis and view-projection
@@ -243,7 +243,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `gpuSpeedLines.ts` (81) Speed lines: thin streaks hanging still in the air around the eye, each drawn stretched along how fast the eye
 - `gpuLightSpread.ts` (105) Smoothed lighting: light worked out at half or quarter resolution, spread to every pixel only from samples on
 - `gpuReflect.ts` (156) Reflections: shiny surfaces (shine from surface and matter-state data, written beside each pixel's normal) mir
-- `gpuAirFill.ts` (255) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
+- `gpuAirFill.ts` (260) Fills the air cells on the graphics card: every sky layer into one stack of 3D cell levels, by the skyField ru
 - `gpuCloudShade.ts` (129) Cloud shadows: sun light walked up through the air cells into two maps round the eye, which the light pass rea
 - `gpuGodRays.ts` (126) Sun rays (god rays): light streaming past clouds, hills, trees and walls toward the eye, from the depth and cl
 - `gpuCrumbs.ts` (71) GPU crumbs: the crumble's pixels (vfx/crumble.ts) as solid squares in the surface pass, so the one light pass
@@ -320,7 +320,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `breakage.ts` (18) ctx.breakItem: an item's onBreak burst + what it breaks into
 - `inputQueue.ts` (142) queueing/folding of guest inputs
 - `simLoop.ts` (362) Simulation class: step order, commands, realm travel, wipe check, prediction (C)
-- `simState.ts` (95) rng, createState, newPlayer
+- `simState.ts` (94) rng, createState, newPlayer
 - `templates.ts` (67) Builds an entity from its definition. Only instance data lives on the entity.
 - `foresight.ts` (44) A guest's foresight: one tick of its own traveller (and the crafts it may stand on) by the host's rules, touch
 - `travel.ts` (87) Moving the party between realms: travel through a way down or up, and a party wipe carrying them to the surfac
@@ -374,7 +374,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `roofs.ts` (92) Roofs of the house form: gable and hip, with eaves and verges that overhang the walls by a metre
 
 ## src/sim/weather/
-- `weatherSystem.ts` (59) One in-game day lasts this many real seconds.
+- `weatherSystem.ts` (54) One in-game day lasts this many real seconds.
 
 ## src/sim/world/
 - `chunkgen.ts` (219) Builds a chunk from the seed alone. Same seed, same chunk — on every machine.
@@ -427,13 +427,13 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `matter.ts` (104) MATTER — one way to talk about "the stuff at a place", whatever holds it.
 - `net.ts` (53) co-op message types
 - `palettes.ts` (22) Colour as data. Pictures are never painted in fixed colours: every part of a creature, tree,
-- `sky.ts` (125) RGB, 0..255.
+- `sky.ts` (123) RGB, 0..255.
 - `state.ts` (141) SimState and queues
 - `structures.ts` (185) StructureDef, planned structures, house geometry
 - `tiles.ts` (219) tile/chunk types, TileInfo, keys
 - `vfx.ts` (94) World motes that are not spells: fire, smoke, sparks, splashes, blood, dust, frost glitter.
 - `volume.ts` (200) 3D layer brick/volume types
-- `world.ts` (72) A named place in the world. Registered by the world system as players come near.
+- `world.ts` (70) A named place in the world. Registered by the world system as players come near.
 - `worldgen.ts` (206) surface, biome, water and world-generation defs
 - `art.ts` (205) One recipe type for every picture built from parts: creatures, people, trees, rocks, plants, props (one assemb
 - `craft.ts` (120) Crafts (an airship): a box of 3D cells flown as one body, worked from stations by named control channels

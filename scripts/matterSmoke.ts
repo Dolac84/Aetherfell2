@@ -1,7 +1,7 @@
 // MATTER: ground tiles and cells of the 3D layer obey the same rules. Rain wets what it reaches and a roof keeps it
 // off, frost and oil, blows break walls, a bolt does not fly through a house, saves and sends. (Fire: matterFireSmoke.ts.)
 import { Simulation } from '../src/sim';
-import { CONTENT, frontShare, validateContent } from '../src/content';
+import { CONTENT, soakAt, validateContent } from '../src/content';
 import { VolumeStore } from '../src/sim/world/volume';
 import type { SimEvent } from '../src/types';
 import { GROUND_Z, Tile, brickKey, spotKey, unpackSpot } from '../src/types';
@@ -41,9 +41,8 @@ check('content still validates', validateContent(CONTENT).length === 0, validate
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sim.state.volume.set(X + i, Y + j, z + 3, CUBE, THATCH);
   const w = sim.state.weather;
   w.rain = w.rainTarget = 0.9;
-  w.wetness = 0.9;
-  // Weather is local: bring a front overhead (the wind's drift carries it).
-  for (let k = 0; k < 400 && frontShare(w, X, Y) < 0.99; k++) w.drift = { x: k * 1500, y: (k % 7) * 1500 };
+  // Rain is local: let the wind carry a shower's core over the spot.
+  for (let k = 0; k < 2000 && soakAt(w, X, Y) < 0.95; k++) w.drift = { x: k * 397, y: (k % 13) * 911 };
   check('open ground is soaked by the weather', sim.matter.wetness(X + 6, Y, GROUND_Z) > 200);
   check('ground under a roof is not', sim.matter.wetness(X, Y, GROUND_Z) < 30, String(sim.matter.wetness(X, Y, GROUND_Z)));
   check('the roof itself is soaked', sim.matter.wetness(X, Y, z + 3) > 200);
@@ -53,7 +52,6 @@ check('content still validates', validateContent(CONTENT).length === 0, validate
     return sim.matter.get('fire', X, Y, z + 3) === 0;
   })());
   w.rain = w.rainTarget = 0;
-  w.wetness = 0;
   // Soak a burning cell: it goes out and holds the water.
   sim.state.queues.effects.push({ target: { kind: 'cell', x: X, y: Y, z: z + 3 }, effects: [{ type: 'heat', amount: 1 }], source: null, from: null });
   sim.step();
@@ -177,7 +175,6 @@ check('content still validates', validateContent(CONTENT).length === 0, validate
     sim.state.queues.effects.push({ target: z === GROUND_Z ? { kind: 'tile', x: x + 0.5, y: y + 0.5 } : { kind: 'cell', x, y, z }, effects: [{ type: 'chill', amount: 1 }], source: null, from: null });
     run(sim, 1);
   };
-  sim.state.weather.wetness = 0.0005; // the faint damp left long after rain is not enough to freeze
   chill(X, Y, GROUND_Z);
   check('dry ground is only cold, not frozen', sim.matter.info(X, Y, GROUND_Z)?.id === 'grass' && sim.matter.get('frost', X, Y, GROUND_Z) === 0);
   sim.matter.set('wet', X + 1, Y, GROUND_Z, 255);
@@ -219,7 +216,6 @@ check('content still validates', validateContent(CONTENT).length === 0, validate
   const X = 6300;
   const Y = 6300;
   flatten(sim, X, Y, 6, Tile.Grass);
-  sim.state.weather.wetness = 0;
   sim.state.weather.rain = 0;
   const z = gz(sim, X, Y) + 1;
   sim.state.volume.set(X + 3, Y, z, CUBE, WOOD);

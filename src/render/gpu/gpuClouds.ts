@@ -1,14 +1,12 @@
 // GPU clouds, mist and smoke: the air cells walked nearest first per pixel, each clump one solid shape, cut at the scene depth.
 /**
- * The air cells (gpuAirFill.ts: one stack of levels of cubic cells round the eye, fine near and twice as wide per
- * level) are walked cell by cell per pixel, nearest first, and cut off at the nearest surface, so you can fly above,
- * around and through them and they always overlap in the right order. Far from the eye a level blends smoothly into
- * the next over the second half of each doubling of distance, so the size of the cells never pops. Each clump of
- * cloud cells is one solid shape: the face the ray enters by sets its look (lit top, dark base, sides by the sun) and
- * a short walk toward the sun shades it by the cloud in the way, and that look holds right through it, so no inside
- * faces. Clouds are lit by the same light as the overcast sky (`Env.cloudLit`), glow at their edges against the sun,
- * and fade into the horizon colour over the land's fog distance × `sky.haze`. Smoke (render/airSmoke.ts) is its own
- * box of cells in the same walk. `prepare` builds the air and the cloud shadows before the light pass reads them.
+ * The air cells (gpuAirFill.ts: levels of cubic cells round the eye, each twice as wide) are walked cell by cell per
+ * pixel, nearest first, cut at the nearest surface. Each level blends smoothly into the next over the last 70% of
+ * each doubling, and nothing a cloud looks like depends on the cells' size (how much it hides follows the cells'
+ * average density; its light follows the cloud's surface and a sun walk of blended reach), so no line marks a switch.
+ * Each clump is one solid shape: its look is set where the ray enters and holds through it, so no inside faces.
+ * Clouds are lit like the overcast sky (`Env.cloudLit`) and fade into the horizon colour over the fog distance ×
+ * `sky.haze`. Smoke and fog are their own live boxes of cells in the same walk.
  */
 import { CONTENT, layerCover } from '../../content';
 import type { ReadonlyTiles, ReadonlyVolume, WeatherState } from '../../types';
@@ -35,7 +33,7 @@ uniform vec3 uFwd, uRight, uUp, uEye, uHaze, uLit, uSky, uSunCol, uSunDir, uSmok
 uniform float uRange, uHazeDist, uNear, uFar, uRain, uFlash, uLod, uExt, uSelf, uLo, uHi, uSCell, uSExt;
 uniform vec4 uSW; // smoke box corner in whole cells (x, y, z), on (w)
 uniform vec4 uFW; uniform float uFCell, uFExt; // the fog level's corner, on; cell; extinction
-const float CUT = 0.08; const int SN = ${sn}; const int ST = ${st};
+const float CUT = 0.08; const float DK = 1.25; const int SN = ${sn}; const int ST = ${st};
 float smokeAt(vec3 p){
   ivec3 g = ivec3(floor(p / uSCell)); ivec3 r = g - ivec3(uSW.xyz);
   if (uSW.w < 0.5 || r.x < 0 || r.y < 0 || r.z < 0 || r.x >= SN || r.y >= SN || r.z >= ST) return 0.0;
@@ -58,6 +56,8 @@ vec4 airView(vec3 p, float t, out vec3 c, out int k, out float b, out float pr){
   if (b > 0.0){ vec3 c2; vec4 a2 = airAt(p, k + 1, c2); a = mix(a, a2, b); pr = mix(pr, step(CUT, a2.r), b); }
   return a;
 }
+// Cloud density at p (drifting frame) for level k blended into k + 1 by b, as the walk sees it.
+float densAt(vec3 p, int k, float b){ vec3 c; float a = airAt(p, k, c).r; return b > 0.0 ? mix(a, airAt(p, k + 1, c).r, b) : a; }
 vec3 exitT(vec3 lo, vec3 c, vec3 p, vec3 d){
   return vec3(d.x > 0.0 ? (lo.x + c.x - p.x) / d.x : d.x < 0.0 ? (lo.x - p.x) / d.x : 1e9,
               d.y > 0.0 ? (lo.y + c.y - p.y) / d.y : d.y < 0.0 ? (lo.y - p.y) / d.y : 1e9,
@@ -117,19 +117,31 @@ void main(){
     // A clump is one solid shape: its look is fixed where the ray enters it from clear air and stays the same right
     // through it, so cells inside a clump never show as faces or seams. A sliver of clear air (a ray slipping along
     // the edge where two cells meet) does not end the clump.
-    if (pr <= 0.0){ gap += seg; if (gap > 0.5 * min(c.x, c.z)) inC = false; continue; }
+    if (pr <= 0.0){
+      gap += seg; if (gap > 0.5 * min(c.x, c.z)) inC = false;
+      // Thin air (a rain veil, a fading wisp) is not a clump: it hides by its density with a plain sky-lit look.
+      float at = (1.0 - exp(-uExt * DK * a.r * seg)) * fade;
+      if (at > 0.002){ acc += mix(uLit * a.g * 0.8 * (1.0 - 0.25 * uRain) + uSky * 0.1, uHaze, haze) * trans * at; trans *= 1.0 - at; if (trans < 0.03) break; }
+      continue;
+    }
     gap = 0.0;
     if (!inC){
       inC = true; cd = clamp(a.r * 2.5, 0.3, 1.0);
-      // The face it came in by, from the cell's own box (the side the ray crossed last), not from the step before.
-      vec3 tin = vec3(d.x > 0.0 ? (lo.x - p.x) / d.x : d.x < 0.0 ? (lo.x + c.x - p.x) / d.x : -1e9,
-                      d.y > 0.0 ? (lo.y - p.y) / d.y : d.y < 0.0 ? (lo.y + c.y - p.y) / d.y : -1e9,
-                      d.z > 0.0 ? (lo.z - p.z) / d.z : d.z < 0.0 ? (lo.z + c.z - p.z) / d.z : -1e9);
-      int f = t0 > 0.0 || i > 0 ? (tin.x >= tin.y && tin.x >= tin.z ? 0 : (tin.y >= tin.z ? 1 : 2)) : 3;
-      float fs = f == 2 ? (d.z < 0.0 ? 1.06 : 0.62) : f == 0 ? 0.8 - 0.16 * sign(d.x) * sd.x : f == 1 ? 0.8 - 0.16 * sign(d.y) * sd.y : 0.86;
+      // Its look: lit top, dark base, sides by the sun, from which way the cloud's surface faces (the slope of the
+      // density a cell either side, both levels blended in a blend band). Not from the face of the cell the ray came
+      // in by: that changes with the cells' size, so every level switch drew a line across the clouds.
+      float fs = 0.86;
+      if (t0 > 0.0 || i > 0){
+        vec3 h = mix(c, vec3(c.x * 2.0, c.x * 2.0, min(c.x * 2.0, uCapZ)), b);
+        vec3 g = vec3(densAt(p + vec3(h.x, 0, 0), k, b) - densAt(p - vec3(h.x, 0, 0), k, b),
+                      densAt(p + vec3(0, h.y, 0), k, b) - densAt(p - vec3(0, h.y, 0), k, b),
+                      densAt(p + vec3(0, 0, h.z), k, b) - densAt(p - vec3(0, 0, h.z), k, b));
+        vec3 n = normalize(-g - d * 0.05);
+        fs = 0.8 + n.z * (n.z > 0.0 ? 0.26 : 0.18) + 0.16 * dot(n.xy, sd.xy);
+      }
       // Self-shadow: the cloud between this cell and the sun, a few cells out (1, 2, 4, 8 cells). In a level's blend
       // band the reach and the cells grow smoothly into the next level's, so the light has no step at the switch.
-      float block = 0.0; vec3 cs; float cw = c.x * (1.0 + b);
+      float block = 0.0; vec3 cs; float cw = mix(min(c.x, c.z), min(c.x * 2.0, uCapZ), b);
       for (int j = 0; j < 4; j++){
         float u = exp2(float(j)); vec3 ps = p + sd * (u * cw); float s = airAt(ps, k, cs).r;
         if (b > 0.0) s = mix(s, airAt(ps, k + 1, cs).r, b);
@@ -138,7 +150,9 @@ void main(){
       float sunT = sd.z > -0.1 ? exp(-uSelf * block) : 0.0;
       col = uLit * a.g * fs * mix(0.5, 1.0, sunT) * (1.0 - 0.2 * uRain) + uSky * 0.16 * (1.0 - sunT) + uSunCol * silver * sunT * (1.2 - cd) * 0.5 + vec3(uFlash);
     }
-    float al = (1.0 - exp(-uExt * cd * seg)) * fade * pr;
+    // How much it hides follows each cell's own density (blended between levels), never the entry look: a coarse
+    // cell holds the average of the fine cells it covers, so the same cloud hides the same sky at every level.
+    float al = (1.0 - exp(-uExt * DK * a.r * seg)) * fade;
     if (al < 0.002) continue;
     acc += mix(col, uHaze, haze) * trans * al; trans *= 1.0 - al; if (trans < 0.03) break;
   }

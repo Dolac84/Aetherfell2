@@ -8,7 +8,7 @@
  * (render/airGrids.ts, read from the same cached cells), so the sky drawn matches the rain and the in-cloud fog. Each
  * cell keeps density, brightness and how much of it casts a shadow (by each layer's `shadow`).
  */
-import { CONTENT, MOIST_CELL, MOIST_SHIFT, cloudPattern, frontPhase, layerCover, layerEdge, moistCell, waterCell } from '../../content';
+import { CONTENT, MOIST_CELL, MOIST_SHIFT, cloudPattern, layerCover, layerEdge, moistCell, waterCell } from '../../content';
 import type { WeatherState } from '../../types';
 import { AirLevels, type AirLevel } from '../airLevels';
 import { WrapGrid } from '../airGrids';
@@ -41,16 +41,10 @@ precision highp float; precision highp int; precision highp sampler2DArray;
 uniform sampler2DArray uPat; uniform sampler2D uMoist, uWater;
 uniform vec4 uA[${nl}], uB[${nl}], uC[${nl}], uD[${nl}];
 uniform vec3 uWin; uniform vec2 uCellSz, uDrift, uEye, uGrid; uniform float uZ, uRow, uWaterSpan;
-uniform vec4 uFr, uFr2; // weather front: two looks' offsets; blend, keep-contrast, scale
+uniform vec4 uRainF; // rain: where a cloud starts to rain (this air's wetness), veil density, veil brightness, strength (0: dry air)
 out vec4 o;
 float pat(float u, float v, int l){ return texture(uPat, vec3((u + 0.5) / 256.0, (v + 0.5) / 256.0, float(l))).r; }
 float mixed(float u, float v, int l){ return pat(u, v, l) * 0.62 + pat(u * 0.577 + 17.3, v * 0.577 + 5.1, l) * 0.38; }
-// The weather front over a spot (drifting frame), as skyField frontAt: two looks blended, the pattern after the layers.
-float front(vec2 pd){
-  vec2 q = pd / uFr2.z * 64.0;
-  float a = mixed(q.x + uFr.x, q.y + uFr.y, ${nl}) - 0.5, b = mixed(q.x + uFr.z, q.y + uFr.w, ${nl}) - 0.5;
-  return (a * (1.0 - uFr2.x) + b * uFr2.x) * uFr2.y;
-}
 float colDens(int l, float t, vec2 pd){
   vec4 A = uA[l]; float k = (mixed(pd.x / (A.z * A.w) * 64.0, pd.y / A.z * 64.0, l) - t) / uB[l].x;
   return k <= 0.0 ? 0.0 : k >= 1.0 ? 1.0 : k * k * (3.0 - 2.0 * k);
@@ -72,16 +66,29 @@ void main(){
   for (int l = 0; l < ${nl}; l++){
     vec4 A = uA[l]; vec4 B = uB[l]; vec4 C = uC[l]; vec4 D = uD[l];
     float lo = A.x, hi = A.x + A.y;
-    if (C.x > 1e8 || hi <= z0 || lo >= z1) continue;
-    float a = max(lo, z0), b = min(hi, z1); float hf = ((a + b) * 0.5 - lo) / A.y; float share = (b - a) / cz;
+    // A rain layer also reaches the cells below its base (the rain falling from it).
+    bool rains = D.w > 0.5 && uRainF.w > 0.0 && z0 < lo;
+    if (C.x > 1e8 || hi <= z0 || (lo >= z1 && !rains)) continue;
+    float a = max(lo, z0), b = min(hi, z1); float share = max(0.0, b - a) / cz;
+    // A tall cell averages its height through the layer (up to 4 heights), so far levels' flat cells keep the heaps' shape on average.
+    int nh = b <= a ? 0 : D.z > 0.5 ? 1 : clamp(int(ceil((b - a) / (A.y * 0.12))), 1, 4); float fh = float(nh);
     // A cell wider than a quarter of the shapes averages 2 x 2 spots, so far clouds thin out instead of flickering.
     int sub = cell * 4.0 > A.z ? 2 : 1; float fsub = float(sub);
     for (int sy = 0; sy < sub; sy++) for (int sx = 0; sx < sub; sx++){
       vec2 pd = c + ((vec2(float(sx), float(sy)) + 0.5) / fsub - 0.5) * cell; vec2 wp = pd + uDrift;
       float wat = C.z > 0.0 ? texture(uWater, wp / uWaterSpan).r * (1.0 - smoothstep(0.35, 0.45, length(wp - uEye) / uWaterSpan)) : 0.0;
-      float t = C.x - C.y * (texture(uMoist, wp / uGrid.x).r - 0.5) - C.z * wat - (D.w > 0.0 ? D.w * front(pd) : 0.0);
-      float d = (D.z > 0.5 ? colDens(l, t, pd) : shape(l, t, pd, hf)) * B.w * share / (fsub * fsub);
-      dens += d; lite += d * C.w * (1.0 - D.x * (1.0 - hf)); shad += d * D.y;
+      float t = C.x - C.y * (texture(uMoist, wp / uGrid.x).r - 0.5) - C.z * wat;
+      for (int h = 0; h < nh; h++){
+        float hf = (a + (b - a) * (float(h) + 0.5) / fh - lo) / A.y;
+        float d = (D.z > 0.5 ? colDens(l, t, pd) : shape(l, t, pd, hf)) * B.w * share / (fsub * fsub * fh);
+        dens += d; lite += d * C.w * (1.0 - D.x * (1.0 - hf)); shad += d * D.y;
+      }
+      // Rain from a cloud wet enough (skyField rainFrom): a grey veil from its base down, casting no shadow.
+      if (rains){
+        float r = clamp((colDens(l, t, pd) - uRainF.x) / (1.0 - uRainF.x), 0.0, 1.0) * uRainF.w;
+        float v = uRainF.y * r * (min(lo, z1) - z0) / cz / (fsub * fsub);
+        dens += v; lite += v * uRainF.z;
+      }
     }
   }
   o = vec4(min(dens, 1.0), dens > 0.0 ? min(1.0, lite / dens) : 1.0, min(shad, 1.0), 1.0);
@@ -117,10 +124,9 @@ export class GpuAirFill {
     this.spare = nl;
     this.tex = this.array(gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
     const N = 256;
-    const pats = new Float32Array(N * N * (layers.length + 1));
+    const pats = new Float32Array(N * N * layers.length);
     layers.forEach((l, i) => pats.set(cloudPattern(l), i * N * N));
-    pats.set(cloudPattern(CONTENT.sky.front), layers.length * N * N);
-    this.pat = this.array(gl.R16F, N, N, layers.length + 1, gl.RED, gl.FLOAT, pats, gl.LINEAR, gl.REPEAT);
+    this.pat = this.array(gl.R16F, N, N, layers.length, gl.RED, gl.FLOAT, pats, gl.LINEAR, gl.REPEAT);
     this.moistTex = this.grid(MOIST_N);
     this.waterTex = this.grid(CONTENT.sky.damp.count);
   }
@@ -202,15 +208,14 @@ export class GpuAirFill {
       A.push(l.height, flat ? FLAT : l.thickness ?? 0, l.scale, l.stretch ?? 1);
       B.push(Math.max(0.01, l.softness), l.tower ?? 0, l.billow ?? 0.6, l.opacity);
       C.push(cover > 0 ? layerEdge(l, cover) : 1e9, (l.wet ?? 0) * MOIST_SHIFT, (l.water ?? 0) * S.damp.shift, (l.tint[0] + l.tint[1] + l.tint[2]) / 765);
-      D.push(l.belly * (0.55 + 0.45 * w.rain), l.shadow, flat ? 1 : 0, (l.front ?? 0) * S.front.shift);
+      D.push(l.belly * (0.55 + 0.45 * w.rain), l.shadow, flat ? 1 : 0, l.rain ? 1 : 0);
     }
     gl.uniform4fv(loc(gl, p, 'uA'), A);
     gl.uniform4fv(loc(gl, p, 'uB'), B);
     gl.uniform4fv(loc(gl, p, 'uC'), C);
     gl.uniform4fv(loc(gl, p, 'uD'), D);
-    const ph = frontPhase(w);
-    gl.uniform4f(loc(gl, p, 'uFr'), ph.ax, ph.ay, ph.bx, ph.by);
-    gl.uniform4f(loc(gl, p, 'uFr2'), ph.f, ph.norm, S.front.scale, 0);
+    const wr = w.rain > 0.01 ? w.rain : 0;
+    gl.uniform4f(loc(gl, p, 'uRainF'), S.rain.from * (1 - 0.4 * wr), S.rain.veil, S.rain.lite, wr > 0 ? 0.4 + 0.6 * wr : 0);
     gl.uniform2f(loc(gl, p, 'uEye'), ex, ey);
     gl.uniform2f(loc(gl, p, 'uGrid'), MOIST_N * MOIST_CELL, 0);
     gl.uniform1f(loc(gl, p, 'uWaterSpan'), S.damp.count * S.damp.cell);

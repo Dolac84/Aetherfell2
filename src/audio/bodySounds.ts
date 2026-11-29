@@ -1,7 +1,7 @@
 // Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear (split from gameAudio.ts)
 import type { DamageKind, SimEvent, SimState } from '../types';
 import { TILES } from '../content/tiles';
-import { CONTENT, itemDef, thingDef, spellFor } from '../content';
+import { CONTENT, itemDef, rainAt, thingDef, spellFor } from '../content';
 import { burstSpell, castSpell, cry, effectBurst, fatigue, individual, jit, personVoice, rnd, runeMotif, speak, speciesVoice, step, strike, swing } from './sfx';
 
 import type { GameAudio } from './gameAudio';
@@ -20,7 +20,8 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       const foot: 0 | 1 = a.foot.get(ev.entity) === 1 ? 0 : 1;
       a.foot.set(ev.entity, foot);
       if (a.foot.size > 512) a.foot.clear();
-      const wet = a.tiles ? Math.max(a.tiles.wet(ev.x, ev.y), state.weather.rain * 0.6) : state.weather.rain * 0.6;
+      const rain = rainAt(CONTENT.sky, state.weather, ev.x, ev.y) * 0.6;
+      const wet = a.tiles ? Math.max(a.tiles.wet(ev.x, ev.y), rain) : rain;
       step(e, out, t, ev.surface, { level: ev.entity === localId ? 0.09 : 0.06, mass, wet, foot });
       break;
     }

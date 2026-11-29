@@ -7,46 +7,8 @@
  */
 import type { CloudLayerDef, SkyDef, WeatherState } from '../types';
 import { airMoisture, airWater } from './airWet';
-import { N, cloudPattern, hash, mixed, sample } from './cloudPatterns';
+import { N, cloudPattern, mixed, sample } from './cloudPatterns';
 import { SKY } from './sky';
-
-/**
- * The weather fronts (`SkyDef.front`): one huge pattern carried by the wind like every cloud, so weather is local: where
- * the front is high every layer with `front` thickens (storms, overcast, mist), where it is low the sky clears. It
- * slowly turns into the next of a row of looks (one each `front.days`), so storms grow and die without a snap. One
- * pure function of the weather, so the sim (rain), the sky and every friend agree. About -0.4 (clear) .. 0.4 (stormy).
- */
-export function frontPhase(w: WeatherState): { ax: number; ay: number; bx: number; by: number; f: number; norm: number } {
-  const F = SKY.front;
-  const t = (w.day + w.time) / F.days;
-  const i = Math.floor(t);
-  const r = t - i;
-  const f = r * r * (3 - 2 * r);
-  // Mixing two looks dulls the contrast midway; dividing by this keeps it.
-  const norm = 1 / Math.sqrt((1 - f) * (1 - f) + f * f);
-  return { ax: hash(i, 1, F.seed) * N, ay: hash(i, 2, F.seed) * N, bx: hash(i + 1, 1, F.seed) * N, by: hash(i + 1, 2, F.seed) * N, f, norm };
-}
-
-export function frontAt(w: WeatherState, x: number, y: number, ph = frontPhase(w)): number {
-  const F = SKY.front;
-  const p = cloudPattern(F);
-  const u = ((x - (w.drift?.x ?? 0)) / F.scale) * (N / 4);
-  const v = ((y - (w.drift?.y ?? 0)) / F.scale) * (N / 4);
-  const a = mixed(p, u + ph.ax, v + ph.ay) - 0.5;
-  const b = mixed(p, u + ph.bx, v + ph.by) - 0.5;
-  return (a * (1 - ph.f) + b * ph.f) * ph.norm;
-}
-
-/** How much of the weather is here (0 clear country .. 1 under the front): for what is felt over a wide area (overcast, soaked ground). */
-export function frontShare(w: WeatherState, x: number, y: number): number {
-  const k = Math.max(0, Math.min(1, (frontAt(w, x, y) + 0.12) / 0.24));
-  return k * k * (3 - 2 * k);
-}
-
-/** How soaked open ground is here (0..1): the land's wetness after rain, where the weather has been. */
-export function soakAt(w: WeatherState, x: number, y: number): number {
-  return w.wetness > 0 ? w.wetness * frontShare(w, x, y) : 0;
-}
 
 /** How much a fully wet or dry spot moves a layer's cloud edge (pattern units), at `wet` 1. */
 export const MOIST_SHIFT = 0.5;
@@ -60,7 +22,7 @@ export function layerCover(layer: CloudLayerDef, w: WeatherState): number {
 /** Cloud thickness of one layer over a map spot, 0 (clear) .. 1 (thick). `cover` from layerCover. */
 export function layerDensity(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   if (cover <= 0) return 0;
-  return colDens(layer, w, edgeAt(layer, w, cover, x, y), x, y);
+  return colDens(layer, w, edgeAt(layer, cover, x, y), x, y);
 }
 
 /** Where a layer's cloud edge sits before the land shifts it (pattern units): set by the cover, so `cover` really is the share of sky. */
@@ -69,12 +31,11 @@ export function layerEdge(layer: CloudLayerDef, cover: number): number {
   return levelFor(layer, 1 - cover) - Math.max(0.01, layer.softness) / 2;
 }
 
-/** Where a layer's cloud edge sits over a spot: shifted by the weather front, the land's moisture and open water close by. */
-function edgeAt(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
+/** Where a layer's cloud edge sits over a spot: shifted by the land's moisture and open water close by (clouds swell over damp land as they drift across it). */
+function edgeAt(layer: CloudLayerDef, cover: number, x: number, y: number): number {
   const wet = layer.wet ?? 0;
   const water = layer.water ?? 0;
-  const front = layer.front ?? 0;
-  return layerEdge(layer, cover) - (front > 0 ? front * SKY.front.shift * frontAt(w, x, y) : 0) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
+  return layerEdge(layer, cover) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
 }
 
 /** Column density for a known edge `t`. */
@@ -121,7 +82,7 @@ export function levelFor(layer: CloudLayerDef, q: number): number {
  */
 export function cloudDensity3(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number, hf: number): number {
   if (cover <= 0) return 0;
-  const t = edgeAt(layer, w, cover, x, y);
+  const t = edgeAt(layer, cover, x, y);
   const th = layer.thickness ?? 0;
   return th <= 0 ? colDens(layer, w, t, x, y) : shape(layer, w, t, x, y, hf);
 }
@@ -143,7 +104,7 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
     const th = flat ? FLAT : L.thickness ?? 0;
     const lo = L.height;
     const hi = lo + th;
-    if (cover <= 0 || hi <= z0 || lo >= z1) return;
+    if (cover <= 0 || hi <= z0 || (lo >= z1 && !(L.rain && w.rain > 0.01))) return;
     const sub = wide * 4 > L.scale ? 2 : 1;
     const k0 = Math.max(0, Math.floor((lo - z0) / cell));
     const k1 = Math.min(nz, Math.ceil((hi - z0) / cell));
@@ -153,17 +114,31 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
       for (let sx = 0; sx < sub; sx++) {
         const px = x + ((sx + 0.5) / sub - 0.5) * wide;
         const py = y + ((sy + 0.5) / sub - 0.5) * wide;
-        const t = edgeAt(L, w, cover, px, py);
-        const col = flat ? colDens(L, w, t, px, py) : 0;
+        const t = edgeAt(L, cover, px, py);
+        const col = flat || L.rain ? colDens(L, w, t, px, py) : 0;
         for (let k = k0; k < k1; k++) {
           const a = Math.max(lo, z0 + k * cell);
           const b = Math.min(hi, z0 + (k + 1) * cell);
           if (b <= a) continue;
-          const hf = ((a + b) / 2 - lo) / th;
-          const d = (flat ? col : shape(L, w, t, px, py, hf)) * L.opacity * ((b - a) / cell) / (sub * sub);
-          if (d <= 0) continue;
-          dens[k] = (dens[k] ?? 0) + d;
-          lite[k] = (lite[k] ?? 0) + d * bright * (1 - storm * (1 - hf));
+          // A tall cell averages up to 4 heights through the layer (gpuAirFill does the same).
+          const nh = flat ? 1 : Math.max(1, Math.min(4, Math.ceil((b - a) / (th * 0.12))));
+          for (let h = 0; h < nh; h++) {
+            const hf = (a + ((b - a) * (h + 0.5)) / nh - lo) / th;
+            const d = ((flat ? col : shape(L, w, t, px, py, hf)) * L.opacity * ((b - a) / cell)) / (sub * sub * nh);
+            if (d <= 0) continue;
+            dens[k] = (dens[k] ?? 0) + d;
+            lite[k] = (lite[k] ?? 0) + d * bright * (1 - storm * (1 - hf));
+          }
+        }
+        // Rain falling from a cloud wet enough: a grey veil from its base to the ground, seen from afar.
+        const r = L.rain ? rainFrom(col, w) : 0;
+        if (r > 0) {
+          for (let k = 0; k < nz && z0 + k * cell < lo; k++) {
+            const share = (Math.min(lo, z0 + (k + 1) * cell) - (z0 + k * cell)) / cell;
+            const d = (sky.rain.veil * r * share) / (sub * sub);
+            dens[k] = (dens[k] ?? 0) + d;
+            lite[k] = (lite[k] ?? 0) + d * sky.rain.lite;
+          }
         }
       }
     }
@@ -200,17 +175,41 @@ function shape(layer: CloudLayerDef, w: WeatherState, t: number, x: number, y: n
   return Math.min(1, d * 1.15) * body * base;
 }
 
-/** How hard it is raining on this spot (0..1): the weather's storminess, but only under storm cells. */
+/**
+ * How hard a rain cloud of column density `d` rains (0..1): only where the cloud is thick enough, sooner and harder the
+ * wetter the air (`w.rain`, the water the clouds carry). Dry air rains nowhere.
+ */
+export function rainFrom(d: number, w: WeatherState): number {
+  if (w.rain <= 0.01 || d <= 0) return 0;
+  const from = SKY.rain.from * (1 - 0.4 * w.rain);
+  const k = Math.max(0, Math.min(1, (d - from) / (1 - from)));
+  return k * (0.4 + 0.6 * w.rain);
+}
+
+/** How hard it is raining on this spot (0..1): only under a rain cloud thick enough, so rain comes and goes as the wind carries the clouds over. */
 export function rainAt(sky: SkyDef, w: WeatherState, x: number, y: number): number {
   if (w.rain <= 0.01) return 0;
-  let under = 0;
-  let any = false;
-  for (const l of sky.layers) {
-    if (!l.rain) continue;
-    any = true;
-    under = Math.max(under, layerDensity(l, w, layerCover(l, w), x, y));
-  }
-  return any ? w.rain * Math.min(1, under * 1.6) : w.rain;
+  let r = 0;
+  for (const l of sky.layers) if (l.rain) r = Math.max(r, rainFrom(layerDensity(l, w, layerCover(l, w), x, y), w));
+  return r;
+}
+
+/**
+ * How soaked open ground is here (0..1): the rain that fell on it lately. The clouds ride the wind, so the cloud that
+ * rained here `age` seconds ago is now `wind × age` further downwind; older rain counts for less as the ground dries.
+ */
+export function soakAt(w: WeatherState, x: number, y: number): number {
+  if (w.rain <= 0.01) return 0;
+  let s = 0;
+  for (const [age, keep] of SOAK) s = Math.max(s, keep * rainAt(SKY, w, x + w.wind.x * age, y + w.wind.y * age));
+  return Math.min(1, s * 1.2);
+}
+/** Looks back in time (seconds) and how much of that rain is still on the ground. */
+const SOAK: readonly (readonly [number, number])[] = [[0, 1], [120, 0.95], [360, 0.8], [900, 0.55], [1800, 0.3]];
+
+/** How overcast it is overhead (0 clear .. 1 grey), from the clouds over the spot: sky colour, light and music follow it. */
+export function overcastAt(sky: SkyDef, w: WeatherState, x: number, y: number): number {
+  return Math.min(1, (1 - sunThrough(sky, w, x, y)) * 1.6);
 }
 
 /** Share of sunlight reaching this spot through every layer (1 = clear sky, lower under clouds). */

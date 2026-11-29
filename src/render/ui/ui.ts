@@ -1,6 +1,6 @@
 import type { BodyRegionId, CheatValue, Entity, ItemId, ItemStack, NetStatus, ThrowAim, RuneId, SimEvent, SimState, WorldSampler, BiomeId } from '../../types';
 import { bagOf } from '../../types';
-import { CONTENT, MAX_SPELL_RUNES, itemDef, isNight, composeSpell, describeSpell, frontShare, rainAt, spellFor, spellKey, thingDef } from '../../content';
+import { CONTENT, MAX_SPELL_RUNES, itemDef, isNight, composeSpell, describeSpell, overcastAt, rainAt, spellFor, spellKey, thingDef } from '../../content';
 import type { Projection } from '../raycaster/camera';
 import { toScreen } from '../raycaster/camera';
 import { UI_CSS, hudVariables } from './style';
@@ -365,7 +365,7 @@ export class GameUI {
     const hours = Math.floor(w.time * 24);
     const mins = Math.floor((w.time * 24 - hours) * 60);
     const here = f.local ? rainAt(CONTENT.sky, w, f.local.pos.x, f.local.pos.y) : w.rain;
-    const over = f.local ? w.cloud * frontShare(w, f.local.pos.x, f.local.pos.y) : w.cloud;
+    const over = f.local ? overcastAt(CONTENT.sky, w, f.local.pos.x, f.local.pos.y) : w.cloud;
     const sky = here > 0.6 ? 'storm' : here > 0.15 ? 'rain' : over > 0.5 ? 'overcast' : w.rain > 0.3 ? 'storms about' : 'clear';
     const wind = Math.hypot(w.wind.x, w.wind.y);
     this.info.textContent = `Day ${w.day}  ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}  ${sky}, wind ${wind.toFixed(0)} m/s${w.aurora > 0 && isNight(CONTENT.rules.day, w.time) ? '  ✦ aurora' : ''}`;

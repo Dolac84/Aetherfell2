@@ -1,6 +1,6 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
 import { CHUNK_SIZE, TICK_RATE, unpackKey } from '../../types';
-import { isDark, thingDef } from '../../content';
+import { isDark, soakAt, thingDef } from '../../content';
 
 
 /**
@@ -96,7 +96,7 @@ function changeOverTime(ctx: SimContext): void {
       state.later.delete(key);
       continue;
     }
-    const wet = tiles.wet(x, y) > 40 || state.weather.wetness > 0.5;
+    const wet = tiles.wet(x, y) > 40 || soakAt(state.weather, x, y) > 0.5;
     if (tiles.fire(x, y) > 0 || (later.needs === 'dry' && wet) || (later.needs === 'wet' && !wet)) {
       state.later.set(key, retry);
       continue;
