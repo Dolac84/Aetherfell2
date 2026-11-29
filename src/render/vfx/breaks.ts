@@ -30,9 +30,10 @@ export class Breaks {
         if (e.dir && e.knock) this.blows.set(e.target, { dir: e.dir, power: e.power ?? 0, kx: e.knock.x, ky: e.knock.y, at: time });
         if (this.blows.size > 200) for (const [k, o] of this.blows) if (time - o.at > 1) this.blows.delete(k);
         break;
+      // A death keeps the body's motion and the killing blow's cut; only a thrown thing shattering bursts off what it hit.
       case 'death':
       case 'shatter':
-        spawn(drawn.takeDrawn(e.entity, time), this.blowOn(e.entity, time), true);
+        spawn(drawn.takeDrawn(e.entity, time), this.blowOn(e.entity, time), e.type === 'shatter');
         break;
       case 'severed': {
         // A cut-off limb crumbles from the body along the blow that took it (kept: the body may die of it too).

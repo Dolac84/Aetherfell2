@@ -7,12 +7,13 @@ import { artColours } from '../src/render/entities/artGrow';
 import { swatch } from '../src/render/palette';
 import { outfitted } from '../src/render/entities/gearArt';
 import { itemCard } from '../src/render/entities/itemCard';
-import type { ArtDef, Entity } from '../src/types';
+import type { ArtDef, Entity, SwingDir } from '../src/types';
 import { SpriteRenderer } from '../src/render/entities/spriteRenderer';
 import { moveFrame } from '../src/render/entities/artSprites';
 import { project, type Camera } from '../src/render/raycaster/camera';
 import { spawner, world } from './smokeKit';
-import { Crumble } from '../src/render/vfx/crumble';
+import { Crumble, CRUMBLE, type DrawnBody } from '../src/render/vfx/crumble';
+import { Breaks } from '../src/render/vfx/breaks';
 import { Tile, shapeByte } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
@@ -215,6 +216,54 @@ for (const onCell of [false, true]) {
   check(`crumbs of a thing thrown into a wall stay this side of it${at}`, c.count > 0 && past === 0, `${past} past of ${c.count}`);
   check(`they burst back off the wall and spread out${at}`, back > 10 && y1 - y0 > 0.6, `${back} back, spread ${(y1 - y0).toFixed(2)} m`);
   check(`they bounce, then most lie on the floor${at}`, topZ > fz + 0.7 && off * 5 < c.count, `top ${(topZ - fz).toFixed(2)} m, ${off} of ${c.count} still tumbling`);
+}
+
+// Crumble of a death by a weapon blow: only the pixels in the blow's path fly off along its shove (a sweep: a band across the
+// middle, a chop: one down it, a thrust: a hole), wider with charge, at the shove's speed; the rest keep the body's motion.
+// A thrown thing shattering never sends a pixel faster than the thing was going. On ground and on a 3D cell.
+for (const onCell of [false, true]) {
+  const { sim, me } = world();
+  const x = Math.floor(me.pos.x) + 0.5, y = Math.floor(me.pos.y) + 0.5;
+  let z = sim.tiles.ground(x, y);
+  if (onCell) {
+    z = Math.floor(z) + 3;
+    sim.state.volume.set(Math.floor(x), Math.floor(y), z - 1, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
+  }
+  const at = onCell ? ' (3D cell)' : '';
+  const sprite = { w: 20, h: 20, px: new Uint32Array(400).fill(0xff4080c0), worldW: 1, worldH: 1 };
+  const body = (vx: number): DrawnBody => ({ x, y, z, sprite, scale: 1, flip: false, colours: null, vx, vy: 0, vz: 0 });
+  const kx = 4;
+  const fastest = kx * CRUMBLE.knock * (1 + CRUMBLE.knockSpread / 2) + 0.8; // + the body's own 0.5 m/s and a little jitter
+  const cuts = (dir: SwingDir, power: number): { cut: number; wrong: number; tooFast: number } => {
+    const c = new Crumble();
+    const b = new Breaks();
+    // The eye looks along +x, so the picture's sideways axis is +y and the shove (+x) is straight away from it.
+    const drawn = { takeDrawn: () => body(0.5), tileDrawn: () => null, limbDrawn: () => null };
+    const ev = (e: Parameters<Breaks['onEvent']>[0]): void => b.onEvent(e, sim.state, drawn, c, x - 6, y, 1, sim.tiles, sim.state.volume);
+    ev({ type: 'hit', target: 7, source: 1, damage: 9, blocked: false, parried: false, x, y, z, dir, power, killed: true, knock: { x: kx, y: 0 } });
+    ev({ type: 'death', entity: 7, def: me.def, x, y });
+    const reach = dir === 'thrust' ? CRUMBLE.hole[0] + (CRUMBLE.hole[1] - CRUMBLE.hole[0]) * power : CRUMBLE.cut[0] + (CRUMBLE.cut[1] - CRUMBLE.cut[0]) * power;
+    let cut = 0, wrong = 0, tooFast = 0;
+    for (let n = 0; n < c.count; n++) {
+      const u = (c.data[n * 12 + 1] ?? 0) - y, v = (c.data[n * 12 + 2] ?? 0) - z - 0.5;
+      const inside = dir === 'thrust' ? u * u + v * v < reach * reach : dir === 'overhead' ? Math.abs(u) < reach : Math.abs(v) < reach;
+      const knocked = (c.vel[n * 3] ?? 0) > 2;
+      if (knocked) cut++;
+      if (knocked !== inside) wrong++;
+      if (Math.hypot(c.vel[n * 3] ?? 0, c.vel[n * 3 + 1] ?? 0) > fastest) tooFast++;
+    }
+    return { cut, wrong, tooFast };
+  };
+  for (const dir of ['left', 'overhead', 'thrust'] as const) {
+    const tap = cuts(dir, 0), full = cuts(dir, 1);
+    check(`a ${dir} kill knocks off only the pixels in its path, more when charged${at}`, tap.cut > 0 && full.cut > tap.cut && tap.wrong + full.wrong === 0, `cut ${tap.cut} -> ${full.cut}, ${tap.wrong + full.wrong} wrong`);
+    check(`  ... no faster than the blow shoved${at}`, tap.tooFast + full.tooFast === 0, `${tap.tooFast + full.tooFast} too fast`);
+  }
+  const c = new Crumble();
+  c.spawn(body(9), x - 6, y, sim.state.volume, null, true);
+  let top = 0;
+  for (let n = 0; n < c.count; n++) top = Math.max(top, Math.hypot(c.vel[n * 3] ?? 0, c.vel[n * 3 + 1] ?? 0, c.vel[n * 3 + 2] ?? 0));
+  check(`a thrown thing's crumbs never fly faster than it hit${at}`, c.count > 0 && top <= 9 * CRUMBLE.shatter.energy + 1e-3, `fastest ${top.toFixed(2)} of 9 m/s`);
 }
 
 if (failed) throw new Error(`${failed} art check(s) failed`);

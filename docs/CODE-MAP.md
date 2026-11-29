@@ -6,7 +6,7 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 
 ## scripts/
 - `buildPlay.mjs` (24) `npm run build`: typecheck + one-file play.html (CI also runs it; see docs/PIPELINE.md)
-- `artSmoke.ts` (221) check: every picture is built from parts, none hand-drawn
+- `artSmoke.ts` (270) check: every picture is built from parts, none hand-drawn
 - `cheatsSmoke.ts` (238) Headless checks for the settings list and the debug cheats (which travel as sim commands).
 - `coopSmoke.ts` (385) check: host/guest inputs, snapshots, prediction, shared record
 - `dataSmoke.ts` (140) Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
@@ -278,8 +278,8 @@ Grep this (`grep -i <word> docs/CODE-MAP.md`), then open only the file you need.
 - `spellEmitters.ts` (161) Spell motes: the bloom of a bolt bursting, cones, novas, wards, the casting hand and a bolt's trail, all from
 - `thingEmitters.ts` (63) Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burnin
 - `glideTrails.ts` (44) Light trails behind open gliders: a line of glowing motes left hanging in the air from each wingtip (the glide
-- `crumble.ts` (282) Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and f
-- `breaks.ts` (96) What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow th
+- `crumble.ts` (289) Crumble, the one break look: whatever breaks or dies falls apart into its picture's own pixels, which fly, settle and f
+- `breaks.ts` (97) What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow th
 
 ## src/settings/
 - `settings.ts` (184) settings as data + localStorage store

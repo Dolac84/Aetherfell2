@@ -12,14 +12,15 @@ export const CRUMBLE = {
   scatter: 0.5, rest: 0.6, slide: 7,
   /** Walls and 3D cells are checked each time a crumb crosses a line of this grid (m). */
   grid: 0.5,
-  /** A thrown thing breaking on impact: each crumb keeps a random share of its speed (below 0 = flung back off what it hit), plus a spray all round and up. */
-  shatter: { keep: [-0.4, 0.3], spray: 0.3, lift: 1.4 },
+  /** A thrown thing breaking on impact: each crumb keeps a random share of its speed (below 0 = flung back off what it hit),
+   * plus a spray all round and up (shares of its speed); no crumb leaves faster than `energy` x the thing's own speed. */
+  shatter: { keep: [-0.4, 0.3], spray: 0.3, lift: 0.25, energy: 0.6 },
   /** A body moving this fast (m/s) lets go at once and its crumbs fly on with it. */
   carry: 3,
   /** A weapon's cut: half its band (sweep, chop) or its hole's radius (thrust), as a share of the picture, from a tap to full charge. */
   cut: [0.07, 0.24], hole: [0.1, 0.3],
   /** Crumbs in the cut fly off at the blow's shove times this (random spread `knockSpread`), and a little up. */
-  knock: 1.2, knockSpread: 0.6, knockLift: 1.2, knockMax: 14,
+  knock: 1, knockSpread: 0.6, knockLift: 1.2, knockMax: 14,
 } as const;
 /** Floats per pixel in `data`, laid out as the motes' vertex (gpuParticles.ts): x y z size, r g b glow, life soft palette solid. */
 export const CRUMB_STRIDE = 12;
@@ -57,7 +58,8 @@ export class Crumble {
   /** Vertex data for the GPU, `count` crumbs long. */
   readonly data = new Float32Array(CRUMBLE.max * CRUMB_STRIDE);
   count = 0;
-  private readonly vel = new Float32Array(CRUMBLE.max * 3);
+  /** Each crumb's velocity (m/s), x y z. */
+  readonly vel = new Float32Array(CRUMBLE.max * 3);
   /** Per crumb: seconds before it lets go (> 0), life left once settled, its life, the floor under it, its cell. */
   private readonly hold = new Float32Array(CRUMBLE.max);
   private readonly life = new Float32Array(CRUMBLE.max);
@@ -162,9 +164,14 @@ export class Crumble {
     const sh = CRUMBLE.shatter;
     const keep = sh.keep[0] + Math.random() * (sh.keep[1] - sh.keep[0]);
     const sp = speed * sh.spray;
-    this.vel[n * 3] = vx * keep + (Math.random() - 0.5) * 2 * sp;
-    this.vel[n * 3 + 1] = vy * keep + (Math.random() - 0.5) * 2 * sp;
-    this.vel[n * 3 + 2] = vz * keep + (Math.random() - 0.3) * sp + Math.random() * sh.lift;
+    const x = vx * keep + (Math.random() - 0.5) * 2 * sp;
+    const y = vy * keep + (Math.random() - 0.5) * 2 * sp;
+    const z = vz * keep + (Math.random() - 0.3) * sp + Math.random() * sh.lift * speed;
+    // It can't gain energy breaking: never faster than a share of what the thing had.
+    const f = Math.min(1, (speed * sh.energy) / (Math.hypot(x, y, z) || 1));
+    this.vel[n * 3] = x * f;
+    this.vel[n * 3 + 1] = y * f;
+    this.vel[n * 3 + 2] = z * f;
   }
 
   private fall(n: number, dt: number, wind: Vec2, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
