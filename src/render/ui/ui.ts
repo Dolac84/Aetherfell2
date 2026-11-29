@@ -1,3 +1,4 @@
+// GameUI: HUD, dialogue, journal, map, runebook (C)
 import type { BodyRegionId, CheatValue, Entity, ItemId, ItemStack, NetStatus, ThrowAim, RuneId, SimEvent, SimState, WorldSampler, BiomeId } from '../../types';
 import { bagOf } from '../../types';
 import { CONTENT, MAX_SPELL_RUNES, itemDef, isNight, composeSpell, describeSpell, overcastAt, rainAt, spellFor, spellKey, thingDef } from '../../content';

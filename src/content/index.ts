@@ -1,3 +1,4 @@
+// collects every table into CONTENT, re-exports helpers, runs validation
 import { BIOMES } from './biomes';
 import { BRAINS, FACTIONS, HABITATS } from './living';
 import type { Content } from '../types';

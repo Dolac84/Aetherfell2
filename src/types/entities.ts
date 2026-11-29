@@ -1,3 +1,4 @@
+// Entity and its components
 import type { Vec2 } from './math';
 import type { ItemStack } from './items';
 import type { InputSnapshot, SwingDir, ThrowAim } from './input';

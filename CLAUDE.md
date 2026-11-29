@@ -14,8 +14,8 @@ traits, never ids. No theme packs, no per-feature special cases. Free to change 
 1. Do exactly what was asked, at the detail asked. Light way over heavy way. No bonus features, no new subsystems.
    Unsure -> one short question first.
 2. Before adding code, find the existing system/type. Extend data, not code. Needs a new system -> say so, get approval.
-3. Read only: this file + the ONE area doc below. Find files with `grep -i <word> docs/CODE-MAP.md` (don't read it whole),
-   then grep code and read only the lines you need.
+3. Read only: this file + the ONE area doc below. Find files with `grep -i <word> docs/CODE-MAP.md` (don't read it whole;
+   it is generated and git-ignored: missing -> `npm run codemap`; never edit or commit it), then grep code and read only the lines you need.
    Never read whole big files or whole data tables.
 4. Files stay under ~300 lines, one purpose each, first line a `//` comment saying its purpose (CODE-MAP copies it).
    Touching a file over 300 (`npm run codemap` lists them): split it first.

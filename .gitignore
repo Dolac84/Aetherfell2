@@ -2,3 +2,4 @@ node_modules
 dist
 *.log
 play.html
+docs/CODE-MAP.md

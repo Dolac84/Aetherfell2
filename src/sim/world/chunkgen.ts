@@ -1,3 +1,4 @@
+// Builds a chunk from the seed alone. Same seed, same chunk — on every machine.
 import type { Chunk, TileKind } from '../../types';
 import { CHUNK_AREA, CHUNK_SIZE, Tile } from '../../types';
 import { CONTENT } from '../../content';

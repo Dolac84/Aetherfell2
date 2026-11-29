@@ -1,3 +1,4 @@
+// frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
 import type { Entity, ReadonlyTiles, SimEvent, SimState, VolumeFrame, WorldSampler } from '../types';
 import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
 import type { Env } from './lighting';

@@ -12,4 +12,3 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: node scripts/check.mjs all
-      - run: node scripts/codemap.mjs --check

@@ -1,6 +1,6 @@
 # Pipeline (CI does the heavy checks)
-- **Pull request** -> `check` workflow runs `scripts/check.mjs all` (tsc + every `*Smoke.ts`, all failures listed)
-  and `codemap.mjs --check` (CODE-MAP up to date). Green tick = safe to merge.
+- **Pull request** -> `check` workflow runs `scripts/check.mjs all` (tsc + every `*Smoke.ts`, all failures listed).
+  Green tick = safe to merge. `docs/CODE-MAP.md` is git-ignored (made at session start / by `npm run check`), so it never conflicts.
 - **Merge to main** -> `build` workflow makes `play.html` and publishes it two ways:
   - branch `build` (one commit, only `play.html`): download it from
     github.com/SogMuncher/Aetherfell2/raw/build/play.html

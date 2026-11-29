@@ -1,3 +1,4 @@
+// GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
 import type { Entity, ReadonlyTiles, SimEvent, SimState, WeaponStats } from '../types';
 import { CONTENT, thingDef, weaponStats } from '../content';
 import { AudioEngine } from './engine';

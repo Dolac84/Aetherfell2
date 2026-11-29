@@ -1,3 +1,4 @@
+// Simulation class: step order, commands, realm travel, wipe check, prediction (C)
 import { CONTENT, setAirMoisture, setAirWater } from '../content';
 import { waterSpot } from './world/water';
 import { breakItem } from './breakage';
