@@ -154,6 +154,8 @@ export interface EnchantDef {
   /** Multipliers on power and durability (missing = ×1). */
   power?: number;
   durability?: number;
+  /** Held: multiplier on the weapon's knockback (missing = x1); huge shoves belong to gear like this. */
+  push?: number;
   value: number;
   /** Colour of the glow in its picture. */
   glow: number;

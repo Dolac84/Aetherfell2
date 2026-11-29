@@ -73,7 +73,7 @@ export function gearItem(t: GearTables, id: ItemId): ItemDef | null {
       kind: w.kind,
       reach: w.reach,
       speed: w.speed ?? 1,
-      push: w.push ?? 1,
+      push: (w.push ?? 1) * (en?.push ?? 1),
       tint,
       ...(w.swings ? { swings: [...w.swings] } : {}),
       ...(w.charge !== undefined ? { charge: w.charge } : {}),

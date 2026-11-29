@@ -20,7 +20,7 @@ export const CRUMBLE = {
   /** A weapon's cut: half its band (sweep, chop) or its hole's radius (thrust), as a share of the picture, from a tap to full charge. */
   cut: [0.07, 0.24], hole: [0.1, 0.3],
   /** Crumbs in the cut fly off at the blow's shove times this (random spread `knockSpread`), and a little up. */
-  knock: 0.3, knockSpread: 0.6, knockLift: 0.6, knockMax: 5,
+  knock: 0.12, knockSpread: 0.6, knockLift: 0.25, knockMax: 2,
 } as const;
 /** Floats per pixel in `data`, laid out as the motes' vertex (gpuParticles.ts): x y z size, r g b glow, life soft palette solid. */
 export const CRUMB_STRIDE = 12;
@@ -128,8 +128,8 @@ export class Crumble {
         // In the weapon's path: knocked away at once, as fast as the blow shoved.
         if (blow && kn > 0 && inCut(blow.dir, qx, qy - 0.5, reach)) {
           const sp = kn * (1 - CRUMBLE.knockSpread * 0.5 + Math.random() * CRUMBLE.knockSpread);
-          this.vel[n * 3] = bvx + kux * sp + (Math.random() - 0.5) * 0.4;
-          this.vel[n * 3 + 1] = bvy + kuy * sp + (Math.random() - 0.5) * 0.4;
+          this.vel[n * 3] = bvx + kux * sp + (Math.random() - 0.5) * 0.15;
+          this.vel[n * 3 + 1] = bvy + kuy * sp + (Math.random() - 0.5) * 0.15;
           this.vel[n * 3 + 2] = bvz + Math.random() * CRUMBLE.knockLift;
           this.hold[n] = 0;
         }

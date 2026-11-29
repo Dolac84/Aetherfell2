@@ -247,7 +247,7 @@ for (const onCell of [false, true]) {
     for (let n = 0; n < c.count; n++) {
       const u = (c.data[n * 12 + 1] ?? 0) - y, v = (c.data[n * 12 + 2] ?? 0) - z - 0.5;
       const inside = dir === 'thrust' ? u * u + v * v < reach * reach : dir === 'overhead' ? Math.abs(u) < reach : Math.abs(v) < reach;
-      const knocked = (c.vel[n * 3] ?? 0) > 2;
+      const knocked = (c.vel[n * 3] ?? 0) > 0.5 * Math.min(CRUMBLE.knockMax, kx * CRUMBLE.knock);
       if (knocked) cut++;
       if (knocked !== inside) wrong++;
       if (Math.hypot(c.vel[n * 3] ?? 0, c.vel[n * 3 + 1] ?? 0) > fastest) tooFast++;

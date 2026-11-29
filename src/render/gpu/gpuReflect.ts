@@ -70,9 +70,12 @@ void main(){
     t = t * ${GPU_REFLECT.ssrGrow.toFixed(2)} + 0.1;
   }
   if (!hit && R.z < 0.05) k = 0.0; // a ray down that left the screen: nothing known to mirror
-  vec3 lt = sc / max(al.rgb, vec3(0.04)); float sunLum = max(0.05, dot(uSun, vec3(0.33)));
-  if (hit) glint = 0.0; else glint *= clamp((dot(lt - uAmb, vec3(0.33))) / sunLum, 0.0, 1.0);
+  if (hit) glint = 0.0;
 #endif
+  // Hidden like the sun itself: behind hills, far land or cloud, this spot stands in their shadow (the light pass's own
+  // sun ray, far shade and cloud shade), so its light over its albedo shows no sun past the ambient and the glint goes.
+  vec3 lt = sc / max(al.rgb, vec3(0.04)); float sunLum = max(0.05, dot(uSun, vec3(0.33))) * max(0.2, dot(n, sd));
+  glint *= clamp((dot(lt - uAmb, vec3(0.33))) / sunLum, 0.0, 1.0);
   if (glint > 0.004) { col += uSun * glint * ${GPU_REFLECT.glintGain.toFixed(1)}; k = max(k, min(1.0, glint * nr.a * 4.0)); }
   if (k <= 0.0) discard;
   o = vec4(col, k);

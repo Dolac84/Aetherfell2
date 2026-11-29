@@ -139,6 +139,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   const plain = itemDef(CONTENT, 'gear:sword:iron:common');
   const steel = itemDef(CONTENT, 'gear:sword:steel:fine');
   const ember = itemDef(CONTENT, 'gear:axe:iron:common:embers');
+  check('a thunder enchantment makes a weapon shove far harder', (itemDef(CONTENT, 'gear:sword:iron:common:thunder')?.weapon?.push ?? 0) >= 4 * (plain?.weapon?.push ?? 1));
   check('a weapon id becomes a named weapon', plain?.name === 'Iron sword' && plain.category === 'weapon' && !!plain.weapon && !plain.armour, plain?.name);
   check('material and quality make a weapon hit harder and last longer', (steel?.weapon?.damage ?? 0) > (plain?.weapon?.damage ?? 0) && (steel?.durability ?? 0) > (plain?.durability ?? 0));
   check('an enchantment is a data entry: words and effects on every blow', ember?.name === 'Iron axe of embers' && !!ember.weapon?.effects?.some((e) => e.type === 'heat'));

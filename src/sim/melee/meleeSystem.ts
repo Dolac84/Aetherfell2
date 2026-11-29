@@ -3,7 +3,7 @@ import { actorHandling, chargeTicks, isDisabled, thingDef, weaponStats } from '.
 import { strikeSurface, wearHeld } from './meleeSurface';
 
 /** How hard a shove of weight 1 pushes, in m/s (the weapon's own push and the swing's knock scale it). */
-const KNOCK = 4.6;
+const KNOCK = 2.2;
 
 /**
  * Swings, from the first press to the last tick of recovery.
@@ -215,7 +215,7 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
       // The blow itself, then whatever else the weapon carries (venom, frost, fire…).
       effects: [
         { type: 'damage', amount: w.damage, kind: w.kind, pierce: sh.pierce },
-        { type: 'push', force, lift: sh.knock.lift + frac * 1.6, angle: mag > 0.001 ? Math.atan2(ky, kx) : undefined },
+        { type: 'push', force, lift: sh.knock.lift + frac * 0.6, angle: mag > 0.001 ? Math.atan2(ky, kx) : undefined },
         ...(w.effects ?? []),
       ],
       scale: sh.damage * ang.damage * skill * (0.9 + ctx.rng.next() * 0.2),

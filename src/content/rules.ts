@@ -58,7 +58,7 @@ export const RULES: RulesDef = {
       },
     },
     // Hold the button to wind up: it costs stamina every moment, hits harder and shoves further.
-    charge: { tap: 4, full: 18, stamina: 1.5, begin: 8, damage: 2.1, push: 2.6, reach: 1.1, regen: 0, slow: 0.55, snap: 2, guardBreak: 14 },
+    charge: { tap: 4, full: 18, stamina: 1.5, begin: 8, damage: 2.1, push: 1.6, reach: 1.1, regen: 0, slow: 0.55, snap: 2, guardBreak: 14 },
     // How weapons handle unless they say otherwise (gear.ts forms can): by damage kind, then weight.
     // Angle damage never goes above 1; an angle a weapon is not made for just hits weaker.
     handling: {

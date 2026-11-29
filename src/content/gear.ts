@@ -57,6 +57,7 @@ export const GEAR: GearTables = {
     rime: { name: 'of rime', hit: [{ type: 'chill', amount: 0.6 }, { type: 'damage', amount: 3, kind: 'cold' }], resist: { cold: 0.6 }, value: 2.5, glow: 0x9ad8ff, rarity: 2 },
     venom: { name: 'of venom', slots: ['hand'], hit: [{ type: 'status', id: 'poisoned', ticks: 60 }], value: 2.2, glow: 0x7ad050, rarity: 1.5 },
     warding: { name: 'of warding', resist: { magic: 0.7 }, power: 1.2, value: 2, glow: 0xc8b8ff, rarity: 1.5 },
+    thunder: { name: 'of thunder', slots: ['hand'], push: 5, value: 2.4, glow: 0xb8d0ff, rarity: 1 },
     enduring: { name: 'of enduring', durability: 1.8, value: 1.6, glow: 0xe8d890, rarity: 2 },
   },
   rules: { worn: 0.5, heavyBlow: 12, dropChance: 0.55, droppedWear: [0.35, 0.9], enchantChance: 0.12 },

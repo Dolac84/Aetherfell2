@@ -31,7 +31,7 @@ export function gearProblems(c: Content): string[] {
   for (const [id, e] of Object.entries(t.enchants)) {
     if (!(e.rarity > 0 && e.value > 0)) out.push(`gear enchantment '${id}': rarity and value must be above 0`);
     for (const s of e.slots ?? []) if (!slotOk(s)) out.push(`gear enchantment '${id}': unknown slot '${s}'`);
-    if (!e.hit && !e.resist && e.power === undefined && e.durability === undefined) out.push(`gear enchantment '${id}': does nothing`);
+    if (!e.hit && !e.resist && e.power === undefined && e.durability === undefined && e.push === undefined) out.push(`gear enchantment '${id}': does nothing`);
   }
   const rolls: [string, GearRoll][] = [];
   for (const [id, l] of Object.entries(c.loot)) for (const e of l.entries) if (e.gear) rolls.push([`loot '${id}'`, e.gear]);

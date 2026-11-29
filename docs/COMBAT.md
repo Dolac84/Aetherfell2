@@ -10,7 +10,8 @@
   Their look is data on `StatusDef`: `tint`, `light`, `motes` (drips, flames, frost glints shed by the body), `still` (frozen pose).
 - Order for every source: guard/parry -> material reaction (resistances, burning/soaked via `rules.reactions`) ->
   status rules (cancels/blocks) -> death (`onDestroy`, loot, credit).
-- Melee (`sim/melee`): swings, charge, hitstop, knockback, all numbers in `content/rules.ts` `combat`. Ground tiles and
+- Melee (`sim/melee`): swings, charge, hitstop, knockback, all numbers in `content/rules.ts` `combat`. Knockback is modest by default; big
+  shoves come from gear data (`EnchantDef.push`, e.g. "of thunder"). Ground tiles and
   3D cells are hit by the same `strikeSpot`. Wear lives in `SimState.tileWear`.
 - Gear (`content/gear.ts`, made by `gearItems.ts`): weapons and armour are one table of forms x materials x qualities x
   enchantments (`gear:<form>:<material>:<quality>[:<enchant>]`). Armour: `Entity.worn` (part -> id), `pickRegion` picks the
