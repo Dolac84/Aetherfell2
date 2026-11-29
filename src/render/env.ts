@@ -3,7 +3,7 @@
  * horizon (or the cloud you stand in) so far land always fades into the sky behind it. Every drawer reads this one Env.
  */
 import type { SimState } from '../types';
-import { CONTENT, airAt, airMoisture, rainAt, sunAngle } from '../content';
+import { CONTENT, airAt, airMoisture, frontShare, rainAt, sunAngle } from '../content';
 
 export interface Env {
   /** Direction towards the main light (sun by day, moon by night), z up. */
@@ -68,13 +68,15 @@ export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0):
   const C = CONTENT.sky.colours;
   // Rain is local (only under storm cells): what matters is the rain where you stand.
   const rain = rainAt(CONTENT.sky, w, x, y);
+  // Overcast is local too: how much of the weather front is overhead.
+  const cloud = w.cloud * (0.25 + 0.75 * frontShare(w, x, y));
   const a = sunAngle(CONTENT.rules.day, w.time);
   const sunEl = Math.sin(a);
   const sunAz = Math.cos(a) >= 0 ? 0.35 : Math.PI - 0.35;
   const day = clamp01((sunEl + 0.1) / 0.35);
-  const dusk = clamp01(1 - Math.abs(sunEl) * 4) * (1 - w.cloud * 0.6);
+  const dusk = clamp01(1 - Math.abs(sunEl) * 4) * (1 - cloud * 0.6);
   const night = 1 - day;
-  const overcast = clamp01(w.cloud * 0.6 + rain * 0.5);
+  const overcast = clamp01(cloud * 0.6 + rain * 0.5);
 
   const rgb = (c: readonly [number, number, number]): [number, number, number] => [c[0], c[1], c[2]];
   let zenith = mix3(rgb(C.zenith.night), rgb(C.zenith.day), day);
@@ -102,7 +104,7 @@ export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0):
   const amb = 0.2 + day * 0.27;
   const fl = flash * 0.9;
   // Ground mist: thick over damp land and after rain, mostly at night and dusk (the same moisture the clouds follow).
-  let fogDist = 2600 * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + state.weather.wetness * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
+  let fogDist = 2600 * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + w.wetness * frontShare(w, x, y) * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
   let fog = horizon;
   // Standing in a cloud (a high peak in low cloud): the sight shortens to what the cloud lets through, in the cloud's colour.
   // The same air cells the clouds are drawn from: in any layer (low cloud, ground mist) the sight shortens.
@@ -133,9 +135,9 @@ export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0):
     night,
     sunAz,
     sunEl,
-    stars: clamp01(-sunEl * 5) * (1 - w.cloud),
-    aurora: w.aurora * clamp01(-sunEl * 4) * (1 - w.cloud),
-    cloud: w.cloud,
+    stars: clamp01(-sunEl * 5) * (1 - cloud),
+    aurora: w.aurora * clamp01(-sunEl * 4) * (1 - cloud),
+    cloud,
     rain,
     time: w.time,
     flash,

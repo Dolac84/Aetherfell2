@@ -1,10 +1,10 @@
 // Sky checks: cloud layers as data, rain only under storm cells, clouds drifting with the wind,
 // cloud shadows, and the sim soaking only what stands under a storm.
 import { Simulation, createState } from '../src/sim';
-import { CONTENT, airAt, airMoisture, cloudDensity3, setAirMoisture, setAirWater, layerCover, layerDensity, rainAt, sunThrough, validateContent } from '../src/content';
+import { CONTENT, airAt, airMoisture, cloudDensity3, setAirMoisture, layerCover, layerDensity, rainAt, sunThrough, validateContent } from '../src/content';
 import type { WeatherState } from '../src/types';
 import { AirLevels } from '../src/render/airLevels';
-import { AirSmoke } from '../src/render/airSmoke';
+import { AirSmoke, smokeFeed } from '../src/render/airSmoke';
 import { packKey, spotKey } from '../src/types';
 import type { ReadonlyTiles, ReadonlyVolume } from '../src/types';
 import { computeEnv } from '../src/render/env';
@@ -210,19 +210,8 @@ for (const l of SKY.layers) {
   const old = air.plan(w, 5000 + SKY.air.cell * air.n, 3000, 300, 1e4);
   check('old levels are rebuilt for the weather', old.length > 0);
   check('the air cells sit round the eye', !!air.levels[0] && Math.abs(air.levels[0].ox + air.n / 2 - (5000 + SKY.air.cell * air.n) / SKY.air.cell) <= 1);
-  const mist = SKY.layers.find((l) => (l.water ?? 0) > 0.5);
-  check('a low mist layer gathers over open water', !!mist);
-  if (mist) {
-    const calmAir = weather(0.3, 0);
-    const z = mist.height + (mist.thickness ?? 0) * 0.3;
-    const sum = (): number => grid((x, y) => airAt(SKY, calmAir, x, y, z).dens).reduce((a, b) => a + b, 0);
-    setAirWater(null);
-    const dry = sum();
-    setAirWater(() => -5);
-    const wet = sum();
-    setAirWater(null);
-    check('mist is thicker over a river or lake', wet > dry * 1.5 + 1, `${wet.toFixed(1)} vs ${dry.toFixed(1)}`);
-  }
+  // Mist over rivers and lakes is breathed out as fog (render/airFog.ts, scripts/weatherSmoke.ts), not pinned to the water.
+  check('no cloud layer is pinned to open water (fog drifts off it instead)', SKY.layers.every((l) => (l.water ?? 0) === 0));
   // Weather: rain falls only under storm cloud, and the air above holds that cloud.
   const storm = weather(0.9, 0.9);
   let rainy = 0;
@@ -262,13 +251,13 @@ for (const l of SKY.layers) {
   const tiles = { ground: () => 10, fire: (x: number, y: number) => (x === 3 && y === 4 ? 255 : 0) } as unknown as ReadonlyTiles;
   const cellFire = (on: boolean): ReadonlyVolume => ({ burningCells: new Set(on ? [spotKey(20, 4, 30)] : []), cellGet: () => 255, placeOf: (x: number, y: number, z: number) => ({ x: x + 0.5, y: y + 0.5, z: z + 0.5 }) }) as unknown as ReadonlyVolume;
   const none = new AirSmoke();
-  for (let i = 0; i < 30; i++) none.update(0.1, w, 0, 0, 12, tiles, new Set(), cellFire(false));
+  for (let i = 0; i < 30; i++) none.update(0.1, w, 0, 0, 12, smokeFeed(tiles, new Set(), cellFire(false)));
   check('no fire, no smoke', !none.active);
   const sm = new AirSmoke();
   const burn = new Set([packKey(3, 4)]);
-  sm.update(0.1, w, 0, 0, 12, tiles, burn, cellFire(true));
+  sm.update(0.1, w, 0, 0, 12, smokeFeed(tiles, burn, cellFire(true)));
   check('a fire smokes only the one cell above it', sm.at(w, 3.5, 4.5, 10.5) > 0 && sm.at(w, 2.5, 4.5, 10.5) === 0 && sm.at(w, 3.5, 4.5, 11.5) < sm.at(w, 3.5, 4.5, 10.5) * 0.1);
-  for (let i = 0; i < 150; i++) sm.update(0.1, w, 0, 0, 12, tiles, burn, cellFire(true));
+  for (let i = 0; i < 150; i++) sm.update(0.1, w, 0, 0, 12, smokeFeed(tiles, burn, cellFire(true)));
   const low = sm.at(w, 3.5, 4.5, 10.5);
   const high = sm.at(w, 3.5, 4.5, 14.5);
   const side = sm.at(w, 2.5, 4.5, 14.5);
@@ -276,7 +265,7 @@ for (const l of SKY.layers) {
   check('a burning 3D cell smokes too', sm.at(w, 20.5, 4.5, 32) > 0.05);
   const blown = { ...w, drift: { x: 6, y: 0 } };
   check('the wind carries the smoke downwind', Math.abs(sm.at(blown, 9.5, 4.5, 14.5) - high) < 1e-6);
-  for (let i = 0; i < 3000; i++) sm.update(0.1, w, 0, 0, 12, tiles, new Set(), cellFire(false));
+  for (let i = 0; i < 3000; i++) sm.update(0.1, w, 0, 0, 12, smokeFeed(tiles, new Set(), cellFire(false)));
   check('smoke thins away once the fire is out', !sm.active);
 }
 

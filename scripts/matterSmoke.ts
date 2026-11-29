@@ -1,7 +1,7 @@
 // MATTER: ground tiles and cells of the 3D layer obey the same rules. Rain wets what it reaches and a roof keeps it
 // off, frost and oil, blows break walls, a bolt does not fly through a house, saves and sends. (Fire: matterFireSmoke.ts.)
 import { Simulation } from '../src/sim';
-import { CONTENT, validateContent } from '../src/content';
+import { CONTENT, frontShare, validateContent } from '../src/content';
 import { VolumeStore } from '../src/sim/world/volume';
 import type { SimEvent } from '../src/types';
 import { GROUND_Z, Tile, brickKey, spotKey, unpackSpot } from '../src/types';
@@ -42,6 +42,8 @@ check('content still validates', validateContent(CONTENT).length === 0, validate
   const w = sim.state.weather;
   w.rain = w.rainTarget = 0.9;
   w.wetness = 0.9;
+  // Weather is local: bring a front overhead (the wind's drift carries it).
+  for (let k = 0; k < 400 && frontShare(w, X, Y) < 0.99; k++) w.drift = { x: k * 1500, y: (k % 7) * 1500 };
   check('open ground is soaked by the weather', sim.matter.wetness(X + 6, Y, GROUND_Z) > 200);
   check('ground under a roof is not', sim.matter.wetness(X, Y, GROUND_Z) < 30, String(sim.matter.wetness(X, Y, GROUND_Z)));
   check('the roof itself is soaked', sim.matter.wetness(X, Y, z + 3) > 200);

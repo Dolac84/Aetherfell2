@@ -1,6 +1,7 @@
 import type { MatterAccess, MatterField, SimState, TileInfo, TileKind } from '../../types';
 import { GROUND_Z, packKey, spotKey, unpackKey } from '../../types';
 import { TILES } from '../../content/tiles';
+import { soakAt } from '../../content/skyField';
 import { SHAPE_OPEN, SHAPE_SWING } from '../../content/shapes';
 import type { WorldTiles } from './worldTiles';
 import type { VolumeStore } from './volume';
@@ -149,7 +150,7 @@ export class Matter implements MatterAccess {
   }
 
   wetness(x: number, y: number, z: number): number {
-    return this.get('wet', x, y, z) + this.get('frost', x, y, z) + (this.exposed(x, y, z) ? this.state.weather.wetness * 255 : 0);
+    return this.get('wet', x, y, z) + this.get('frost', x, y, z) + (this.exposed(x, y, z) ? soakAt(this.state.weather, x, y) * 255 : 0);
   }
 
   forNeighbours(x: number, y: number, z: number, fn: (x: number, y: number, z: number, weight: number) => void): void {

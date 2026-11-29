@@ -1,5 +1,6 @@
+// Live air: smoke (and fog, render/airFog.ts) as cells in the wind's drifting frame that sources feed and that rise, spread and thin.
 /**
- * Smoke: the live level of the air cells. A box of `smoke.count` × `smoke.count` × `smoke.tall` cells round the eye, in
+ * Smoke: a live level of the air cells (fog is another, with its own `LiveAirDef`). A box of `smoke.count` × `smoke.count` × `smoke.tall` cells round the eye, in
  * the wind's drifting frame like every air cell (so the wind carries the smoke without moving a cell), stored wrapped
  * (moving clears only the cells that came into reach). Anything burning puts smoke into the cell above it (matter state
  * look `smoke`: fire on the ground and in the 3D layer); every `smoke.step` seconds smoke rises, spreads to its four
@@ -7,10 +8,13 @@
  * sim's fire is the source of truth, every friend sees smoke from the same fires.
  */
 import { CONTENT } from '../content';
-import type { ReadonlyTiles, ReadonlyVolume, WeatherState } from '../types';
+import type { LiveAirDef, ReadonlyTiles, ReadonlyVolume, WeatherState } from '../types';
 import { unpackKey, unpackSpot } from '../types';
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
+
+/** Puts `step` seconds' worth of a source in: calls `add` per spot, true when anything went in. */
+export type AirFeed = (live: AirSmoke, w: WeatherState, step: number) => boolean;
 
 export class AirSmoke {
   readonly n: number;
@@ -30,8 +34,8 @@ export class AirSmoke {
   private acc = 0;
   private readonly tmp: Float32Array;
 
-  constructor() {
-    const S = CONTENT.sky.smoke;
+  constructor(readonly def: LiveAirDef = CONTENT.sky.smoke) {
+    const S = def;
     this.n = S.count;
     this.tall = S.tall;
     this.cell = S.cell;
@@ -60,9 +64,9 @@ export class AirSmoke {
     return this.inside(gx, gy, gz) ? this.s[this.slot(gx, gy, gz)] ?? 0 : 0;
   }
 
-  /** Keeps the box round the eye, adds smoke from what burns, and moves the smoke on by whole steps. */
-  update(dt: number, w: WeatherState, ex: number, ey: number, ez: number, tiles: ReadonlyTiles, burning: ReadonlySet<number>, volume: ReadonlyVolume): void {
-    const S = CONTENT.sky.smoke;
+  /** Keeps the box round the eye, adds from the sources (`feed`), and moves the air on by whole steps. */
+  update(dt: number, w: WeatherState, ex: number, ey: number, ez: number, feed: AirFeed): void {
+    const S = this.def;
     const dx = w.drift?.x ?? 0;
     const dy = w.drift?.y ?? 0;
     const n = this.n;
@@ -75,7 +79,7 @@ export class AirSmoke {
     let changed = false;
     while (this.acc >= S.step) {
       this.acc -= S.step;
-      changed = this.feed(S.step, w, tiles, burning, volume) || changed;
+      changed = feed(this, w, S.step) || changed;
       if (this.active) {
         this.spread(S.step);
         changed = true;
@@ -105,7 +109,7 @@ export class AirSmoke {
     this.version++;
   }
 
-  private add(w: WeatherState, x: number, y: number, z: number, amount: number): boolean {
+  add(w: WeatherState, x: number, y: number, z: number, amount: number): boolean {
     const gx = Math.floor((x - (w.drift?.x ?? 0)) / this.cell);
     const gy = Math.floor((y - (w.drift?.y ?? 0)) / this.cell);
     const gz = Math.floor(z / this.cell);
@@ -118,26 +122,9 @@ export class AirSmoke {
     return true;
   }
 
-  /** Smoke from every burning spot in reach: the fire's strength × its look's `smoke` × the step. */
-  private feed(dt: number, w: WeatherState, tiles: ReadonlyTiles, burning: ReadonlySet<number>, volume: ReadonlyVolume): boolean {
-    const per = (CONTENT.matterStates.fire.smoke ?? 0) * dt;
-    if (per <= 0) return false;
-    let any = false;
-    for (const key of burning) {
-      const { x, y } = unpackKey(key);
-      any = this.add(w, x + 0.5, y + 0.5, tiles.ground(x + 0.5, y + 0.5) + 0.5, (tiles.fire(x, y) / 255) * per) || any;
-    }
-    for (const key of volume.burningCells) {
-      const { x, y, z } = unpackSpot(key);
-      const at = volume.placeOf(x, y, z);
-      any = this.add(w, at.x, at.y, at.z + 1, (volume.cellGet('fire', x, y, z) / 255) * per) || any;
-    }
-    return any;
-  }
-
   /** One step: each cell keeps what does not rise or spread, gives `rise` up and `spread` to each side, then thins. */
   private spread(dt: number): void {
-    const S = CONTENT.sky.smoke;
+    const S = this.def;
     const up = Math.min(0.9, (S.rise * dt) / this.cell);
     const side = S.spread;
     const keep = Math.max(0, 1 - up - side * 4);
@@ -168,3 +155,20 @@ export class AirSmoke {
     this.box = nb;
   }
 }
+
+/** Smoke from every burning spot in reach: the fire's strength × its look's `smoke` × the step. */
+export const smokeFeed = (tiles: ReadonlyTiles, burning: ReadonlySet<number>, volume: ReadonlyVolume): AirFeed => (live, w, dt) => {
+  const per = (CONTENT.matterStates.fire.smoke ?? 0) * dt;
+  if (per <= 0) return false;
+  let any = false;
+  for (const key of burning) {
+    const { x, y } = unpackKey(key);
+    any = live.add(w, x + 0.5, y + 0.5, tiles.ground(x + 0.5, y + 0.5) + 0.5, (tiles.fire(x, y) / 255) * per) || any;
+  }
+  for (const key of volume.burningCells) {
+    const { x, y, z } = unpackSpot(key);
+    const at = volume.placeOf(x, y, z);
+    any = live.add(w, at.x, at.y, at.z + 1, (volume.cellGet('fire', x, y, z) / 255) * per) || any;
+  }
+  return any;
+};

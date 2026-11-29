@@ -13,7 +13,7 @@ const AREAS = {
   combat: ['mechanicsSmoke', 'runebookSmoke', 'fireSmoke', 'gearSmoke', 'outfitSmoke', 'limbSmoke', 'fightSmoke', 'torchSmoke', 'senseSmoke'],
   realms: ['volumeSmoke', 'fineSmoke', 'doorSmoke', 'realmSmoke', 'underSmoke', 'matterSmoke', 'matterFireSmoke', 'craftSmoke', 'shipSmoke'],
   world: ['worldSmoke', 'settlementSmoke', 'citySmoke', 'waysSmoke', 'waterSmoke', 'matterSmoke', 'matterFireSmoke'],
-  render: ['artSmoke', 'skySmoke'],
+  render: ['artSmoke', 'skySmoke', 'weatherSmoke'],
   rpg: ['fightSmoke', 'townSmoke', 'barkSmoke', 'partySmoke', 'mechanicsSmoke', 'simSmoke', 'cheatsSmoke', 'dataSmoke', 'gearSmoke', 'outfitSmoke', 'senseSmoke', 'handsSmoke', 'glideSmoke'],
   content: ['dataSmoke', 'mechanicsSmoke'],
   audio: ['mechanicsSmoke', 'musicSmoke'],

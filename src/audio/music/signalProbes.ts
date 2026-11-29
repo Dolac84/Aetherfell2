@@ -1,4 +1,4 @@
-import { CONTENT, rainAt, sunHeight } from '../../content';
+import { CONTENT, frontShare, rainAt, sunHeight } from '../../content';
 import { type SignalName, type SignalProbe, isSignal } from './signals';
 import { TILES } from '../../content/tiles';
 import { unpackKey, unpackSpot } from '../../types';
@@ -40,13 +40,14 @@ export const skyProbe: SignalProbe = ({ state, me }, o) => {
   // Night is full between ~21:00 and ~04:00, ramping through the twilight.
   const sun = sunHeight(CONTENT.rules.day, t);
   o.night = clamp01(0.5 - sun * 2.2);
-  o.dusk = clamp01(1 - Math.abs(sun) * 5) * (1 - w.cloud * 0.5);
+  const cloud = w.cloud * frontShare(w, me.pos.x, me.pos.y);
+  o.dusk = clamp01(1 - Math.abs(sun) * 5) * (1 - cloud * 0.5);
   o.aurora = clampNum(w.aurora) * o.night;
   const rain = rainAt(CONTENT.sky, w, me.pos.x, me.pos.y);
   o.rain = clampNum(rain);
   const wind = Math.hypot(w.wind.x, w.wind.y);
   o.wind = clamp01(wind / 12);
-  o.storm = clamp01(rain * 0.7 + o.wind * 0.5 - 0.25 + w.cloud * 0.2);
+  o.storm = clamp01(rain * 0.7 + o.wind * 0.5 - 0.25 + cloud * 0.2);
 };
 
 export const RAYS = 16;

@@ -7,63 +7,45 @@
  */
 import type { CloudLayerDef, SkyDef, WeatherState } from '../types';
 import { airMoisture, airWater } from './airWet';
+import { N, cloudPattern, hash, mixed, sample } from './cloudPatterns';
 import { SKY } from './sky';
 
-const N = 256;
-const patterns = new Map<CloudLayerDef, Float32Array>();
-
-function hash(x: number, y: number, s: number): number {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+/**
+ * The weather fronts (`SkyDef.front`): one huge pattern carried by the wind like every cloud, so weather is local: where
+ * the front is high every layer with `front` thickens (storms, overcast, mist), where it is low the sky clears. It
+ * slowly turns into the next of a row of looks (one each `front.days`), so storms grow and die without a snap. One
+ * pure function of the weather, so the sim (rain), the sky and every friend agree. About -0.4 (clear) .. 0.4 (stormy).
+ */
+export function frontPhase(w: WeatherState): { ax: number; ay: number; bx: number; by: number; f: number; norm: number } {
+  const F = SKY.front;
+  const t = (w.day + w.time) / F.days;
+  const i = Math.floor(t);
+  const r = t - i;
+  const f = r * r * (3 - 2 * r);
+  // Mixing two looks dulls the contrast midway; dividing by this keeps it.
+  const norm = 1 / Math.sqrt((1 - f) * (1 - f) + f * f);
+  return { ax: hash(i, 1, F.seed) * N, ay: hash(i, 2, F.seed) * N, bx: hash(i + 1, 1, F.seed) * N, by: hash(i + 1, 2, F.seed) * N, f, norm };
 }
 
-/** Tileable value noise on an N×N grid with `octaves` layers: 0..1. */
-function makePattern(layer: CloudLayerDef): Float32Array {
-  const out = new Float32Array(N * N);
-  let amp = 1;
-  let total = 0;
-  for (let o = 0; o < layer.detail; o++) {
-    const cells = 4 << o;
-    const step = N / cells;
-    for (let y = 0; y < N; y++) {
-      const gy = y / step;
-      const y0 = Math.floor(gy);
-      const fy = gy - y0;
-      const sy = fy * fy * (3 - 2 * fy);
-      for (let x = 0; x < N; x++) {
-        const gx = x / step;
-        const x0 = Math.floor(gx);
-        const fx = gx - x0;
-        const sx = fx * fx * (3 - 2 * fx);
-        const s = layer.seed * 31 + o;
-        const a = hash(x0 % cells, y0 % cells, s);
-        const b = hash((x0 + 1) % cells, y0 % cells, s);
-        const c = hash(x0 % cells, (y0 + 1) % cells, s);
-        const d = hash((x0 + 1) % cells, (y0 + 1) % cells, s);
-        const v = a + (b - a) * sx + (c - a + (d - c - b + a) * sx) * sy;
-        out[y * N + x] = (out[y * N + x] ?? 0) + v * amp;
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] = (out[i] ?? 0) / total;
-  // Spread the values out so cover means roughly "share of sky".
-  const sorted = Float32Array.from(out).sort();
-  const lo = sorted[Math.floor(N * N * 0.02)] ?? 0;
-  const hi = sorted[Math.floor(N * N * 0.98)] ?? 1;
-  for (let i = 0; i < out.length; i++) out[i] = Math.max(0, Math.min(1, ((out[i] ?? 0) - lo) / (hi - lo || 1)));
-  return out;
+export function frontAt(w: WeatherState, x: number, y: number, ph = frontPhase(w)): number {
+  const F = SKY.front;
+  const p = cloudPattern(F);
+  const u = ((x - (w.drift?.x ?? 0)) / F.scale) * (N / 4);
+  const v = ((y - (w.drift?.y ?? 0)) / F.scale) * (N / 4);
+  const a = mixed(p, u + ph.ax, v + ph.ay) - 0.5;
+  const b = mixed(p, u + ph.bx, v + ph.by) - 0.5;
+  return (a * (1 - ph.f) + b * ph.f) * ph.norm;
 }
 
-export function cloudPattern(layer: CloudLayerDef): Float32Array {
-  let p = patterns.get(layer);
-  if (!p) {
-    p = makePattern(layer);
-    patterns.set(layer, p);
-  }
-  return p;
+/** How much of the weather is here (0 clear country .. 1 under the front): for what is felt over a wide area (overcast, soaked ground). */
+export function frontShare(w: WeatherState, x: number, y: number): number {
+  const k = Math.max(0, Math.min(1, (frontAt(w, x, y) + 0.12) / 0.24));
+  return k * k * (3 - 2 * k);
+}
+
+/** How soaked open ground is here (0..1): the land's wetness after rain, where the weather has been. */
+export function soakAt(w: WeatherState, x: number, y: number): number {
+  return w.wetness > 0 ? w.wetness * frontShare(w, x, y) : 0;
 }
 
 /** How much a fully wet or dry spot moves a layer's cloud edge (pattern units), at `wet` 1. */
@@ -78,7 +60,7 @@ export function layerCover(layer: CloudLayerDef, w: WeatherState): number {
 /** Cloud thickness of one layer over a map spot, 0 (clear) .. 1 (thick). `cover` from layerCover. */
 export function layerDensity(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   if (cover <= 0) return 0;
-  return colDens(layer, w, edgeAt(layer, cover, x, y), x, y);
+  return colDens(layer, w, edgeAt(layer, w, cover, x, y), x, y);
 }
 
 /** Where a layer's cloud edge sits before the land shifts it (pattern units): set by the cover, so `cover` really is the share of sky. */
@@ -87,11 +69,12 @@ export function layerEdge(layer: CloudLayerDef, cover: number): number {
   return levelFor(layer, 1 - cover) - Math.max(0.01, layer.softness) / 2;
 }
 
-/** Where a layer's cloud edge sits over a spot: shifted by the land's moisture and by open water close by. */
-function edgeAt(layer: CloudLayerDef, cover: number, x: number, y: number): number {
+/** Where a layer's cloud edge sits over a spot: shifted by the weather front, the land's moisture and open water close by. */
+function edgeAt(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   const wet = layer.wet ?? 0;
   const water = layer.water ?? 0;
-  return layerEdge(layer, cover) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
+  const front = layer.front ?? 0;
+  return layerEdge(layer, cover) - (front > 0 ? front * SKY.front.shift * frontAt(w, x, y) : 0) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
 }
 
 /** Column density for a known edge `t`. */
@@ -104,10 +87,6 @@ function colDens(layer: CloudLayerDef, w: WeatherState, t: number, x: number, y:
   // Two looks at the pattern at unrelated sizes, so its repeat never shows across the sky.
   const k = (mixed(p, u, v) - t) / Math.max(0.01, layer.softness);
   return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
-}
-
-function mixed(p: Float32Array, u: number, v: number): number {
-  return sample(p, u, v) * 0.62 + sample(p, u * 0.577 + 17.3, v * 0.577 + 5.1) * 0.38;
 }
 
 const levels = new WeakMap<CloudLayerDef, Float32Array>();
@@ -133,22 +112,6 @@ export function levelFor(layer: CloudLayerDef, q: number): number {
   return q >= 1 ? a - 1 : a + (b - a) * (f - k);
 }
 
-function sample(p: Float32Array, u: number, v: number): number {
-  const x0 = Math.floor(u);
-  const y0 = Math.floor(v);
-  const fx = u - x0;
-  const fy = v - y0;
-  const ix = x0 & (N - 1);
-  const iy = y0 & (N - 1);
-  const ix1 = (ix + 1) & (N - 1);
-  const iy1 = (iy + 1) & (N - 1);
-  const a = p[iy * N + ix] ?? 0;
-  const b = p[iy * N + ix1] ?? 0;
-  const c = p[iy1 * N + ix] ?? 0;
-  const d = p[iy1 * N + ix1] ?? 0;
-  return a + (b - a) * fx + (c - a + (d - c - b + a) * fx) * fy;
-}
-
 /**
  * Density of cloud at a point INSIDE a layer's slab: `hf` is the height through it, 0 (flat base) .. 1 (top).
  * The column density (layerDensity) says how much cloud there is over the spot; the tower and billow
@@ -158,7 +121,7 @@ function sample(p: Float32Array, u: number, v: number): number {
  */
 export function cloudDensity3(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number, hf: number): number {
   if (cover <= 0) return 0;
-  const t = edgeAt(layer, cover, x, y);
+  const t = edgeAt(layer, w, cover, x, y);
   const th = layer.thickness ?? 0;
   return th <= 0 ? colDens(layer, w, t, x, y) : shape(layer, w, t, x, y, hf);
 }
@@ -190,7 +153,7 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
       for (let sx = 0; sx < sub; sx++) {
         const px = x + ((sx + 0.5) / sub - 0.5) * wide;
         const py = y + ((sy + 0.5) / sub - 0.5) * wide;
-        const t = edgeAt(L, cover, px, py);
+        const t = edgeAt(L, w, cover, px, py);
         const col = flat ? colDens(L, w, t, px, py) : 0;
         for (let k = k0; k < k1; k++) {
           const a = Math.max(lo, z0 + k * cell);

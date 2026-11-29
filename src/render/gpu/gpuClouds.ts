@@ -12,7 +12,9 @@
  */
 import { CONTENT, layerCover } from '../../content';
 import type { ReadonlyTiles, ReadonlyVolume, WeatherState } from '../../types';
-import { AirSmoke } from '../airSmoke';
+import { smokeFeed } from '../airSmoke';
+import { fogFeed } from '../airFog';
+import { GpuLiveAir } from './gpuLiveAir';
 import type { Env } from '../lighting';
 import { GpuAirFill } from './gpuAirFill';
 import { GpuCloudShade } from './gpuCloudShade';
@@ -24,19 +26,27 @@ const MAXS = 320;
 
 const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
-const fs = (air: string, nl: number, sn: number, st: number): string => `#version 300 es
+const fs = (air: string, nl: number, sn: number, st: number, fn: number, ft: number): string => `#version 300 es
 precision highp float; precision highp int; precision highp sampler3D;
 ${air}
 out vec4 o;
-uniform sampler2D uDepth; uniform sampler3D uSmokeTex;
-uniform vec3 uFwd, uRight, uUp, uEye, uHaze, uLit, uSky, uSunCol, uSunDir, uSmoke; uniform vec2 uTan, uSize, uDrift;
+uniform sampler2D uDepth; uniform sampler3D uSmokeTex, uFogTex;
+uniform vec3 uFwd, uRight, uUp, uEye, uHaze, uLit, uSky, uSunCol, uSunDir, uSmoke, uFog; uniform vec2 uTan, uSize, uDrift;
 uniform float uRange, uHazeDist, uNear, uFar, uRain, uFlash, uLod, uExt, uSelf, uLo, uHi, uSCell, uSExt;
 uniform vec4 uSW; // smoke box corner in whole cells (x, y, z), on (w)
+uniform vec4 uFW; uniform float uFCell, uFExt; // the fog level's corner, on; cell; extinction
 const float CUT = 0.08; const int SN = ${sn}; const int ST = ${st};
 float smokeAt(vec3 p){
   ivec3 g = ivec3(floor(p / uSCell)); ivec3 r = g - ivec3(uSW.xyz);
   if (uSW.w < 0.5 || r.x < 0 || r.y < 0 || r.z < 0 || r.x >= SN || r.y >= SN || r.z >= ST) return 0.0;
   return texelFetch(uSmokeTex, ivec3(((g.x % SN) + SN) % SN, ((g.y % SN) + SN) % SN, ((g.z % ST) + ST) % ST), 0).r;
+}
+// Fog, read smoothly (the grid is stored wrapped and read with repeat), fading out toward the edges of its box.
+float fogAt(vec3 p){
+  vec3 g = p / uFCell; vec3 r = g - uFW.xyz; vec3 dim = vec3(float(${fn}), float(${fn}), float(${ft}));
+  vec3 e = min(r, dim - r); float edge = min(min(e.x, e.y) / 6.0, e.z / 2.0);
+  if (uFW.w < 0.5 || edge <= 0.0) return 0.0;
+  return texture(uFogTex, (g - 0.5) / dim).r * min(1.0, edge);
 }
 // The air at p seen from distance t: the level for that distance, blended into the next over the last 70% of the doubling (b = how far).
 vec4 airView(vec3 p, float t, out vec3 c, out int k, out float b){
@@ -69,6 +79,7 @@ void main(){
   // Light scattered forward through thin cloud toward the eye: a silver edge round clouds in front of the sun.
   float silver = pow(max(0.0, dot(d, sd)), 8.0);
   vec3 sc = vec3(uSCell); vec3 sLo = uSW.xyz * uSCell; vec3 sHi = sLo + vec3(float(SN), float(SN), float(ST)) * uSCell;
+  vec3 fLo = uFW.xyz * uFCell; vec3 fHi = fLo + vec3(float(${fn}), float(${fn}), float(${ft})) * uFCell;
   float trans = 1.0; vec3 acc = vec3(0.0); float t = t0;
   bool inC = false; float cd = 0.0; vec3 col = vec3(0.0); float gap = 0.0;
   for (int i = 0; i < ${MAXS}; i++){
@@ -86,10 +97,17 @@ void main(){
       vec3 st = exitT(floor(p / sc) * sc, sc, p, d);
       ts = min(st.x, min(st.y, st.z));
     }
+    // In the fog box the walk takes steps no longer than half a fog cell, so the fog reads smooth.
+    float fg = 0.0;
+    if (uFW.w > 0.5){ fg = fogAt(p); if (fg > 0.0 || all(greaterThanEqual(p, fLo)) && all(lessThan(p, fHi))) ts = min(ts, uFCell * 0.5); }
     float tn = min(tp + min(tc, ts), t1);
     float seg = tn - t; t = tn;
     float fade = smoothstep(0.0, 2.0, t) * (1.0 - smoothstep(uRange * 0.7, uRange, t));
     float haze = 1.0 - exp(-t / uHazeDist);
+    if (fg > 0.004){
+      float alf = (1.0 - exp(-uFExt * fg * seg)) * fade;
+      acc += mix(uFog * uLit, uHaze, haze) * trans * alf; trans *= 1.0 - alf;
+    }
     if (sm > 0.004){
       float als = (1.0 - exp(-uSExt * sm * seg)) * fade;
       acc += mix(uSmoke * uLit, uHaze, haze) * trans * als; trans *= 1.0 - als;
@@ -132,9 +150,15 @@ export class GpuClouds {
   private readonly fill: GpuAirFill;
   /** Cloud shadows on the land, for the light pass. */
   readonly shade: GpuCloudShade;
-  private readonly smoke = new AirSmoke();
-  private readonly smokeTex: WebGLTexture;
-  private smokeVersion = -1;
+  private readonly smokeAir: GpuLiveAir;
+  private readonly fogAir: GpuLiveAir;
+  private fogFeed: ReturnType<typeof fogFeed> | null = null;
+  private get smoke(): GpuLiveAir['live'] {
+    return this.smokeAir.live;
+  }
+  private get fog(): GpuLiveAir['live'] {
+    return this.fogAir.live;
+  }
   private lastTime = 0;
   private readonly prog: WebGLProgram;
   private readonly comp: WebGLProgram;
@@ -149,15 +173,13 @@ export class GpuClouds {
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.fill = new GpuAirFill(gl);
     this.shade = new GpuCloudShade(gl, this.fill);
-    this.prog = compile(gl, VS, fs(this.fill.glsl, this.fill.levels.levels.length, this.smoke.n, this.smoke.tall));
+    this.smokeAir = new GpuLiveAir(gl, CONTENT.sky.smoke, false);
+    this.fogAir = new GpuLiveAir(gl, CONTENT.sky.fog, true);
+    this.prog = compile(gl, VS, fs(this.fill.glsl, this.fill.levels.levels.length, this.smoke.n, this.smoke.tall, this.fog.n, this.fog.tall));
     this.comp = compile(gl, VS, COMP_FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.tex = makeTexture(gl, gl.RGBA8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE);
-    this.smokeTex = gl.createTexture() as WebGLTexture;
-    gl.bindTexture(gl.TEXTURE_3D, this.smokeTex);
-    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, this.smoke.n, this.smoke.n, this.smoke.tall);
-    for (const pn of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, pn, gl.NEAREST);
   }
 
   /** The clouds drawn this frame (premultiplied colour, alpha = how much they hide), or null when none were. */
@@ -173,23 +195,20 @@ export class GpuClouds {
     const dt = Math.max(0, Math.min(0.5, time - this.lastTime));
     this.lastTime = time;
     this.drawn = false;
-    this.smoke.update(dt, weather, eye.x, eye.y, eye.z, src.tiles, src.burning, src.volume);
+    this.smoke.update(dt, weather, eye.x, eye.y, eye.z, smokeFeed(src.tiles, src.burning, src.volume));
+    this.fogFeed ??= fogFeed(src.tiles);
+    const fogFed = this.fogFeed;
+    this.fog.update(dt, weather, eye.x, eye.y, eye.z, env.open ? fogFed : () => false);
     this.cloudy = env.open && CONTENT.sky.layers.some((l) => layerCover(l, weather) > 0);
     if (this.cloudy) this.fill.update(weather, eye.x, eye.y, eye.z, time);
     this.shade.update(env, weather, eye, this.cloudy);
-    const sm = this.smoke;
-    if (sm.version !== this.smokeVersion && Number.isFinite(sm.ox)) {
-      const gl = this.gl;
-      this.smokeVersion = sm.version;
-      gl.bindTexture(gl.TEXTURE_3D, this.smokeTex);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, sm.n, sm.n, sm.tall, gl.RED, gl.UNSIGNED_BYTE, sm.bytes);
-    }
+    this.smokeAir.upload();
+    this.fogAir.upload();
   }
 
   /** Draws the clouds, mist and smoke over the scene in `sceneFbo`, which `depth` belongs to. */
   draw(cam: CamBasis, eye: { x: number; y: number; z: number }, env: Env, weather: WeatherState, w: number, h: number, depth: WebGLTexture, sceneFbo: WebGLFramebuffer, near: number, far: number): void {
-    if (!env.open || (!this.cloudy && !this.smoke.active)) return;
+    if (!env.open || (!this.cloudy && !this.smoke.active && !this.fog.active)) return;
     const gl = this.gl;
     if (w !== this.w || h !== this.h) {
       this.w = w;
@@ -211,8 +230,11 @@ export class GpuClouds {
     gl.uniform1i(loc(gl, p, 'uDepth'), 1);
     this.fill.bind(p, 2);
     gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_3D, this.smokeTex);
+    gl.bindTexture(gl.TEXTURE_3D, this.smokeAir.tex);
     gl.uniform1i(loc(gl, p, 'uSmokeTex'), 3);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_3D, this.fogAir.tex);
+    gl.uniform1i(loc(gl, p, 'uFogTex'), 4);
     gl.activeTexture(gl.TEXTURE0);
     const v3 = (nm: string, a: ArrayLike<number>, k = 1): void => gl.uniform3f(loc(gl, p, nm), (a[0] ?? 0) * k, (a[1] ?? 0) * k, (a[2] ?? 0) * k);
     v3('uFwd', cam.fwd); v3('uRight', cam.right); v3('uUp', cam.up); v3('uEye', [eye.x, eye.y, eye.z]);
@@ -223,6 +245,7 @@ export class GpuClouds {
     v3('uSunDir', [env.lx, env.ly, env.lz]);
     const S = CONTENT.sky;
     v3('uSmoke', S.smoke.colour, 1 / 255);
+    v3('uFog', S.fog.colour, 1 / 255);
     gl.uniform2f(loc(gl, p, 'uTan'), cam.tanY * cam.aspect, cam.tanY);
     gl.uniform2f(loc(gl, p, 'uSize'), w, h);
     gl.uniform2f(loc(gl, p, 'uDrift'), weather.drift?.x ?? 0, weather.drift?.y ?? 0);
@@ -232,8 +255,11 @@ export class GpuClouds {
     gl.uniform1f(loc(gl, p, 'uSelf'), S.air.self);
     const sm = this.smoke;
     const L = this.fill.levels;
-    gl.uniform1f(loc(gl, p, 'uLo'), sm.active ? Math.min(L.lo, sm.oz * sm.cell) : L.lo);
-    gl.uniform1f(loc(gl, p, 'uHi'), sm.active ? Math.max(L.hi, (sm.oz + sm.tall) * sm.cell) : L.hi);
+    const fo = this.fog;
+    const [sl, sh] = this.smokeAir.span();
+    const [fl, fh] = this.fogAir.span();
+    gl.uniform1f(loc(gl, p, 'uLo'), Math.min(L.lo, sl, fl));
+    gl.uniform1f(loc(gl, p, 'uHi'), Math.max(L.hi, sh, fh));
     gl.uniform1f(loc(gl, p, 'uHazeDist'), env.fogDist * S.haze);
     gl.uniform1f(loc(gl, p, 'uNear'), near);
     gl.uniform1f(loc(gl, p, 'uFar'), far);
@@ -242,6 +268,9 @@ export class GpuClouds {
     gl.uniform4f(loc(gl, p, 'uSW'), sm.ox, sm.oy, sm.oz, sm.active ? 1 : 0);
     gl.uniform1f(loc(gl, p, 'uSCell'), sm.cell);
     gl.uniform1f(loc(gl, p, 'uSExt'), S.smoke.ext);
+    gl.uniform4f(loc(gl, p, 'uFW'), fo.ox, fo.oy, fo.oz, fo.active ? 1 : 0);
+    gl.uniform1f(loc(gl, p, 'uFCell'), fo.cell);
+    gl.uniform1f(loc(gl, p, 'uFExt'), S.fog.ext);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.drawn = true;
     // Lay them over the scene (premultiplied), under the hand and the near motes.

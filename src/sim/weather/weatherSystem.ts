@@ -4,7 +4,11 @@ import { nightFalls, rainAt, sunHeight } from '../../content';
 
 /** One in-game day lasts this many real seconds. */
 
-/** Sun and moon, drifting wind, rain fronts that soak the land, thunder, and auroras on clear nights. */
+/**
+ * Sun and moon, drifting wind, thunder, and auroras on clear nights. Weather is local: `rain` and `cloud` say how
+ * strong the storms and overcast are wherever the weather fronts are (content/skyField frontAt), and the wind carries
+ * the fronts across the land, so a storm is seen coming. They turn slowly, so the sky never jumps.
+ */
 export const weatherSystem: SimSystem = (ctx: SimContext) => {
   const { state, rng } = ctx;
   const w = state.weather;
@@ -16,11 +20,12 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
     w.day++;
   }
   // Nightfall: will tonight have an aurora?
-  if (nightFalls(day, before, w.time)) w.aurora = w.cloud < 0.45 && rng.chance(0.5) ? rng.range(0.4, 1) : 0;
+  if (nightFalls(day, before, w.time)) w.aurora = w.cloud < 0.6 && rng.chance(0.5) ? rng.range(0.4, 1) : 0;
 
   if (--w.nextShift <= 0) {
-    w.nextShift = Math.round(rng.range(90, 300) * TICK_RATE);
-    const storm = rng.chance(0.28);
+    w.nextShift = Math.round(rng.range(300, 900) * TICK_RATE);
+    // Storms only rage under the fronts, so most spells have some somewhere.
+    const storm = rng.chance(0.6);
     w.rainTarget = storm ? rng.range(0.4, 1) : 0;
     const a = rng.range(0, Math.PI * 2);
     const sp = storm ? rng.range(4, 11) : rng.range(0.5, 6);
@@ -32,7 +37,7 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
   drift.x += w.wind.x * ctx.dt;
   drift.y += w.wind.y * ctx.dt;
   w.drift = drift;
-  const k = 0.0015;
+  const k = 0.0004;
   w.rain += (w.rainTarget - w.rain) * k;
   w.wind.x += (w.windTarget.x - w.wind.x) * k * 2;
   w.wind.y += (w.windTarget.y - w.wind.y) * k * 2;
