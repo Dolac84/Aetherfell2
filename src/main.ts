@@ -36,7 +36,7 @@ let renderer = new Renderer(canvas, sim.sampler, sim.tiles);
 let localPlayerId = 'local';
 let running = false;
 let guestSnapAt = 0;
-net.timeout = CONTENT.rules.coop.timeout;
+net.coop = CONTENT.rules.coop;
 /** When the world was last saved by itself (ms). */
 let autosavedAt = performance.now();
 
@@ -125,6 +125,7 @@ function startGame(action: MenuAction, name: string, code: string): void {
         view.reset();
         replaceSim(s);
         running = true;
+        ui.closeMenu();
       },
       shared: (log) => applySharedLog(sim.state, log),
       snapshot: (snap) => applySnapshot(snap),
@@ -137,8 +138,6 @@ function startGame(action: MenuAction, name: string, code: string): void {
         react(events);
       },
     });
-    ui.closeMenu();
-    void canvas?.requestPointerLock();
     return;
   }
   if (action === 'continue') {

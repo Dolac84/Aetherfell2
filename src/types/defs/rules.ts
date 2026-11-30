@@ -198,8 +198,9 @@ export interface RulesDef {
   awake: number;
   /** Where crafts keep their cells in the 3D layer (a quiet corner nobody walks to), one box every `spacing` m along x. */
   crafts: { dock: { x: number; y: number; z: number }; spacing: number };
-  /** Co-op. A friend whose game sends nothing for `timeout` seconds is let go. */
-  coop: { timeout: number };
+  /** Co-op (seconds): a friend silent for `timeout` is let go (plus `loadGrace` just after joining, while their
+   * world builds); a guest waits `joinWait` for the host's world and, once playing, tries `retries` times to rejoin. */
+  coop: { timeout: number; loadGrace: number; joinWait: number; retries: number };
   /** The day and its hours (content/day.ts asks these). */
   day: DayRules;
   /** Where townsfolk spend the day when their role says nothing else. */

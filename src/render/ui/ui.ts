@@ -371,7 +371,8 @@ export class GameUI {
     const wind = Math.hypot(w.wind.x, w.wind.y);
     this.info.textContent = `Day ${w.day}  ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}  ${sky}, wind ${wind.toFixed(0)} m/s${w.aurora > 0 && isNight(CONTENT.rules.day, w.time) ? '  ✦ aurora' : ''}`;
     const n = f.net;
-    this.netEl.textContent = n.role === 'solo' ? 'solo' : `${n.role}${n.code ? `  code ${n.code}` : ''}  ·  ${n.peers + 1} in party${n.message ? `\n${n.message}` : ''}`;
+    this.netEl.classList.toggle('busy', n.message !== '');
+    this.netEl.textContent = n.role === 'solo' ? n.message || 'solo' : `${n.role}${n.code ? `  code ${n.code}` : ''}  ·  ${n.peers + 1} in party${n.message ? `\n${n.message}` : ''}`;
     if (this.debugOn) this.debugEl.textContent = `${f.fps.toFixed(0)} fps\n${f.debug}`;
     this.settings.update(f.state, f.local, f.net.role, !this.menuOpen);
     // Speech bubbles follow their speaker.

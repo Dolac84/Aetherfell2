@@ -126,6 +126,7 @@ export const UI_CSS = `
 #ui .menu .keys { text-align: left; font-size: 12px; color: var(--text-soft); columns: 2; margin-top: 12px; }
 #ui .hidden { display: none !important; }
 #ui.prestart > :not(.menu):not(style) { display: none !important; }
+#ui.prestart > .net.busy { display: block !important; white-space: pre-wrap; max-width: 340px; font-size: 14px; }
 #ui .debug { position: absolute; left: 14px; top: 60px; font-size: 11px; white-space: pre; background: #0008; padding: 4px 6px; }
 #ui .downed { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 28px Georgia, serif; color: var(--warn); }
 #ui .say { position: absolute; transform: translate(-50%, -100%); background: var(--ink-glass); border: 1px solid var(--brass-faint); padding: 2px 6px; font-size: 12px; white-space: nowrap; }
