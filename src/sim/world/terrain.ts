@@ -231,7 +231,7 @@ export class Terrain implements WorldSampler {
       }
     }
     const nearSite = built !== null || cleared;
-    const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: this.roadAt(x, y, g, detail * 0.5), built };
+    const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: detail > CONTENT.world.roads.farthest ? 0 : this.roadAt(x, y, g, detail * 0.5), built };
     if (water !== undefined) out.water = water;
     return out;
   }

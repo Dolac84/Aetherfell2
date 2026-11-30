@@ -32,7 +32,7 @@ import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTileBlocks } from './gpuTileBlocks';
-import { camBasis, viewProj } from './glUtil';
+import { camBasis, compileAhead, compilesDone, viewProj } from './glUtil';
 
 const NEAR = 0.3;
 const FAR = 20000;
@@ -104,11 +104,13 @@ export class GpuRenderer {
   /** GPU time of a frame in ms (0 when the browser cannot measure it). */
   gpuMs = 0;
 
-  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles) {
+  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles, quality: LightQuality) {
     this.canvas.style.cssText = 'position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none';
     const gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
     if (!gl) throw new Error('WebGL2 not available');
     this.gl = gl;
+    // Every pass's shaders build side by side while the menu stays live; `ready` says when they are done.
+    compileAhead(gl);
     const surf = makeSurfaceAtlas(gl);
     this.light = new GpuLight(gl);
     this.reflect = new GpuReflect(gl);
@@ -129,9 +131,16 @@ export class GpuRenderer {
     this.air = new GpuAir(gl);
     this.speedLines = new GpuSpeedLines(gl);
     this.post = new GpuPost(gl);
+    this.light.program(quality);
+    if (quality.reflections !== 'off') this.reflect.warm(quality.reflections === 'traced');
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
     host.insertAdjacentElement('afterend', this.canvas);
     host.style.opacity = '0';
+  }
+
+  /** True once the shaders are built (a broken one throws). */
+  ready(): boolean {
+    return compilesDone(this.gl);
   }
 
   forget(): void {

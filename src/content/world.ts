@@ -22,6 +22,7 @@ export const WORLD: WorldGenDef = {
   roads: {
     above: 0.15,
     reach: 760,
+    farthest: 64,
     lowest: 0.8,
     highest: 120,
     wet: 0.05,

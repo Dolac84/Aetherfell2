@@ -165,12 +165,14 @@ export class Renderer {
     this.stats.gpuMs = this.gpu?.gpuMs ?? 0;
   }
 
-  /** The frame on the graphics card (docs/GPU-RENDER.md). Returns false when WebGL2 is unavailable. */
+  /** The frame on the graphics card (docs/GPU-RENDER.md). Returns false when WebGL2 is unavailable or its shaders are still building. */
   private renderGpu(f: FrameInput, p: Projection, cam: Camera, env: Env, cx: number, cy: number, cz: number, me: Entity | undefined): boolean {
     const { state, tiles } = f;
     if (this.gpuFailed) return false;
     try {
-      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles);
+      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles, this.options.light);
+      // Nothing is drawn while the shaders still build, so the menu shows at once instead of after them.
+      if (!this.gpu.ready()) return false;
     } catch (e) {
       console.error('This game needs WebGL2 (a graphics card and browser that support it).', e);
       this.gpuFailed = true;

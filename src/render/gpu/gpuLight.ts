@@ -182,7 +182,8 @@ export class GpuLight {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, K * 2, BINS * BINS, gl.RGBA, gl.FLOAT, data);
   }
 
-  private program(q: LightQuality): WebGLProgram {
+  /** The program for these settings, built when first chosen (the renderer asks ahead for the chosen one). */
+  program(q: LightQuality): WebGLProgram {
     const key = `${q.scale}|${q.sun}|${q.sky}|${q.ao}|${q.lampShadows}`;
     let p = this.progs.get(key);
     if (!p) {

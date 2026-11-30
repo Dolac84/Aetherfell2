@@ -1,4 +1,9 @@
 /** Small WebGL2 helpers shared by the GPU passes (shaders, textures, camera maths). Render-only. */
+/** Programs compiled after `compileAhead` and not checked yet, per context. */
+const pending = new WeakMap<WebGL2RenderingContext, WebGLProgram[]>();
+/** KHR_parallel_shader_compile's COMPLETION_STATUS_KHR. */
+const COMPLETION_STATUS = 0x91b1;
+
 export function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const prog = gl.createProgram();
   if (!prog) throw new Error('gl program');
@@ -7,12 +12,36 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Web
     if (!s) throw new Error('gl shader');
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
     gl.attachShader(prog, s);
   }
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? 'link');
+  const list = pending.get(gl);
+  if (list) list.push(prog);
+  else checkLinked(gl, prog);
   return prog;
+}
+
+function checkLinked(gl: WebGL2RenderingContext, prog: WebGLProgram): void {
+  if (gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  const logs = (gl.getAttachedShaders(prog) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '').filter((l) => l).join('\n');
+  throw new Error(logs || (gl.getProgramInfoLog(prog) ?? 'link'));
+}
+
+/** From now until `compilesDone`, programs on `gl` are compiled without waiting on each: the driver builds them side by side. */
+export function compileAhead(gl: WebGL2RenderingContext): void {
+  gl.getExtension('KHR_parallel_shader_compile');
+  pending.set(gl, []);
+}
+
+/** True once every program since `compileAhead` is built (then each is checked; a broken one throws). Never waits where the
+ * browser can tell (KHR_parallel_shader_compile); elsewhere it waits once for them all. */
+export function compilesDone(gl: WebGL2RenderingContext): boolean {
+  const list = pending.get(gl);
+  if (!list) return true;
+  if (gl.getExtension('KHR_parallel_shader_compile') && list.some((p) => !gl.getProgramParameter(p, COMPLETION_STATUS))) return false;
+  pending.delete(gl);
+  for (const p of list) checkLinked(gl, p);
+  return true;
 }
 
 /** A NEAREST-filtered 2D texture (the retro look never blends texels). */

@@ -96,6 +96,11 @@ export class GpuReflect {
   }
 
   /** Copies the lit scene, then blends each shiny pixel's reflection over it in `target` (the scene colour without depth). */
+  /** The program for this kind of reflection, built when first wanted (the renderer asks ahead for the chosen one). */
+  warm(traced: boolean): WebGLProgram {
+    return (this.progs[traced ? 1 : 0] ??= compile(this.gl, VS, fs(traced)));
+  }
+
   draw(traced: boolean, cam: CamBasis, vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env, alb: WebGLTexture, nrm: WebGLTexture, depth: WebGLTexture, scene: WebGLFramebuffer, target: WebGLFramebuffer, solid: GpuSolid, casters: GpuCasters, w: number, h: number, near: number, far: number): void {
     const gl = this.gl;
     if (w !== this.w || h !== this.h) {
@@ -111,8 +116,7 @@ export class GpuReflect {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fbo);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-    const i = traced ? 1 : 0;
-    const p = (this.progs[i] ??= compile(gl, VS, fs(traced)));
+    const p = this.warm(traced);
     gl.useProgram(p);
     gl.bindVertexArray(this.vao);
     const texs: [string, WebGLTexture][] = [['uAlb', alb], ['uNrm', nrm], ['uDepth', depth], ['uScene', this.copy]];
