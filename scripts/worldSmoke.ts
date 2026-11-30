@@ -155,6 +155,9 @@ else {
 {
   const at = found.get('forest') ?? { x: 0, y: 0 };
   const flora = new TileBillboards();
+  // Flora is drawn only over loaded ground (the world loads it ahead of the party).
+  const R = Math.ceil(FLORA_RANGE / CHUNK_SIZE) + 1;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) tiles.chunk(Math.floor(at.x / CHUNK_SIZE) + i, Math.floor(at.y / CHUNK_SIZE) + j);
   let near = 0;
   let fading = 0;
   let beyond = 0;
@@ -254,6 +257,26 @@ else {
     check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far !== null, `${trees} trees in ${cells} plot cells, well ${well}, far ${far === null ? 'none' : TILES[far]?.id}`);
   } else check('a village stands in the world as laid out', false, 'no village found');
   void REGION_SIZE;
+}
+
+// Ground ahead is built by the world a few chunks a step (rules.chunks), nearest first, so drawing never has to.
+{
+  const w = new Simulation(createState(5151));
+  w.enqueue({ type: 'join', playerId: 'local', name: 'Tester' });
+  w.step();
+  const me = w.state.entities.get(w.state.players['local'] ?? -1);
+  const R = CONTENT.rules.chunks;
+  let most = 0;
+  for (let i = 0; i < 400; i++) {
+    const had = w.state.chunks.size;
+    w.step();
+    most = Math.max(most, w.state.chunks.size - had);
+  }
+  const pcx = Math.floor((me?.pos.x ?? 0) / CHUNK_SIZE);
+  const pcy = Math.floor((me?.pos.y ?? 0) / CHUNK_SIZE);
+  let gaps = 0;
+  for (let j = -R.ahead; j <= R.ahead; j++) for (let i = -R.ahead; i <= R.ahead; i++) if (!w.tiles.peekChunk(pcx + i, pcy + j)) gaps++;
+  check('the world builds the ground ahead a few chunks a step, a few rows a step, never a row of chunks at once', !!me && gaps === 0 && most <= 1, `${gaps} missing within ${R.ahead} chunks, at most ${most} built in a step`);
 }
 
 if (failed) throw new Error(`${failed} world check(s) failed`);

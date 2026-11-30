@@ -179,6 +179,12 @@ function yieldsToGreater(seed: number, rx: number, ry: number, cx: number, cy: n
  * Pure: which site (if any) sits in region (rx, ry)? Ground suitability is checked by the caller-provided probe.
  * A walled city comes back with gates only where a road uses them (the roads themselves are laid from `rawSiteInRegion`).
  */
+/** True when a region's place needs no more working out (none, not a city, or its city plan is cached). */
+export function siteFinished(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): boolean {
+  const site = rawSiteInRegion(seed, rx, ry, rawGround);
+  return !site || site.layout.shape !== 'city' || !gateRule.current || site.gates.length === 0 || finalCache.has(`${seed}:${rx}:${ry}`);
+}
+
 export function siteInRegion(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): SiteLayout | null {
   const site = rawSiteInRegion(seed, rx, ry, rawGround);
   if (!site || site.layout.shape !== 'city' || !gateRule.current || site.gates.length === 0) return site;

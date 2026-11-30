@@ -5,6 +5,8 @@ import { breakItem } from './breakage';
 import { type Command, type Entity, type InputSnapshot, type ItemStack, type SimContext, type SimEvent, type SimState, type SimSystem, type SpawnInit, TICK_DT, type ThingId, type WorldSampler, emptyInput, unpackKey } from '../types';
 import { LatticeSampler, generateLatticeChunk } from './world/underworld';
 import { InputQueues } from './inputQueue';
+import { RealmSampler } from './realmSampler';
+import { Watchers } from './awake';
 import { Matter, Terrain, VolumeStore, WorldTiles, createWorldSystem, unloadFarChunks } from './world';
 import { SpatialHash, physicsSystem } from './physics';
 import { aiSystem } from './ai';
@@ -34,17 +36,6 @@ import { weatherSystem } from './weather';
 export { createState } from './simState';
 
 
-/** Hands the renderer whichever realm's far ground is current, without it ever needing to know about realms. */
-class RealmSampler implements WorldSampler {
-  constructor(private readonly current: () => WorldSampler) {}
-  sample(x: number, y: number, detail: number): ReturnType<WorldSampler['sample']> {
-    return this.current().sample(x, y, detail);
-  }
-  naturalKinds(cx: number, cy: number): Uint8Array {
-    return this.current().naturalKinds(cx, cy);
-  }
-}
-
 /**
  * The headless simulation. Owns system order; the only place that imports sim submodules.
  * Feed it Commands, call step() at 20 Hz, read the events it returns.
@@ -57,6 +48,7 @@ export class Simulation {
   /** What the renderer samples beyond loaded tiles: the land, or the lattice of the underworld, whichever the party is in. */
   readonly sampler: WorldSampler;
   private readonly lattice: LatticeSampler;
+  private readonly watchers = new Watchers();
   readonly query = new SpatialHash();
   private commands: Command[] = [];
   private events: SimEvent[] = [];
@@ -117,6 +109,7 @@ export class Simulation {
       rng,
       dt: TICK_DT,
       content: CONTENT,
+      awake: (x, y) => this.watchers.awake(x, y),
       emit: (e) => this.events.push(e),
       get heard(): readonly SimEvent[] {
         return events();
@@ -164,6 +157,7 @@ export class Simulation {
   step(): SimEvent[] {
     const { state } = this;
     state.tick++;
+    this.watchers.refresh(state, CONTENT.rules.awake);
     for (const e of state.entities.values()) {
       e.prev.x = e.pos.x;
       e.prev.y = e.pos.y;

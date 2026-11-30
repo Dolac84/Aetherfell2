@@ -132,6 +132,9 @@ export interface SimContext {
   /** Every definition registry. */
   content: Content;
   dt: number;
+  /** Near enough a player for things here to act (rules.awake). Far things sleep: their ground may not be loaded, and
+   * reading it would build it again every time the world forgets it. */
+  awake(x: number, y: number): boolean;
 }
 
 export type SimSystem = (ctx: SimContext) => void;

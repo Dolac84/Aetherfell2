@@ -75,6 +75,8 @@ export function settleTemperatures(ctx: SimContext): void {
   if (state.temp.size === 0 || state.tick % rule.every !== 0) return;
   for (const key of matter.warm()) {
     const { x, y, z } = unpackSpot(key);
+    // Heat far from everyone waits (its ground may not be loaded); it settles once someone comes back.
+    if (!ctx.awake(x, y)) continue;
     if (!matter.info(x, y, z)) {
       state.temp.delete(key);
       continue;

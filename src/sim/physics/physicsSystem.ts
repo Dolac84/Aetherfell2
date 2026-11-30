@@ -88,16 +88,9 @@ function floorUnder(tiles: ReadonlyTiles, vol: ReadonlyVolume, e: Entity, d: Thi
 export const physicsSystem: SimSystem = (ctx: SimContext) => {
   const { state, tiles, dt, content } = ctx;
   const vol = state.volume;
-  // Bodies far from every player sleep: their ground may not even be loaded, and asking for it would regrow it every tick.
-  const watchers: Entity[] = [];
-  for (const id of Object.values(state.players)) {
-    const p = state.entities.get(id);
-    if (p && !p.dead) watchers.push(p);
-  }
-  const awake2 = content.rules.awake * content.rules.awake;
   for (const e of state.entities.values()) {
-    if (e.dead) continue;
-    if (watchers.length > 0 && !watchers.some((p) => (p.pos.x - e.pos.x) ** 2 + (p.pos.y - e.pos.y) ** 2 < awake2)) continue;
+    // Bodies far from every player sleep: their ground may not even be loaded, and asking for it would regrow it every tick.
+    if (e.dead || !ctx.awake(e.pos.x, e.pos.y)) continue;
     const d = thingDef(content, e.def);
     if (e.heldBy !== null) {
       const h = state.entities.get(e.heldBy);
@@ -234,7 +227,7 @@ function separateBodies(ctx: SimContext): void {
   const { tiles, content } = ctx;
   for (const a of ctx.state.entities.values()) {
     const ad = thingDef(content, a.def);
-    if (!ad.body.solid || a.dead || a.heldBy !== null) continue;
+    if (!ad.body.solid || a.dead || a.heldBy !== null || !ctx.awake(a.pos.x, a.pos.y)) continue;
     for (const b of ctx.query.near(a.pos.x, a.pos.y, ad.body.radius + 1)) {
       if (b === a || b.dead || b.id < a.id || b.heldBy !== null) continue;
       const bd = thingDef(content, b.def);

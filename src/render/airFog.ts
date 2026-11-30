@@ -6,7 +6,7 @@
  * pinned to the water. Render-side, read from the shared world data (water, moisture, weather), so friends agree.
  */
 import { CONTENT, airMoisture, sunHeight, soakAt, waterCell } from '../content';
-import type { ReadonlyTiles } from '../types';
+import { CHUNK_SIZE, type ReadonlyTiles } from '../types';
 import { WrapGrid } from './airGrids';
 import type { AirFeed } from './airSmoke';
 
@@ -49,7 +49,9 @@ export function fogFeed(tiles: ReadonlyTiles): AirFeed {
         const x = (live.ox + i + 0.5) * cell + dx;
         const y = (live.oy + j + 0.5) * cell + dy;
         const damp = Math.max(wet(x, y), clamp01((airMoisture(x, y) - 0.55) * 2.5) * 0.5, soaked);
-        if (damp < 0.05) continue;
+        // Only over ground the world has loaded: reading anywhere else would build that chunk here, mid-frame
+        // (render never makes world), and the world forgets far chunks every few seconds, so it was built again and again.
+        if (damp < 0.05 || !tiles.peekChunk(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE))) continue;
         any = live.add(w, x, y, tiles.surface(x, y) + 2, damp * per) || any;
       }
     }

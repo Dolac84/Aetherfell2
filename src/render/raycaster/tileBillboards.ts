@@ -43,6 +43,8 @@ interface ChunkFlora {
   items: TileBillboard[];
 }
 
+const NO_FLORA: Pick<ChunkFlora, 'items'> = { items: [] };
+
 /** How far a thing of this height is worth drawing: small plants up close, trees and tall stones to the full range. */
 function rangeFor(height: number): number {
   return Math.min(FLORA_RANGE, 26 + height * 22);
@@ -83,8 +85,10 @@ export class TileBillboards {
     return t ? { x: t.x, y: t.y, z: t.z, sprite: t.sprite, scale: t.scale, flip: false, colours: t.colours } : null;
   }
 
-  private chunkFlora(tiles: ReadonlyTiles, cx: number, cy: number): ChunkFlora {
-    const c = tiles.chunk(cx, cy);
+  private chunkFlora(tiles: ReadonlyTiles, cx: number, cy: number): Pick<ChunkFlora, 'items'> {
+    // Only loaded ground: the world builds chunks ahead a few a step (rules.chunks); building here stalled whole frames.
+    const c = tiles.peekChunk(cx, cy);
+    if (!c) return NO_FLORA;
     const k = packKey(cx, cy);
     const hit = this.cache.get(k);
     if (hit && hit.chunk === c && hit.version === c.version) return hit;

@@ -114,6 +114,11 @@ const NEAR_DETAIL = 4;
 export class LatticeSampler implements WorldSampler {
   constructor(private readonly seed: number) {}
 
+  /** Nothing costly is cached for the halls. */
+  prepare(): boolean {
+    return true;
+  }
+
   sample(x: number, y: number, detail: number): WorldSample {
     const floor = underFloor();
     // Beyond a few metres of detail it is all far past the fog: solid rock, and no need to work out the lattice

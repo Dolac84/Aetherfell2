@@ -158,9 +158,15 @@ function crossesWall(land: Land, pts: Pt[], near: SiteLayout): boolean {
   return false;
 }
 
+/** The cache key of the way between two places (either order). */
+export function wayKey(a: SiteLayout, b: SiteLayout): string {
+  const [p, q] = siteKey(a) < siteKey(b) ? [a, b] : [b, a];
+  return `${siteKey(p)}~${siteKey(q)}`;
+}
+
 export function wayBetween(land: Land, a: SiteLayout, b: SiteLayout): Way | null {
   const [p, q] = siteKey(a) < siteKey(b) ? [a, b] : [b, a];
-  const key = `${siteKey(p)}~${siteKey(q)}`;
+  const key = wayKey(a, b);
   const net = netOf(land.seed);
   const hit = net.ways.get(key);
   if (hit !== undefined) return hit;

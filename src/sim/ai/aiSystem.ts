@@ -30,8 +30,8 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       }
       continue;
     }
-    // Hitstop: held in the moment of the blow.
-    if ((e.freeze ?? 0) > 0) continue;
+    // Hitstop: held in the moment of the blow. Far from every player it sleeps (its ground may not be loaded).
+    if ((e.freeze ?? 0) > 0 || !ctx.awake(e.pos.x, e.pos.y)) continue;
     const def = thingDef(ctx.content, e.def);
     const brain = def.brain ? ctx.content.brains[def.brain] : undefined;
     if (!brain) continue;

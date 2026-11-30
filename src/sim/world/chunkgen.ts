@@ -31,12 +31,21 @@ export function emptyChunk(cx: number, cy: number): Chunk {
 
 /** Builds a chunk from the seed alone. Same seed, same chunk — on every machine. */
 export function generateChunk(terrain: Terrain, cx: number, cy: number): Chunk {
+  const rows = chunkRows(terrain, cx, cy);
+  let r = rows.next();
+  while (!r.done) r = rows.next();
+  return r.value;
+}
+
+/** The same chunk, built a row at a time (yields after each row), so the world can spread one over several steps. */
+export function* chunkRows(terrain: Terrain, cx: number, cy: number): Generator<void, Chunk> {
   const c = emptyChunk(cx, cy);
   const ox = cx * CHUNK_SIZE;
   const oy = cy * CHUNK_SIZE;
   const W = CHUNK_SIZE + 1;
   for (let j = 0; j <= CHUNK_SIZE; j++) {
     for (let i = 0; i <= CHUNK_SIZE; i++) c.height[j * W + i] = terrain.ground(ox + i, oy + j);
+    yield;
   }
   const sites = terrain.sitesNear(ox + CHUNK_SIZE / 2, oy + CHUNK_SIZE / 2);
   const seed = terrain.seed;
@@ -64,6 +73,7 @@ export function generateChunk(terrain: Terrain, cx: number, cy: number): Chunk {
       c.kind[k] = kind;
       c.fuel[k] = TILES[kind].fuel;
     }
+    yield;
   }
   return c;
 }

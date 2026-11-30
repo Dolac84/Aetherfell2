@@ -50,6 +50,7 @@ export function validateContent(c: Content): string[] {
     for (const f of s.furnish ?? []) need(f.thing in c.things, w, `furnishing thing '${f.thing}'`);
     if (s.storeys && !(s.storeys[0] >= 1 && s.storeys[0] <= s.storeys[1] && s.storeys[1] <= 8)) out.push(`${w}: storeys run from 1 to 8`);
   }
+  if (!(c.rules.chunks.ahead >= 3 && c.rules.chunks.ahead < 7 && c.rules.chunks.rows >= 4)) out.push('rules.chunks: ahead 3..6 (covers the near flora, inside the 7 chunks unloading keeps), rows >= 4');
   if (c.rules.sites.keep <= c.rules.sites.fill) out.push('rules.sites: keep must be further than fill, or places empty before anyone arrives');
   {
     const d = c.rules.day;

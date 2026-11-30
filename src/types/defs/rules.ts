@@ -188,6 +188,10 @@ export interface RulesDef {
    * away (it must be more than `fill`, or the place empties before you arrive).
    */
   sites: { fill: number; keep: number };
+  /** World ground loaded ahead of need: every chunk within `ahead` chunks of a traveller, nearest first, built `rows`
+   * tile rows a step (a chunk is about 65) after the land's costly pieces under it (ways, city plans; one a step),
+   * so neither a step nor a frame (drawing reads only loaded ground) ever builds much at once. */
+  chunks: { ahead: number; rows: number };
   /** Silver a townsperson asks to join the party (they then follow and fight with you). */
   hireFee: number;
   /** Metres from every player beyond which bodies sleep (no physics, so far chunks are not dragged back in). */

@@ -40,7 +40,9 @@ const s = sim.state;
 const gx = 6200;
 const gy = 6200;
 flatten(sim, gx, gy, 10, tileCode('flagstone'));
-void me;
+// Someone stands near: heat far from every player sleeps.
+me.pos.x = gx + 0.5;
+me.pos.y = gy + 6.5;
 const gz = Math.floor(sim.tiles.ground(gx + 0.5, gy + 0.5));
 s.volume.set(gx, gy, gz, CUBE, THATCH);
 s.volume.setFine(gx * 2 + 1, gy * 2 + 1, gz * 2 + 1, 0, 0);

@@ -2,7 +2,7 @@ import type { Chunk, SimState, TileAccess, TileCellData, TileInfo, TileKind } fr
 import { CHUNK_SIZE, TICK_RATE, packKey } from '../../types';
 import { TILES } from '../../content/tiles';
 import { CONTENT } from '../../content';
-import { generateChunk } from './chunkgen';
+import { chunkRows } from './chunkgen';
 import { buildSpansChunk } from './crossings';
 import { generateLatticeChunk, roofLatticeChunk } from './underworld';
 import type { Terrain } from './terrain';
@@ -17,6 +17,8 @@ const HW = CHUNK_SIZE + 1;
 export class WorldTiles implements TileAccess {
   private lastKey = Number.NaN;
   private last: Chunk | null = null;
+  /** Chunks being built a few rows a step (grow), by key, with the realm they belong to. */
+  private growing = new Map<number, { realm: string; rows: Generator<void, Chunk> }>();
 
   constructor(
     private readonly state: SimState,
@@ -32,14 +34,51 @@ export class WorldTiles implements TileAccess {
         c = generateLatticeChunk(this.state.seed, cx, cy);
         roofLatticeChunk(this.state.volume, this.state.seed, cx, cy);
       } else {
-        c = generateChunk(this.terrain, cx, cy);
-        // Bridges and piers over water stand in the 3D layer.
-        buildSpansChunk(this.state.volume, this.terrain, cx, cy);
+        const rows = this.rowsOf(key, cx, cy);
+        let r = rows.next();
+        while (!r.done) r = rows.next();
+        c = this.finish(key, r.value);
       }
       this.state.chunks.set(key, c);
     }
     this.lastKey = key;
     this.last = c;
+    return c;
+  }
+
+  /** Builds up to `rows` more rows of chunk (cx, cy) and returns the rows left over (it is in memory once done).
+   * The halls below are built whole (they are cheap). */
+  grow(cx: number, cy: number, rows: number): number {
+    const key = packKey(cx, cy);
+    if (this.state.chunks.has(key)) return rows;
+    if (CONTENT.realms[this.state.realm]?.ground === 'lattice') {
+      this.chunk(cx, cy);
+      return rows - 1;
+    }
+    const gen = this.rowsOf(key, cx, cy);
+    for (; rows > 0; rows--) {
+      const r = gen.next();
+      if (r.done) {
+        this.state.chunks.set(key, this.finish(key, r.value));
+        return rows - 1;
+      }
+    }
+    return 0;
+  }
+
+  private rowsOf(key: number, cx: number, cy: number): Generator<void, Chunk> {
+    const had = this.growing.get(key);
+    if (had && had.realm === this.state.realm) return had.rows;
+    if (this.growing.size > 64) this.growing.clear();
+    const rows = chunkRows(this.terrain, cx, cy);
+    this.growing.set(key, { realm: this.state.realm, rows });
+    return rows;
+  }
+
+  private finish(key: number, c: Chunk): Chunk {
+    this.growing.delete(key);
+    // Bridges and piers over water stand in the 3D layer.
+    buildSpansChunk(this.state.volume, this.terrain, c.cx, c.cy);
     return c;
   }
 

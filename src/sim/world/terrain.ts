@@ -6,6 +6,7 @@ import { REGION_SIZE, siteInRegion, structuresIn } from './sites';
 import type { SiteLayout } from './sites';
 import { generateChunk } from './chunkgen';
 import { wayHit } from './roads';
+import { warmLand } from './landWarm';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
 import { carve, waterSpot } from './water';
@@ -188,6 +189,10 @@ export class Terrain implements WorldSampler {
     const h = this.wayAt(x, y, spread);
     if (!h) return 0;
     return Math.max(0, 1 - h.d / (h.half + spread + 0.001));
+  }
+
+  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean {
+    return warmLand(this, x0, y0, x1, y1, places);
   }
 
   naturalKinds(cx: number, cy: number): Uint8Array {

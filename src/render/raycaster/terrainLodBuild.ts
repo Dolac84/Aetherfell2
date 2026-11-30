@@ -35,6 +35,8 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
   const far = farColours();
   let maxH = -Infinity;
   for (let j = 0; j < HW; j++) {
+    // The land's costly pieces under this row (ways, city plans) are made one per yield, inside the frame budget.
+    while (!sampler.prepare(ox, oy + j * cs - cs, ox + HW * cs, oy + j * cs + cs, cs <= 16)) yield;
     for (let i = 0; i < HW; i++) {
       const s = sampler.sample(ox + i * cs, oy + j * cs, cs);
       const k = j * HW + i;

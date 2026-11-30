@@ -12,7 +12,7 @@ export function touchBodies(ctx: SimContext): void {
   const { state, content } = ctx;
   const rows = content.rules.touch;
   for (const e of state.entities.values()) {
-    if (e.dead || e.heldBy !== null) continue;
+    if (e.dead || e.heldBy !== null || !ctx.awake(e.pos.x, e.pos.y)) continue;
     let spot: { x: number; y: number; z: number } | null | undefined;
     for (const row of rows) {
       if (state.tick % row.every !== e.id % row.every) continue;

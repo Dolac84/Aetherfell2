@@ -5,6 +5,11 @@
 
 - Terrain: unbounded height field, 1 tile = 1 m, 32x32 chunks (`terrain.ts`, `chunkgen.ts`, `worldTiles.ts`).
   Beyond loaded chunks the same seed is sampled (`WorldSampler`), so far land always shows. Only changed chunks save.
+- No hitches: the world loads ground ahead (`worldSystem` loadAhead, `rules.chunks`): nearest first, `rows` tile rows a
+  step (`chunkRows` generator, `WorldTiles.grow`), after the costly cached land pieces under it, one a step (`landWarm.ts`:
+  ways, city plans; far terrain calls `WorldSampler.prepare` per LOD row inside its frame budget). The ring round a
+  traveller and a place someone stands in are built at once (a jump is a load). Render reads only loaded chunks
+  (`peekChunk`); a rising place holds its chunks from unloading.
 - Biomes/materials/colours are data: `content/biomes.ts`, `tiles.ts`, `surfaces.ts`, `world.ts`.
 - Matter: `matter.ts` is `ctx.matter`, the one answer to "what is at (x,y,z)" for tiles and 3D cells alike.
 - Places: `sites.ts` (villages roll a layout style by weight: ring/scatter/street/cross, own house count and building mix, `styles` rows in `content/sites.ts`), `city.ts` + `cityParts.ts` + `cityWard.ts` + `cityWall.ts` (cities: wards, each with a street pattern from `streetStyles`; ONE wall round the merged outline of all wards, `walls.margin` out, gates in line with ward main streets, no inner walls, not even round the keep; street tiles not joined to a ward middle or gate road are painted as plain ground, no stray fragments),
@@ -17,7 +22,7 @@
   Tunables are in `content/world.ts` `water`.
 - Realms and the 3D layer: see `REALMS.md`.
 
-- Bodies sleep (no physics) beyond `rules.awake` metres from every player, so far chunks are never dragged back in.
+- Things sleep (physics, AI, touch, heat; `ctx.awake`, `sim/awake.ts`) beyond `rules.awake` metres from every player, so far chunks are never dragged back in.
 - Things with `smoke` (hearth, campfire) puff smoke from `rise` m above them (particles.ts, near only).
 
 ## Add / change

@@ -55,8 +55,17 @@ const weather = (rain: number, dx = 0, time = 0.5): WeatherState => ({ time, day
 
 // Fog: a river breathes fog into the cells just above it; the wind rolls it away downwind and it thins slowly.
 {
-  const tiles = { surface: () => 10, ground: () => 10 } as unknown as ReadonlyTiles;
+  const tiles = { surface: () => 10, ground: () => 10, peekChunk: () => ({}) } as unknown as ReadonlyTiles;
   const w = weather(0, 0, 0.1);
+  // Drawing never builds world: over chunks not in memory the fog feeds nothing and never asks for the ground there.
+  {
+    const unloaded = { peekChunk: () => undefined, surface: () => { throw new Error('built a chunk'); } } as unknown as ReadonlyTiles;
+    const none = new AirSmoke(SKY.fog);
+    setAirWater((x) => Math.abs(x) - 4);
+    let ok = true;
+    try { for (let i = 0; i < 4; i++) none.update(0.25, w, 0, 0, 12, fogFeed(unloaded)); } catch { ok = false; }
+    check('fog never builds unloaded world', ok && none.at(w, 0, 0, 12.5) === 0, ok ? 'no ground read' : 'read the ground of an unloaded chunk');
+  }
   const fog = new AirSmoke(SKY.fog);
   // A river along x = 0 (setAirWater is the world's hook; here a straight band).
   setAirWater((x) => Math.abs(x) - 4);
