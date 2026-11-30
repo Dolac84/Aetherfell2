@@ -81,6 +81,8 @@ export interface ActorData {
   wantThrow?: ThrowAim | null;
   /** Set by a controller (AI) to pick up this loose item into the bag, the same pick-up a player makes. */
   wantPick?: number | null;
+  /** Set by a controller (AI) to drink or eat this item from the bag (its `use` effects), the same use a player makes. */
+  wantUse?: ItemId | null;
   /** The big thing (crate, pot, barrel) carried in both hands, if any. Players and creatures alike. */
   holding: number | null;
   /** Set by a controller to lift this thing in both hands (sim/rpg/carrying.ts). */

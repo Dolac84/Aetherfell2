@@ -122,7 +122,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       const d = Math.hypot(dx, dy);
       const tr = target ? thingDef(ctx.content, target.def).body.radius : 0;
       const onWay = ai.path !== undefined;
-      const stop = ai.mode === 'spar' ? 0.3 : target ? reach * 0.7 + tr : onWay && ai.path?.length ? 0.6 : 0.4;
+      const stop = ai.mode === 'spar' ? 0.3 : target && (ai.mode === 'chase' || ai.mode === 'attack') ? reach * 0.7 + tr : onWay && ai.path?.length ? 0.6 : 0.4;
       if (onWay) openAhead(ctx, e, dx, dy, d);
       // Pressing on along a found way but held fast (a wall corner the straight line grazes): find the way again from here.
       ai.stuck = onWay && d > stop && Math.hypot(e.vel.x, e.vel.y) < speed * 0.2 ? (ai.stuck ?? 0) + 1 : 0;

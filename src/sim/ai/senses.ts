@@ -61,7 +61,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
   const items: { e: Entity; d: number }[] = [];
   const props: { e: Entity; d: number }[] = [];
   const looks = brain.behaviours.some((b) => b.do === 'grab');
-  const handles = brain.behaviours.some((b) => b.do === 'lift' || b.do === 'smash');
+  const handles = brain.behaviours.some((b) => b.do === 'lift' || b.do === 'smash' || b.do === 'cover' || b.do === 'lure');
   const eye = me.z + thingDef(ctx.content, me.def).body.height * 0.85;
   for (const o of ctx.query.near(me.pos.x, me.pos.y, range)) {
     if (looks && o.item && !o.dead && o.heldBy === null) {

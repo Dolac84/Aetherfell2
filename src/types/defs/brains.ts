@@ -69,7 +69,23 @@ export type BehaviourDef =
   /** Heaves what it carries at an enemy `range` metres away with a clear line, the player's own heave. */
   | { do: 'heave'; range: [number, number]; chance: number }
   /** Goes to a thing within `within` metres that spills loot when broken (crates, urns) and hits it until it breaks. */
-  | { do: 'smash'; within: number; chance: number };
+  | { do: 'smash'; within: number; chance: number }
+  /**
+   * Below `below` of its health: drinks or eats something from its bag that heals (the player's own use of it), else,
+   * with no enemy in sight (fled, or hidden in cover), rests and gets back `rest` health a second.
+   */
+  | { do: 'mend'; below: number; rest: number }
+  /**
+   * Gets out of sight of an enemy more than `near` metres off, within `within` metres: behind a wall, a rise, a tree
+   * or a big solid thing. It hides when below `below` of its health, and with `recharge` while its spells gather again;
+   * then it steps out towards where the foe was.
+   */
+  | { do: 'cover'; within: number; near: number; below: number; recharge?: boolean }
+  /**
+   * Knows the traps about (anything that bursts on what steps on it, armed and heavy enough for the foe): with an
+   * enemy coming, it goes round one within `within` metres and waits beyond it, so the foe's way runs over it.
+   */
+  | { do: 'lure'; within: number; chance: number };
 
 /**
  * How a creature fights once it closes with a foe (`hunt`, `defend` and `follow` take one), the same for beasts and people.

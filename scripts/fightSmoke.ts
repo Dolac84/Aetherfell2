@@ -97,7 +97,9 @@ for (const raised of [false, true]) {
   const far = (hurt: boolean): number => {
     clear();
     const e = make('raider', 5, 0);
-    if (hurt) e.hp = e.maxHp * 0.3;
+    // (Hurt enough to fight warily, not yet to hide or reach for a draught.)
+    if (e.actor) e.actor.inventory = [];
+    if (hurt) e.hp = e.maxHp * 0.37;
     let sum = 0;
     for (let t = 0; t < 200; t++) {
       run(sim, 1);

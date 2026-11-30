@@ -41,8 +41,10 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     const pick = a.wantPick ?? null;
     if (pick !== null) pickFromView(ctx, e, pick);
     if (a.wantThrow) throwFromBag(ctx, e, a.wantThrow);
+    if (a.wantUse) consume(ctx, e, a.wantUse);
     a.wantPick = null;
     a.wantThrow = null;
+    a.wantUse = null;
   }
 
   for (const id of Object.values(state.players)) {
@@ -175,8 +177,7 @@ function useItem(ctx: SimContext, e: Entity, p: PlayerData, wanted: ItemId): voi
     return;
   }
   if (def.use) {
-    removeItem(bagOf(e), id, 1);
-    ctx.state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: def.use, source: e.id, from: null });
+    consume(ctx, e, id);
     ctx.emit({ type: 'notice', player: e.id, text: `Used ${def.name.toLowerCase()}.` });
     return;
   }
@@ -220,4 +221,10 @@ function stow(ctx: SimContext, e: Entity, s: { entity: number; item: ItemId; put
   }
   removeItem(from, s.item, n);
   addItem(to, s.item, n);
+}
+
+/** Drinks or eats one of this item from the bag: its `use` effects land on the user (players and creatures alike). */
+function consume(ctx: SimContext, e: Entity, id: ItemId): void {
+  const use = itemDef(ctx.content, id)?.use;
+  if (use && removeItem(bagOf(e), id, 1)) ctx.state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: use, source: e.id, from: null });
 }

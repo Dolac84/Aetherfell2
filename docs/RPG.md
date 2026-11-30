@@ -16,6 +16,9 @@
   Fighting: `hunt`, `defend` and `follow` take a `style` (FightStyle, `STYLES` in living.ts) run by `tactics.ts`: mode
   'spar' circles just out of reach facing the foe, steps in to strike and back out, guards (`wantGuard`) or backs off from
   a wound-up blow, fans out round a foe with its side (`flank`), and when hurt or maimed (`wary`) keeps off towards friends.
+  `wiles.ts`: `mend` drinks a healing item from the bag (`actor.wantUse`, the player's own use) or rests out of sight;
+  `cover` hides out of a foe's line of sight (walls, rises, 3D cells, big solid props) when hurt or (`recharge`) between spells;
+  `lure` goes round an armed trap (`contact` thing) and waits beyond it so the foe walks over it. Check: `wilesSmoke`.
   `paths.ts`: A* over 1 m cells (tiles, 3D walls, floors within a step, doors count as open), straightened; `goVia` walks it
   (`ai.path`/`ai.aim`), opening shut doors ahead. Long ways come back partial and are searched again from nearer.
   Townsfolk routines: `RoleDef.routine` (else `rules.routine`) lists place words per day part + `rain`; `hauntNow`
