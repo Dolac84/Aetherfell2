@@ -197,7 +197,7 @@ export const SITES: Record<SiteId, SiteDef> = {
       size: [105, 126],
       wobble: 0.16,
       gates: [4, 6],
-      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 24 },
+      walls: { run: 'cityWall', stair: 'cityWallStair', tower: 'wallTower', gate: 'cityGate', towerEvery: 24 },
       centre: {
         plaza: 26,
         keep: 'keep',
@@ -248,7 +248,7 @@ export const SITES: Record<SiteId, SiteDef> = {
       size: [620, 680],
       wobble: 0.15,
       gates: [7, 10],
-      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 26 },
+      walls: { run: 'cityWall', stair: 'cityWallStair', tower: 'wallTower', gate: 'cityGate', towerEvery: 26 },
       centre: {
         plaza: 26,
         keep: 'keep',

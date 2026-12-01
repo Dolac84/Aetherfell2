@@ -87,6 +87,8 @@ export interface TileInfo {
   readonly breaksInto?: TileKind;
   /** Locked shut: only the `key` item opens it (used up), turning it into tile `into`. */
   readonly lock?: { key: string; into: TileKind };
+  /** Kept by folk of this role (a city gate and its guards): shut at night, it opens only for them, or for whoever asks one. */
+  readonly watch?: string;
   /** It turns into another tile by itself after a while (ash grows over, a burnt trunk falls). */
   readonly later?: TileLater<TileKind>;
 }

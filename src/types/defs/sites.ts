@@ -105,7 +105,7 @@ export interface CityLayout {
   /** How many gates (and main streets), [low, high]. */
   gates: [number, number];
   /** Wall pieces by structure id: a straight run, a tower (at every bend, about every `towerEvery` m, and beside each gate), a gate. */
-  walls: { run: string; tower: string; gate: string; towerEvery: number };
+  walls: { run: string; stair: string; tower: string; gate: string; towerEvery: number };
   /** The heart: a paved plaza, the keep, landmarks around it. */
   centre: { plaza: number; keep: string; landmarks: Landmark[] };
   /** The default street pattern. */

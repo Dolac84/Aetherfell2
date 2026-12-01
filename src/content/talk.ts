@@ -2,7 +2,7 @@
 import type { TalkDef } from '../types';
 
 export const TALK: TalkDef = {
-  ask: { where: 'Where is...', places: 'A place in town', people: 'Someone in town', about: 'Tell me about...', self: 'Yourself', rumour: 'News and rumours', back: 'Something else.', farewell: 'Farewell.' },
+  ask: { where: 'Where is...', places: 'A place in town', people: 'Someone in town', about: 'Tell me about...', self: 'Yourself', rumour: 'News and rumours', back: 'Something else.', farewell: 'Farewell.', watch: 'Open the gate for me.' },
   prompt: 'What do you want to know?',
   place: ['The {what}? Go {dir}, {dist}.', 'Head {dir}, {dist}. You cannot miss the {what}.', 'The {what} lies {dir} of here, {dist}.'],
   person: ['{name} the {role}? At this hour, {at}. That is {dir}, {dist}.', '{name}? Try {dir}, {dist}. Usually {at} about now.'],
@@ -20,4 +20,5 @@ export const TALK: TalkDef = {
     dismiss: 'We part ways here.',
     left: 'As you like. I will find my own way home.',
   },
+  watch: { seconds: 40, yes: 'At this hour? Go on then, be quick about it.', barred: 'It is barred for the night. Ask a guard to open it.' },
 };

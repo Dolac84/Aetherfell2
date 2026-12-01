@@ -3,6 +3,7 @@ import { SWING_DIRS } from '../../types';
 import { isCreature, isDark, isDisabled, isPanicking, moveFactor, thingDef, weaponStats } from '../../content';
 import { decide } from './behaviours';
 import { sense } from './senses';
+import { tendDoors } from './watch';
 
 /**
  * Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
@@ -42,6 +43,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       // Far from every player a brain thinks less often (rules.lod.pace); a blow or a call still wakes it at once.
       ai.think = (6 + rng.int(8)) * ctx.every(e.pos.x, e.pos.y);
       decide(sense(ctx, e, brain, night));
+      tendDoors(ctx, e);
     }
 
     let target = ai.target !== null ? state.entities.get(ai.target) : undefined;

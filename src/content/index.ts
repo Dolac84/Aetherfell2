@@ -46,6 +46,7 @@ export { cloudDensity3, layerCover, layerDensity, layerEdge, levelFor, MOIST_SHI
 export { cloudPattern } from './cloudPatterns';
 export { airMoisture, airWater, setAirMoisture, setAirWater, moistCell, waterCell, MOIST_CELL } from './airWet';
 export { dayPart, isDark, isNight, nightFalls, sunAngle, sunHeight } from './day';
+export { KEEPERS, keptDoorNear } from './watch';
 export type { DayPart } from './day';
 export { hauntNow } from './routine';
 

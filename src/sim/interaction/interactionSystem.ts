@@ -1,6 +1,6 @@
 import type { Effect, Entity, SimContext, SimSystem, ThingDef } from '../../types';
 import { GROUND_Z, countItem, packKey, removeItem, unpackSpot } from '../../types';
-import { rainAt, rollLoot, thingDef } from '../../content';
+import { isNight, rainAt, rollLoot, thingDef } from '../../content';
 
 const HEAT: readonly Effect[] = [{ type: 'heat', amount: 1 }];
 
@@ -230,6 +230,12 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     const uz = u.z ?? GROUND_Z;
     const open = ctx.matter.doorOpen(u.tileX, u.tileY, uz);
     if (open === null) continue;
+    // A door the watch keeps (tile `watch`) is barred at night: only its keepers open it (ask one to let you through).
+    const keeper = open ? undefined : ctx.matter.info(u.tileX, u.tileY, uz)?.watch;
+    if (keeper && pl?.npc?.role !== keeper && isNight(content.rules.day, state.weather.time)) {
+      if (pl?.player) ctx.emit({ type: 'notice', player: u.player, text: content.talk.watch.barred });
+      continue;
+    }
     // A locked door: its key opens it for good (and is used up); or break it down, or burn it.
     const lock = open ? undefined : ctx.matter.info(u.tileX, u.tileY, uz)?.lock;
     if (lock) {
@@ -241,7 +247,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         continue;
       }
       removeItem(inv, lock.key, 1);
-      for (const z of ctx.matter.leaf(u.tileX, u.tileY, uz)) ctx.matter.setKind(u.tileX, u.tileY, z, lock.into);
+      for (const [cx, cy, z] of ctx.matter.leaf(u.tileX, u.tileY, uz)) ctx.matter.setKind(cx, cy, z, lock.into);
       ctx.emit({ type: 'unlocked', entity: u.player, x: u.tileX + 0.5, y: u.tileY + 0.5 });
     }
     if (open) {

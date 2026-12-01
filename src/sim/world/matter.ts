@@ -11,6 +11,9 @@ import type { VolumeStore } from './volume';
  * fire, rain, frost, oil, soot and blows treat a timber wall, a thatched roof and a patch of dry
  * grass by the same rules. Pure plumbing: all numbers live in content (materials, tiles, rules).
  */
+/** The six neighbours a door leaf spreads to. */
+const LEAF_STEPS: readonly (readonly [number, number, number])[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
 export class Matter implements MatterAccess {
   constructor(
     private readonly state: SimState,
@@ -36,11 +39,24 @@ export class Matter implements MatterAccess {
     return SHAPE_SWING[s] ? SHAPE_OPEN[s] === 1 : null;
   }
 
-  leaf(x: number, y: number, z: number): number[] {
-    const out = [z];
-    if (z === GROUND_Z) return out;
+  leaf(x: number, y: number, z: number): (readonly [number, number, number])[] {
+    if (z === GROUND_Z) return [[x, y, z]];
+    // Every touching door cell of the same stuff swings together (a tall door, a wide gate), up to 64 cells.
     const m = this.vol.matAt(x, y, z);
-    for (const d of [-1, 1]) for (let k = z + d; this.vol.matAt(x, y, k) === m && SHAPE_SWING[this.vol.shapeAt(x, y, k) & 63]; k += d) out.push(k);
+    const seen = new Set<string>([`${x},${y},${z}`]);
+    const todo: [number, number, number][] = [[x, y, z]];
+    const out: [number, number, number][] = [];
+    while (todo.length > 0 && out.length < 64) {
+      const c = todo.pop() as [number, number, number];
+      out.push(c);
+      for (const [dx, dy, dz] of LEAF_STEPS) {
+        const nx = c[0] + dx, ny = c[1] + dy, nz = c[2] + dz;
+        const k = `${nx},${ny},${nz}`;
+        if (seen.has(k) || this.vol.matAt(nx, ny, nz) !== m || !SHAPE_SWING[this.vol.shapeAt(nx, ny, nz) & 63]) continue;
+        seen.add(k);
+        todo.push([nx, ny, nz]);
+      }
+    }
     return out;
   }
 
@@ -50,10 +66,10 @@ export class Matter implements MatterAccess {
       this.tiles.setDoor(x, y, open ? 255 : 0);
       return;
     }
-    for (const k of this.leaf(x, y, z)) {
-      const b = this.vol.shapeAt(x, y, k);
+    for (const [cx, cy, k] of this.leaf(x, y, z)) {
+      const b = this.vol.shapeAt(cx, cy, k);
       if ((SHAPE_OPEN[b & 63] === 1) === open) continue;
-      this.vol.set(x, y, k, (SHAPE_SWING[b & 63] ?? 0) | (b & 192), this.vol.matAt(x, y, k));
+      this.vol.set(cx, cy, k, (SHAPE_SWING[b & 63] ?? 0) | (b & 192), this.vol.matAt(cx, cy, k));
     }
   }
 

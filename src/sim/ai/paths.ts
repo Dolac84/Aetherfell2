@@ -1,5 +1,6 @@
 // Finds a walkable way between two points (A* over 1 m cells: ground, walls of the 3D layer, doors, deep water) for creatures that must get somewhere.
 import type { SimContext, Vec2 } from '../../types';
+import { isNight } from '../../content';
 
 /** Largest box of cells one search may cover (side), and how many cells it may open before giving up. */
 const SIDE = 160;
@@ -32,8 +33,17 @@ export function walkable(ctx: SimContext, cx: number, cy: number, from: number):
   const g = ctx.tiles.ground(x, y);
   const h = Math.max(g, ctx.state.volume.floorBelow(x, y, from + STEP, from - DROP));
   if (h - from > (h === g ? SLOPE : STEP) || from - h > DROP) return NaN;
-  if (ctx.state.volume.solidBetween(x, y, h + 0.6, h + 1.5) && (ctx.matter.doorOpen(cx, cy, Math.floor(h + 0.3)) === null || ctx.matter.info(cx, cy, Math.floor(h + 0.3))?.lock !== undefined)) return NaN;
+  if (ctx.state.volume.solidBetween(x, y, h + 0.6, h + 1.5) && !doorway(ctx, cx, cy, Math.floor(h + 0.3))) return NaN;
   return ctx.tiles.info(x, y).liquid && g < -0.4 ? NaN : h;
+}
+
+/** A door walkers may go through: not locked, and not a kept door (tile `watch`) barred shut for the night. */
+function doorway(ctx: SimContext, x: number, y: number, z: number): boolean {
+  const open = ctx.matter.doorOpen(x, y, z);
+  if (open === null) return false;
+  const inf = ctx.matter.info(x, y, z);
+  if (inf?.lock !== undefined) return false;
+  return open || inf?.watch === undefined || !isNight(ctx.content.rules.day, ctx.state.weather.time);
 }
 
 function push(i: number, f: number): void {

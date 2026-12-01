@@ -9,7 +9,7 @@ import { structureSize } from '../../content/structures';
  * Pure and deterministic: everything comes from the seed, the region and the layout data (content/sites.ts).
  */
 
-/** Thickness of a wall run: three of stone and a row for the stairs on the inside. */
+/** Thickness of a wall run: merlons and a three-wide walkway (a run with a stair is one row deeper, inside). */
 export const WALL_D = 4;
 export const TOWER = 6;
 export const GATE_W = 9;
@@ -68,7 +68,6 @@ export function weighted(w: Readonly<Record<string, number>>, roll: number): str
 }
 
 export const ROT_OUT: Record<CompassSide, number> = { n: 0, e: 1, s: 2, w: 3 };
-export const ROT_IN: Record<CompassSide, number> = { n: 2, e: 3, s: 0, w: 1 };
 
 /** Front normals: rot0 faces north (-y), rot1 east, rot2 south, rot3 west. */
 export const ROT_OUT_FACE: Record<CompassSide, number> = { n: 0, e: 1, s: 2, w: 3 };

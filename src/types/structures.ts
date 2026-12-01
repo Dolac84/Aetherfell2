@@ -56,6 +56,8 @@ export interface StructureDef {
   height?: readonly [number, number];
   /** A stair up the inner side near the left end. */
   stairs?: boolean;
+  /** A tower on the wall: it rises this much over the walkway, which runs through it at walk level (ends and inner side open). */
+  rise?: readonly [number, number];
   // Arch
   /** Clear height of the opening. */
   opening?: readonly [number, number];
@@ -63,6 +65,8 @@ export interface StructureDef {
   pier?: number;
   /** A walkway (with a rail) across the top. */
   deck?: boolean;
+  /** A gate across the opening, one row in from the front: `materials.door` cells built in this shape (its open state). */
+  leaf?: string;
 }
 
 /** One kind of thing to stand inside a building, and where. */

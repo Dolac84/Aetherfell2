@@ -1,11 +1,13 @@
 // A city wall on a winding line: towers along it, a gate between two towers where each main street leaves, stepped runs between.
 import type { CompassSide, PlannedStructure } from '../../types';
-import { GATE_D, GATE_W, MAX_RUN, ROT_IN, ROT_OUT, TOWER, WALL_D, planned } from './cityParts';
+import { GATE_D, GATE_W, MAX_RUN, ROT_OUT, TOWER, WALL_D, planned } from './cityParts';
 import { type Outline, at, radiusAt } from './cityLines';
 import type { Pt } from './sites';
 
 export interface WallKit {
   run: string;
+  /** The run that carries a stair up from the inside: one per stretch between towers (its longest piece). */
+  stair: string;
   tower: string;
   gate: string;
   towerEvery: number;
@@ -69,7 +71,7 @@ export function cityWall(o: Outline, gates: readonly { th: number; open: boolean
     return p;
   };
   const tower = (x0: number, y0: number, side: CompassSide, face: Pt): Stop | null => {
-    const p = add(kit.tower, x0, y0, ROT_IN[side], TOWER, TOWER);
+    const p = add(kit.tower, x0, y0, ROT_OUT[side], TOWER, TOWER);
     return p ? { face, box: boxOf(p) } : null;
   };
   const towerAt = (th: number): Stop | null => {
@@ -119,7 +121,7 @@ export function cityWall(o: Outline, gates: readonly { th: number; open: boolean
     } else place(g0, GATE_W, WALL_D, kit.run, ROT_OUT[at0.side]);
     const s = sOf(g.th);
     for (const [a, ds] of [[g0 - TOWER, -1], [g0 + GATE_W, 1]] as const) {
-      const p = place(a, TOWER, TOWER, kit.tower, ROT_IN[at0.side]);
+      const p = place(a, TOWER, TOWER, kit.tower, ROT_OUT[at0.side]);
       const fp = along ? { x: a + TOWER / 2, y: face } : { x: face, y: a + TOWER / 2 };
       if (p) stops.push({ s: s + ds * (half - TOWER / 2), stop: { face: fp, box: boxOf(p) } });
     }
@@ -162,15 +164,25 @@ export function cityWall(o: Outline, gates: readonly { th: number; open: boolean
     const pa = horizontal ? P.face.x : P.face.y;
     const pf = horizontal ? P.face.y : P.face.x;
     const slope = (horizontal ? Q.face.y - P.face.y : Q.face.x - P.face.x) / ((horizontal ? Q.face.x - P.face.x : Q.face.y - P.face.y) || 1);
-    // Each run steps at most two metres off the last, so the stone always joins.
+    // Each run steps at most two metres off the last, so the walkway on top always joins (it is three wide).
     const L = Math.abs(slope) < 1e-3 ? MAX_RUN : Math.max(2, Math.min(MAX_RUN, Math.floor(2 / Math.abs(slope))));
+    const runs: { a: number; w: number; f: number }[] = [];
+    let last = Math.round(pf + slope * (a0 - pa));
     for (let a = a0; a <= a1; ) {
       const w = Math.min(L, a1 - a + 1);
-      const f = Math.round(pf + slope * (a + w / 2 - pa));
-      const fo = side === 'n' || side === 'w' ? f : f - WALL_D + 1;
-      if (horizontal) add(kit.run, a, fo, ROT_OUT[side], w, WALL_D);
-      else add(kit.run, fo, a, ROT_OUT[side], w, WALL_D);
+      const f = Math.max(last - 2, Math.min(last + 2, Math.round(pf + slope * (a + w / 2 - pa))));
+      runs.push({ a, w, f });
+      last = f;
       a += w;
+    }
+    // The longest piece of the stretch carries the stair up (one row deeper, on the inside).
+    const up = runs.reduce((best, r) => (r.w > best.w ? r : best), runs[0] ?? { a: 0, w: 0, f: 0 });
+    for (const r of runs) {
+      const stair = r === up;
+      const d = stair ? WALL_D + 1 : WALL_D;
+      const fo = side === 'n' || side === 'w' ? r.f : r.f - d + 1;
+      if (horizontal) add(stair ? kit.stair : kit.run, r.a, fo, ROT_OUT[side], r.w, d);
+      else add(stair ? kit.stair : kit.run, fo, r.a, ROT_OUT[side], r.w, d);
     }
   }
   return { pieces, gates: out };

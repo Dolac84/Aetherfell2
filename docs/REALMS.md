@@ -20,6 +20,7 @@
   towers (corner columns become quarter rounds), `columns` (nave colonnade with round arches), decay for ruins. Stairs
   are fine-cell flights entered from the side at the foot, under an open stairwell (`Placer.putFine`). Underworld roofs
   vault down into the rock walls (`archCurve`); bridge/pier decks have rails and round posts.
+- Kept doors: a door tile with `watch: <role>` (the city gate's `portcullis`, raised by an arch's `leaf`) is barred at night: only that role opens it; keepers near it shut it at night and open it by day (`sim/ai/watch.ts`), and asked ("Open the gate for me.") one draws it up for `talk.watch.seconds`. Paths treat it as a wall while barred. A door leaf is every touching door cell of one stuff (a wide gate swings as one). `gateSmoke.ts`.
 - Doors: a door is a cell of a door tile kind (`materials.door`, default `door`) in a shape with `swing` (shut
   `panelMid` <-> `doorOpen`). `matter.doorOpen/setDoor/leaf` serve ground door tiles and cell doors alike; using one
   swings the whole stacked leaf, villagers open theirs on the way through, blows break the whole leaf, fire/frost as any

@@ -75,7 +75,7 @@ export type Routine = Partial<Record<DayPart | 'rain', readonly string[]>>;
 /** The words of conversation: topic labels and answer templates (content/talk.ts). */
 export interface TalkDef {
   /** Labels of the topics and menus. */
-  ask: { where: string; places: string; people: string; about: string; self: string; rumour: string; back: string; farewell: string };
+  ask: { where: string; places: string; people: string; about: string; self: string; rumour: string; back: string; farewell: string; watch: string };
   /** Said when a menu of topics opens. */
   prompt: string;
   /** Where a place is: {what} {dir} {dist}. */
@@ -95,6 +95,8 @@ export interface TalkDef {
   refuse: readonly string[];
   /** Hiring folk into the party: option labels ({fee}) and their answers. */
   party: { hire: string; joined: string; broke: string; gear: string; dismiss: string; left: string };
+  /** Doors kept at night (tile `watch`): how long they leave it open, their answer, and the notice at a barred one. */
+  watch: { yes: string; barred: string; seconds: number };
 }
 
 export interface FactionDef {

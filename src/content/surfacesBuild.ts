@@ -111,6 +111,15 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
       { kind: 'patches', salt: 88, cells: 8, above: 0.74, colour: [150, 110, 70], keep: 0.6 },
     ],
   },
+  // Wrought iron: dark, a little shine, rust in patches (portcullises, grilles).
+  iron: {
+    base: [58, 56, 54],
+    shine: 0.3,
+    layers: [
+      { kind: 'noise', salt: 91, cells: 4, amount: [10, 10, 10] },
+      { kind: 'patches', salt: 92, cells: 8, above: 0.7, colour: [112, 64, 38], keep: 0.5 },
+    ],
+  },
   // Sods of turf on a roof: grass with earth showing through.
   turf: {
     base: [72, 98, 48],
