@@ -18,6 +18,20 @@ const HOST_SILENT_MS = 6000;
 /** How often the guest checks that silence (ms). */
 const WATCH_MS = 1000;
 /**
+ * How much unsent data one road may be carrying before the host stops feeding it snapshots (bytes). PeerJS pushes
+ * past its own 8 MiB cap into an unbounded queue, so a slow link would otherwise bank seconds of stale snapshots
+ * and turn into latency creep. A snapshot is a whole picture of the world, so dropping one costs nothing except
+ * that moment: the next one replaces it.
+ */
+const BACKLOG_MAX = 256 * 1024;
+
+/** True when this road is so far behind that a snapshot would only make it worse. */
+function backedUp(conn: DataConnection | null): boolean {
+  const dc = conn?.dataChannel;
+  return !!dc && dc.bufferedAmount > BACKLOG_MAX;
+}
+
+/**
  * How long a guest waits to redial after failing (ms): doubles from 1 s to a 16 s cap, ±25% jitter so
  * two friends (or two attempts) never retry in lockstep. A coast-to-coast link drops for a few seconds at
  * a time, so the budget must outlast a bad window instead of burning three quick tries inside it.
@@ -226,9 +240,15 @@ export class NetSession {
     }
     if (!snapTick) return;
     for (const g of this.guests.values()) {
-      const msg: HostMessage = { t: 'snap', snap: snapshotFor(state, g.playerId, INTEREST) };
-      if (g.fast?.open) void g.fast.send(packFast(msg));
-      else if (g.sure.open) void g.sure.send(msg);
+      // A road already carrying a backlog does not get another whole-world picture on top of it: PeerJS would
+      // queue it behind everything else, and every later snapshot lands later still. Skipping one costs only
+      // that moment — a snapshot is not a delta, so the next one it can take replaces it outright.
+      if (g.fast?.open) {
+        if (!backedUp(g.fast)) void g.fast.send(packFast({ t: 'snap', snap: snapshotFor(state, g.playerId, INTEREST) } as HostMessage));
+      } else if (g.sure.open && !backedUp(g.sure)) {
+        const msg: HostMessage = { t: 'snap', snap: snapshotFor(state, g.playerId, INTEREST) };
+        void g.sure.send(msg);
+      }
     }
     const log = this.shared.next(state);
     if (log) {
