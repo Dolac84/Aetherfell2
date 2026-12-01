@@ -128,6 +128,7 @@ export const RULES: RulesDef = {
   chunks: { ahead: 4, rows: 24 },
   hireFee: 50,
   awake: 200,
+  lod: { pace: [[32, 1], [64, 2], [120, 4], [200, 8]], rest: 8 },
   crafts: { dock: { x: -60000, y: -60000, z: 64 }, spacing: 48 },
   coop: { timeout: 20, loadGrace: 60, joinWait: 30, retries: 3 },
   day: { minutes: 16, sunrise: 0.25, nightFrom: 0.8, nightUntil: 0.23, morningUntil: 0.45, afternoonUntil: 0.7 },

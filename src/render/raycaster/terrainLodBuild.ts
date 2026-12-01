@@ -31,6 +31,9 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
   const built = new Uint16Array(HW * HW);
   /** Share of each far cell that its buildings cover (a town seen from afar is blended into its ground). */
   const bcov = new Float32Array(HW * HW);
+  /** The ground a town lays (tile code + 1) and the share of the cell it covers: far streets and squares. */
+  const floor = new Uint16Array(HW * HW);
+  const paved = new Float32Array(HW * HW);
   /** How far a river's or lake's surface lies over the bed at each corner (0 = none; the sea is told by the ground sinking under 0). */
   const wdep = new Float32Array(HW * HW);
   const farW = CONTENT.world.far;
@@ -48,6 +51,7 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
       road[k] = s.road;
       built[k] = s.built === null ? 0 : s.built + 1;
       bcov[k] = s.cover ?? 1;
+      if (s.floor !== undefined) (floor[k] = s.floor + 1), (paved[k] = s.paved ?? 1);
       let top = g < 0 ? 0 : g;
       if (s.water !== undefined && s.water > g) {
         top = s.water;
@@ -109,6 +113,14 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
           r = farW.snow[0];
           g = farW.snow[1];
           b = farW.snow[2];
+        }
+        const fl = floor[k] ?? 0;
+        if (fl > 0) {
+          // A town's own ground (paving, squares, paths) in its tile's far colour, as much as it covers.
+          const pv = Math.min(1, (paved[k] ?? 0) * 1.3);
+          r += ((far[(fl - 1) * 3] ?? r) - r) * pv;
+          g += ((far[(fl - 1) * 3 + 1] ?? g) - g) * pv;
+          b += ((far[(fl - 1) * 3 + 2] ?? b) - b) * pv;
         }
         const rd = road[k] ?? 0;
         if (rd > CONTENT.world.roads.above) {

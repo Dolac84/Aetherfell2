@@ -46,7 +46,7 @@ export const WORLD: WorldGenDef = {
     },
   },
   // Towns and cities seen from afar: their plans baked into 8 m squares, shown on far ground cells up to 256 m.
-  places: { sight: 256, cell: 8 },
+  places: { sight: 256, cell: 8, paint: 4 },
   // Rivers and lakes carve their beds out of the land (sim/world/water.ts); ways cross them on bridges, ports grow piers (sim/world/crossings.ts).
   water: {
     farthest: 256,

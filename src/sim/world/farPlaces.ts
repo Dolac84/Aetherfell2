@@ -25,6 +25,9 @@ interface Print {
   /** Built ground (m²) in each square, and the tile code + 1 of the structure covering most of it. */
   area: Uint16Array;
   tile: Uint16Array;
+  /** Share (0..255) of each square the place lays its own ground on (streets, squares, paths), and that tile code + 1. */
+  paved: Uint8Array;
+  floor: Uint16Array;
 }
 
 /** What a far sample sees of the places under it. */
@@ -35,6 +38,9 @@ export interface FarBuilt {
   cover: number;
   /** True inside a place (its ground is cleared of trees). */
   cleared: boolean;
+  /** The ground the place lays there (street paving, a square, village paths), or null, and the 0..1 share it covers. */
+  floor: TileKind | null;
+  paved: number;
 }
 
 /** The far tile of a planned structure: its own far tile, else its (district's) wall material. */
@@ -56,12 +62,15 @@ const printsOf = (seed: number): Map<number, Print | null> => {
   return m;
 };
 
+/** Prints being baked, by region (one seed at a time is enough: a new seed starts them again). */
+const baking = new Map<number, Generator<void, Print | null>>();
 const placed = (kind: string): boolean => {
   const s = CONTENT.sites[kind]?.layout.shape;
   return s === 'village' || s === 'city';
 };
 
-function bake(site: SiteLayout): Print | null {
+/** Bakes a place's print, yielding after each row of squares whose ground it reads (a megacity's streets take ~200 steps). */
+function* bake(site: SiteLayout): Generator<void, Print | null> {
   if (site.plan.length === 0) return null;
   const C = CONTENT.world.places.cell;
   let lx = Infinity;
@@ -94,7 +103,38 @@ function bake(site: SiteLayout): Print | null {
       }
     }
   }
-  return { x0, y0, nx, ny, cx: site.cx, cy: site.cy, radius: site.radius, area, tile };
+  yield;
+  // The ground it lays (streets, squares, paths): its own `paint`, read `places.paint` times along each side of a square.
+  const paved = new Uint8Array(nx * ny);
+  const floor = new Uint16Array(nx * ny);
+  const paint = site.paint;
+  if (paint) {
+    const n = CONTENT.world.places.paint;
+    const step = C / n;
+    const r2 = (site.radius + C) ** 2;
+    const count = new Map<number, number>();
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const sx = x0 + i * C;
+        const sy = y0 + j * C;
+        if ((sx + C / 2 - site.cx) ** 2 + (sy + C / 2 - site.cy) ** 2 > r2) continue;
+        count.clear();
+        let hits = 0;
+        for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+          const t = paint(Math.floor(sx + (a + 0.5) * step), Math.floor(sy + (b + 0.5) * step));
+          if (t === null) continue;
+          hits++;
+          count.set(t, (count.get(t) ?? 0) + 1);
+        }
+        if (hits === 0) continue;
+        let top = 0;
+        for (const [t, c] of count) if (c > top) (top = c), (floor[j * nx + i] = t + 1);
+        paved[j * nx + i] = Math.round((255 * hits) / (n * n));
+      }
+      yield;
+    }
+  }
+  return { x0, y0, nx, ny, cx: site.cx, cy: site.cy, radius: site.radius, area, tile, paved, floor };
 }
 
 /** Makes at most one missing print for the places that may reach into the box; true when all there are ready. */
@@ -114,11 +154,23 @@ export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: n
         m.set(k, null);
         continue;
       }
-      // A big city's plan is worked a few streets a call; it is printed once done.
+      // A big city's plan is worked a few streets a call; it is printed once done, a row of squares a call.
       if (!siteStep(land.seed, rx, ry, probe, false)) return false;
-      if (m.size > 16384) m.clear();
-      const site = rawSiteInRegion(land.seed, rx, ry, probe);
-      m.set(k, site ? bake(site) : null);
+      let b = baking.get(k);
+      if (!b) {
+        const site = rawSiteInRegion(land.seed, rx, ry, probe);
+        if (!site) {
+          m.set(k, null);
+          return false;
+        }
+        baking.set(k, (b = bake(site)));
+      }
+      const r = b.next();
+      if (r.done) {
+        baking.delete(k);
+        if (m.size > 16384) m.clear();
+        m.set(k, r.value);
+      }
       return false;
     }
   }
@@ -136,6 +188,9 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
   let best = 0;
   let built: TileKind | null = null;
   let cleared = false;
+  let laid = 0;
+  let most = 0;
+  let floor: TileKind | null = null;
   const near: number[] = greatAround(land.seed, rx, ry, 1, (px, py) => land.rawGround(px, py, 3)).map((s) => cellKey(s.rx, s.ry));
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near.push(cellKey(rx + i, ry + j));
   {
@@ -153,9 +208,13 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
           const ar = p.area[q] ?? 0;
           sum += ar;
           if (ar > best) (best = ar), (built = (p.tile[q] ?? 1) - 1);
+          const pv = p.paved[q] ?? 0;
+          laid += pv;
+          if (pv > most) (most = pv), (floor = (p.floor[q] ?? 1) - 1);
         }
       }
     }
   }
-  return { built, cover: Math.min(1, sum / (detail * detail)), cleared };
+  const squares = Math.max(1, (detail / C) ** 2);
+  return { built, cover: Math.min(1, sum / (detail * detail)), cleared, floor, paved: Math.min(1, laid / 255 / squares) };
 }

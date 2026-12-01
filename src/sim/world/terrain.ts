@@ -246,7 +246,8 @@ export class Terrain implements WorldSampler {
       for (const s of this.sitesNear(x, y)) {
         if (Math.abs(x - s.cx) > s.radius + 30 || Math.abs(y - s.cy) > s.radius + 30) continue;
         const l = s.layout;
-        if (l.shape === 'village' || l.shape === 'city') {
+        if (s.paint) {
+          // A town (it lays its own ground): cleared of trees, its buildings standing.
           if (Math.hypot(x - s.cx, y - s.cy) < s.radius) cleared = true;
           // A far cell shows the tallest building it touches, in that building's wall.
           for (const p of structuresIn(s, x - detail + 1, y - detail + 1, x, y)) {
@@ -260,14 +261,27 @@ export class Terrain implements WorldSampler {
       }
     }
     let cover: number | undefined;
-    if (detail > 16 && detail <= CONTENT.world.places.sight) {
+    let floor: TileKind | null = null;
+    let paved = 0;
+    if (detail > 4 && detail <= CONTENT.world.places.sight) {
+      // Streets, squares and paths from the place's print; buildings too once a cell is coarser than the near plan reads.
       const f = farBuiltAt(this, x, y, detail);
-      if (f.built !== null) (built = f.built), (cover = f.cover);
-      cleared = f.cleared;
+      (floor = f.floor), (paved = f.paved);
+      if (detail > 16) {
+        if (f.built !== null) (built = f.built), (cover = f.cover);
+        cleared = f.cleared;
+      }
+    } else if (detail <= 4 && cleared) {
+      // Fine cells read the place's own ground where they stand.
+      for (const s of this.sitesNear(x, y)) {
+        const t = s.paint?.(Math.floor(x - detail / 2), Math.floor(y - detail / 2)) ?? null;
+        if (t !== null) (floor = t), (paved = 1);
+      }
     }
     const nearSite = built !== null || cleared;
     const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: this.farRoad(x, y, g, detail), built };
     if (cover !== undefined) out.cover = cover;
+    if (floor !== null && paved > 0) (out.floor = floor), (out.paved = paved);
     if (water !== undefined) out.water = water;
     return out;
   }

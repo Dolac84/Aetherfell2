@@ -196,6 +196,10 @@ export interface RulesDef {
   hireFee: number;
   /** Metres from every player beyond which bodies sleep (no physics, so far chunks are not dragged back in). */
   awake: number;
+  /** The sim's level of detail. `pace`: rows [within m, every n ticks], how often brains far from every player think
+   * (they still walk every tick). `rest`: a still thing lying on its floor (not a creature) is looked at once every
+   * `rest` ticks, staggered, so a city's thousands of pots and chairs cost almost nothing until something moves them. */
+  lod: { pace: readonly (readonly [number, number])[]; rest: number };
   /** Where crafts keep their cells in the 3D layer (a quiet corner nobody walks to), one box every `spacing` m along x. */
   crafts: { dock: { x: number; y: number; z: number }; spacing: number };
   /** Co-op (seconds): a friend silent for `timeout` is let go (plus `loadGrace` just after joining, while their

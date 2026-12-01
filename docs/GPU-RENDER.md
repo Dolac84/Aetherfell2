@@ -24,7 +24,7 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 ## Pass order (one depth buffer)
 1. Sky dome: gradient, sun/moon/stars, ray-marched cloud slabs (depth 1.0, far plane).
 2. Terrain + water: near live chunks as a displaced grid (vertex shader fetches height); far LOD rings as coarser grids. Water = flat quad per level with depth fade, refraction-style dither.
-3. Structures: brick pages ray-marched in a fragment shader over the bounding boxes of loaded bricks, writing `gl_FragDepth`.
+3. Structures: brick pages ray-marched in a fragment shader over the bounding boxes of loaded bricks, writing `gl_FragDepth`. Off-screen bricks are dropped on the CPU; the rest are drawn nearest first in batches (`GPU_STRUCT.occlude`) with the depth copied between them (`gpuOccluder.ts`), so a pixel whose box starts behind a nearer wall skips its march (writing `gl_FragDepth` turns off the card's own early depth test).
 4. Sprites: instanced billboards, discard on alpha (dithered), depth-tested, tinted by light + hit flash. Then crumble pixels (`gpuCrumbs.ts`) as solid points, also lit by the light pass.
 5. Particles, rain streaks: instanced additive/alpha quads, depth-tested no write.
 6. Held item: sprite quad drawn with depth cleared (always on top), same lighting.

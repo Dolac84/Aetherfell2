@@ -198,6 +198,9 @@ export interface WorldSample {
   built: TileKind | null;
   /** 0..1 share of a coarse far cell that `built` covers (a town seen from afar); absent = all of it. */
   cover?: number;
+  /** Ground a town lays here (street paving, a square, village paths) and the 0..1 share of the cell it covers. */
+  floor?: TileKind;
+  paved?: number;
   /** Height of river or lake water over this point, when there is some (the sea is where `ground` < 0). */
   water?: number;
 }

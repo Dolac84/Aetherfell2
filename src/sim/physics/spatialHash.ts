@@ -8,14 +8,18 @@ export class SpatialHash implements SpatialQuery {
   private cells = new Map<number, Entity[]>();
 
   rebuild(entities: Iterable<Entity>): void {
-    this.cells.clear();
+    // Lists are kept and refilled (thousands of things in a city made a heap of fresh arrays every tick).
+    for (const list of this.cells.values()) list.length = 0;
+    let used = 0;
     for (const e of entities) {
       if (e.dead) continue;
       const k = packKey(Math.floor(e.pos.x / CELL), Math.floor(e.pos.y / CELL));
       const list = this.cells.get(k);
-      if (list) list.push(e);
-      else this.cells.set(k, [e]);
+      if (!list) this.cells.set(k, [e]);
+      else if (list.push(e) > 1) continue;
+      used++;
     }
+    if (this.cells.size > used * 2 + 64) for (const [k, list] of this.cells) if (list.length === 0) this.cells.delete(k);
   }
 
   near(x: number, y: number, r: number): Entity[] {

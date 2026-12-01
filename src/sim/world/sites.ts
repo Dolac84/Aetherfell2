@@ -1,7 +1,7 @@
 import type { HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind } from '../../types';
 import { CONTENT } from '../../content';
 import { finish } from './siteFeatures';
-import { villageLayout } from './siteVillage';
+import { villageLayout, villagePaint } from './siteVillage';
 import { gateRule } from './gateRule';
 import { hash2 } from './noise';
 import { isWater } from './water';
@@ -271,5 +271,6 @@ function layout(seed: number, kind: LocationKind, def: SiteDef, rx: number, ry: 
   }
   const v = l.shape === 'village' ? villageLayout(seed, l, rx, ry, cx, cy, wet) : { houses: [], plan: [] };
   const r = def.radius;
-  return finish({ kind, rx, ry, cx, cy, radius: r, name, layout: l, houses: v.houses, plan: v.plan, index: indexPlan(v.plan), square: { x: cx, y: cy }, footprint: [{ x0: cx - r, y0: cy - r, x1: cx + r, y1: cy + r }], gates: [], signs: [], streets: [], mounds: [], workplaces: [] });
+  const paint = l.shape === 'village' ? villagePaint(seed, l, cx, cy, r, v.houses) : undefined;
+  return finish({ kind, rx, ry, cx, cy, radius: r, name, layout: l, houses: v.houses, plan: v.plan, index: indexPlan(v.plan), square: { x: cx, y: cy }, ...(paint ? { paint } : {}), footprint: [{ x0: cx - r, y0: cy - r, x1: cx + r, y1: cy + r }], gates: [], signs: [], streets: [], mounds: [], workplaces: [] });
 }

@@ -190,6 +190,7 @@ export class GpuRenderer {
     this.post.surfaces(true);
     this.terrain.draw(vp, f.eye, f.env, f.time);
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time);
+    this.structures.scene = this.post.sceneTarget;
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards);
     if (f.crumbs) this.crumbs.draw(vp, cam, f.env, h, f.crumbs);

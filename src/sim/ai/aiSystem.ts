@@ -39,7 +39,8 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
     const base = (def.actor?.speed ?? 3) * moveFactor(ctx.content, e.status);
 
     if (--ai.think <= 0) {
-      ai.think = 6 + rng.int(8);
+      // Far from every player a brain thinks less often (rules.lod.pace); a blow or a call still wakes it at once.
+      ai.think = (6 + rng.int(8)) * ctx.every(e.pos.x, e.pos.y);
       decide(sense(ctx, e, brain, night));
     }
 

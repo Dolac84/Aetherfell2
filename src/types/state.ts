@@ -135,6 +135,9 @@ export interface SimContext {
   /** Near enough a player for things here to act (rules.awake). Far things sleep: their ground may not be loaded, and
    * reading it would build it again every time the world forgets it. */
   awake(x: number, y: number): boolean;
+  /** Ticks between looks for a thing here (rules.lod.pace): 1 beside a player, more further out. Brains and the like
+   * scale their own waits by it, so a city of hundreds costs about what the few people round you cost. */
+  every(x: number, y: number): number;
 }
 
 export type SimSystem = (ctx: SimContext) => void;

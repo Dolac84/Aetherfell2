@@ -110,6 +110,7 @@ export class Simulation {
       dt: TICK_DT,
       content: CONTENT,
       awake: (x, y) => this.watchers.awake(x, y),
+      every: (x, y) => this.watchers.every(x, y),
       emit: (e) => this.events.push(e),
       get heard(): readonly SimEvent[] {
         return events();
@@ -157,7 +158,7 @@ export class Simulation {
   step(): SimEvent[] {
     const { state } = this;
     state.tick++;
-    this.watchers.refresh(state, CONTENT.rules.awake);
+    this.watchers.refresh(state, CONTENT.rules.awake, CONTENT.rules.lod.pace);
     for (const e of state.entities.values()) {
       e.prev.x = e.pos.x;
       e.prev.y = e.pos.y;

@@ -88,9 +88,13 @@ function floorUnder(tiles: ReadonlyTiles, vol: ReadonlyVolume, e: Entity, d: Thi
 export const physicsSystem: SimSystem = (ctx: SimContext) => {
   const { state, tiles, dt, content } = ctx;
   const vol = state.volume;
+  const rest = Math.max(1, content.rules.lod.rest);
   for (const e of state.entities.values()) {
     // Bodies far from every player sleep: their ground may not even be loaded, and asking for it would regrow it every tick.
-    if (e.dead || !ctx.awake(e.pos.x, e.pos.y)) continue;
+    if (e.dead) continue;
+    // At rest (still, on its floor, not a creature): looked at once every `lod.rest` ticks, so a lost floor still drops it.
+    if (e.heldBy === null && still(e) && e.thrownBy === null && (state.tick + e.id) % rest !== 0) continue;
+    if (!ctx.awake(e.pos.x, e.pos.y)) continue;
     const d = thingDef(content, e.def);
     if (e.heldBy !== null) {
       const h = state.entities.get(e.heldBy);
@@ -223,13 +227,19 @@ function bounce(ctx: SimContext, e: Entity, d: ThingDef, axis: 'x' | 'y'): boole
   return hard;
 }
 
+/** Still, and not a creature: two such things never push each other, so only moving bodies look for neighbours. */
+function still(e: Entity): boolean {
+  return !e.actor && e.vel.x === 0 && e.vel.y === 0 && e.vz === 0 && !e.kb;
+}
+
 function separateBodies(ctx: SimContext): void {
   const { tiles, content } = ctx;
   for (const a of ctx.state.entities.values()) {
+    if (still(a) || a.dead || a.heldBy !== null) continue;
     const ad = thingDef(content, a.def);
-    if (!ad.body.solid || a.dead || a.heldBy !== null || !ctx.awake(a.pos.x, a.pos.y)) continue;
+    if (!ad.body.solid || !ctx.awake(a.pos.x, a.pos.y)) continue;
     for (const b of ctx.query.near(a.pos.x, a.pos.y, ad.body.radius + 1)) {
-      if (b === a || b.dead || b.id < a.id || b.heldBy !== null) continue;
+      if (b === a || b.dead || (b.id < a.id && !still(b)) || b.heldBy !== null) continue;
       const bd = thingDef(content, b.def);
       if (!bd.body.solid) continue;
       if (Math.abs(a.z - b.z) > Math.max(ad.body.height, bd.body.height)) continue;

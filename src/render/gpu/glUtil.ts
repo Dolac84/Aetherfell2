@@ -1,4 +1,5 @@
 /** Small WebGL2 helpers shared by the GPU passes (shaders, textures, camera maths). Render-only. */
+import type { VolumeFrame } from '../../types';
 /** Programs compiled after `compileAhead` and not checked yet, per context. */
 const pending = new WeakMap<WebGL2RenderingContext, WebGLProgram[]>();
 /** KHR_parallel_shader_compile's COMPLETION_STATUS_KHR. */
@@ -122,4 +123,24 @@ export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, ne
 
 export function loc(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): WebGLUniformLocation | null {
   return gl.getUniformLocation(p, name);
+}
+
+/**
+ * A moving frame's (an airship's) own point of view: the eye and camera turned into its cells, and the view that carries
+ * its cells back to the world (turn about the pivot, move to the world spot, then the camera's own projection).
+ */
+export function frameView(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, f: VolumeFrame): { vp: Float32Array; cam: CamBasis; eye: { x: number; y: number; z: number }; c: number; s: number } {
+  const c = Math.cos(f.yaw);
+  const s = Math.sin(f.yaw);
+  const dx = eye.x - f.wx;
+  const dy = eye.y - f.wy;
+  const turn = (v: readonly number[]): [number, number, number] => [c * (v[0] ?? 0) + s * (v[1] ?? 0), -s * (v[0] ?? 0) + c * (v[1] ?? 0), v[2] ?? 0];
+  const m = [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, f.wx - c * f.px + s * f.py, f.wy - s * f.px - c * f.py, f.wz - f.z0, 1];
+  const lvp = new Float32Array(16);
+  for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
+    let sum = 0;
+    for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (m[col * 4 + k] ?? 0);
+    lvp[col * 4 + row] = sum;
+  }
+  return { vp: lvp, cam: { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) }, eye: { x: f.px + dx * c + dy * s, y: f.py - dx * s + dy * c, z: eye.z - f.wz + f.z0 }, c, s };
 }

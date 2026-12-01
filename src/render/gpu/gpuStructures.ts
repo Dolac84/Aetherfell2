@@ -6,15 +6,18 @@
 import type { ReadonlyVolume, VolumeBrick, VolumeFrame } from '../../types';
 import { FINE_CELLS } from '../../types';
 import type { Env } from '../lighting';
-import { compile, loc, makeTexture, makeTextureArray, viewProj } from './glUtil';
+import { compile, frameView, loc, makeTexture, makeTextureArray, viewProj } from './glUtil';
 import { bindStateLooks, packStates, STATE_LAYERS } from './gpuStates';
 import type { CamBasis } from './glUtil';
 import { GRID, STRUCT_FS, STRUCT_VS } from './gpuStructShader';
 import { makeShapeTextures } from './gpuSolid';
+import { DepthCopy, inView, nearFirst } from './gpuOccluder';
 
 /** All numbers live here. */
 const ZERO = { x: 0, y: 0, z: 0 };
-export const GPU_STRUCT = { range: 170, fade: 36, slots: 1024, uploadsPerFrame: 24, freshPerFrame: 64, tile: 64 } as const;
+/** `occlude`: bricks are drawn nearest first, the depth copied at these shares of them so farther hidden pixels skip their
+ * march (only with at least `occludeMin` bricks). */
+export const GPU_STRUCT = { range: 170, fade: 36, slots: 1024, uploadsPerFrame: 24, freshPerFrame: 64, tile: 64, occlude: [0.15, 0.4], occludeMin: 48 } as const;
 const GW = GRID.win * 2 + 1;
 const ATLAS = 32 * GPU_STRUCT.tile;
 /** Fine cells of split bricks: each fine slot is 32 layers of 32 × 32 laid 8 × 4 (256 × 128); 16 × 32 slots (towns split many bricks). */
@@ -53,6 +56,10 @@ export class GpuStructures {
   private readonly pageData = new Uint16Array(GW * GW * GRID.zCount);
   private readonly tileData = new Uint8Array(4096 * 2);
   private instData = new Float32Array(12 * 64);
+  private dist = new Float32Array(64);
+  private readonly depth: DepthCopy;
+  /** The scene target bricks draw into (its depth is copied between batches); null = no occlusion. */
+  scene: WebGLFramebuffer | null = null;
   private count = 0;
   private budget = 0;
   private fresh = 0;
@@ -60,6 +67,7 @@ export class GpuStructures {
   bricks = 0;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly surf: WebGLTexture) {
+    this.depth = new DepthCopy(gl);
     this.prog = compile(gl, STRUCT_VS, STRUCT_FS);
     for (let i = GPU_STRUCT.slots - 1; i >= 0; i--) this.free.push(i);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
@@ -172,22 +180,8 @@ export class GpuStructures {
     this.fresh = GPU_STRUCT.freshPerFrame;
     this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, 1, 0);
     for (const f of views) {
-      const c = Math.cos(f.yaw);
-      const s = Math.sin(f.yaw);
-      const dx = eye.x - f.wx;
-      const dy = eye.y - f.wy;
-      const le = { x: f.px + dx * c + dy * s, y: f.py - dx * s + dy * c, z: eye.z - f.wz + f.z0 };
-      const turn = (v: readonly number[]): [number, number, number] => [c * (v[0] ?? 0) + s * (v[1] ?? 0), -s * (v[0] ?? 0) + c * (v[1] ?? 0), v[2] ?? 0];
-      const lc: CamBasis = { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) };
-      // Frame cells -> world: turn about the pivot, move to the world spot (column-major), then the camera's own projection.
-      const m = [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, f.wx - c * f.px + s * f.py, f.wy - s * f.px - c * f.py, f.wz - f.z0, 1];
-      const lvp = new Float32Array(16);
-      for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
-        let sum = 0;
-        for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (m[col * 4 + k] ?? 0);
-        lvp[col * 4 + row] = sum;
-      }
-      this.drawView(lvp, viewProj(ZERO, lc, near, far), lc, w, h, time, le, env, vol, seen, c, s);
+      const v = frameView(vp, cam, eye, f);
+      this.drawView(v.vp, viewProj(ZERO, v.cam, near, far), v.cam, w, h, time, v.eye, env, vol, seen, v.c, v.s);
     }
     for (const [key, r] of this.resident) {
       if (!seen.has(key)) {
@@ -233,11 +227,18 @@ export class GpuStructures {
       }
       if (r.version < 0) continue;
       this.pageData[(gz * GW + gy) * GW + gx] = r.slot + 1;
+      const hx = (bx1 - bx0) / 2, hy = (by1 - by0) / 2, hz = (bz1 - bz0) / 2;
+      if (!inView(cam, bx0 + hx - eye.x, by0 + hy - eye.y, bz0 + hz - eye.z, Math.hypot(hx, hy, hz))) continue;
       if ((this.count + 1) * 12 > this.instData.length) {
         const bigger = new Float32Array(this.instData.length * 2);
         bigger.set(this.instData);
         this.instData = bigger;
+        const far = new Float32Array(this.dist.length * 2);
+        far.set(this.dist);
+        this.dist = far;
       }
+      const nz = Math.max(bz0 - eye.z, 0, eye.z - bz1);
+      this.dist[this.count] = nx * nx + ny * ny + nz * nz;
       this.instData.set([bx0, by0, bz0, r.slot, bx1, by1, bz1, r.fslot + 1, b.bx * 16, b.by * 16, b.bz * 16, 0], this.count * 12);
       this.count++;
     }
@@ -246,8 +247,6 @@ export class GpuStructures {
     const p = this.prog;
     gl.useProgram(p);
     gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    gl.bufferData(gl.ARRAY_BUFFER, this.instData.subarray(0, this.count * 12), gl.DYNAMIC_DRAW);
     gl.bindTexture(gl.TEXTURE_2D, this.page);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW * GW, GRID.zCount, gl.RED_INTEGER, gl.UNSIGNED_SHORT, this.pageData);
@@ -279,7 +278,19 @@ export class GpuStructures {
     gl.uniform2i(loc(gl, p, 'uGrid0'), gx0, gy0);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.FRONT);
-    gl.drawElementsInstanced(gl.TRIANGLES, INDICES.length, gl.UNSIGNED_BYTE, 0, this.count);
+    const scene = this.scene;
+    const occLoc = loc(gl, p, 'uOccOn');
+    gl.uniform1i(loc(gl, p, 'uOcc'), 7);
+    nearFirst(this.instData, this.dist, this.count, 12, scene ? GPU_STRUCT.occlude : [], scene ? GPU_STRUCT.occludeMin : Infinity, () => (scene ? this.depth.copy(scene, w, h) : null), (data, n, occ) => {
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, occ);
+      gl.uniform1f(occLoc, occ ? 1 : 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.drawElementsInstanced(gl.TRIANGLES, INDICES.length, gl.UNSIGNED_BYTE, 0, n);
+    });
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, null);
     gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE0);
   }
