@@ -1,4 +1,4 @@
-import type { PartShape, Surface } from '../../types';
+import type { ArtDef, PartShape, Surface } from '../../types';
 import { SHADE_ONE } from '../palette';
 import type { Solid } from './artGrow';
 import type { Sprite } from './sprites';
@@ -188,17 +188,66 @@ export function surfaceK(surface: Surface, lit: number, ux: number, uy: number, 
   }
 }
 
+/** How far a picture of a still, flat-topped thing is viewed from above (radians). */
+const LOW_VIEW_LEAN = 0.22;
+/** The narrowest top slab worth viewing from above (m²): a tabletop, not a spear butt or a roof finial. */
+const LOW_VIEW_AREA = 0.4;
+/** How high off the ground a flat top must sit before a level view hides it (m). */
+const LOW_VIEW_RISE = 0.4;
+
+/**
+ * How far to look down on a recipe when painting it, from its own shape: a still thing built around a
+ * wide horizontal slab (a table, bed, chest, altar) reads as a slab only if that slab's top face is in
+ * the picture, and a LEVEL view can never see a face whose normal points straight up. Creatures and
+ * anything upright keep 0, so they are painted exactly as before.
+ */
+export function lowViewLean(def: ArtDef, solids: readonly Solid[]): number {
+  if (def.gait) return 0;
+  let foot = Infinity;
+  for (const s of solids) foot = Math.min(foot, s.c[1] - Math.abs(s.a[4] ?? 0) * s.size[1]);
+  if (!Number.isFinite(foot)) return 0;
+  for (const s of solids) {
+    if (s.shape !== 'box') continue;
+    // Only a face that really is horizontal, and near the top of the thing: the two spans across its up axis.
+    const up = Math.abs(s.a[4] ?? 0);
+    if (up < 0.9) continue;
+    const across = Math.hypot((s.a[0] ?? 0) * s.size[0], (s.a[6] ?? 0) * s.size[2]);
+    const along = Math.hypot((s.a[2] ?? 0) * s.size[0], (s.a[8] ?? 0) * s.size[2]);
+    if (4 * across * along < LOW_VIEW_AREA) continue;
+    const topY = s.c[1] + up * s.size[1];
+    if (topY - foot < LOW_VIEW_RISE) continue;
+    return LOW_VIEW_LEAN;
+  }
+  return 0;
+}
+
 /**
  * Ray-casts solids into a sprite seen from view angle `psi` (radians around the body; 0 = side-on
  * with its head to the viewer's right). `hand` is +1 or -1 to match the world's screen handedness.
+ *
+ * `lean` (radians) turns the view slightly downward from level, and with it the picture's own up axis
+ * (so R, the picture's width axis, stays square to both — the projection stays rigid). It matters for
+ * anything built around a horizontal slab: a level ray can never strike a face whose normal points
+ * straight up, so a tabletop was painted as its one-texel front edge and nothing else, and a table read
+ * as a bare frame of legs. The sprite's world size, its anchor and its footprint are untouched: rows
+ * are still heights over the foot, and the height is still the thing's own.
  */
-export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, hand: number, radius: number, top: number, cards?: CardSource): Sprite {
-  // Always even, so the foot sits on the same pixel grid however far a held item reaches (the body never shifts).
-  const w = 2 * (Math.ceil(radius * ppm) + 1);
-  const h = Math.max(2, Math.ceil(top * ppm) + 1);
-  // View axes in the creature's [forward, up, side] space.
+export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, hand: number, radius: number, top: number, cards?: CardSource, lean = 0): Sprite {
+  const ca = Math.cos(lean);
+  const sa = Math.sin(lean);
+  // View axes in the creature's [forward, up, side] space: R across, F away from the viewer, U up.
   const R: [number, number, number] = [Math.cos(psi), 0, Math.sin(psi)];
   const F: [number, number, number] = [-Math.sin(psi) * hand, 0, Math.cos(psi) * hand];
+  // The leaning view's vertical axis: the old up axis swung back by `lean` toward the viewer, the way a
+  // view from slightly above turns a tabletop into a visible parallelogram. At lean 0 it is exactly (0,1,0).
+  const Uv: [number, number, number] = [F[0] * sa, ca, F[2] * sa];
+  // The ray runs away from the viewer, square to R, dipped by `lean` so it meets those top faces.
+  const D: [number, number, number] = [F[0] * ca, -sa, F[2] * ca];
+  // Always even, so the foot sits on the same pixel grid however far a held item reaches (the body never shifts).
+  // Rows are still heights over the foot and the height is still the thing's own, so the sprite's world
+  // size, its anchor and its footprint are all exactly what they were — only which faces the rays reach changes.
+  const w = 2 * (Math.ceil(radius * ppm) + 1);
+  const h = Math.max(2, Math.ceil(top * ppm) + 1);
   // Light from above, a little left of and in front of the viewer.
   const lx = -0.45;
   const ly = 0.75;
@@ -221,12 +270,12 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
     return {
       s,
       bx: mx * R[0] + my * R[1] + mz * R[2],
-      by: my,
+      by: mx * Uv[0] + my * Uv[1] + mz * Uv[2],
       br2: (br + 1 / ppm) * (br + 1 / ppm),
-      o0: toUnit(s, -F[0] * back - s.c[0], -F[1] * back - s.c[1], -F[2] * back - s.c[2]),
+      o0: toUnit(s, -D[0] * back - s.c[0], -D[1] * back - s.c[1], -D[2] * back - s.c[2]),
       ox: toUnit(s, R[0], R[1], R[2]),
-      oy: toUnit(s, 0, 1, 0),
-      d: toUnit(s, F[0], F[1], F[2]),
+      oy: toUnit(s, Uv[0], Uv[1], Uv[2]),
+      d: toUnit(s, D[0], D[1], D[2]),
     };
   });
   const px = new Uint32Array(w * h);

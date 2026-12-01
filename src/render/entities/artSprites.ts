@@ -131,12 +131,14 @@ export class ArtSprites {
       };
       this.tracked.set(e.id, tr);
     }
-    const bkey = `${tr.key}|${hand}`;
+    // A craft's far picture is read from the air, never as furniture on a floor: no low view for it.
+    const furniture = !thingDef(CONTENT, e.def).craft;
+    const bkey = `${tr.key}|${hand}|${furniture ? 'f' : 'c'}`;
     let bank = this.banks.get(bkey);
     if (!bank) {
       // Pictures are shared by every individual of the same shape; colours come per individual.
       if (this.banks.size > 800) this.banks.clear();
-      bank = new ArtBank(assemble(id, def, tr.variant, dress), hand, itemCard);
+      bank = new ArtBank(assemble(id, def, tr.variant, dress), hand, itemCard, furniture);
       this.banks.set(bkey, bank);
     }
     const dt = Math.min(0.1, Math.max(0, time - tr.last));

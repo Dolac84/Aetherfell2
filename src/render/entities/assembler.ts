@@ -2,7 +2,7 @@
 import type { ArtDef, ArtId, DressDef, MoveId, Turn } from '../../types';
 import { CONTENT } from '../../content';
 import { IDENT, type Xform, about, apply, compose, mul, rollM, tiltM, yawM } from './bodyMath';
-import { paintSolids } from './bodyPaint';
+import { paintSolids, lowViewLean } from './bodyPaint';
 import type { CardSource } from './paintFinish';
 import { artColours, buildArt, type Built, type Solid } from './artGrow';
 import type { Sprite } from './sprites';
@@ -194,9 +194,17 @@ export class ArtBank {
     private hand: number,
     /** Pictures for flat card parts (held items). */
     private cards?: CardSource,
+    /** False for a craft: its far picture is read from the air, never as furniture on the floor. */
+    furniture = true,
   ) {
     this.nviews = artViews(asm.def);
+    // A still thing built around a wide flat slab (a table, bed, chest, altar) only reads as that slab
+    // if its top face is in the picture, and a level view cannot see a face pointing straight up.
+    // Decided once, from the shape itself, so creatures and upright things are painted exactly as before.
+    this.lean = furniture ? lowViewLean(asm.def, poseSolids(asm, 'idle', 0)) : 0;
   }
+  /** How far the view is turned down on this thing when painting it (0 = level, the usual case). */
+  private readonly lean: number;
 
   /** The colours this individual was built with, for a copy that brings none of its own. */
   get colours(): Uint32Array {
@@ -240,7 +248,7 @@ export class ArtBank {
       }
     }
     const room = this.roomOf(pose);
-    const s = paintSolids(poseSolids(this.asm, pose, f), this.asm.ppm, (d / VIEW_DIRS) * Math.PI * 2, this.hand, room.radius, room.top, this.cards);
+    const s = paintSolids(poseSolids(this.asm, pose, f), this.asm.ppm, (d / VIEW_DIRS) * Math.PI * 2, this.hand, room.radius, room.top, this.cards, this.lean);
     this.pics[base + d] = s;
     return s;
   }
