@@ -199,12 +199,23 @@ export const PROPS: Record<ArtId, ArtDef> = {
     ppm: 20,
     variants: 3,
     vary: 0.05,
-    colors: FURN_COLORS,
+    colors: { ...FURN_COLORS, jamb: ['#7e7a74', '#726e68', '#8a867f'] },
     parts: [
-      { shape: 'box', align: true, size: [0.4, 0.4, 0.5], color: 'stone', surface: 'stone', shade: 0.1 },
-      { shape: 'box', align: true, size: [0.02, 0.22, 0.3], raise: 0.1, offset: [0.4, 0, 0], color: 'dark' },
-      { shape: 'drum', count: [2, 3], size: [0.05, [0.22, 0.3], 0], spread: [0.08, 0.14], lean: [-80, -70], raise: 0.12, offset: [0.25, 0, 0], color: 'log', surface: 'bark' },
-      { shape: 'ball', count: [3, 4], size: [[0.06, 0.08], 0.05, 0], spread: [0, 0.1], raise: 0.12, offset: [0.28, 0, 0], color: 'ember', surface: 'glow' },
+      // The chimney breast behind the fire, standing back from the face.
+      { shape: 'box', align: true, at: [-0.06, 0.4, 0], size: [0.32, 0.4, 0.5], color: 'stone', surface: 'stone', shade: 0.1 },
+      // The firebox: a dark recess, so the fire is seen through a hole rather than painted on a slab.
+      { shape: 'box', align: true, at: [0.28, 0.22, 0], size: [0.06, 0.22, 0.3], color: 'dark' },
+      // Two stone jambs either side of the opening: the vertical edges that make it a fireplace.
+      { shape: 'box', align: true, at: [0.3, 0.2, 0.38], size: [0.07, 0.2, 0.1], color: 'jamb', surface: 'stone', shade: 0.05 },
+      { shape: 'box', align: true, at: [0.3, 0.2, -0.38], size: [0.07, 0.2, 0.1], color: 'jamb', surface: 'stone', shade: 0.05 },
+      // The lintel across the opening, and the mantel shelf oversailing the whole front.
+      { shape: 'box', align: true, at: [0.29, 0.46, 0], size: [0.08, 0.06, 0.48], color: 'jamb', surface: 'stone', shade: 0.04 },
+      { shape: 'box', align: true, at: [0.31, 0.55, 0], size: [0.1, 0.03, 0.55], color: 'jamb', surface: 'stone', shade: 0.04 },
+      // The hearthstone out in front, flush with the floor.
+      { shape: 'box', align: true, at: [0.44, 0.015, 0], size: [0.18, 0.015, 0.4], color: 'stone', surface: 'stone' },
+      // Logs lying in the recess, and the embers under them.
+      { shape: 'drum', count: [2, 3], size: [0.05, [0.2, 0.26], 0], spread: [0.08, 0.14], lean: [-80, -70], raise: 0.09, offset: [0.28, 0, 0], color: 'log', surface: 'bark' },
+      { shape: 'ball', count: [3, 4], size: [[0.055, 0.07], 0.045, 0], spread: [0, 0.09], raise: 0.09, offset: [0.3, 0, 0], color: 'ember', surface: 'glow' },
     ],
   },
   barrel: barrel({ tarred: false }),
