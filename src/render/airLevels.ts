@@ -31,6 +31,13 @@ export function airBand(sky: SkyDef): [number, number] {
   return [Math.min(...sky.layers.map((l) => l.height)), Math.max(...sky.layers.map((l) => l.height + Math.max(30, l.thickness ?? 0)))];
 }
 
+/**
+ * How far the eye must walk before a level is rebuilt, as eighths of its window width (`n` cells): 2/8 = n/4.
+ * At the old n/8 (12 m at the finest level, ~2.9 s of walking) a rebuild was always in flight; at n/4 it is half
+ * as often, and each rebuild still starts well inside the window it replaces (the eye never leaves the old one).
+ */
+const MOVE_EIGHTHS = 2;
+
 /** The drifting frame: a world point minus this is where its air sits in the grid. */
 export function airFrame(w: WeatherState): [number, number] {
   return [w.drift?.x ?? 0, w.drift?.y ?? 0];
@@ -65,13 +72,22 @@ export class AirLevels {
     return [Math.floor((ex - dx) / lv.cell) - this.n / 2, Math.floor((ey - dy) / lv.cell) - this.n / 2, oz];
   }
 
-  /** The levels to rebuild this frame (at most `air.perFrame`), already moved to their new windows. `busy`: a rebuild is
-   * still being drawn, so only empty levels are taken. */
+  /**
+   * The levels to rebuild this frame (at most `air.perFrame`), already moved to their new windows. `busy`: a rebuild is
+   * still being drawn, so only empty levels are taken.
+   *
+   * A rebuild is only started once the eye has walked `MOVE_EIGHTHS` eighths of the window away from where it was
+   * built (the window is `n` cells wide, so this is 3/8 of it, 36 cells at the default 96). The window is a whole
+   * picture of the air in the drifting frame — every cell in it holds the same world spot as before — so a rebuild
+   * that starts further behind looks identical wherever the two windows overlap; it only loses slack ahead of the
+   * eye, and 3/8 of a window still leaves plenty. At 1/8 this was a rebuild every ~2.9 s of walking.
+   */
   plan(w: WeatherState, ex: number, ey: number, ez: number, time: number, busy = false): AirLevel[] {
     const n = this.n;
+    const jump = (n * MOVE_EIGHTHS) / 8;
     const scored = this.levels.map((lv) => {
       const [tx, ty, tz] = this.target(lv, w, ex, ey, ez);
-      const moved = !(Math.abs(tx - lv.ox) < n / 8 && Math.abs(ty - lv.oy) < n / 8 && Math.abs(tz - lv.oz) < this.tall / 8);
+      const moved = !(Math.abs(tx - lv.ox) < jump && Math.abs(ty - lv.oy) < jump && Math.abs(tz - lv.oz) < this.tall / 8);
       const age = time - lv.builtAt;
       // Empty first (coarse before fine: the far sky shows at once), then left behind (fine first), then old.
       const s = Number.isNaN(lv.ox) ? 3000 + lv.k : moved ? 2000 - lv.k : age >= this.sky.air.refresh * (lv.k + 1) ? 1000 + age / 1e6 : 0;
