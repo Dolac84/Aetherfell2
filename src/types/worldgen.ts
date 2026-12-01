@@ -203,6 +203,9 @@ export interface WorldGenDef {
    * read the same routed ways gathered per region (sim/world/farWays.ts), so far and near roads always match.
    */
   readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly sight: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
+  /** Towns and cities seen from afar (sim/world/farPlaces.ts): far cells coarser than 16 m and up to `sight` m read each
+   * place's plan baked into `cell` m squares. */
+  readonly places: { readonly sight: number; readonly cell: number };
   /** Distant land: steep slopes turn to rock, high ground to snow, roads show as a track. */
   readonly far: { readonly rock: RGB; readonly steep: number; readonly snow: RGB; readonly snowLine: number; readonly snowJitter: number; readonly road: RGB };
   /** Rivers, lakes, shores, bridges and harbours. */

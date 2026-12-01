@@ -1,5 +1,4 @@
 import type { BiomeDef, BiomeId, TileKind, WorldSample, WorldSampler } from '../../types';
-import { TILES } from '../../content/tiles';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
 import { REGION_SIZE, siteInRegion, structuresIn } from './sites';
@@ -8,6 +7,7 @@ import { generateChunk } from './chunkgen';
 import { wayHit } from './roads';
 import { farWayHit, warmFar } from './farWays';
 import { warmLand } from './landWarm';
+import { farBuiltAt, farTileOf, taller, warmPrints } from './farPlaces';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
 import { carve, waterSpot } from './water';
@@ -205,9 +205,11 @@ export class Terrain implements WorldSampler {
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
     const r = CONTENT.world.roads;
     // Far ground reads place shapes (for water) and routed ways, made a piece at a time before its samples ask.
-    if (detail > Math.max(r.sight, CONTENT.world.water.farthest)) return true;
-    if (detail > r.farthest) return warmFar(this, x0, y0, x1, y1);
-    return warmLand(this, x0, y0, x1, y1, detail <= 16);
+    // Towns and cities past the near cells show as baked prints of their plans (farPlaces.ts), made a place at a time too.
+    const places = detail > 16 && detail <= CONTENT.world.places.sight;
+    if (detail > Math.max(r.sight, CONTENT.world.water.farthest) && !places) return true;
+    const ways = detail > Math.max(r.sight, CONTENT.world.water.farthest) || (detail > r.farthest ? warmFar(this, x0, y0, x1, y1) : warmLand(this, x0, y0, x1, y1, detail <= 16));
+    return ways && (!places || warmPrints(this, x0, y0, x1, y1));
   }
 
   naturalKinds(cx: number, cy: number): Uint8Array {
@@ -243,10 +245,8 @@ export class Terrain implements WorldSampler {
           if (Math.hypot(x - s.cx, y - s.cy) < s.radius) cleared = true;
           // A far cell shows the tallest building it touches, in that building's wall.
           for (const p of structuresIn(s, x - detail + 1, y - detail + 1, x, y)) {
-            const def = CONTENT.structures[p.id];
-            const id = def?.far ?? p.look?.wall?.[0] ?? def?.materials.wall[0];
-            const t = id !== undefined ? CONTENT.tileIds[id] : undefined;
-            if (t !== undefined && (built === null || (TILES[t]?.height ?? 2.8) > (TILES[built]?.height ?? 2.8))) built = t;
+            const t = farTileOf(p);
+            if (t !== undefined) built = taller(built, t);
           }
         } else if (l.shape === 'rings') {
           const d = Math.hypot(x - s.cx, y - s.cy);
@@ -254,8 +254,15 @@ export class Terrain implements WorldSampler {
         }
       }
     }
+    let cover: number | undefined;
+    if (detail > 16 && detail <= CONTENT.world.places.sight) {
+      const f = farBuiltAt(this, x, y, detail);
+      if (f.built !== null) (built = f.built), (cover = f.cover);
+      cleared = f.cleared;
+    }
     const nearSite = built !== null || cleared;
     const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: this.farRoad(x, y, g, detail), built };
+    if (cover !== undefined) out.cover = cover;
     if (water !== undefined) out.water = water;
     return out;
   }

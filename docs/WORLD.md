@@ -22,6 +22,10 @@
   horizon is the road underfoot. Routing is cheap: bends are tried easiest land first and stop once none can win, and
   bridging probes water every 16 m, looking every 2 m only near water (`Land.waterNear`). Water keeps round place shapes
   at every distance, so far rivers and lakes match near ones too.
+- Towns and cities from afar (`farPlaces.ts`): each village/city plan (the same seeded plan its buildings rise from) is
+  baked once into `world.places.cell` m squares (built area + main far tile), one place a step (`warmPrints`, in
+  `prepare`), and far cells over 16 m up to `places.sight` add them up: colour blended and lifted by the share built
+  (`WorldSample.cover`). Near cells (<= 16 m) still read the full plan. Checked in citySmoke.
 - Water: `water.ts` (rivers = one contour of a noise field, lakes = blobs; every water tile has its own height,
   `Chunk.level`, never saved). `decks.ts` + `crossings.ts` build bridges/piers/harbours as 3D cells.
   Tunables are in `content/world.ts` `water`.

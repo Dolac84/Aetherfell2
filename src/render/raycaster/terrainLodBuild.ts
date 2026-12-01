@@ -29,6 +29,8 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
   const trees = new Float32Array(HW * HW);
   const road = new Float32Array(HW * HW);
   const built = new Uint16Array(HW * HW);
+  /** Share of each far cell that its buildings cover (a town seen from afar is blended into its ground). */
+  const bcov = new Float32Array(HW * HW);
   /** How far a river's or lake's surface lies over the bed at each corner (0 = none; the sea is told by the ground sinking under 0). */
   const wdep = new Float32Array(HW * HW);
   const farW = CONTENT.world.far;
@@ -45,6 +47,7 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
       trees[k] = s.trees;
       road[k] = s.road;
       built[k] = s.built === null ? 0 : s.built + 1;
+      bcov[k] = s.cover ?? 1;
       let top = g < 0 ? 0 : g;
       if (s.water !== undefined && s.water > g) {
         top = s.water;
@@ -119,10 +122,12 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
         const bt = built[k] ?? 0;
         if (bt > 0) {
           const code = bt - 1;
-          r = far[code * 3] ?? 110;
-          g = far[code * 3 + 1] ?? 100;
-          b = far[code * 3 + 2] ?? 100;
-          lift[q] = Math.min(255, Math.round((TILES[code]?.height ?? 2.8) * 10));
+          // A far cell part built over is blended toward its buildings' colour and stands as tall as their share.
+          const cv = Math.min(1, (bcov[k] ?? 1) * 1.6);
+          r += ((far[code * 3] ?? 110) - r) * cv;
+          g += ((far[code * 3 + 1] ?? 100) - g) * cv;
+          b += ((far[code * 3 + 2] ?? 100) - b) * cv;
+          lift[q] = Math.min(255, Math.round((TILES[code]?.height ?? 2.8) * 10 * cv));
         }
         const tr = trees[k] ?? 0;
         if (tr > 0.01) {

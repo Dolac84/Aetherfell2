@@ -2,6 +2,7 @@
 // Prints PASS/FAIL per check. Set DEBUG=1 for an ASCII map of the first city.
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
+import { farTileOf } from '../src/sim/world/farPlaces';
 
 // ---- City ----------------------------------------------------------------------------------
 {
@@ -97,6 +98,45 @@ import { tileCode } from '../src/content/tiles';
   }
 }
 
+
+// ---- Seen from afar ------------------------------------------------------------------------
+{
+  const { sim } = world();
+  const c = find(sim, 'city');
+  if (c) {
+    const t = sim.terrain;
+    const tiles = new Set(c.plan.map((p) => farTileOf(p)));
+    let worst = 0;
+    const out: string[] = [];
+    let ok = true;
+    for (const d of [32, 64, 256]) {
+      const r = c.radius + d * 2;
+      for (;;) {
+        const t0 = performance.now();
+        const done = t.prepare(c.cx - r, c.cy - r, c.cx + r, c.cy + r, d);
+        worst = Math.max(worst, performance.now() - t0);
+        if (done) break;
+      }
+      let cells = 0;
+      let cover = 0;
+      let wrong = 0;
+      for (let y = Math.floor((c.cy - r) / d) * d; y <= c.cy + r; y += d) {
+        for (let x = Math.floor((c.cx - r) / d) * d; x <= c.cx + r; x += d) {
+          const s = t.sample(x, y, d);
+          if (s.built === null) continue;
+          cells++;
+          cover += (s.cover ?? 1) * d * d;
+          if (!tiles.has(s.built)) wrong++;
+        }
+      }
+      const area = c.plan.reduce((a, p) => a + p.fx * p.fy, 0);
+      ok &&= cells > 0 && wrong <= cells * 0.1 && Math.abs(cover - area) < area * 0.35;
+      out.push(`${d} m: ${cells} cells, ${Math.round(cover)}/${area} m² built, ${wrong} from a neighbour`);
+    }
+    check('a city shows from afar in its own materials and footprint, out to the far ground', ok, out.join('; '));
+    check('making a far city print never stalls a step', worst < 40, `worst ${worst.toFixed(1)} ms`);
+  }
+}
 
 // ---- Megacity ------------------------------------------------------------------------------
 {

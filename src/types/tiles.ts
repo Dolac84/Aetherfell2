@@ -196,6 +196,8 @@ export interface WorldSample {
   road: number;
   /** Tile code of the building or wall standing here, seen from afar (its far colour and height); null for none. */
   built: TileKind | null;
+  /** 0..1 share of a coarse far cell that `built` covers (a town seen from afar); absent = all of it. */
+  cover?: number;
   /** Height of river or lake water over this point, when there is some (the sea is where `ground` < 0). */
   water?: number;
 }
