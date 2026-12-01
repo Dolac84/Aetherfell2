@@ -27,7 +27,6 @@ function band(radius: number, at: number, thick: number, color: string, surface:
  */
 function chest(o: { w: number; d: number; h: number; open: boolean; bands: number; lock: string }): ArtDef {
   const lidH = o.h * 0.28;
-  const lip = 0.02;
   const parts: ArtPart[] = [
     // The box.
     { shape: 'box', align: true, size: [o.d, o.h * 0.5, o.w], color: 'wood', surface: 'wood' },
@@ -44,15 +43,15 @@ function chest(o: { w: number; d: number; h: number; open: boolean; bands: numbe
   ];
   if (o.open) {
     // The lid thrown back on its hinges, the dark inside, and a heap of what it held.
-    parts.push({ shape: 'box', align: true, size: [0.03, lidH * 1.6, o.w + lip], raise: o.h - 0.03, offset: [-o.d - 0.03, 0, 0], lean: -22, color: 'wood', surface: 'wood' });
+    parts.push({ shape: 'box', align: true, size: [0.03, lidH * 1.6, o.w], raise: o.h - 0.03, offset: [-o.d - 0.03, 0, 0], lean: -22, color: 'wood', surface: 'wood' });
     parts.push({ shape: 'box', align: true, size: [o.d * 0.9, 0.01, o.w * 0.92], raise: o.h - 0.03, color: '#28180e' });
     parts.push({ shape: 'ball', count: [6, 9], size: [[0.05, 0.07], [0.04, 0.06], 0], spread: [0, o.d * 0.7], raise: o.h - 0.06, color: 'treasure', surface: 'metal', shade: 0.15 });
   } else {
     // A dark seam where the lid meets the box: the line that makes it a lid rather than a wall.
-    parts.push({ shape: 'box', align: true, size: [o.d + 0.018, 0.022, o.w + lip + 0.004], raise: o.h - 0.022, color: 'seam' });
-    // The lid itself, overhanging the box on every side so its edge catches the light.
-    parts.push({ shape: 'box', align: true, size: [o.d + 0.018, lidH, o.w + lip], raise: o.h, color: 'wood', surface: 'wood' });
-    parts.push({ shape: 'box', align: true, size: [0.02, 0.06, 0.05], raise: o.h - 0.08, offset: [o.d + 0.025, 0, 0], color: o.lock, surface: o.lock === 'rune' ? 'glow' : 'metal' });
+    parts.push({ shape: 'box', align: true, size: [o.d + 0.008, 0.022, o.w], raise: o.h - 0.022, color: 'seam' });
+    // The lid itself, sitting just proud of the box so its edge catches the light.
+    parts.push({ shape: 'box', align: true, size: [o.d + 0.01, lidH, o.w], raise: o.h, color: 'wood', surface: 'wood' });
+    parts.push({ shape: 'box', align: true, size: [0.02, 0.06, 0.05], raise: o.h - 0.08, offset: [o.d + 0.015, 0, 0], color: o.lock, surface: o.lock === 'rune' ? 'glow' : 'metal' });
   }
   return { ppm: 20, variants: 3, vary: 0.05, colors: { wood: ['@plank'], band: ['@iron'], treasure: ['@gold'], rune: ['@aether'], lockBrass: ['@brass'], seam: ['#241810', '#1e140c'] }, parts };
 }
@@ -177,45 +176,45 @@ export const PROPS: Record<ArtId, ArtDef> = {
       // The top, overhanging on every side.
       { shape: 'box', align: true, at: [0, 1.05, 0], size: [0.29, 0.045, 0.45], color: 'frame', surface: 'wood' },
       // Stiles down the two front corners, pale like the top: the vertical edges that give it a front.
-      { shape: 'box', align: true, at: [0.238, 0.6, 0.4], size: [0.03, 0.44, 0.055], color: 'frame', surface: 'wood' },
-      { shape: 'box', align: true, at: [0.238, 0.6, -0.4], size: [0.03, 0.44, 0.055], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.234, 0.6, 0.4], size: [0.03, 0.44, 0.045], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.234, 0.6, -0.4], size: [0.03, 0.44, 0.045], color: 'frame', surface: 'wood' },
       // Feet: short blocks under the carcass, so daylight shows under the doors.
-      { shape: 'box', align: true, at: [0.18, 0.05, 0.34], size: [0.055, 0.05, 0.055], color: 'dark', surface: 'wood' },
-      { shape: 'box', align: true, at: [0.18, 0.05, -0.34], size: [0.055, 0.05, 0.055], color: 'dark', surface: 'wood' },
-      { shape: 'box', align: true, at: [-0.18, 0.05, 0.34], size: [0.055, 0.05, 0.055], color: 'dark', surface: 'wood' },
-      { shape: 'box', align: true, at: [-0.18, 0.05, -0.34], size: [0.055, 0.05, 0.055], color: 'dark', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.17, 0.05, 0.33], size: [0.05, 0.05, 0.05], color: 'dark', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.17, 0.05, -0.33], size: [0.05, 0.05, 0.05], color: 'dark', surface: 'wood' },
+      { shape: 'box', align: true, at: [-0.17, 0.05, 0.33], size: [0.05, 0.05, 0.05], color: 'dark', surface: 'wood' },
+      { shape: 'box', align: true, at: [-0.17, 0.05, -0.33], size: [0.05, 0.05, 0.05], color: 'dark', surface: 'wood' },
       // Two recessed door panels, cut into the front in a mid wood tone: dark enough to read as
       // doors, light enough not to read as an open hole. The stile between them is the pale frame.
-      { shape: 'box', align: true, at: [0.245, 0.66, 0.2], size: [0.012, 0.4, 0.15], color: 'panel', surface: 'wood' },
-      { shape: 'box', align: true, at: [0.245, 0.66, -0.2], size: [0.012, 0.4, 0.15], color: 'panel', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.236, 0.66, 0.2], size: [0.012, 0.4, 0.15], color: 'panel', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.236, 0.66, -0.2], size: [0.012, 0.4, 0.15], color: 'panel', surface: 'wood' },
       // The middle stile between the doors.
-      { shape: 'box', align: true, at: [0.246, 0.66, 0], size: [0.014, 0.4, 0.035], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.237, 0.66, 0], size: [0.014, 0.4, 0.035], color: 'frame', surface: 'wood' },
       // A brass knob on each door.
-      { shape: 'box', align: true, at: [0.262, 0.64, 0.1], size: [0.02, 0.045, 0.045], color: 'brass', surface: 'metal' },
-      { shape: 'box', align: true, at: [0.262, 0.64, -0.1], size: [0.02, 0.045, 0.045], color: 'brass', surface: 'metal' },
+      { shape: 'box', align: true, at: [0.252, 0.64, 0.1], size: [0.018, 0.045, 0.045], color: 'brass', surface: 'metal' },
+      { shape: 'box', align: true, at: [0.252, 0.64, -0.1], size: [0.018, 0.045, 0.045], color: 'brass', surface: 'metal' },
     ],
   },
   hearth: {
     ppm: 20,
     variants: 3,
     vary: 0.05,
-    colors: { ...FURN_COLORS, jamb: ['#7e7a74', '#726e68', '#8a867f'] },
+    colors: { ...FURN_COLORS, jamb: ['#b0aca4', '#a8a49c', '#bcb8b0'] },
     parts: [
-      // The chimney breast behind the fire, standing back from the face.
-      { shape: 'box', align: true, at: [-0.06, 0.4, 0], size: [0.32, 0.4, 0.5], color: 'stone', surface: 'stone', shade: 0.1 },
-      // The firebox: a dark recess, so the fire is seen through a hole rather than painted on a slab.
-      { shape: 'box', align: true, at: [0.28, 0.22, 0], size: [0.06, 0.22, 0.3], color: 'dark' },
-      // Two stone jambs either side of the opening: the vertical edges that make it a fireplace.
-      { shape: 'box', align: true, at: [0.3, 0.2, 0.38], size: [0.07, 0.2, 0.1], color: 'jamb', surface: 'stone', shade: 0.05 },
-      { shape: 'box', align: true, at: [0.3, 0.2, -0.38], size: [0.07, 0.2, 0.1], color: 'jamb', surface: 'stone', shade: 0.05 },
-      // The lintel across the opening, and the mantel shelf oversailing the whole front.
-      { shape: 'box', align: true, at: [0.29, 0.46, 0], size: [0.08, 0.06, 0.48], color: 'jamb', surface: 'stone', shade: 0.04 },
-      { shape: 'box', align: true, at: [0.31, 0.55, 0], size: [0.1, 0.03, 0.55], color: 'jamb', surface: 'stone', shade: 0.04 },
-      // The hearthstone out in front, flush with the floor.
-      { shape: 'box', align: true, at: [0.44, 0.015, 0], size: [0.18, 0.015, 0.4], color: 'stone', surface: 'stone' },
-      // Logs lying in the recess, and the embers under them.
-      { shape: 'drum', count: [2, 3], size: [0.05, [0.2, 0.26], 0], spread: [0.08, 0.14], lean: [-80, -70], raise: 0.09, offset: [0.28, 0, 0], color: 'log', surface: 'bark' },
-      { shape: 'ball', count: [3, 4], size: [[0.055, 0.07], 0.045, 0], spread: [0, 0.09], raise: 0.09, offset: [0.3, 0, 0], color: 'ember', surface: 'glow' },
+      // The chimney breast: the mass the fireplace is cut into, standing back from its face.
+      { shape: 'box', align: true, at: [-0.04, 0.4, 0], size: [0.24, 0.4, 0.5], color: 'stone', surface: 'stone', shade: 0.1 },
+      // The firebox opening: a dark panel on the breast's face, so the fire is seen in a hole.
+      { shape: 'box', align: true, at: [0.21, 0.18, 0], size: [0.03, 0.18, 0.26], color: 'dark' },
+      // A pale stone surround: two jambs up each side of the opening and a lintel across it. These
+      // are the vertical and horizontal edges that make the recess read as a fireplace and not as a
+      // painted rectangle on a block.
+      { shape: 'box', align: true, at: [0.24, 0.17, 0.33], size: [0.05, 0.17, 0.09], color: 'jamb', surface: 'stone', shade: 0.05 },
+      { shape: 'box', align: true, at: [0.24, 0.17, -0.33], size: [0.05, 0.17, 0.09], color: 'jamb', surface: 'stone', shade: 0.05 },
+      { shape: 'box', align: true, at: [0.24, 0.4, 0], size: [0.05, 0.05, 0.42], color: 'jamb', surface: 'stone', shade: 0.04 },
+      // The mantel shelf over the lot.
+      { shape: 'box', align: true, at: [0.26, 0.47, 0], size: [0.07, 0.03, 0.5], color: 'jamb', surface: 'stone', shade: 0.04 },
+      // Logs lying in the opening, and the embers under them.
+      { shape: 'drum', count: [2, 3], size: [0.045, [0.14, 0.18], 0], spread: [0.05, 0.1], lean: [-80, -70], raise: 0.07, offset: [0.2, 0, 0], color: 'log', surface: 'bark' },
+      { shape: 'ball', count: [3, 4], size: [[0.045, 0.06], 0.035, 0], spread: [0, 0.07], raise: 0.07, offset: [0.21, 0, 0], color: 'ember', surface: 'glow' },
     ],
   },
   barrel: barrel({ tarred: false }),
@@ -314,3 +313,5 @@ export const PROPS: Record<ArtId, ArtDef> = {
     ],
   },
 };
+
+
