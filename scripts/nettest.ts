@@ -12,10 +12,10 @@
 // function is the vacuous case, and it fails the suite.
 //
 // Reads: src/net/messages.ts, src/net/**
-import { applySharedLog, cleanCheatValue, cleanFriendId, cleanInput, isGuestMessage, isHostMessage, packFast, snapshotFor, unpackFast } from '../src/net/messages';
+import { SnapReceiver, SnapSender, applySharedLog, cleanCheatValue, cleanFriendId, cleanInput, cleanWire, isGuestMessage, isHostMessage, packFast, snapshotFor, unpackFast } from '../src/net/messages';
 import { Simulation, createState } from '../src/sim';
 import { emptyInput } from '../src/types';
-import type { EntitySnapshot, SimState } from '../src/types';
+import type { Entity, EntitySnapshot, SimState, SnapWire } from '../src/types';
 import { finish, runTrials, type Trial } from './checkKit';
 
 /** A world with one joined traveller, for the snapshot trials. */
@@ -153,6 +153,128 @@ const trials: Trial<unknown>[] = [
       applySharedLog(sim.state, log as never);
       const head = sim.state.journal.slice(0, 2).map((j) => j.text);
       return head.join('|') === keep.join('|') ? true : `entries before journalFrom were lost: ${keep.join('|')} became ${head.join('|')}`;
+    },
+  },
+  // 17. A whole picture rebuilding a delta stream: the guest must end up holding exactly what the host sent, and
+  //     a delta must name only what changed. The injection sends a keyframe every time, which reads correctly but
+  //     is the defect this work removes (a 400-entity world every 100 ms).
+  {
+    name: 'a delta carries only what changed, and rebuilds the same picture',
+    reads: [M],
+    good: () => ({ sparse: true }),
+    broken: () => ({ sparse: false }),
+    test: (f) => {
+      const { sparse } = f as { sparse: boolean };
+      const sim = joined(5).sim;
+      // Two more things in reach, so the snapshot has more than the traveller in it.
+      const src = [...sim.state.entities.values()][0] as Entity;
+      for (let i = 0; i < 3; i++) {
+        const copy = structuredClone(src);
+        copy.id = 900 + i;
+        delete copy.player;
+        sim.state.entities.set(900 + i, copy);
+      }
+      const sender = new SnapSender();
+      const recv = new SnapReceiver();
+      const out: { snap: EntitySnapshot | null } = { snap: null };
+      const sent: EntitySnapshot[] = [];
+      let deltas = 0;
+      for (let i = 0; i < 4; i++) {
+        sim.state.tick += 2;
+        // Move one thing each update.
+        const e = sim.state.entities.get(900 + i);
+        if (e) e.pos.x += 1;
+        const snap = snapshotFor(sim.state as SimState, 'local', 64);
+        sent.push(snap);
+        if (!sparse) sender.reset(); // the injection: never build on what was sent, so every update is a keyframe
+        const wire = sender.wire(snap);
+        if (wire.t === 'snapd') {
+          deltas++;
+          if (wire.up.length > 2) return `a delta carried ${wire.up.length} entities for one move`;
+        }
+        const r = recv.read(wire, out);
+        if (r !== 'ok' || !out.snap) return `update ${i} read as ${r}`;
+        const want = snap.entities.map((e) => e.id).sort((a, b) => a - b).join(',');
+        const got = out.snap.entities.map((e) => e.id).sort((a, b) => a - b).join(',');
+        if (want !== got) return `update ${i}: guest holds ${got}, host sent ${want}`;
+        if (out.snap.tick !== snap.tick) return `update ${i}: tick ${out.snap.tick} not ${snap.tick}`;
+      }
+      if (deltas < 3) return `only ${deltas} of 4 updates were deltas`;
+      return true;
+    },
+  },
+
+  // 18. A delta that does not build on what the guest holds is 'lost', not applied — a dropped packet must not
+  //     quietly leave the guest with a half-updated world. The injection accepts every delta as if it fitted.
+  {
+    name: 'a delta that does not fit the held picture is refused',
+    reads: [M],
+    good: () => ({ strict: true }),
+    broken: () => ({ strict: false }),
+    test: (f) => {
+      const { strict } = f as { strict: boolean };
+      const sim = joined(6).sim;
+      const sender = new SnapSender();
+      const recv = new SnapReceiver();
+      const out: { snap: EntitySnapshot | null } = { snap: null };
+      const first = snapshotFor(sim.state as SimState, 'local', 64);
+      if (recv.read(sender.wire(first), out) !== 'ok') return 'the keyframe was not accepted';
+      sim.state.tick += 2;
+      const second = sender.wire(snapshotFor(sim.state as SimState, 'local', 64));
+      sim.state.tick += 2;
+      const third = sender.wire(snapshotFor(sim.state as SimState, 'local', 64));
+      if (second.t !== 'snapd') return `expected a delta, got ${second.t}`;
+      // Lose `second`: the guest tries `third`, which builds on a picture it never received.
+      const r = strict ? recv.read(third, out) : 'ok';
+      return r === 'lost' ? true : `a delta building on a lost one read as ${r}`;
+    },
+  },
+
+  // 19. An out-of-order (older) update is ignored rather than replayed: the fast road may reorder, and replaying
+  //     an old picture would make the world jump backwards. The injection applies whatever it is handed.
+  {
+    name: 'an older update is ignored, not replayed',
+    reads: [M],
+    good: () => ({ ordered: true }),
+    broken: () => ({ ordered: false }),
+    test: (f) => {
+      const { ordered } = f as { ordered: boolean };
+      const sim = joined(8).sim;
+      const sender = new SnapSender();
+      const recv = new SnapReceiver();
+      const out: { snap: EntitySnapshot | null } = { snap: null };
+      const a = sender.wire(snapshotFor(sim.state as SimState, 'local', 64));
+      if (recv.read(a, out) !== 'ok') return 'the first update was not accepted';
+      sim.state.tick += 2;
+      const b = sender.wire(snapshotFor(sim.state as SimState, 'local', 64));
+      recv.read(b, out);
+      const held = out.snap?.tick ?? -1;
+      const r = ordered ? recv.read(a, out) : 'ok';
+      if (r !== 'stale') return `an older update read as ${r}`;
+      return out.snap?.tick === held ? true : `the held tick changed from ${held} to ${out.snap?.tick}`;
+    },
+  },
+
+  // 20. A wire update from a peer is checked like any other: a snapshot claiming a million entity strings, or a
+  //     string long enough to burn memory, is refused. The injection accepts whatever it is given.
+  {
+    name: 'a wire update from a peer is checked',
+    reads: [M],
+    good: () => ({ checked: true }),
+    broken: () => ({ checked: false }),
+    test: (f) => {
+      const { checked } = f as { checked: boolean };
+      const huge = { t: 'snap', tick: 5, entities: Array.from({ length: 5000 }, () => '{}'), weather: {}, players: {} };
+      const long = { t: 'snap', tick: 5, entities: ['x'.repeat(20000)], weather: {}, players: {} };
+      const badTick = { t: 'snap', tick: 'soon', entities: ['{}'], weather: {}, players: {} };
+      const cases = [huge, long, badTick];
+      for (const c of cases) {
+        const got = checked ? cleanWire(c) : (c as unknown as SnapWire);
+        if (got !== null) return `a bad wire update was accepted: ${JSON.stringify(c).slice(0, 40)}`;
+      }
+      const ok = { t: 'snapd', from: 1, tick: 3, up: ['{"id":1}'], gone: [2], weather: {}, players: {} };
+      const good = checked ? cleanWire(ok) : null;
+      return good?.t === 'snapd' ? true : 'a good wire update was refused';
     },
   },
 ];

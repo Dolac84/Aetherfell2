@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Checking and shaping co-op messages. Kept apart from the PeerJS connection so it can be tested
  * without a browser (scripts/coopSmoke.ts). Everything that comes from another computer is
  * `unknown` until it has been checked here.
@@ -10,7 +10,7 @@ export function isGuestMessage(v: unknown): v is GuestMessage {
   if (typeof v !== 'object' || v === null) return false;
   const t = (v as { t?: unknown }).t;
   if (t === 'hello') return typeof (v as { name?: unknown }).name === 'string' && (v as { name: string }).name.length <= 64;
-  if (t === 'ping') return true;
+  if (t === 'ping' || t === 'resync') return true;
   if (t === 'input') {
     const i = (v as { input?: unknown }).input;
     return typeof i === 'object' && i !== null && !Array.isArray(i);
@@ -29,7 +29,7 @@ export function isHostMessage(v: unknown): v is HostMessage {
     const log = (v as { log?: unknown }).log;
     return typeof log === 'object' && log !== null && Array.isArray((log as { journal?: unknown }).journal) && typeof (log as { journalFrom?: unknown }).journalFrom === 'number';
   }
-  return t === 'welcome' || t === 'snap' || t === 'events';
+  return t === 'welcome' || t === 'snap' || t === 'events' || t === 'wire';
 }
 
 /** A cheat's argument from a peer: a short id, a finite number, or nothing (undefined = refused). */
@@ -174,6 +174,10 @@ export function snapshotFor(state: SimState, playerId: string, radius: number): 
   }
   return { tick: state.tick, entities, weather: state.weather, players: state.players };
 }
+
+/** The snapshot stream's wire format lives in `snapWire.ts`; re-exported here so net code has one import. */
+export { SnapReceiver, SnapSender, cleanWire } from './snapWire';
+export type { SnapRead } from './snapWire';
 
 /**
  * The fast road's wire format: the message as JSON, squeezed with deflate. Several times cheaper for

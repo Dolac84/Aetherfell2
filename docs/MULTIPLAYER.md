@@ -15,6 +15,15 @@
   exactly one step per input and prediction matches (coopSmoke: uneven arrival).
 - Messages and validation: `net/messages.ts` (every incoming message is validated). Transport: `net/net.ts`.
 - Clock: `clock/ticker.ts` steps the sim in a hidden tab; `requestAnimationFrame` only draws.
+- Snapshots are keyframes and deltas (`SnapSender`/`SnapReceiver`, `types/net.ts` `SnapWire`). The host keeps the
+  JSON of every entity it last sent each friend, so an update names only the entities that changed, misspends
+  nothing on a rock that has not moved, and removes what left reach. A whole picture goes out on the first update,
+  every 30 updates (~3 s), and on request. Measured on a 400-entity world: 7.7 KB keyframe, 1.2–1.3 KB delta, and
+  packing a delta costs 0.26 ms against 2.9 ms for a keyframe.
+- A guest that cannot build a delta on what it holds (a lost packet, a gap) reads it as `lost`: it drops the
+  picture, asks the host for a whole one (at most once a second) and carries on. An older update that arrives late
+  is `stale` and ignored, so the world never jumps back. A snapshot stream that goes quiet for 2 s while the sure
+  road still looks fine gets the same ask, rather than waiting on PeerJS.
 - Joining (`net.ts` dial): the menu stays up until the host's world arrives (nothing earlier is applied); the corner says how it
   goes, in plain words (`peerSetup.ts` netProblem), and gives up after `rules.coop.joinWait`. A guest that was playing
   rejoins by itself up to `rules.coop.retries` times, waiting exponentially (1 s doubling to a 16 s cap, ±25% jitter) so a
