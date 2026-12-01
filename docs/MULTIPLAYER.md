@@ -14,7 +14,11 @@
 - Clock: `clock/ticker.ts` steps the sim in a hidden tab; `requestAnimationFrame` only draws.
 - Joining (`net.ts` dial): the menu stays up until the host's world arrives (nothing earlier is applied); the corner says how it
   goes, in plain words (`peerSetup.ts` netProblem), and gives up after `rules.coop.joinWait`. A guest that was playing
-  rejoins by itself up to `retries` times. The host reconnects to the meeting server when it drops.
+  rejoins by itself up to `rules.coop.retries` times, waiting exponentially (1 s doubling to a 16 s cap, ±25% jitter) so a
+  bad window is outlasted rather than burnt through; `fail` tries `RTCPeerConnection.restartIce` first (see below). The
+  host reconnects to the meeting server when it drops.
+- ICE restart: attempted on a live link before redialling, but this PeerJS (1.5.5) negotiates SDP once and has no
+  renegotiation path, so the restart cannot complete — the real recovery is the clean new `Peer` in `dial`.
 - Presence: guests `ping` every 2 s; silent ones let go after `rules.coop.timeout` (+ `loadGrace` just after joining). Characters wait in `state.absent` and
   return by `aetherfell2.friendId`.
 - Shared record (journal, quests, places, feelings) goes out as a `shared` message on change.
