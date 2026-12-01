@@ -5,7 +5,7 @@
  * most one missing piece per call, so the world (a few a step) and the far terrain (inside its frame budget) get
  * them ready piece by piece. Order never changes a result: each piece is the same whenever it is made.
  */
-import { REGION_SIZE, siteFinished, siteInRegion } from './sites';
+import { REGION_SIZE, greatAround, siteStep } from './sites';
 import type { SiteShape } from './siteShape';
 import { type Land, SPAN, cellKey, chosen, netOf, siteKey, shapesAround, warmShapes } from './wayParts';
 import { wayBetween, wayKey } from './wayRoute';
@@ -31,13 +31,10 @@ export function warmLand(land: Land, x0: number, y0: number, x1: number, y1: num
         }
       }
       if (!places) continue;
-      for (let j = -1; j <= 1; j++) {
-        for (let i = -1; i <= 1; i++) {
-          if (siteFinished(land.seed, rx + i, ry + j, probe)) continue;
-          siteInRegion(land.seed, rx + i, ry + j, probe);
-          return false;
-        }
-      }
+      const near: [number, number][] = greatAround(land.seed, rx, ry, 1, probe).map((s) => [s.rx, s.ry]);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near.push([rx + i, ry + j]);
+      // A city's plan is worked a few streets a step, so even a megacity never stalls one.
+      for (const [x, y] of near) if (!siteStep(land.seed, x, y, probe)) return false;
     }
   }
   return true;

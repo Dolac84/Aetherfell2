@@ -21,7 +21,7 @@ export const WORLD: WorldGenDef = {
   // Ways join the places of the world: each place keeps a grade (content/sites.ts `way`) and a link is as good as the lesser end.
   roads: {
     above: 0.15,
-    reach: 760,
+    reach: 640,
     farthest: 64,
     sight: 256,
     lowest: 0.8,

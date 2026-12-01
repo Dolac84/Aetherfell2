@@ -1,5 +1,5 @@
 import { CONTENT } from '../../content';
-import { type Pt, type SiteSpot, siteSpot } from './sites';
+import { type Pt, type SiteSpot, greatAround, reachBeyond, siteSpot, siteStep } from './sites';
 import { type SiteShape, shapeReady, siteShape } from './siteShape';
 import type { Span } from './decks';
 import type { WayGradeDef } from '../../types';
@@ -97,13 +97,18 @@ export function gradeOf(s: SiteSpot): string | undefined {
 /** Which places with a way lie near, and where (no shapes): what links are chosen from. */
 export function spotsAround(land: Land, rx: number, ry: number, span: number): SiteSpot[] {
   const out: SiteSpot[] = [];
-  const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
-  for (let j = -span; j <= span; j++) {
-    for (let i = -span; i <= span; i++) {
-      const s = siteSpot(land.seed, rx + i, ry + j, probe);
-      if (s && gradeOf(s) !== undefined) out.push(s);
-    }
+  for (const [x, y] of regionsAround(land, rx, ry, span)) {
+    const s = siteSpot(land.seed, x, y, (px, py) => land.rawGround(px, py, 3));
+    if (s && gradeOf(s) !== undefined) out.push(s);
   }
+  return out;
+}
+
+/** The regions within `span` of (rx, ry), then those further out whose place is wide enough to reach in (sites.ts greatAround). */
+function regionsAround(land: Land, rx: number, ry: number, span: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let j = -span; j <= span; j++) for (let i = -span; i <= span; i++) out.push([rx + i, ry + j]);
+  for (const s of greatAround(land.seed, rx, ry, span, (x, y) => land.rawGround(x, y, 3))) out.push([s.rx, s.ry]);
   return out;
 }
 
@@ -111,11 +116,9 @@ export function spotsAround(land: Land, rx: number, ry: number, span: number): S
 export function shapesAround(land: Land, rx: number, ry: number, span: number): SiteShape[] {
   const out: SiteShape[] = [];
   const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
-  for (let j = -span; j <= span; j++) {
-    for (let i = -span; i <= span; i++) {
-      const s = siteShape(land.seed, rx + i, ry + j, probe);
-      if (s && gradeOf(s) !== undefined) out.push(s);
-    }
+  for (const [x, y] of regionsAround(land, rx, ry, span)) {
+    const s = siteShape(land.seed, x, y, probe);
+    if (s && gradeOf(s) !== undefined) out.push(s);
   }
   return out;
 }
@@ -123,12 +126,11 @@ export function shapesAround(land: Land, rx: number, ry: number, span: number): 
 /** Lays out at most one missing city shape within `span` of (rx, ry); true when all there are ready. */
 export function warmShapes(land: Land, rx: number, ry: number, span: number): boolean {
   const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
-  for (let j = -span; j <= span; j++) {
-    for (let i = -span; i <= span; i++) {
-      if (shapeReady(land.seed, rx + i, ry + j, probe)) continue;
-      siteShape(land.seed, rx + i, ry + j, probe);
-      return false;
-    }
+  for (const [x, y] of regionsAround(land, rx, ry, span)) {
+    if (shapeReady(land.seed, x, y, probe)) continue;
+    // A big city's plan is worked a few streets a call; its shape is read once the plan is done.
+    if (siteStep(land.seed, x, y, probe, false)) siteShape(land.seed, x, y, probe);
+    return false;
   }
   return true;
 }
@@ -142,10 +144,12 @@ export function chosen(land: Land, a: SiteSpot): string[] {
   const links = CONTENT.sites[a.kind]?.way?.links ?? 0;
   const reach = CONTENT.world.roads.reach;
   const ca = centre(a);
-  const near = spotsAround(land, a.rx, a.ry, SPAN)
+  // Reach runs edge to edge, so a wide place links as readily as a small one (and looks as far further out as it is wide).
+  const rad = (s: SiteSpot): number => CONTENT.sites[s.kind]?.radius ?? 0;
+  const near = spotsAround(land, a.rx, a.ry, SPAN + reachBeyond(rad(a)))
     .filter((s) => s !== a && siteKey(s) !== key)
     .map((s) => ({ s, d: dist(ca, centre(s)) }))
-    .filter((e) => e.d <= reach)
+    .filter((e) => e.d - rad(a) - rad(e.s) <= reach)
     .sort((p, q) => p.d - q.d || (siteKey(p.s) < siteKey(q.s) ? -1 : 1));
   const out: SiteSpot[] = [];
   for (const e of near) {

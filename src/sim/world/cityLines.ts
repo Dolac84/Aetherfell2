@@ -134,18 +134,28 @@ export function lengthOf(pts: readonly Pt[]): number {
   return l;
 }
 
+/** Where each segment of a line starts along it (built once per line: lots and signs walk long streets point by point). */
+const starts = new WeakMap<readonly Pt[], Float64Array>();
+
 export function pointAt(pts: readonly Pt[], t: number): { p: Pt; dir: Pt } {
-  let left = t;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i] as Pt;
-    const b = pts[i + 1] as Pt;
-    const l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (left <= l || i + 2 === pts.length) {
-      const k = l > 0 ? Math.min(1, left / l) : 0;
-      return { p: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, dir: l > 0 ? { x: (b.x - a.x) / l, y: (b.y - a.y) / l } : { x: 1, y: 0 } };
-    }
-    left -= l;
+  if (pts.length < 2) return { p: pts[0] ?? { x: 0, y: 0 }, dir: { x: 1, y: 0 } };
+  let at = starts.get(pts);
+  if (!at) {
+    at = new Float64Array(pts.length);
+    for (let i = 0; i + 1 < pts.length; i++) at[i + 1] = (at[i] ?? 0) + Math.hypot((pts[i + 1] as Pt).x - (pts[i] as Pt).x, (pts[i + 1] as Pt).y - (pts[i] as Pt).y);
+    starts.set(pts, at);
   }
-  const p = pts[0] ?? { x: 0, y: 0 };
-  return { p, dir: { x: 1, y: 0 } };
+  // The first segment ending at or past t (the last one past the end).
+  let lo = 0;
+  let hi = pts.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((at[mid + 1] ?? 0) >= t) hi = mid;
+    else lo = mid + 1;
+  }
+  const a = pts[lo] as Pt;
+  const b = pts[lo + 1] as Pt;
+  const l = (at[lo + 1] ?? 0) - (at[lo] ?? 0);
+  const k = l > 0 ? Math.min(1, Math.max(0, t - (at[lo] ?? 0)) / l) : 0;
+  return { p: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, dir: l > 0 ? { x: (b.x - a.x) / l, y: (b.y - a.y) / l } : { x: 1, y: 0 } };
 }

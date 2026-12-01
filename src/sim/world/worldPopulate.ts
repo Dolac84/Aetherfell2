@@ -1,4 +1,4 @@
-import type { Entity, Location, Placement, SimContext, SpawnInit, StructureReport } from '../../types';
+import { CHUNK_SIZE, type Entity, type Location, type Placement, type PlannedStructure, type SimContext, type SpawnInit, type StructureReport, packKey } from '../../types';
 import type { House, SiteLayout } from './sites';
 import { fillText, thingDef } from '../../content';
 import { houseFor } from './cityParts';
@@ -9,13 +9,13 @@ export const BUILDS_PER_TICK = 3;
 /** A very large place (a megacity) goes up faster, so it is standing within about half a minute. */
 export const BUILDS_FULL_IN = 600;
 
-/** Raises the next few planned structures of a place (fallen at least `ruin`, 0..1); true once all of them stand. */
-export function raise(ctx: SimContext, loc: Location, site: SiteLayout, ruin = 0): boolean {
-  const total = site.plan.length;
+/** Raises the next few of a place's planned structures in `plan` (all of it, or one patch of a vast place), fallen at least `ruin` (0..1); true once all of them stand. */
+export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStructure[], ruin = 0): boolean {
+  const total = plan.length;
   let n = loc.built ?? 0;
   const perTick = Math.max(BUILDS_PER_TICK, Math.ceil(total / BUILDS_FULL_IN));
   for (let k = 0; k < perTick && n < total; k++, n++) {
-    const s = site.plan[n];
+    const s = plan[n];
     const recipe = s ? ctx.content.structures[s.id] : undefined;
     if (!s || !recipe) continue;
     // Its district's materials over the recipe's.
@@ -46,7 +46,7 @@ export function place(ctx: SimContext, thing: string, x: number, y: number, init
 }
 
 /** Finds a free spot for a placement, trying a few times so nothing lands inside a wall. */
-export function spot(ctx: SimContext, site: SiteLayout, p: Placement, houseIdx: number): { x: number; y: number } | null {
+export function spot(ctx: SimContext, site: SiteLayout, p: Placement, houseIdx: number, here: (x: number, y: number) => boolean = () => true): { x: number; y: number } | null {
   const cx = site.cx + 0.5;
   const cy = site.cy + 0.5;
   for (let tries = 0; tries < 8; tries++) {
@@ -67,6 +67,8 @@ export function spot(ctx: SimContext, site: SiteLayout, p: Placement, houseIdx: 
       x = p.corner === 'near' ? h.x0 + 1.5 : h.x1 - 0.5;
       y = p.corner === 'near' ? h.y0 + 1.5 : h.y1 - 0.5;
     }
+    // Somewhere else (another patch of a vast place) is left for when that part goes up, never looked at now.
+    if (!here(x, y)) return null;
     // Not inside or on top of anything built in the 3D layer.
     if (!ctx.tiles.blocked(x, y) && !ctx.tiles.info(x, y).liquid && ctx.state.volume.topAt(x, y) <= ctx.tiles.ground(x, y) + 0.05) return { x, y };
     if (p.at !== 'ring') return null;
@@ -74,7 +76,8 @@ export function spot(ctx: SimContext, site: SiteLayout, p: Placement, houseIdx: 
   return null;
 }
 
-export function populate(ctx: SimContext, loc: Location, site: SiteLayout): void {
+/** Fills a place with its people and things; `here` limits it to the spots of one patch (a vast place fills as it goes up). */
+export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here: (x: number, y: number) => boolean = () => true): void {
   const { rng } = ctx;
   const def = ctx.content.sites[site.kind];
   if (!def) return;
@@ -85,14 +88,14 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout): void
     for (const houseIdx of slots) {
       for (let n = 0; n < entry.count; n++) {
         if (!rng.chance(entry.chance)) continue;
-        const at = spot(ctx, site, p, houseIdx);
+        const at = spot(ctx, site, p, houseIdx, here);
         if (!at) continue;
         place(ctx, entry.thing, at.x, at.y, entry.item ? { item: { ...entry.item }, site: loc.id } : { site: loc.id });
       }
     }
   }
   // Signposts and shop signs, reading what the layout wrote on them.
-  for (const sg of site.signs) place(ctx, sg.thing, sg.x, sg.y, { site: loc.id, label: fillText(sg.text, { place: loc.name }) });
+  for (const sg of site.signs) if (here(sg.x, sg.y)) place(ctx, sg.thing, sg.x, sg.y, { site: loc.id, label: fillText(sg.text, { place: loc.name }) });
   // Where each kind of building stands (outside its door), for giving directions; the nearest to the middle of each kind.
   const sq = { x: site.square.x + 0.5, y: site.square.y + 0.5 };
   const landmarks: Record<string, { x: number; y: number }> = { square: sq };
@@ -101,18 +104,19 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout): void
     const was = landmarks[h.building];
     if (!was || Math.hypot(at.x - sq.x, at.y - sq.y) < Math.hypot(was.x - sq.x, was.y - sq.y)) landmarks[h.building] = at;
   }
-  loc.landmarks = landmarks;
+  loc.landmarks ??= landmarks;
   // One villager per house, taking the site's roles in turn; then the staff of each workplace, who live over the shop.
   // What each role sells, asks and wears, and the body it has, is data.
   const roles = def.villagers ?? [];
   let n = 0;
-  if (roles.length > 0) site.houses.forEach((h, idx) => settle(ctx, loc, site, roles[idx % roles.length] ?? 'farmer', h, n++));
+  const homeHere = (h: House): boolean => here(h.geometry.home.x, h.geometry.home.y);
+  if (roles.length > 0) site.houses.forEach((h, idx) => homeHere(h) ? settle(ctx, loc, site, roles[idx % roles.length] ?? 'farmer', h, n++) : n++);
   for (const h of site.workplaces) {
     const staff = ctx.content.structures[h.building]?.staff;
     if (!staff) continue;
     for (let k = 0; k < staff.count; k++) {
       const role = staff.roles[(h.structure.seed + k) % staff.roles.length];
-      if (role) settle(ctx, loc, site, role, h, n++);
+      if (role) homeHere(h) ? settle(ctx, loc, site, role, h, n++) : n++;
     }
   }
 }
@@ -183,7 +187,8 @@ function hauntSpot(ctx: SimContext, site: SiteLayout, word: string, home: { x: n
       const r = word === 'square' ? rng.range(0, around) : site.radius + rng.range(2, 8);
       const x = sx + Math.cos(a) * r;
       const y = sy + Math.sin(a) * r;
-      if (openAt(ctx, x, y)) return { x, y };
+      // Ground not loaded yet (far across a vast place) is taken as it is, never made just to look at it.
+      if (!ctx.state.chunks.has(packKey(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE))) || openAt(ctx, x, y)) return { x, y };
     }
     return word === 'square' ? { x: sx, y: sy } : null;
   }

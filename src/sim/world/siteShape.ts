@@ -5,7 +5,7 @@
  * so the ground seen from afar is worked out from the very same data as the ground underfoot.
  */
 import { CONTENT } from '../../content';
-import { type Pt, type Rect, REGION_SIZE, type SiteSpot, rawSiteInRegion, siteSpot } from './sites';
+import { type Pt, type Rect, REGION_SIZE, type SiteSpot, greatAround, rawSiteInRegion, siteSpot } from './sites';
 
 export interface SiteShape extends SiteSpot {
   /** How far out the place reaches from its middle (m). */
@@ -47,13 +47,27 @@ export function siteShape(seed: number, rx: number, ry: number, rawGround: Probe
   return out;
 }
 
-/** The shapes of the places in the 3x3 regions round a point (what water keeps clear of). */
+/** The shapes of the places in the 3x3 regions round a point, and wider ones reaching it (what water keeps clear of). */
+const nearBy = new Map<number, SiteShape[]>();
+let nearSeed = NaN;
+
 export function shapesNear(seed: number, x: number, y: number, rawGround: Probe): SiteShape[] {
   const rx = Math.floor(x / REGION_SIZE);
   const ry = Math.floor(y / REGION_SIZE);
+  // Asked at every ground sample: the list is kept per region (shapes never change once made).
+  if (seed !== nearSeed) (nearBy.clear(), (nearSeed = seed));
+  const key = (rx + 32768) * 65536 + (ry + 32768);
+  const hit = nearBy.get(key);
+  if (hit) return hit;
+  if (nearBy.size > 65536) nearBy.clear();
   const out: SiteShape[] = [];
+  nearBy.set(key, out);
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const s = siteShape(seed, rx + i, ry + j, rawGround);
+    if (s) out.push(s);
+  }
+  for (const sp of greatAround(seed, rx, ry, 1, rawGround)) {
+    const s = siteShape(seed, sp.rx, sp.ry, rawGround);
     if (s) out.push(s);
   }
   return out;

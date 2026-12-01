@@ -10,7 +10,7 @@ import { CONTENT } from '../../content';
 import { TILES } from '../../content/tiles';
 import type { TileKind } from '../../types';
 import type { PlannedStructure } from '../../types/structures';
-import { REGION_SIZE, type SiteLayout, rawSiteInRegion, siteSpot } from './sites';
+import { REGION_SIZE, type SiteLayout, greatAround, greatest, mayBeGreat, rawSiteInRegion, reachBeyond, siteSpot, siteStep } from './sites';
 import { type Land, cellKey } from './wayParts';
 
 interface Print {
@@ -101,15 +101,21 @@ function bake(site: SiteLayout): Print | null {
 export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: number): boolean {
   const m = printsOf(land.seed);
   const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
-  for (let ry = Math.floor(y0 / REGION_SIZE) - 1; ry <= Math.floor(y1 / REGION_SIZE) + 1; ry++) {
-    for (let rx = Math.floor(x0 / REGION_SIZE) - 1; rx <= Math.floor(x1 / REGION_SIZE) + 1; rx++) {
+  // Places in and round the box, and (further out) the few wide enough to reach into it.
+  const far = 1 + reachBeyond(greatest());
+  const [a0, a1, b0, b1] = [Math.floor(x0 / REGION_SIZE), Math.floor(x1 / REGION_SIZE), Math.floor(y0 / REGION_SIZE), Math.floor(y1 / REGION_SIZE)];
+  for (let ry = b0 - far; ry <= b1 + far; ry++) {
+    for (let rx = a0 - far; rx <= a1 + far; rx++) {
       const k = cellKey(rx, ry);
       if (m.has(k)) continue;
+      if ((rx < a0 - 1 || rx > a1 + 1 || ry < b0 - 1 || ry > b1 + 1) && !mayBeGreat(land.seed, rx, ry)) continue;
       const sp = siteSpot(land.seed, rx, ry, probe);
       if (!sp || !placed(sp.kind)) {
         m.set(k, null);
         continue;
       }
+      // A big city's plan is worked a few streets a call; it is printed once done.
+      if (!siteStep(land.seed, rx, ry, probe, false)) return false;
       if (m.size > 16384) m.clear();
       const site = rawSiteInRegion(land.seed, rx, ry, probe);
       m.set(k, site ? bake(site) : null);
@@ -130,9 +136,11 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
   let best = 0;
   let built: TileKind | null = null;
   let cleared = false;
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
-      const p = m.get(cellKey(rx + i, ry + j));
+  const near: number[] = greatAround(land.seed, rx, ry, 1, (px, py) => land.rawGround(px, py, 3)).map((s) => cellKey(s.rx, s.ry));
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near.push(cellKey(rx + i, ry + j));
+  {
+    for (const k of near) {
+      const p = m.get(k);
       if (!p) continue;
       if (Math.hypot(x - detail / 2 - p.cx, y - detail / 2 - p.cy) < p.radius) cleared = true;
       const a0 = Math.max(0, Math.floor((x - detail - p.x0) / C));

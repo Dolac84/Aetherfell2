@@ -234,18 +234,18 @@ export const SITES: Record<SiteId, SiteDef> = {
   },
   /**
    * A megacity, like a Daggerfall capital: an old city at its heart and a dozen or more quarters grown round it
-   * (bazaars, temples, garrisons, estates, old town, shanties, farms), well over a thousand buildings inside one
+   * (bazaars, temples, garrisons, estates, old town, shanties, farms), many thousands of buildings inside one
    * winding wall with gates all round. No two come out the same shape.
    */
   megacity: {
     chance: 0.02,
     priority: 3,
     ground: [3, 30],
-    radius: 300,
+    radius: 800,
     name: '{base}',
     layout: {
       shape: 'city',
-      size: [235, 262],
+      size: [620, 680],
       wobble: 0.15,
       gates: [7, 10],
       walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 26 },
@@ -268,10 +268,10 @@ export const SITES: Record<SiteId, SiteDef> = {
       ],
       districts: CITY_DISTRICTS,
       tiles: { main: T.Flagstone, street: T.Road, ground: T.Grass },
-      residents: 160,
-      quarters: { heart: 100, spacing: 88, kinds: WARD_KINDS },
+      residents: 400,
+      quarters: { heart: 110, spacing: 104, kinds: WARD_KINDS },
     },
-    staffed: 80,
+    staffed: 200,
     rumour: 'the vast city of {name}, a dozen quarters wide, where a stranger can walk a day and not see the same street twice',
     mood: { settlement: 1, wonder: 0.3 },
     way: { grade: 'highroad', links: 5 },
@@ -279,9 +279,9 @@ export const SITES: Record<SiteId, SiteDef> = {
     verb: 'beheld the vastness of',
     villagers: ['elder', 'trader', 'guard', 'brewer', 'farmer', 'trader', 'farmer'],
     population: [
-      { thing: 'oilBarrel', count: 40, chance: 1, place: { at: 'ring', min: 8, max: 270 } },
-      { thing: 'crate', count: 50, chance: 1, place: { at: 'ring', min: 8, max: 270 } },
-      { thing: 'torch', count: 80, chance: 1, place: { at: 'ring', min: 6, max: 270 } },
+      { thing: 'oilBarrel', count: 120, chance: 1, place: { at: 'ring', min: 8, max: 680 } },
+      { thing: 'crate', count: 150, chance: 1, place: { at: 'ring', min: 8, max: 680 } },
+      { thing: 'torch', count: 240, chance: 1, place: { at: 'ring', min: 6, max: 680 } },
     ],
   },
 };

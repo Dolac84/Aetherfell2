@@ -1,8 +1,9 @@
 import type { BiomeDef, BiomeId, TileKind, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
-import { REGION_SIZE, siteInRegion, structuresIn } from './sites';
+import { REGION_SIZE, greatAround, siteInRegion, structuresIn } from './sites';
 import type { SiteLayout } from './sites';
+import { moundsAt } from './siteIndex';
 import { generateChunk } from './chunkgen';
 import { wayHit } from './roads';
 import { farWayHit, warmFar } from './farWays';
@@ -58,7 +59,7 @@ export class Terrain implements WorldSampler {
     return g;
   }
 
-  /** Sites near (x, y) — at most the 3×3 regions around the point. */
+  /** Sites near (x, y): the 3×3 regions around the point, and any place wide enough to reach it from further out. */
   sitesNear(x: number, y: number): SiteLayout[] {
     const rx = Math.floor(x / REGION_SIZE);
     const ry = Math.floor(y / REGION_SIZE);
@@ -69,6 +70,10 @@ export class Terrain implements WorldSampler {
         const s = siteInRegion(this.seed, rx + i, ry + j, probe);
         if (s) out.push(s);
       }
+    }
+    for (const sp of greatAround(this.seed, rx, ry, 1, probe)) {
+      const s = siteInRegion(this.seed, sp.rx, sp.ry, probe);
+      if (s) out.push(s);
     }
     return out;
   }
@@ -92,7 +97,7 @@ export class Terrain implements WorldSampler {
       if (d >= outer) continue;
       g = g + (this.flatOf(s) - g) * (1 - smoothstep(s.radius, outer, d));
       // Mounds raise a building (a keep, a manor) on a flat top with sloping sides (only here is the full plan read).
-      for (const m of siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? []) {
+      for (const m of moundsAt(siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? [], x, y)) {
         const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));
         if (md < m.skirt) g += m.h * (1 - smoothstep(0, m.skirt, md));
       }

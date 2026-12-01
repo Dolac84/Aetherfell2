@@ -64,15 +64,39 @@ export function districtMap(l: CityLayout, o: Outline, roll: (k: number) => numb
       if (kind) quarters.push({ x, y, kind, streets: kind.streets ?? styleFor(hash2(salt + 7, x, y)), salt: salt + 31 * quarters.length });
     }
   }
+  // The quarters that could win anywhere in a coarse cell (a spot moves at most half a diagonal from its middle).
+  const G = 32;
+  const coarse = new Map<number, Quarter[]>();
+  const nearQuarters = (x: number, y: number): Quarter[] => {
+    const gx = Math.floor(x / G);
+    const gy = Math.floor(y / G);
+    const k = (gx + 32768) * 65536 + (gy + 32768);
+    let list = coarse.get(k);
+    if (!list) {
+      const mx = (gx + 0.5) * G;
+      const my = (gy + 0.5) * G;
+      let nd = Infinity;
+      for (const q of quarters) nd = Math.min(nd, Math.hypot(mx - q.x, my - q.y));
+      list = quarters.filter((q) => Math.hypot(mx - q.x, my - q.y) <= nd + 32 + G * Math.SQRT2);
+      coarse.set(k, list);
+    }
+    return list;
+  };
   const quarterAt = (x: number, y: number): Quarter | null => {
     if (!qd || quarters.length === 0) return null;
     const d = Math.hypot(x - o.cx, y - o.cy);
     // Borders wind: each distance is bent by its own slow noise.
     if (d < qd.heart + 14 * (valueNoise(salt + 3, x / 37, y / 37) * 2 - 1)) return null;
+    // Noise bends each distance by at most 16 m, so only quarters within 32 m of the plain nearest can win.
+    const near = nearQuarters(x, y);
+    let nd = Infinity;
+    for (const q of near) nd = Math.min(nd, Math.hypot(x - q.x, y - q.y));
     let best: Quarter | null = null;
     let bd = Infinity;
-    for (const q of quarters) {
-      const e = Math.hypot(x - q.x, y - q.y) + 16 * (valueNoise(q.salt, x / 41, y / 41) * 2 - 1);
+    for (const q of near) {
+      const plain = Math.hypot(x - q.x, y - q.y);
+      if (plain > nd + 32) continue;
+      const e = plain + 16 * (valueNoise(q.salt, x / 41, y / 41) * 2 - 1);
       if (e < bd) (bd = e), (best = q);
     }
     return best;

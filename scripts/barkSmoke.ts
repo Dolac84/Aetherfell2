@@ -11,7 +11,7 @@ const s = sim.state;
 const ctx = (sim as unknown as { ctx: SimContext }).ctx;
 const { spawn } = spawner(sim);
 const X = 7600;
-const Y = 7600;
+const Y = 6200; // open ground (a megacity now spreads near 7600,7600)
 flatten(sim, X, Y, 20, tileCode('grass'));
 me.pos.x = X;
 me.pos.y = Y;

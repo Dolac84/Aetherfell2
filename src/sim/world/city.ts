@@ -23,6 +23,15 @@ const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** The plan for the city whose middle is (cx, cy) in region (rx, ry); `open` = the gate mouths roads use (null: every dry gate). */
 export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy: number, l: CityLayout, wet: WetProbe = () => false, open: readonly Pt[] | null = null): CityPlan {
+  const g = cityPlanSteps(seed, rx, ry, cx, cy, l, wet, open);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
+}
+
+/** As cityLayout, a slice of work per `next()` (a megacity's thousands of buildings are planned over several steps). */
+export function* cityPlanSteps(seed: number, rx: number, ry: number, cx: number, cy: number, l: CityLayout, wet: WetProbe = () => false, open: readonly Pt[] | null = null): Generator<void, CityPlan> {
   const rr = (w: number) => (k: number, a = 0, b = 0): number => hash2(seed + 500 + k + w * 1009, rx * 31 + a, ry * 17 + b);
   const r = rr(0);
   const o: Outline = outline(cx, cy, l.size[0] + r(1) * (l.size[1] - l.size[0]), l.wobble, (k) => r(10 + k));
@@ -31,6 +40,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
   const grid = new CellGrid(box.x0, box.y0, box.w, box.h);
   const taken = new CellGrid(box.x0, box.y0, box.w, box.h);
   const map = districtMap(l, o, rr(1), seed * 7 + rx * 131 + ry * 71, wet, box);
+  yield;
   const style = map.streetsAt(cx, cy);
   const P = l.centre.plaza;
 
@@ -59,6 +69,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
   };
   const wall = cityWall(o, gates, l.walls, Math.floor(r(7) * 2147483647));
   wall.pieces.forEach(push);
+  yield;
 
   // Plazas: the paved square at the heart, and a round one in the middle of each quarter.
   grid.fill(cx - P, cy - P, cx + P, cy + P, PLAZA);
@@ -93,6 +104,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     const pts: Pt[] = [];
     for (let i = 0; i <= n; i++) pts.push(at(o, (i / n) * Math.PI * 2, ringAt(j, (i / n) * Math.PI * 2)));
     rings.push({ pts, w: j === K ? 3 : style.width });
+    yield;
   }
   // Side streets: between each ring and the next, every so often round it (as the street pattern there says), never hard by a main street.
   const spokes: StreetRun[] = [];
@@ -112,6 +124,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
       }
       th += Math.max(0.02, step);
     }
+    yield;
   }
   // Each quarter's plaza sits on a lane running straight through it between the rings either side.
   for (const q of map.quarters) {
@@ -121,9 +134,10 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     while (j + 1 < K && ringAt(j + 1, th) < d) j++;
     spokes.push({ pts: [at(o, th, ringAt(j, th) - 1), at(o, th, ringAt(j + 1, th) + 1)], w: q.streets.width });
   }
-  for (const s of rings) grid.line(s.pts, s.w, STREET);
+  for (const s of rings) (grid.line(s.pts, s.w, STREET), yield);
   for (const s of spokes) grid.line(s.pts, s.w, STREET);
   for (const s of mains) grid.line(s.pts, s.w, MAIN);
+  yield;
   streets.push(...mains, ...rings, ...spokes);
 
   // Signs: where a main street enters a new district (on its right going out), and one on each plaza naming the way.
@@ -157,7 +171,8 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
   landmarks(L, cx, cy, [{ structure: l.centre.keep, at: [0, 0], rot: 2 }, ...l.centre.landmarks], 10);
   map.quarters.forEach((q, i) => landmarks(L, q.x, q.y, q.kind.landmarks, 100 + i * 10));
   const dwellings: House[] = [];
-  for (const { s, def } of lineStreets(L, [...mains, ...rings, ...spokes])) if (def.dwelling !== false) dwellings.push(houseFor(s));
+  yield;
+  for (const { s, def } of yield* lineStreets(L, [...mains, ...rings, ...spokes])) if (def.dwelling !== false) dwellings.push(houseFor(s));
   // Only so many people live here: spread them over the dwellings.
   const houses: House[] = [];
   const take = Math.min(l.residents, dwellings.length);
@@ -175,8 +190,10 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
     return depthIn(o, x + 0.5, y + 0.5) >= -14 ? map.paving(x, y).ground : null;
   };
 
+  yield;
   // The ground inside the wall as strips (for roads, water and ports to keep round).
   const footprint: Rect[] = [];
+  let rows = 0;
   for (let y = Math.floor(cy - o.max) - 1; y <= cy + o.max; y += 8) {
     let x0 = Infinity;
     let x1 = -Infinity;
@@ -188,6 +205,7 @@ export function cityLayout(seed: number, rx: number, ry: number, cx: number, cy:
       }
     }
     if (x0 <= x1) footprint.push({ x0: x0 - 2, y0: y, x1: x1 + 2, y1: y + 7 });
+    if (++rows % 8 === 0) yield;
   }
   const mouths = wall.gates.map((g) => ({ x: g.x + outward(g.side).x * OUT, y: g.y + outward(g.side).y * OUT }));
   return { plan, houses, paint, radius: o.max + 14, square: { x: cx, y: cy + Math.floor(P * 0.6) }, mouths, footprint, gates: wall.gates.map((g) => ({ x: g.x, y: g.y })), signs, streets };

@@ -103,14 +103,17 @@ function besides(L: Lots, id: string, def: StructureDef, p: Pt, n: Pt, hw: numbe
  * every few metres where the ground is free; a roll over the district's `fill` leaves a garden or yard instead. Returns the
  * buildings raised.
  */
-export function lineStreets(L: Lots, streets: readonly StreetRun[]): { s: PlannedStructure; def: StructureDef }[] {
+export function* lineStreets(L: Lots, streets: readonly StreetRun[]): Generator<void, { s: PlannedStructure; def: StructureDef }[]> {
   const out: { s: PlannedStructure; def: StructureDef }[] = [];
-  streets.forEach((st, si) => {
+  let work = 0;
+  for (const [si, st] of streets.entries()) {
     const len = lengthOf(st.pts);
     const hw = st.w / 2;
     for (const side of [-1, 1] as const) {
       let t = 2;
       for (let k = 0; t < len - 2 && k < 6000; k++) {
+        // A slice of work done: a big city is planned over several steps (see sites.ts siteStep).
+        if (++work % 400 === 0) yield;
         const { p, dir } = pointAt(st.pts, t);
         const n = { x: -dir.y * side, y: dir.x * side };
         const r = (j: number): number => L.roll(400 + j, si * 2 + (side > 0 ? 1 : 0), k);
@@ -137,6 +140,6 @@ export function lineStreets(L: Lots, streets: readonly StreetRun[]): { s: Planne
         t += Math.abs(dir.x) * s.fx + Math.abs(dir.y) * s.fy + 1 + (r(8) < 0.25 ? 1 : 0);
       }
     }
-  });
+  }
   return out;
 }
