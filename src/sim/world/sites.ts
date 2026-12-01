@@ -1,7 +1,6 @@
 import type { HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind } from '../../types';
 import { CONTENT, fillText } from '../../content';
 import { cityLayout } from './city';
-import type { Line } from './cityParts';
 import { finish } from './siteFeatures';
 import { villageLayout } from './siteVillage';
 import { gateRule } from './gateRule';
@@ -51,12 +50,10 @@ export interface Signpost {
   text: string;
 }
 
-/** A street along `axis` (its line `c` across, wandering as cityParts `wander` says) from `a` to `b` along. */
+/** A street as laid: its middle line (a polyline) and its width. */
 export interface StreetRun {
-  axis: 'x' | 'y';
-  line: Line;
-  a: number;
-  b: number;
+  pts: Pt[];
+  w: number;
 }
 
 export interface SiteLayout {
@@ -89,7 +86,7 @@ export interface SiteLayout {
   workplaces: House[];
   /** Signposts and shop signs to set up once its buildings stand. */
   signs: Signpost[];
-  /** Straight (or wandering) street runs: where one meets a river it crosses on a bridge (crossings.ts). */
+  /** Street runs: where one meets a river it crosses on a bridge (crossings.ts). */
   streets: StreetRun[];
   /** Tile laid at a spot by the layout itself, or null to leave it (cities draw streets this way). */
   paint?: (x: number, y: number) => TileKind | null;
@@ -158,8 +155,9 @@ const GREAT = 100;
 function yieldsToGreater(seed: number, rx: number, ry: number, cx: number, cy: number, kind: LocationKind, rawGround: (x: number, y: number) => number): boolean {
   const mine = CONTENT.sites[kind];
   if (!mine) return false;
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
+  // Two regions each way: a megacity reaches further than its own neighbours.
+  for (let j = -2; j <= 2; j++) {
+    for (let i = -2; i <= 2; i++) {
       if (i === 0 && j === 0) continue;
       const nx = rx + i;
       const ny = ry + j;

@@ -159,7 +159,7 @@ export function validateContent(c: Content): string[] {
     else if (l.shape === 'city') {
       [l.tiles.main, l.tiles.street, l.tiles.ground].forEach((k) => tile(k, w));
       for (const id of [l.walls.run, l.walls.tower, l.walls.gate, l.centre.keep, ...l.centre.landmarks.map((m) => m.structure)]) need(id in c.structures, w, `structure '${id}'`);
-      const kinds = l.sprawl?.kinds ?? [];
+      const kinds = l.quarters?.kinds ?? [];
       for (const d of [...l.districts, ...kinds.flatMap((k) => k.districts)]) {
         const dw = `${w} district '${d.name}'`;
         for (const id of [...Object.keys(d.lots), ...Object.keys(d.block?.buildings ?? {})]) need(id in c.structures, dw, `structure '${id}'`);
@@ -168,7 +168,7 @@ export function validateContent(c: Content): string[] {
       }
       for (const st of [l.streets, ...(l.streetStyles ?? []), ...kinds.flatMap((k) => (k.streets ? [k.streets] : []))]) {
         if (st.width % 2 === 0 || st.main % 2 === 0) out.push(`${w}: street widths must be odd`);
-        if ((st.jitter ?? 0) * 3 > st.every || (st.bend ?? 0) > 4) out.push(`${w}: street jitter must be at most a third of 'every', bend at most 4`);
+        if ((st.jitter ?? 0) * 3 > st.every || (st.bend ?? 0) * 2 > st.every) out.push(`${w}: street jitter must be at most a third of 'every', bend at most half`);
       }
     } else [l.innerTile, l.floor].forEach((k) => tile(k, w));
     if (s.way) {

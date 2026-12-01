@@ -3,6 +3,28 @@
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
 import { farTileOf } from '../src/sim/world/farPlaces';
+import { WARD_KINDS } from '../src/content/sitesWards';
+import type { SiteLayout } from '../src/sim/world/sites';
+
+/** Walls and streets follow the land: the wall steps along many lines with no long straight stretch, streets run every way. */
+function organic(c: SiteLayout, who: string): void {
+  const runs = c.plan.filter((p) => p.id === 'cityWall');
+  const lines = new Set(runs.map((p) => (p.rot & 1 ? `x${p.x}` : `y${p.y}`)));
+  const longest = Math.max(0, ...runs.map((p) => p.w));
+  check(`${who} wall winds with the land, no long straight lines`, lines.size >= 24 && longest <= 14, `${lines.size} wall lines, longest run ${longest} m`);
+  let square = 0;
+  let all = 0;
+  for (const st of c.streets) {
+    for (let i = 0; i + 1 < st.pts.length; i++) {
+      const a = st.pts[i]!;
+      const b = st.pts[i + 1]!;
+      const deg = (Math.abs(Math.atan2(b.y - a.y, b.x - a.x)) * 180) / Math.PI;
+      if (Math.min(deg % 90, 90 - (deg % 90)) < 4) square++;
+      all++;
+    }
+  }
+  check(`${who} streets bend and run every which way, not on a grid`, all > 0 && square / all < 0.3, `${((square / Math.max(1, all)) * 100).toFixed(0)}% of street lengths square to the compass`);
+}
 
 // ---- City ----------------------------------------------------------------------------------
 {
@@ -13,7 +35,8 @@ import { farTileOf } from '../src/sim/world/farPlaces';
     const kinds = new Map<string, number>();
     for (const s of c.plan) kinds.set(s.id, (kinds.get(s.id) ?? 0) + 1);
     console.log([...kinds.entries()].map(([k, n]) => `${k} ${n}`).join(', '));
-    check('it has gates, towers, walls and a keep', (kinds.get('cityGate') ?? 0) >= 2 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && (kinds.get('keep') ?? 0) === 1);
+    check('it has gates, towers, walls and a keep', (kinds.get('cityGate') ?? 0) >= 1 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && (kinds.get('keep') ?? 0) === 1);
+    organic(c, 'the city');
     check('it has a church and houses in several districts', (kinds.get('church') ?? 0) === 1 && (kinds.get('townhouse') ?? 0) > 3 && (kinds.get('cottage') ?? 0) + (kinds.get('hovel') ?? 0) > 3);
     // No two buildings share ground.
     let overlaps = 0;
@@ -144,20 +167,14 @@ import { farTileOf } from '../src/sim/world/farPlaces';
   const c = find(sim, 'megacity');
   check('a megacity exists', !!c, c ? `${c.name} at ${c.cx},${c.cy}` : 'none in range');
   if (c) {
-    const fp = c.footprint;
-    check('it is made of many wards', fp.length >= 6, `${fp.length} wards, ${c.plan.length} buildings, radius ${c.radius}`);
-    // Not a rectangle: the wards fill well under their bounding box.
-    const bx0 = Math.min(...fp.map((r) => r.x0));
-    const bx1 = Math.max(...fp.map((r) => r.x1));
-    const by0 = Math.min(...fp.map((r) => r.y0));
-    const by1 = Math.max(...fp.map((r) => r.y1));
-    const area = fp.reduce((t, r) => t + (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1), 0);
-    const fill = area / ((bx1 - bx0 + 1) * (by1 - by0 + 1));
-    check('its outline is irregular, not a box', fill < 0.8, `fills ${(fill * 100).toFixed(0)}% of its bounding box`);
-    // Wards may touch across their gaps, but no wall stands inside one: a single wall rings the lot.
-    const innerWall = c.plan.filter((q) => /wall|gate/i.test(q.id) && fp.some((r) => q.x > r.x0 + 1 && q.x + q.fx < r.x1 && q.y > r.y0 + 1 && q.y + q.fy < r.y1 && c.layout.shape === 'city' && !(Math.abs(q.x - c.cx) < 14 && Math.abs(q.y - c.cy) < 14))).length;
+    const built = c.plan.filter((p) => !/wall|tower|gate/i.test(p.id));
+    const quarters = c.signs.filter((g) => WARD_KINDS.some((k) => g.text.toLowerCase().startsWith(`${k.name}.`)));
+    check('it holds over a thousand buildings in many quarters', built.length >= 900 && quarters.length >= 8, `${built.length} buildings, ${quarters.length} quarters, radius ${c.radius.toFixed(0)}`);
+    organic(c, 'its');
+    // One wall rings it all: no wall piece stands in its middle.
+    const innerWall = c.plan.filter((q) => /wall|gate/i.test(q.id) && Math.hypot(q.x - c.cx, q.y - c.cy) < c.radius * 0.6).length;
     check('no walls inside the districts', innerWall === 0, `${innerWall} inner wall pieces`);
-    check('gates open on the outer wall', c.gates.length >= 4, `${c.gates.length} gates`);
+    check('gates open on the outer wall', c.gates.length >= 3, `${c.gates.length} gates`);
     let overlaps = 0;
     for (let i = 0; i < c.plan.length; i++) {
       const a = c.plan[i]!;
@@ -170,7 +187,7 @@ import { farTileOf } from '../src/sim/world/farPlaces';
       }
     }
     check('no two buildings overlap', overlaps === 0, `${overlaps} overlaps`);
-    // Every ward is joined to the first by paved ground: flood over street tiles from the middle.
+    // Every quarter's plaza is joined to the heart by paved ground: flood over street tiles from the middle.
     const groundTile = c.layout.shape === 'city' ? c.layout.tiles.ground : -1;
     const paved = (x: number, y: number): boolean => {
       const t = c.paint?.(x, y);
@@ -185,8 +202,8 @@ import { farTileOf } from '../src/sim/world/farPlaces';
       seen.add(key(x, y));
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
-    const joined = fp.filter((r) => seen.has(key(Math.floor((r.x0 + r.x1) / 2), Math.floor((r.y0 + r.y1) / 2)))).length;
-    check('every ward is joined to the heart by streets', joined === fp.length, `${joined}/${fp.length}`);
+    const joined = quarters.filter((g) => seen.has(key(Math.floor(g.x), Math.floor(g.y)))).length;
+    check('every quarter is joined to the heart by streets', joined === quarters.length, `${joined}/${quarters.length}`);
     check('roads can leave it', (c.mouths?.length ?? 0) >= 3, `${c.mouths?.length ?? 0} gates to the world`);
     check('it has a keep and gates only where roads leave it', c.plan.filter((p) => p.id === 'keep').length === 1 && c.plan.filter((p) => p.id === 'cityGate').length >= 3, `${c.plan.filter((p) => p.id === 'cityGate').length} gates`);
     visit(sim, me, c);

@@ -39,7 +39,7 @@ export function siteShape(seed: number, rx: number, ry: number, rawGround: Probe
     if (def.layout.shape === 'city') {
       const s = rawSiteInRegion(seed, rx, ry, rawGround);
       const l = s?.layout;
-      if (s && l?.shape === 'city') out = { ...sp, radius: s.radius, mouths: s.mouths ?? [], walls: s.footprint, margin: (l.walls.margin ?? 0) + 2 };
+      if (s && l?.shape === 'city') out = { ...sp, radius: s.radius, mouths: s.mouths ?? [], walls: s.footprint, margin: 2 };
     }
     out ??= { ...sp, radius: def.radius, mouths: [], walls: [], margin: 0 };
   }

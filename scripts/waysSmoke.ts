@@ -186,7 +186,7 @@ check('most places that keep a way are linked to another', wayPlaces === 0 || re
         if (e && !(s.mouths ?? []).some((m) => near(m, e))) unopened++;
       }
       // A way never runs through the wall of a city it does not end at.
-      const mg = (s.layout.walls.margin ?? 0) + 1;
+      const mg = 1;
       for (const w of ways) {
         if (`${w.a.rx},${w.a.ry}` === `${s.rx},${s.ry}` || `${w.b.rx},${w.b.ry}` === `${s.rx},${s.ry}`) continue;
         for (const p of w.pts) if (s.footprint.some((r) => p.x > r.x0 - mg && p.x < r.x1 + mg && p.y > r.y0 - mg && p.y < r.y1 + mg)) through++;

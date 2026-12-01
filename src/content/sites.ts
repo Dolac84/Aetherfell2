@@ -194,8 +194,10 @@ export const SITES: Record<SiteId, SiteDef> = {
     name: '{base}',
     layout: {
       shape: 'city',
-      half: [92, 118],
-      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 26 },
+      size: [105, 126],
+      wobble: 0.16,
+      gates: [4, 6],
+      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 24 },
       centre: {
         plaza: 26,
         keep: 'keep',
@@ -205,12 +207,13 @@ export const SITES: Record<SiteId, SiteDef> = {
           { structure: 'barracks', at: [22, 0] },
         ],
       },
-      streets: { every: 21, width: 3, main: 5, mainBend: 3 },
+      // Each city picks how its streets run: winding lanes, tighter crooked ones, or broad gentle ways.
+      streets: { every: 26, width: 3, main: 5, jitter: 6, bend: 4, mainBend: 10 },
+      rings: 24,
       streetStyles: [
-        { weight: 3, every: 21, width: 3, main: 5, mainBend: 3 },
-        { weight: 1, every: 17, width: 3, main: 5, mainBend: 2 },
-        { weight: 1, every: 27, width: 5, main: 7 },
-        { weight: 2, every: 19, width: 3, main: 5, jitter: 3, bend: 2, mainBend: 4 },
+        { weight: 3, every: 30, width: 3, main: 5, jitter: 6, bend: 4, mainBend: 10 },
+        { weight: 2, every: 22, width: 3, main: 5, jitter: 7, bend: 6, mainBend: 14 },
+        { weight: 1, every: 34, width: 5, main: 7, jitter: 4, bend: 3, mainBend: 6 },
       ],
       districts: CITY_DISTRICTS,
       tiles: { main: T.Flagstone, street: T.Road, ground: T.Grass },
@@ -230,20 +233,22 @@ export const SITES: Record<SiteId, SiteDef> = {
     ],
   },
   /**
-   * A megacity, like a Daggerfall capital: the walled city of the old kind with a dozen more wards
-   * grown outwards from it (walled quarters and open sprawl), joined by avenues through facing gates.
-   * No two come out the same shape.
+   * A megacity, like a Daggerfall capital: an old city at its heart and a dozen or more quarters grown round it
+   * (bazaars, temples, garrisons, estates, old town, shanties, farms), well over a thousand buildings inside one
+   * winding wall with gates all round. No two come out the same shape.
    */
   megacity: {
     chance: 0.02,
     priority: 3,
     ground: [3, 30],
-    radius: 235,
+    radius: 300,
     name: '{base}',
     layout: {
       shape: 'city',
-      half: [84, 100],
-      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 26, margin: 10 },
+      size: [235, 262],
+      wobble: 0.15,
+      gates: [7, 10],
+      walls: { run: 'cityWall', tower: 'wallTower', gate: 'cityGate', towerEvery: 26 },
       centre: {
         plaza: 26,
         keep: 'keep',
@@ -253,27 +258,20 @@ export const SITES: Record<SiteId, SiteDef> = {
           { structure: 'barracks', at: [22, 0] },
         ],
       },
-      streets: { every: 21, width: 3, main: 5, mainBend: 3 },
-      // Each ward picks a street pattern: tight lanes, the usual grid, or wide boulevards.
+      streets: { every: 28, width: 3, main: 7, jitter: 6, bend: 4, mainBend: 18 },
+      rings: 24,
+      // The heart and each quarter without its own pattern pick one: winding lanes, tight crooked ones, or broad ways.
       streetStyles: [
-        { weight: 3, every: 21, width: 3, main: 5, mainBend: 3 },
-        { weight: 2, every: 15, width: 3, main: 5, mainBend: 2 },
-        { weight: 2, every: 27, width: 5, main: 7 },
-        { weight: 1, every: 33, width: 5, main: 9 },
-        { weight: 2, every: 19, width: 3, main: 5, jitter: 3, bend: 2, mainBend: 4 },
+        { weight: 3, every: 30, width: 3, main: 7, jitter: 6, bend: 4, mainBend: 18 },
+        { weight: 2, every: 22, width: 3, main: 7, jitter: 7, bend: 6, mainBend: 22 },
+        { weight: 1, every: 36, width: 5, main: 9, jitter: 4, bend: 3, mainBend: 12 },
       ],
       districts: CITY_DISTRICTS,
       tiles: { main: T.Flagstone, street: T.Road, ground: T.Grass },
-      residents: 90,
-      sprawl: {
-        wards: [8, 12],
-        half: [34, 60],
-        gap: 14,
-        reach: 215,
-        kinds: WARD_KINDS,
-      },
+      residents: 160,
+      quarters: { heart: 100, spacing: 88, kinds: WARD_KINDS },
     },
-    staffed: 40,
+    staffed: 80,
     rumour: 'the vast city of {name}, a dozen quarters wide, where a stranger can walk a day and not see the same street twice',
     mood: { settlement: 1, wonder: 0.3 },
     way: { grade: 'highroad', links: 5 },
@@ -281,9 +279,9 @@ export const SITES: Record<SiteId, SiteDef> = {
     verb: 'beheld the vastness of',
     villagers: ['elder', 'trader', 'guard', 'brewer', 'farmer', 'trader', 'farmer'],
     population: [
-      { thing: 'oilBarrel', count: 24, chance: 1, place: { at: 'ring', min: 8, max: 200 } },
-      { thing: 'crate', count: 30, chance: 1, place: { at: 'ring', min: 8, max: 200 } },
-      { thing: 'torch', count: 50, chance: 1, place: { at: 'ring', min: 6, max: 200 } },
+      { thing: 'oilBarrel', count: 40, chance: 1, place: { at: 'ring', min: 8, max: 270 } },
+      { thing: 'crate', count: 50, chance: 1, place: { at: 'ring', min: 8, max: 270 } },
+      { thing: 'torch', count: 80, chance: 1, place: { at: 'ring', min: 6, max: 270 } },
     ],
   },
 };

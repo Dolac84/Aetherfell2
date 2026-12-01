@@ -47,10 +47,9 @@ export type CompassSide = 'n' | 'e' | 's' | 'w';
 
 /**
  * A part of a city, picked by how far from the middle (0 = the centre, 1 = the wall; measured in
- * the city's own proportions) and, if given, which sides it lies on. Its blocks are filled with the
- * `lots` (small buildings, one per lot, picked by weight; `fill` is the chance a lot is built on)
- * and now and then, by `block`, one big building that takes a whole block. Ids are structures
- * (content/structures.ts).
+ * the city's own line) and, if given, which sides it lies on. Along its streets stand `lots` (small
+ * buildings picked by weight; `fill` is the chance a spot is built on, the rest are gardens and yards)
+ * and now and then, by `block` (a chance per spot), one big building. Ids are structures (content/structures.ts).
  */
 export interface DistrictDef {
   name: string;
@@ -77,8 +76,10 @@ export interface Landmark {
 }
 
 /**
- * Streets: every `every` metres, `width` wide (odd); main streets from the gates are `main` wide. Side streets may sit up to
- * `jitter` metres off the even grid (uneven blocks) and wander up to `bend` metres either side as they run (crooked lanes).
+ * The streets of a city (or of one of its quarters): side streets run outwards between two ring streets about every
+ * `every` metres along the ring, `width` wide (odd), set off their even spacing by up to `jitter` metres and bowing up to
+ * `bend` metres either side as they run. Main streets (`main` wide, odd) run from the plaza out to the gates, bowing up to
+ * `mainBend` metres.
  */
 export interface StreetStyle {
   every: number;
@@ -86,43 +87,50 @@ export interface StreetStyle {
   main: number;
   jitter?: number;
   bend?: number;
-  /** Main streets wander this many metres either side between the plaza and the gates (straight across both). */
   mainBend?: number;
 }
 
+/**
+ * A walled city, grown like a real one: a wall on a winding line round it (towers along it, gates where the main streets
+ * leave), main streets bowing from the plaza to the gates, ring streets every `rings` metres that follow the wall's line,
+ * and side streets between them. Buildings stand along every street, fronts to it, gardens and yards behind
+ * (sim/world/city.ts). Districts are measured from the plaza (0) to the wall (1), or to the heart's edge when there are quarters.
+ */
 export interface CityLayout {
   shape: 'city';
-  /** Half-width and half-depth of the walled area, [low, high] metres. */
-  half: [number, number];
-  /** Wall pieces by structure id: a straight run, a tower (corners and along the wall), a gate (middle of each side). */
-  walls: { run: string; tower: string; gate: string; towerEvery: number; margin?: number };
+  /** Mean radius of the walled ground, [low, high] metres. */
+  size: [number, number];
+  /** How far the wall's line swings in and out, as a share of the radius (0 = a circle). */
+  wobble: number;
+  /** How many gates (and main streets), [low, high]. */
+  gates: [number, number];
+  /** Wall pieces by structure id: a straight run, a tower (at every bend, about every `towerEvery` m, and beside each gate), a gate. */
+  walls: { run: string; tower: string; gate: string; towerEvery: number };
   /** The heart: a paved plaza, the keep, landmarks around it. */
   centre: { plaza: number; keep: string; landmarks: Landmark[] };
   /** The default street pattern. */
   streets: StreetStyle;
-  /** Street patterns to pick from by weight for each ward (the grid spacing and widths); left out = `streets` for all. */
+  /** Metres between ring streets. */
+  rings: number;
+  /** Street patterns to pick from by weight for each quarter (or the whole city); left out = `streets`. */
   streetStyles?: (StreetStyle & { weight: number })[];
   districts: DistrictDef[];
-  /** Tiles: main streets and plaza, side streets, ground between buildings. */
+  /** Tiles: main streets and plazas, side streets, ground between buildings. */
   tiles: { main: TileKind; street: TileKind; ground: TileKind };
   /** Most people who live in it. */
   residents: number;
   /**
-   * A megacity: more wards (each a district with its own grid, plaza and landmarks) grown outwards from
-   * the first one (the `centre` and `districts` above), joined by avenues. One wall rings them all
-   * (`walls.margin` metres out), with a gate in line with each ward's main street; no ward has a wall of its own. Wards are placed one beside another, `gap` metres apart, anywhere within
-   * `reach` metres of the middle, so every city comes out a different organic shape. A ward never
-   * stands on water (see sim/world/city.ts).
+   * A megacity: the old city is only its `heart` (that many metres round the plaza, where `districts` lie); the rest is split
+   * into quarters about `spacing` metres apart, each of a kind picked by weight, with its own plaza, landmarks, districts and
+   * streets. Quarters meet on winding lines (whichever middle is nearest); no wall stands between them.
    */
-  sprawl?: { wards: [number, number]; half: [number, number]; gap: number; reach: number; kinds: WardDef[] };
+  quarters?: { heart: number; spacing: number; kinds: WardDef[] };
 }
 
-/** A kind of ward in a megacity: how likely, whether its edges are rounded off, its plaza and landmarks (offsets from its middle), and its districts. */
+/** A kind of quarter in a megacity: how likely, its plaza and landmarks (offsets from its middle), and its districts (0 its middle .. 1 its edge). */
 export interface WardDef {
   name: string;
   weight: number;
-  /** Rounded off to an oval instead of a square block. */
-  round?: boolean;
   plaza: number;
   landmarks: Landmark[];
   districts: DistrictDef[];
