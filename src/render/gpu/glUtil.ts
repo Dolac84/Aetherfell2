@@ -105,8 +105,8 @@ export function camBasis(yaw: number, pitch: number, fovDegrees: number, aspect:
   };
 }
 
-/** Column-major view-projection (z-up world). */
-export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, near: number, far: number): Float32Array {
+/** Column-major view-projection (z-up world). `out`, when given, is filled in place instead of allocating. */
+export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, near: number, far: number, out?: Float32Array): Float32Array {
   const [fx, fy, fz] = b.fwd;
   const [rx, ry, rz] = b.right;
   const [ux, uy, uz] = b.up;
@@ -117,7 +117,12 @@ export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, ne
   const ty = -(ux * e.x + uy * e.y + uz * e.z);
   const tz = -(fx * e.x + fy * e.y + fz * e.z);
   const fa = f / b.aspect;
-  return new Float32Array([fa * rx, f * ux, A * -fx, fx, fa * ry, f * uy, A * -fy, fy, fa * rz, f * uz, A * -fz, fz, fa * tx, f * ty, -A * tz + B, tz]);
+  const m = out ?? new Float32Array(16);
+  m[0] = fa * rx; m[1] = f * ux; m[2] = A * -fx; m[3] = fx;
+  m[4] = fa * ry; m[5] = f * uy; m[6] = A * -fy; m[7] = fy;
+  m[8] = fa * rz; m[9] = f * uz; m[10] = A * -fz; m[11] = fz;
+  m[12] = fa * tx; m[13] = f * ty; m[14] = -A * tz + B; m[15] = tz;
+  return m;
 }
 
 export function loc(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): WebGLUniformLocation | null {

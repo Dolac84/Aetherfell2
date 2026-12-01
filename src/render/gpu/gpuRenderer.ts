@@ -101,6 +101,8 @@ export class GpuRenderer {
   private query: WebGLQuery | null = null;
   private frames = 0;
   private biomeAir: AirDef | undefined;
+  /** The frame's view-projection, filled in place each frame instead of allocated. */
+  private readonly vpScratch = new Float32Array(16);
   /** GPU time of a frame in ms (0 when the browser cannot measure it). */
   gpuMs = 0;
 
@@ -179,7 +181,7 @@ export class GpuRenderer {
       if (this.query) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, this.query);
     }
     const cam = camBasis(f.yaw, f.pitch, f.fovDegrees, w / h, f.roll ?? 0);
-    const vp = viewProj(f.eye, cam, NEAR, FAR);
+    const vp = viewProj(f.eye, cam, NEAR, FAR, this.vpScratch);
     this.terrain.update(f.eye.x, f.eye.y);
     this.light.upload(f.lightmap.lights, f.eye.x, f.eye.y);
     this.solid.update(f.eye, f.tiles, f.volume, f.frames);

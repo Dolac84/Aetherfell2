@@ -53,6 +53,10 @@ export class GpuStructures {
   private readonly pageData = new Uint16Array(GW * GW * GRID.zCount);
   private readonly tileData = new Uint8Array(4096 * 2);
   private instData = new Float32Array(12 * 64);
+  /** The two per-view projections a frame needs, filled in place (see `draw`). */
+  private readonly vp0Scratch = new Float32Array(16);
+  private readonly lvpScratch = new Float32Array(16);
+  private readonly lvp0Scratch = new Float32Array(16);
   private count = 0;
   private budget = 0;
   private fresh = 0;
@@ -170,7 +174,7 @@ export class GpuStructures {
     const seen = new Set<number>();
     this.budget = GPU_STRUCT.uploadsPerFrame;
     this.fresh = GPU_STRUCT.freshPerFrame;
-    this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, 1, 0);
+    this.drawView(vp, viewProj(ZERO, cam, near, far, this.vp0Scratch), cam, w, h, time, eye, env, vol, seen, 1, 0);
     for (const f of views) {
       const c = Math.cos(f.yaw);
       const s = Math.sin(f.yaw);
@@ -181,13 +185,14 @@ export class GpuStructures {
       const lc: CamBasis = { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) };
       // Frame cells -> world: turn about the pivot, move to the world spot (column-major), then the camera's own projection.
       const m = [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, f.wx - c * f.px + s * f.py, f.wy - s * f.px - c * f.py, f.wz - f.z0, 1];
-      const lvp = new Float32Array(16);
+      const lvp = this.lvpScratch;
+      lvp.fill(0);
       for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
         let sum = 0;
         for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (m[col * 4 + k] ?? 0);
         lvp[col * 4 + row] = sum;
       }
-      this.drawView(lvp, viewProj(ZERO, lc, near, far), lc, w, h, time, le, env, vol, seen, c, s);
+      this.drawView(lvp, viewProj(ZERO, lc, near, far, this.lvp0Scratch), lc, w, h, time, le, env, vol, seen, c, s);
     }
     for (const [key, r] of this.resident) {
       if (!seen.has(key)) {
