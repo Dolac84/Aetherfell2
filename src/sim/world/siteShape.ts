@@ -5,6 +5,7 @@
  * so the ground seen from afar is worked out from the very same data as the ground underfoot.
  */
 import { CONTENT } from '../../content';
+import { hash2 } from './noise';
 import { type Pt, type Rect, REGION_SIZE, type SiteSpot, greatAround, rawSiteInRegion, siteSpot } from './sites';
 
 export interface SiteShape extends SiteSpot {
@@ -15,6 +16,52 @@ export interface SiteShape extends SiteSpot {
   /** The walled ground of a city, `margin` m out: ways never cross it. Empty for places without a wall. */
   walls: Rect[];
   margin: number;
+  /** Terraces climbing toward the middle (content `layout.terrace`, rolled for this place), or none. */
+  terrace?: Terrace;
+}
+
+interface Terrace {
+  levels: number;
+  step: number;
+  reach: number;
+  ramp: number;
+  wobble: number;
+  p1: number;
+  p2: number;
+}
+
+/** A city's terraces from its layout and its own rolls (0 levels: a flat city). */
+function terraceOf(seed: number, l: { terrace?: { levels: readonly [number, number]; step: number; reach: number; ramp: number; wobble: number } }, radius: number, cx: number, cy: number): Terrace | undefined {
+  const t = l.terrace;
+  if (!t) return undefined;
+  const h = (k: number): number => hash2(seed + 9001 + k, cx, cy);
+  const levels = t.levels[0] + Math.floor(h(1) * (t.levels[1] - t.levels[0] + 1));
+  if (levels <= 0) return undefined;
+  return { levels, step: t.step, reach: t.reach * radius, ramp: t.ramp, wobble: t.wobble, p1: h(2) * 6.283, p2: h(3) * 6.283 };
+}
+
+/**
+ * Metres a place's terraces raise the ground at (x, y): rings of level ground stepping up toward the middle, bent by slow
+ * waves round it, each rise a walkable `ramp`. Pure and cheap (asked at every ground sample).
+ */
+export function terraceLift(s: SiteShape, x: number, y: number): number {
+  const t = s.terrace;
+  if (!t) return 0;
+  const dx = x - s.cx;
+  const dy = y - s.cy;
+  const d2 = dx * dx + dy * dy;
+  const far = t.reach * (1 + t.wobble);
+  if (d2 >= far * far) return 0;
+  const a = Math.atan2(dy, dx);
+  const bend = 1 + t.wobble * (0.6 * Math.sin(3 * a + t.p1) + 0.4 * Math.sin(5 * a + t.p2));
+  const u = (1 - Math.sqrt(d2) / (t.reach * bend)) * t.levels;
+  if (u <= 0) return 0;
+  const k = Math.floor(u);
+  if (k >= t.levels) return t.levels * t.step;
+  // The last `ramp` metres of each ring rise to the next level (a smooth slope, so streets climb it).
+  const w = Math.min(0.9, (t.ramp * t.levels) / (t.reach * bend));
+  const f = Math.max(0, (u - k - (1 - w)) / w);
+  return (k + f * f * (3 - 2 * f)) * t.step;
 }
 
 const shapes = new Map<string, SiteShape | null>();
@@ -39,7 +86,10 @@ export function siteShape(seed: number, rx: number, ry: number, rawGround: Probe
     if (def.layout.shape === 'city') {
       const s = rawSiteInRegion(seed, rx, ry, rawGround);
       const l = s?.layout;
-      if (s && l?.shape === 'city') out = { ...sp, radius: s.radius, mouths: s.mouths ?? [], walls: s.footprint, margin: 2 };
+      if (s && l?.shape === 'city') {
+        const terrace = terraceOf(seed, l, s.radius, sp.cx, sp.cy);
+        out = { ...sp, radius: s.radius, mouths: s.mouths ?? [], walls: s.footprint, margin: 2, ...(terrace ? { terrace } : {}) };
+      }
     }
     out ??= { ...sp, radius: def.radius, mouths: [], walls: [], margin: 0 };
   }

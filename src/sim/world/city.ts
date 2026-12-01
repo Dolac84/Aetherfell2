@@ -3,7 +3,7 @@ import type { CityLayout, PlannedStructure, TileKind } from '../../types';
 import type { CityPlan } from './cityParts';
 import type { House, Pt, Rect, Signpost, StreetRun } from './sites';
 import { hash2 } from './noise';
-import { houseFor } from './cityParts';
+import { houseFor, weighted } from './cityParts';
 import { CellGrid, type Outline, at, bowed, depthIn, outline, pointAt, radiusAt } from './cityLines';
 import { cityWall, gateSpot, outward } from './cityWall';
 import { BUILD_IN, districtMap } from './cityQuarters';
@@ -166,9 +166,10 @@ export function* cityPlanSteps(seed: number, rx: number, ry: number, cx: number,
   sign(cx + P - 1, cy + P - 1, `{place}. ${ways.join(' ')}`);
   for (const q of map.quarters) sign(q.x + q.kind.plaza - 1, q.y, `${cap(q.kind.name)}. ${[...new Set(q.kind.districts.map((d) => d.name))].map(cap).join(', ')}.`);
 
-  // The keep in the heart, landmarks round the plazas, then houses along every street (main streets first).
+  // The centrepiece in the heart, landmarks round the plazas, then houses along every street (main streets first).
   const L: Lots = { o, grid, taken, keepIn: BUILD_IN, district: map.at, push, roll: rr(4) };
-  landmarks(L, cx, cy, [{ structure: l.centre.keep, at: [0, 0], rot: 2 }, ...l.centre.landmarks], 10);
+  const heart = weighted(l.centre.heart, rr(5)(1)) ?? 'keep';
+  landmarks(L, cx, cy, [{ structure: heart, at: [0, 0], rot: 2 }, ...l.centre.landmarks], 10);
   map.quarters.forEach((q, i) => landmarks(L, q.x, q.y, q.kind.landmarks, 100 + i * 10));
   const dwellings: House[] = [];
   yield;

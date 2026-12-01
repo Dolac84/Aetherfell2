@@ -12,7 +12,7 @@ import { farBuiltAt, farTileOf, taller, warmPrints } from './farPlaces';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
 import { carve, waterSpot } from './water';
-import { shapesNear } from './siteShape';
+import { shapesNear, terraceLift } from './siteShape';
 import type { WaterSpot } from './water';
 
 /** Metres beyond a place's radius over which its plateau blends into the land. */
@@ -95,7 +95,7 @@ export class Terrain implements WorldSampler {
       const d = Math.hypot(x - s.cx, y - s.cy);
       const outer = s.radius + PLATEAU_EDGE;
       if (d >= outer) continue;
-      g = g + (this.flatOf(s) - g) * (1 - smoothstep(s.radius, outer, d));
+      g = g + (this.flatOf(s) + terraceLift(s, x, y) - g) * (1 - smoothstep(s.radius, outer, d));
       // Mounds raise a building (a keep, a manor) on a flat top with sloping sides (only here is the full plan read).
       for (const m of moundsAt(siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? [], x, y)) {
         const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));

@@ -106,8 +106,13 @@ export interface CityLayout {
   gates: [number, number];
   /** Wall pieces by structure id: a straight run, a tower (at every bend, about every `towerEvery` m, and beside each gate), a gate. */
   walls: { run: string; stair: string; tower: string; gate: string; towerEvery: number };
-  /** The heart: a paved plaza, the keep, landmarks around it. */
-  centre: { plaza: number; keep: string; landmarks: Landmark[] };
+  /** The heart: a paved plaza, its centrepiece (one recipe picked by weight per city: keep, cathedral, palace…), landmarks around it. */
+  centre: { plaza: number; heart: Readonly<Record<string, number>>; landmarks: Landmark[] };
+  /**
+   * Ground climbing in terraces toward the middle: `levels` (rolled per city; 0 = flat) of `step` m each, out to `reach` (a
+   * share of the radius, kept clear of the wall), each edge a `ramp` m slope you can walk, the rings bent by `wobble`.
+   */
+  terrace?: { levels: readonly [number, number]; step: number; reach: number; ramp: number; wobble: number };
   /** The default street pattern. */
   streets: StreetStyle;
   /** Metres between ring streets. */

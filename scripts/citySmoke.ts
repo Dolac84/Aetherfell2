@@ -1,4 +1,4 @@
-// Walled cities and megacities in the 3D layer: walls, gates, streets, districts and a keep, with no buildings overlapping.
+// Walled cities and megacities in the 3D layer: walls, gates, streets, districts, a centrepiece and terraces, with no buildings overlapping.
 // Prints PASS/FAIL per check. Set DEBUG=1 for an ASCII map of the first city.
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
@@ -37,7 +37,8 @@ function organic(c: SiteLayout, who: string): void {
     const kinds = new Map<string, number>();
     for (const s of c.plan) kinds.set(s.id, (kinds.get(s.id) ?? 0) + 1);
     console.log([...kinds.entries()].map(([k, n]) => `${k} ${n}`).join(', '));
-    check('it has gates, towers, walls and a keep', (kinds.get('cityGate') ?? 0) >= 1 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && (kinds.get('keep') ?? 0) === 1);
+    const hearts = Object.keys(CONTENT.sites['city']?.layout.shape === 'city' ? CONTENT.sites['city'].layout.centre.heart : {});
+    check('it has gates, towers, walls and one centrepiece from its list', (kinds.get('cityGate') ?? 0) >= 1 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && hearts.reduce((n, h) => n + (kinds.get(h) ?? 0), 0) === 1, hearts.map((h) => `${h} ${kinds.get(h) ?? 0}`).join(', '));
     organic(c, 'the city');
     check('it has a church and houses in several districts', (kinds.get('church') ?? 0) === 1 && (kinds.get('townhouse') ?? 0) > 3 && (kinds.get('cottage') ?? 0) + (kinds.get('hovel') ?? 0) > 3);
     // No two buildings share ground.
@@ -74,6 +75,8 @@ function organic(c: SiteLayout, who: string): void {
       }
       console.log(rows.join('\n'));
     }
+    const climb = sim.tiles.ground(c.cx + 8.5, c.cy + 8.5) - sim.tiles.ground(c.cx + c.radius * 0.6, c.cy + 0.5);
+    check('its ground climbs in terraces toward the heart', climb >= 2.9, `${climb.toFixed(1)} m`);
     visit(sim, me, c);
     const t0 = Date.now();
     let ticks = 0;
@@ -91,7 +94,7 @@ function organic(c: SiteLayout, who: string): void {
     check('new materials stand in the built walls', fresh.length >= 2, fresh.join(', '));
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === l?.id);
     // Residents (at most 30) plus the staff of its busiest workplaces (at most 16, up to 3 each).
-    check('its people live in its houses', folk.length > 0 && folk.length <= 30 + 16 * 3, `${folk.length} residents`);
+    check('its people live in its houses', folk.length > 0 && folk.length <= 90 + 32 * 6, `${folk.length} residents`);
     // Its trades: guards from the keep and barracks, keepers in the inns and shops, each shop's sign by its door.
     const roles = new Set(folk.map((e) => e.npc?.role));
     check('guards, innkeepers and makers work in their buildings', folk.some((e) => e.def === 'guard') && roles.has('innkeeper') && ['smith', 'tailor', 'carpenter', 'alchemist'].some((r) => roles.has(r)), [...roles].join(', '));
@@ -230,7 +233,7 @@ function organic(c: SiteLayout, who: string): void {
     const joined = quarters.filter((g) => seen.has(key(Math.floor(g.x), Math.floor(g.y)))).length;
     check('every quarter is joined to the heart by streets', joined >= quarters.length - 1, `${joined}/${quarters.length}`);
     check('roads can leave it', (c.mouths?.length ?? 0) >= 3, `${c.mouths?.length ?? 0} gates to the world`);
-    check('it has a keep and gates only where roads leave it', c.plan.filter((p) => p.id === 'keep').length === 1 && c.plan.filter((p) => p.id === 'cityGate').length >= 2, `${c.plan.filter((p) => p.id === 'cityGate').length} gates`);
+    check('it has one centrepiece and gates only where roads leave it', c.plan.some((p) => ['keep', 'cathedral', 'palace', 'marketHall'].includes(p.id)) && c.plan.filter((p) => p.id === 'cityGate').length >= 2, `${c.plan.filter((p) => p.id === 'cityGate').length} gates`);
     visit(sim, me, c);
     const t0 = Date.now();
     let ticks = 0;

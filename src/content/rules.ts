@@ -133,6 +133,6 @@ export const RULES: RulesDef = {
   coop: { timeout: 20, loadGrace: 60, joinWait: 30, retries: 3 },
   day: { minutes: 16, sunrise: 0.25, nightFrom: 0.8, nightUntil: 0.23, morningUntil: 0.45, afternoonUntil: 0.7 },
   // Folk with no routine of their own: out and about by day, the tavern or home of an evening, in out of the rain.
-  routine: { night: ['home'], morning: ['square', 'edge'], afternoon: ['square', 'tavern', 'edge'], evening: ['tavern', 'square', 'home'], rain: ['home', 'tavern'] },
+  routine: { night: ['home'], morning: ['square', 'marketHall', 'edge'], afternoon: ['square', 'marketHall', 'tavern', 'cathedral', 'edge'], evening: ['tavern', 'square', 'cathedral', 'home'], rain: ['home', 'tavern', 'marketHall'] },
   factions: { player: 'party', folk: 'village', default: 'wild' },
 };

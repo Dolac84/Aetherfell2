@@ -1,6 +1,7 @@
 // Recipes for homes, shops and farms in the 3D layer (stone and civic ones: structuresCivic.ts), and their sizes.
 import type { Furnish, StructureDef } from '../types';
 import { CIVIC_STRUCTURES } from './structuresCivic';
+import { GRAND_STRUCTURES } from './structuresGrand';
 
 /**
  * Recipes for buildings in the 3D layer. The builder snaps simple shapes (blocks, slabs, ramps,
@@ -211,6 +212,7 @@ export const STRUCTURES: Record<string, StructureDef> = {
     materials: { wall: ['woodWall', 'plaster', 'halfTimber'], trim: ['post'], floor: ['woodFloor', 'darkPlanks'], roof: ['roofTile', 'shingles'], foundation: ['stoneWall'] },
   },
   ...CIVIC_STRUCTURES,
+  ...GRAND_STRUCTURES,
 };
 
 /** Picks a size for a recipe from two rolls in 0..1 (so a layout can know the footprint before anything is built). */

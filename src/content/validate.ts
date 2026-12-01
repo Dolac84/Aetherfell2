@@ -158,7 +158,7 @@ export function validateContent(c: Content): string[] {
     else if (l.shape === 'circle') [l.stone, l.floor].forEach((k) => tile(k, w));
     else if (l.shape === 'city') {
       [l.tiles.main, l.tiles.street, l.tiles.ground].forEach((k) => tile(k, w));
-      for (const id of [l.walls.run, l.walls.stair, l.walls.tower, l.walls.gate, l.centre.keep, ...l.centre.landmarks.map((m) => m.structure)]) need(id in c.structures, w, `structure '${id}'`);
+      for (const id of [l.walls.run, l.walls.stair, l.walls.tower, l.walls.gate, ...Object.keys(l.centre.heart), ...l.centre.landmarks.map((m) => m.structure)]) need(id in c.structures, w, `structure '${id}'`);
       const kinds = l.quarters?.kinds ?? [];
       for (const d of [...l.districts, ...kinds.flatMap((k) => k.districts)]) {
         const dw = `${w} district '${d.name}'`;
