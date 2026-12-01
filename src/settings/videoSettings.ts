@@ -30,6 +30,19 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: '60', label: 'Aim for 60 fps' },
     ],
   },
+  {
+    id: 'viewDistance',
+    group: 'Video',
+    label: 'View distance',
+    help: 'How far away land, roads, rivers and lakes show. Farther needs a little more work in the background.',
+    kind: 'choice',
+    value: '256',
+    options: [
+      { value: '128', label: 'Near (8 km)' },
+      { value: '256', label: 'Far (16 km)' },
+      { value: '512', label: 'Very far (32 km)' },
+    ],
+  },
   { id: 'fieldOfView', group: 'Video', label: 'Field of view', help: 'How wide you see, top to bottom.', kind: 'slider', min: 45, max: 90, step: 1, value: 60, format: (v) => `${Math.round(v)}°` },
   {
     id: 'colours',

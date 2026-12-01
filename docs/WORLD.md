@@ -17,6 +17,7 @@
   tick (`Location.built` lets saves resume), then spawns furnishings and people. Layout data: `content/sites.ts`.
 - Ways (roads/paths): `roads.ts` (queries `waysTouching`, `wayHit`), `wayParts.ts` (types, site neighbours),
   `wayRoute.ts` (cost, bridging, routing). Pure functions of the seed; grades in `content/world.ts`.
+  Far off, `farWays.ts` draws each link as a cheap seed-made line (bend picked on coarse ground, middle to middle, from `siteSpot`: which place and where, no layout), so far ground shows roads without routing or exploring.
 - Water: `water.ts` (rivers = one contour of a noise field, lakes = blobs; every water tile has its own height,
   `Chunk.level`, never saved). `decks.ts` + `crossings.ts` build bridges/piers/harbours as 3D cells.
   Tunables are in `content/world.ts` `water`.

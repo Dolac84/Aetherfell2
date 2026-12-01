@@ -10,7 +10,7 @@ export class RealmSampler implements WorldSampler {
   naturalKinds(cx: number, cy: number): Uint8Array {
     return this.current().naturalKinds(cx, cy);
   }
-  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean {
-    return this.current().prepare(x0, y0, x1, y1, places);
+  prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
+    return this.current().prepare(x0, y0, x1, y1, detail);
   }
 }

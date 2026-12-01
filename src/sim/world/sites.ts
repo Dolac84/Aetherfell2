@@ -206,19 +206,34 @@ export function siteInRegion(seed: number, rx: number, ry: number, rawGround: (x
   }
 }
 
+/** Which place a region holds and where its middle is, without laying it out (cheap: the far view reads thousands). */
+export type SiteSpot = Pick<SiteLayout, 'kind' | 'rx' | 'ry' | 'cx' | 'cy'> & { mouths?: Pt[] };
+const spots = new Map<string, SiteSpot | null>();
+
+export function siteSpot(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): SiteSpot | null {
+  const key = `${seed}:${rx}:${ry}`;
+  const hit = spots.get(key);
+  if (hit !== undefined) return hit;
+  if (spots.size > 65536) spots.clear();
+  const cx = Math.floor(rx * REGION_SIZE + 64 + hash2(seed + 4, rx, ry) * 128);
+  const cy = Math.floor(ry * REGION_SIZE + 64 + hash2(seed + 5, rx, ry) * 128);
+  let kind = kindFor(seed, rx, ry, rawGround(cx, cy));
+  // Great places claim their room: a small place does not spring up inside a neighbouring city.
+  if (kind && yieldsToGreater(seed, rx, ry, cx, cy, kind, rawGround)) kind = null;
+  const out = kind ? { kind, rx, ry, cx, cy } : null;
+  spots.set(key, out);
+  return out;
+}
+
 /** The place as first laid out, every dry gate open: what roads are routed from. */
 export function rawSiteInRegion(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): SiteLayout | null {
   const key = `${seed}:${rx}:${ry}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   if (cache.size > 4096) cache.clear();
-  const cx = Math.floor(rx * REGION_SIZE + 64 + hash2(seed + 4, rx, ry) * 128);
-  const cy = Math.floor(ry * REGION_SIZE + 64 + hash2(seed + 5, rx, ry) * 128);
-  let kind = kindFor(seed, rx, ry, rawGround(cx, cy));
-  // Great places claim their room: a small place does not spring up inside a neighbouring city.
-  if (kind && yieldsToGreater(seed, rx, ry, cx, cy, kind, rawGround)) kind = null;
-  const def = kind ? CONTENT.sites[kind] : undefined;
-  const site = kind && def ? layout(seed, kind, def, rx, ry, cx, cy) : null;
+  const sp = siteSpot(seed, rx, ry, rawGround);
+  const def = sp ? CONTENT.sites[sp.kind] : undefined;
+  const site = sp && def ? layout(seed, sp.kind, def, rx, ry, sp.cx, sp.cy) : null;
   cache.set(key, site);
   return site;
 }

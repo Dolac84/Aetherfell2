@@ -23,6 +23,7 @@ export const WORLD: WorldGenDef = {
     above: 0.15,
     reach: 760,
     farthest: 64,
+    sketch: 256,
     lowest: 0.8,
     highest: 120,
     wet: 0.05,
@@ -34,6 +35,7 @@ export const WORLD: WorldGenDef = {
   },
   // Rivers and lakes carve their beds out of the land (sim/world/water.ts); ways cross them on bridges, ports grow piers (sim/world/crossings.ts).
   water: {
+    farthest: 256,
     rivers: { salt: 610, scale: 850, octaves: 3, reject: 0.09, width: [6, 16], widthScale: 450, depth: 3.2, bank: 16, below: 1, lowest: 0.7, highest: 140, wet: { from: 0.22, to: 0.42 } },
     lakes: { salt: 640, cell: 700, chance: 0.38, radius: [45, 150], depth: [3, 6], bank: 20, lowest: 1.2, highest: 95, rimDrop: 22, wetter: 0.42 },
     town: { sink: 1.5, bank: 5, bridge: { deck: 'flagstone', rail: 'stoneSill', post: 'stoneWall' } },

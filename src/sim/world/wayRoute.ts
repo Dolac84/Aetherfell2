@@ -1,6 +1,6 @@
 import { CONTENT } from '../../content';
 import { SPAN, type Land, type Way, centre, dist, gradeOf, mouth, netOf, siteKey, sitesAround } from './wayParts';
-import type { Pt, SiteLayout } from './sites';
+import type { Pt, SiteLayout, SiteSpot } from './sites';
 import { type Span, planBridge } from './decks';
 import type { WayGradeDef } from '../../types';
 import { hash2 } from './noise';
@@ -159,29 +159,36 @@ function crossesWall(land: Land, pts: Pt[], near: SiteLayout): boolean {
 }
 
 /** The cache key of the way between two places (either order). */
-export function wayKey(a: SiteLayout, b: SiteLayout): string {
+export function wayKey(a: SiteSpot, b: SiteSpot): string {
   const [p, q] = siteKey(a) < siteKey(b) ? [a, b] : [b, a];
   return `${siteKey(p)}~${siteKey(q)}`;
 }
 
-export function wayBetween(land: Land, a: SiteLayout, b: SiteLayout): Way | null {
+/** What a link between two places is, before it is routed: its ends (gate to gate), grade and wander phase; null when one end keeps no grade. */
+export function linkOf<S extends SiteSpot>(land: Land, a: S, b: S): { p: S; q: S; key: string; grade: string; def: WayGradeDef; pa: Pt; pb: Pt; phase: number } | null {
   const [p, q] = siteKey(a) < siteKey(b) ? [a, b] : [b, a];
-  const key = wayKey(a, b);
-  const net = netOf(land.seed);
-  const hit = net.ways.get(key);
-  if (hit !== undefined) return hit;
   const r = CONTENT.world.roads;
   const gp = gradeOf(p);
   const gq = gradeOf(q);
   const dp = gp !== undefined ? r.grades[gp] : undefined;
   const dq = gq !== undefined ? r.grades[gq] : undefined;
+  if (gp === undefined || gq === undefined || !dp || !dq) return null;
+  const grade = dp.rank <= dq.rank ? gp : gq;
+  const def = dp.rank <= dq.rank ? dp : dq;
+  const phase = hash2(land.seed + 410, p.rx * 131 + q.rx, p.ry * 137 + q.ry) * 6.28;
+  return { p, q, key: wayKey(a, b), grade, def, pa: mouth(p, centre(q)), pb: mouth(q, centre(p)), phase };
+}
+
+export function wayBetween(land: Land, a: SiteLayout, b: SiteLayout): Way | null {
+  const key = wayKey(a, b);
+  const net = netOf(land.seed);
+  const hit = net.ways.get(key);
+  if (hit !== undefined) return hit;
+  const r = CONTENT.world.roads;
+  const link = linkOf(land, a, b);
   let way: Way | null = null;
-  if (gp !== undefined && gq !== undefined && dp && dq) {
-    const grade = dp.rank <= dq.rank ? gp : gq;
-    const def = dp.rank <= dq.rank ? dp : dq;
-    const pa = mouth(p, centre(q));
-    const pb = mouth(q, centre(p));
-    const phase = hash2(land.seed + 410, p.rx * 131 + q.rx, p.ry * 137 + q.ry) * 6.28;
+  if (link) {
+    const { p, q, grade, def, pa, pb, phase } = link;
     let best: { pts: Pt[]; spans: Span[]; unbridged: number } | null = null;
     let bestCost = Infinity;
     for (const bend of [0, 0.5, -0.5, 1, -1]) {

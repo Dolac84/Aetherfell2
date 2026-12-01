@@ -205,9 +205,10 @@ export interface WorldSampler {
   sample(x: number, y: number, detail: number): WorldSample;
   /** Tile kinds of chunk (cx, cy) exactly as generated from the seed, before anything changed them. */
   naturalKinds(cx: number, cy: number): Uint8Array;
-  /** Makes at most one costly cached piece of the land in the box (ways, city plans; `places` for close reads);
-   * true when all is ready. Call it until true, within a budget, before reading new ground. */
-  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean;
+  /** Makes at most one costly cached piece of the land in the box that samples of this `detail` (cell metres) read
+   * (city plans and routed ways close by, far lines of the ways further out); true when all is ready. Call it until
+   * true, within a budget, before reading new ground. */
+  prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean;
 }
 
 /** Packs integer tile/chunk coords into one safe number key. */

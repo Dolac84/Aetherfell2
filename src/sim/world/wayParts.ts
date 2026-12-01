@@ -1,5 +1,5 @@
 import { CONTENT } from '../../content';
-import { type Pt, type SiteLayout, rawSiteInRegion } from './sites';
+import { type Pt, type SiteLayout, type SiteSpot, rawSiteInRegion, siteSpot } from './sites';
 import type { Span } from './decks';
 import type { WayGradeDef } from '../../types';
 
@@ -62,6 +62,9 @@ export interface Net {
   chosen: Map<string, string[]>;
   ways: Map<string, Way | null>;
   regions: Map<number, RegionWays>;
+  /** Far sight of the ways (farWays.ts): each link's cheap line, and the lines near each region. */
+  sketches: Map<string, Seg[]>;
+  far: Map<number, Seg[]>;
 }
 
 export const CELL = 32;
@@ -74,19 +77,32 @@ export function netOf(seed: number): Net {
   let n = nets.get(seed);
   if (!n) {
     if (nets.size > 6) nets.clear();
-    n = { chosen: new Map(), ways: new Map(), regions: new Map() };
+    n = { chosen: new Map(), ways: new Map(), regions: new Map(), sketches: new Map(), far: new Map() };
     nets.set(seed, n);
   }
   return n;
 }
 
-export const siteKey = (s: SiteLayout): string => `${s.rx},${s.ry}`;
+export const siteKey = (s: SiteSpot): string => `${s.rx},${s.ry}`;
 export const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
-export const centre = (s: SiteLayout): Pt => ({ x: s.cx, y: s.cy });
+export const centre = (s: SiteSpot): Pt => ({ x: s.cx, y: s.cy });
 export const cellKey = (cx: number, cy: number): number => (cx + 32768) * 65536 + (cy + 32768);
 
-export function gradeOf(s: SiteLayout): string | undefined {
+export function gradeOf(s: SiteSpot): string | undefined {
   return CONTENT.sites[s.kind]?.way?.grade;
+}
+
+/** As sitesAround, but only which place and where (no layouts): cheap enough for the far view. */
+export function spotsAround(land: Land, rx: number, ry: number, span: number): SiteSpot[] {
+  const out: SiteSpot[] = [];
+  const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
+  for (let j = -span; j <= span; j++) {
+    for (let i = -span; i <= span; i++) {
+      const s = siteSpot(land.seed, rx + i, ry + j, probe);
+      if (s && gradeOf(s) !== undefined) out.push(s);
+    }
+  }
+  return out;
 }
 
 /** Every place with a way, in the regions within `span` of (rx, ry). */
@@ -103,7 +119,7 @@ export function sitesAround(land: Land, rx: number, ry: number, span: number): S
 }
 
 /** The neighbours a place reaches out to: nearest first, skipping any that lie behind a nearer one on the same line. */
-export function chosen(land: Land, a: SiteLayout): string[] {
+export function chosen(land: Land, a: SiteSpot): string[] {
   const net = netOf(land.seed);
   const key = siteKey(a);
   const hit = net.chosen.get(key);
@@ -111,12 +127,12 @@ export function chosen(land: Land, a: SiteLayout): string[] {
   const links = CONTENT.sites[a.kind]?.way?.links ?? 0;
   const reach = CONTENT.world.roads.reach;
   const ca = centre(a);
-  const near = sitesAround(land, a.rx, a.ry, SPAN)
+  const near = spotsAround(land, a.rx, a.ry, SPAN)
     .filter((s) => s !== a && siteKey(s) !== key)
     .map((s) => ({ s, d: dist(ca, centre(s)) }))
     .filter((e) => e.d <= reach)
     .sort((p, q) => p.d - q.d || (siteKey(p.s) < siteKey(q.s) ? -1 : 1));
-  const out: SiteLayout[] = [];
+  const out: SiteSpot[] = [];
   for (const e of near) {
     if (out.length >= links) break;
     const shadowed = out.some((c) => dist(ca, centre(c)) + dist(centre(c), centre(e.s)) < e.d * 1.12);
@@ -128,7 +144,7 @@ export function chosen(land: Land, a: SiteLayout): string[] {
 }
 
 /** Where a way enters a place coming from `from`: its nearest mouth (a city's street ends), or its middle. */
-export function mouth(s: SiteLayout, from: Pt): Pt {
+export function mouth(s: SiteSpot, from: Pt): Pt {
   const ms = s.mouths;
   if (!ms || ms.length === 0) return centre(s);
   let best = ms[0] as Pt;

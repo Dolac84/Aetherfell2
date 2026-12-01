@@ -6,6 +6,7 @@ import { REGION_SIZE, siteInRegion, structuresIn } from './sites';
 import type { SiteLayout } from './sites';
 import { generateChunk } from './chunkgen';
 import { wayHit } from './roads';
+import { farWayHit, warmFar } from './farWays';
 import { warmLand } from './landWarm';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
@@ -104,7 +105,7 @@ export class Terrain implements WorldSampler {
   }
 
   /** The water at or beside a point (sim/world/water.ts), or null. */
-  waterSpotAt(x: number, y: number, spread = 0): WaterSpot | null {
+  waterSpotAt(x: number, y: number, spread = 0, far = false): WaterSpot | null {
     const s = waterSpot(this, x, y, spread);
     if (!s) return null;
     // Never over the sea: where the land lies under it the sea is the water, and near the shore a river sinks to meet it.
@@ -113,7 +114,8 @@ export class Terrain implements WorldSampler {
     if (s.flows && raw < 3) s.level = Math.min(s.level, -0.3 + (s.level + 0.3) * smoothstep(0, 3, raw));
     const T = CONTENT.world.water.town;
     let k = 1;
-    for (const p of this.sitesNear(x, y)) {
+    // Far samples (coarser than a place's plan is read at) leave out how places bend the water: plans cost too much there.
+    for (const p of far ? [] : this.sitesNear(x, y)) {
       const near = 1 - smoothstep(p.radius, p.radius + PLATEAU_EDGE, Math.hypot(x - p.cx, y - p.cy));
       if (near <= 0) continue;
       if (s.flows) {
@@ -183,29 +185,42 @@ export class Terrain implements WorldSampler {
     return wayHit(this, x, y, spread);
   }
 
-  /** 0..1 how close to the middle of a way (0 where none runs); `spread` widens it for coarse samples. */
-  roadAt(x: number, y: number, g: number, spread = 0): number {
+  /** 0..1 how close to the middle of a way (0 where none runs); `spread` widens it for coarse samples; `far` reads the
+   * cheap far lines of the ways (farWays.ts) instead of the routed ways. */
+  roadAt(x: number, y: number, g: number, spread = 0, far = false): number {
     if (g < CONTENT.world.roads.lowest || g > CONTENT.world.roads.highest) return 0;
-    const h = this.wayAt(x, y, spread);
+    const h = far ? farWayHit(this, x, y, spread) : this.wayAt(x, y, spread);
     if (!h) return 0;
     return Math.max(0, 1 - h.d / (h.half + spread + 0.001));
   }
 
-  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean {
-    return warmLand(this, x0, y0, x1, y1, places);
+  prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
+    const r = CONTENT.world.roads;
+    if (detail > r.sketch) return true;
+    if (detail > r.farthest) return warmFar(this, x0, y0, x1, y1);
+    return warmLand(this, x0, y0, x1, y1, detail <= 16);
   }
 
   naturalKinds(cx: number, cy: number): Uint8Array {
     return generateChunk(this, cx, cy).kind;
   }
 
+  /** The road signal of a sample: routed ways close by, their far lines further out, none past `roads.sketch`. */
+  private farRoad(x: number, y: number, g: number, detail: number): number {
+    const r = CONTENT.world.roads;
+    if (detail > r.sketch) return 0;
+    return this.roadAt(x, y, g, detail * 0.5, detail > r.farthest);
+  }
+
   sample(x: number, y: number, detail: number): WorldSample {
     const o = octavesFor(detail);
     const spread = detail > 2 ? detail * 0.6 : 0;
-    const g = detail > 32 ? this.rawGround(x, y, o) : this.groundWith(x, y, o, spread);
     let water: number | undefined;
-    if (detail <= 32) {
-      const ws = this.waterSpotAt(x, y, spread);
+    let g = detail > 32 ? this.rawGround(x, y, o) : this.groundWith(x, y, o, spread);
+    // Rivers and lakes show as far as the seed says (`water.farthest`); far ground is cut by them here, near ground in groundWith.
+    if (detail <= CONTENT.world.water.farthest) {
+      const ws = this.waterSpotAt(x, y, spread, detail > 16);
+      if (ws && detail > 32) g = carve(g, ws);
       if (ws && ws.edge < 0) water = ws.level;
     }
     const biome = this.biomeAt(x, y, g);
@@ -231,7 +246,7 @@ export class Terrain implements WorldSampler {
       }
     }
     const nearSite = built !== null || cleared;
-    const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: detail > CONTENT.world.roads.farthest ? 0 : this.roadAt(x, y, g, detail * 0.5), built };
+    const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: this.farRoad(x, y, g, detail), built };
     if (water !== undefined) out.water = water;
     return out;
   }

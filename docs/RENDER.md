@@ -7,11 +7,12 @@ allocate in hot loops. Look is **sprites + procedural textures**; perspective on
 - `adaptiveRes.ts` lowers/raises the line count to hold the wished fps (setting 'Keep it smooth'; numbers in `ADAPTIVE`).
 - `viewport.ts` low-res frame size scaled cleanly. `lighting.ts` gathers the lights (and a 1 m grid for the held item). A thing's light sits `LightDef.at` m above it, its height
   interpolated like its sprite; `flame: false` = no flame motes. `vfx/`: `particles.ts` + `thingEmitters.ts` (motes things give off) + `spellEmitters.ts`.
-- `raycaster/` (CPU helpers the GPU reads): far cached LOD blocks (`terrainLod.ts`, `lodLooks.ts`, ~7 km), `tileBillboards.ts`,
+- `raycaster/` (CPU helpers the GPU reads): far cached LOD blocks (`terrainLod.ts`, `lodLooks.ts`, 8-32 km), `tileBillboards.ts`,
   `camera.ts`. Clouds and ground mist follow the world's moisture (`airMoisture`, `airWater` in `content/airWet.ts`, set by `Simulation`; layer `wet`). Stepping sideways leans the view gently into the step (`LEAN` in renderer.ts, setting "Strafe tilt"): `Camera.roll` turns the GPU camera basis (`camBasis` roll) and `toScreen`; billboards stay upright.
 - LOD blocks of every level (incl. the 1 m one the GPU textured levels fade into) get changed tiles painted over them (`terrainLodPaint.paintChunk`); the GPU refills its fine levels when `lod.painted` moves.
 - Blocks are never built inside a draw: a missing one is wanted and built a row at a time (`terrainLodBuild.blockRows`) in `beginFrame`'s budget, finest first; the top level around the eye is wanted ahead. A level drawn on coarse stand-ins refills only once `lod.built` moves (was a timed retry that built a whole block in one frame: the 2-3 s hitch).
-- The horizon level (cells coarser than `roads.farthest`, 64 m) reads no ways or place plans, so a new world's 8 km horizon never waits for roads to be routed (was ~12 s of frozen frames at launch).
+- Far levels go to 512 m cells. Cells up to `roads.farthest` (64 m) read routed ways and plans; up to `roads.sketch` (256 m) they read each way's cheap far line (`sim/world/farWays.ts`) and `water.farthest` rivers/lakes; the 512 m horizon reads neither, so it is always finished at once and every finer level falls back to it. Far samples are worked a quarter row a step.
+- View distance (Video setting `viewDistance`, 128/256/512): `lod.reach` is the coarsest level drawn and wanted; the clear air (`computeEnv` `sight`) widens with it. `FAR` plane 60 km.
 - Shaders build side by side: `GpuRenderer` calls `compileAhead`, then `ready()` (`compilesDone`, KHR_parallel_shader_compile) is false and nothing is drawn until all are built and checked; the menu stays live meanwhile. Passes still compile with `compile`.
 - `materials/` paints surfaces into textures.
 - Sky, air cells, clouds, mist, smoke, fog: **docs/RENDER-SKY.md**. Sprites, gear on bodies, held item: **docs/RENDER-SPRITES.md**.

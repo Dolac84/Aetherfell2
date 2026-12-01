@@ -38,6 +38,7 @@ export class SettingsLink {
       tilt: settings.bool('strafeTilt'),
       fovDegrees: settings.num('fieldOfView'),
       colourLevels: settings.num('colours') || 24,
+      viewDistance: settings.num('viewDistance') || 256,
       light: {
         scale: settings.num('lightDetail') || 1,
         sun: ['off', 'near', 'full'].indexOf(settings.str('sunShadows')),

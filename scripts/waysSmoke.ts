@@ -201,5 +201,26 @@ check('most places that keep a way are linked to another', wayPlaces === 0 || re
   check('no road runs through another city\'s wall', through === 0, `${through} route points inside walls`);
 }
 
+// FAR SIGHT: roads and rivers show on far ground straight from the seed (no routing, no exploring first), the same before and after the ways near them are routed.
+{
+  const land = landOf(29);
+  const line = (cs: number): string => {
+    let out = '';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 64; i++) {
+      const s = land.sample(-8000 + i * cs, -8000 + j * 2000, cs);
+      out += s.road > 0 ? 'r' : s.water !== undefined ? 'w' : '.';
+    }
+    return out;
+  };
+  const far = line(256);
+  const mid = line(128);
+  land.prepare(-1500, -1500, 1500, 1500, 1);
+  for (let k = 0; k < 200 && !land.prepare(-1500, -1500, 1500, 1500, 1); k++);
+  const roads = [...far].filter((c) => c === 'r').length;
+  const wet = [...far].filter((c) => c === 'w').length;
+  check('far ground 16 km off shows roads and rivers from the seed alone', roads > 4 && wet > 4 && mid.includes('r'), `${roads} road and ${wet} water cells at 256 m`);
+  check('far roads do not change once ways near them are routed (nothing depends on exploring)', far === line(256) && mid === line(128));
+}
+
 if (failed) throw new Error(`${failed} way check(s) failed`);
 console.log('all way checks passed');

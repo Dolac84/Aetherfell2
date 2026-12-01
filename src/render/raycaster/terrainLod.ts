@@ -6,6 +6,7 @@ import { LEVEL_CELL, blockRows } from './terrainLodBuild';
 
 export { BLOCK, type LodBlock } from './terrainLodPaint';
 export { LEVEL_CELL } from './terrainLodBuild';
+/** The horizon: always built (cheap, it reads no roads or water), so finer levels can fall back to it. */
 export const TOP_LEVEL = LEVEL_CELL.length - 1;
 
 /** Levels whose cells fit inside one chunk get real tile changes painted in (burns, frozen lakes, and every matter state: soot, frost…). */
@@ -42,6 +43,9 @@ export class TerrainLod {
     private readonly tiles: ReadonlyTiles,
   ) {}
 
+  /** The coarsest level drawn (the view distance setting); coarser ones are still built as the fallback horizon. */
+  reach = LEVEL_CELL.indexOf(256);
+
   /** Paints changed chunks, wants the coarsest blocks around the eye, then builds wanted blocks until the budget is spent. */
   beginFrame(budgetMs: number, ex: number, ey: number): void {
     this.frame++;
@@ -52,7 +56,7 @@ export class TerrainLod {
     const span = (LEVEL_CELL[TOP_LEVEL] ?? 128) * BLOCK;
     const bx = Math.floor(ex / span);
     const by = Math.floor(ey / span);
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const k = key(TOP_LEVEL, bx + dx, by + dy);
         if (!this.blocks.has(k)) this.want(TOP_LEVEL, bx + dx, by + dy, k);
       }
@@ -74,6 +78,8 @@ export class TerrainLod {
   /** Block covering (x, y) at `level`, or the nearest coarser one that exists (a missing one is wanted). */
   get(level: number, x: number, y: number): LodBlock {
     for (let L = level; L <= TOP_LEVEL; L++) {
+      // Levels past the view distance are never drawn, so they are no fallback either (only the cheap horizon is).
+      if (L > this.reach && L < TOP_LEVEL) continue;
       const span = (LEVEL_CELL[L] ?? 128) * BLOCK;
       const bx = Math.floor(x / span);
       const by = Math.floor(y / span);

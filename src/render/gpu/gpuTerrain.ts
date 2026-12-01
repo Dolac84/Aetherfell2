@@ -169,6 +169,7 @@ export class GpuTerrain {
     }
     let budget = 2;
     for (const l of this.levels) {
+      if (l.cs > (LEVEL_CELL[this.lod.reach] ?? 128)) break;
       const snap = GPU_TERRAIN.snapCells * l.cs;
       const ox = Math.round(ex / snap) * snap - (N / 2) * l.cs;
       const oy = Math.round(ey / snap) * snap - (N / 2) * l.cs;
@@ -252,6 +253,7 @@ export class GpuTerrain {
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     for (let L = 0; L < this.levels.length; L++) {
       const l = this.levels[L];
+      if (L > this.lod.reach) break;
       if (!l || !l.valid) continue;
       const inner = this.levels[L - 1];
       if (inner && inner.valid) {

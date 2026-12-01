@@ -9,7 +9,7 @@ import { BLOCK, type LodBlock } from './terrainLodPaint';
 const HW = BLOCK + 1;
 
 /** Cell size (metres) per level. Level 0 is drawn straight from live tiles, so it is not cached here. */
-export const LEVEL_CELL = [1, 2, 4, 8, 16, 32, 64, 128] as const;
+export const LEVEL_CELL = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512] as const;
 
 /** One block's rows: each `next()` works one row; the last returns the block (changed chunks are painted on by the caller). */
 export function* blockRows(sampler: WorldSampler, level: number, bx: number, by: number): Generator<void, LodBlock> {
@@ -35,8 +35,8 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
   const far = farColours();
   let maxH = -Infinity;
   for (let j = 0; j < HW; j++) {
-    // The land's costly pieces under this row (ways, city plans) are made one per yield, inside the frame budget (the horizon reads neither).
-    while (cs <= CONTENT.world.roads.farthest && !sampler.prepare(ox, oy + j * cs - cs, ox + HW * cs, oy + j * cs + cs, cs <= 16)) yield;
+    // The land's costly pieces under this row (ways, city plans, far lines of the ways) are made one per yield, inside the frame budget.
+    while (!sampler.prepare(ox, oy + j * cs - cs, ox + HW * cs, oy + j * cs + cs, cs)) yield;
     for (let i = 0; i < HW; i++) {
       const s = sampler.sample(ox + i * cs, oy + j * cs, cs);
       const k = j * HW + i;
@@ -52,6 +52,8 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
       }
       h[k] = top;
       if (top > maxH) maxH = top;
+      // Far samples are costly (rivers, lakes and far roads widened over big cells): a step is a quarter row.
+      if ((i & 15) === 15) yield;
     }
     yield;
   }
@@ -106,10 +108,12 @@ export function* blockRows(sampler: WorldSampler, level: number, bx: number, by:
           b = farW.snow[2];
         }
         const rd = road[k] ?? 0;
-        if (rd > CONTENT.world.roads.above && cs <= 8) {
-          r += (farW.road[0] - r) * 0.8;
-          g += (farW.road[1] - g) * 0.8;
-          b += (farW.road[2] - b) * 0.8;
+        if (rd > CONTENT.world.roads.above) {
+          // A way is metres wide: over big far cells it shows as a fainter track, so it reads as a line, not a band.
+          const tint = 0.8 * Math.max(0.3, Math.min(1, 8 / cs));
+          r += (farW.road[0] - r) * tint;
+          g += (farW.road[1] - g) * tint;
+          b += (farW.road[2] - b) * tint;
         }
         // Buildings and walls: their tile's far colour, standing as tall as the tile is.
         const bt = built[k] ?? 0;

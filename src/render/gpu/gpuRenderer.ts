@@ -35,7 +35,7 @@ import { GpuTileBlocks } from './gpuTileBlocks';
 import { camBasis, compileAhead, compilesDone, viewProj } from './glUtil';
 
 const NEAR = 0.3;
-const FAR = 20000;
+const FAR = 60000;
 
 /** No wind, where the air is still. */
 const STILL = { x: 0, y: 0 } as const;

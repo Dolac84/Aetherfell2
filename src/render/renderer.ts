@@ -3,7 +3,7 @@ import type { Entity, ReadonlyTiles, SimEvent, SimState, VolumeFrame, WorldSampl
 import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
 import type { Env } from './lighting';
 import { Viewport } from './viewport';
-import { TerrainLod } from './raycaster/terrainLod';
+import { LEVEL_CELL, TerrainLod } from './raycaster/terrainLod';
 import { project } from './raycaster/camera';
 import type { Camera, Projection } from './raycaster/camera';
 import { SpriteRenderer } from './entities/spriteRenderer';
@@ -68,7 +68,7 @@ export class Renderer {
   lastEnv: Env | null = null;
   stats = { gpuMs: 0, totalMs: 0 };
   /** Look options from the settings menu (main.ts keeps these up to date). */
-  options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; light: LightQuality } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, light: { ...LIGHT_DEFAULT } };
+  options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; viewDistance: number; light: LightQuality } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, viewDistance: 256, light: { ...LIGHT_DEFAULT } };
 
   constructor(canvas: HTMLCanvasElement, sampler: WorldSampler, tiles: ReadonlyTiles) {
     this.viewport = new Viewport(canvas, 200);
@@ -156,7 +156,10 @@ export class Renderer {
     };
     const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.options.fovDegrees * Math.PI) / 360));
     this.lastProjection = p;
-    const env = computeEnv(state, this.flash, cx, cy, cz);
+    // View distance: the coarsest far ground drawn (128 m cells reach about 8 km), and the clear air widens with it.
+    const reach = LEVEL_CELL.indexOf(this.options.viewDistance as (typeof LEVEL_CELL)[number]);
+    this.lod.reach = reach < 0 ? LEVEL_CELL.indexOf(256) : reach;
+    const env = computeEnv(state, this.flash, cx, cy, cz, (LEVEL_CELL[this.lod.reach] ?? 128) / 128);
     // Under a roof no rain falls on you (the streaks and splashes stop).
     if (env.rain > 0 && !state.volume.openSky(cx, cy, cz + 0.3)) env.rain = 0;
     this.lastEnv = env;
