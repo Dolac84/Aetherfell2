@@ -2,24 +2,47 @@ import type { Entity, SpatialQuery } from '../../types';
 import { packKey } from '../../types';
 
 const CELL = 4;
+/**
+ * How many scratch answer arrays `near()` cycles through. A query made inside another (`hitBody` reaching a
+ * queued effect that itself asks what is near) must not overwrite the answer the outer loop is still walking,
+ * so each call takes the next of these rather than a fresh array. Eight covers any nesting the sim does.
+ */
+const OUT_POOL = 8;
 
 /** Uniform grid of entities, rebuilt once per tick. Answers "what is near here?" cheaply. */
 export class SpatialHash implements SpatialQuery {
   private cells = new Map<number, Entity[]>();
+  /** Bucket arrays left over from last tick, emptied and reused instead of being allocated again. */
+  private spare: Entity[][] = [];
+  /** The answer arrays `near()` hands out in turn (see OUT_POOL). */
+  private readonly outs: Entity[][] = Array.from({ length: OUT_POOL }, () => []);
+  private nextOut = 0;
 
   rebuild(entities: Iterable<Entity>): void {
+    // Empty last tick's buckets into the spare pile; the map is refilled below with exactly the cells in use now,
+    // so it never grows to remember cells nobody is in any more.
+    for (const list of this.cells.values()) {
+      list.length = 0;
+      this.spare.push(list);
+    }
     this.cells.clear();
     for (const e of entities) {
       if (e.dead) continue;
       const k = packKey(Math.floor(e.pos.x / CELL), Math.floor(e.pos.y / CELL));
       const list = this.cells.get(k);
       if (list) list.push(e);
-      else this.cells.set(k, [e]);
+      else {
+        const fresh = this.spare.pop() ?? [];
+        fresh.push(e);
+        this.cells.set(k, fresh);
+      }
     }
   }
 
   near(x: number, y: number, r: number): Entity[] {
-    const out: Entity[] = [];
+    const out = this.outs[this.nextOut] as Entity[];
+    this.nextOut = (this.nextOut + 1) % OUT_POOL;
+    out.length = 0;
     const x0 = Math.floor((x - r) / CELL);
     const x1 = Math.floor((x + r) / CELL);
     const y0 = Math.floor((y - r) / CELL);
