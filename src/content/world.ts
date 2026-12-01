@@ -28,9 +28,21 @@ export const WORLD: WorldGenDef = {
     highest: 120,
     wet: 0.05,
     grades: {
-      trail: { rank: 1, tile: 'trail', width: 1.6, wander: 0.14, bridge: { deck: 'woodFloor', rail: 'fence', post: 'post' } },
-      road: { rank: 2, tile: 'road', width: 3, wander: 0.1, bridge: { deck: 'woodFloor', rail: 'fence', post: 'post' } },
-      highroad: { rank: 3, tile: 'cobble', width: 4, wander: 0.06, bridge: { deck: 'flagstone', rail: 'stoneSill', post: 'stoneWall' } },
+      trail: { rank: 1, tile: 'trail', width: 1.6, wander: 0.14, bridge: [
+        { deck: 'woodFloor', rail: 'fence', post: 'post', pier: 'post', newel: 'postCorner' },
+        { deck: 'woodFloor', rail: 'fence', post: 'logWall', pier: 'column', every: 2 },
+      ] },
+      road: { rank: 2, tile: 'road', width: 3, wander: 0.1, bridge: [
+        { deck: 'woodFloor', rail: 'fence', post: 'post', pier: 'column', newel: 'postCorner', every: 3 },
+        { deck: 'woodFloor', rail: 'fence', post: 'stoneWall', pier: 'columnWide', newel: 'postCorner', every: 4 },
+        { deck: 'flagstone', rail: 'fieldstone', post: 'fieldstone', edge: 'parapet', pier: 'cube', arches: true, every: 3, lift: 1 },
+      ] },
+      // Bridges (all ways): `edge`, `newel` and `pier` are shapes (content/shapeTable.ts); `arches` makes a stone arch bridge.
+      highroad: { rank: 3, tile: 'cobble', width: 4, wander: 0.06, bridge: [
+        { deck: 'flagstone', rail: 'stoneSill', post: 'stoneWall', edge: 'parapet', newel: 'pillarCorner', pier: 'cube', arches: true, every: 3, lift: 1 },
+        { deck: 'flagstone', rail: 'ashlar', post: 'ashlar', edge: 'parapet', pier: 'columnWide', arches: true, every: 4, lift: 1, wider: 1 },
+        { deck: 'flagstone', rail: 'brickWall', post: 'brickWall', edge: 'parapet', newel: 'pillarCorner', pier: 'cube', arches: true, every: 3, lift: 1 },
+      ] },
     },
   },
   // Towns and cities seen from afar: their plans baked into 8 m squares, shown on far ground cells up to 256 m.
@@ -40,7 +52,12 @@ export const WORLD: WorldGenDef = {
     farthest: 256,
     rivers: { salt: 610, scale: 850, octaves: 3, reject: 0.09, width: [6, 16], widthScale: 450, depth: 3.2, bank: 16, below: 1, lowest: 0.7, highest: 140, wet: { from: 0.22, to: 0.42 } },
     lakes: { salt: 640, cell: 700, chance: 0.38, radius: [45, 150], depth: [3, 6], bank: 20, lowest: 1.2, highest: 95, rimDrop: 22, wetter: 0.42 },
-    town: { sink: 1.5, bank: 5, bridge: { deck: 'flagstone', rail: 'stoneSill', post: 'stoneWall' } },
+    town: { sink: 1.5, bank: 5, bridge: [
+      { deck: 'flagstone', rail: 'stoneSill', post: 'stoneWall', edge: 'parapet', newel: 'pillarCorner', pier: 'cube', arches: true, every: 3, lift: 1 },
+      { deck: 'flagstone', rail: 'ashlar', post: 'ashlar', edge: 'parapet', pier: 'columnWide', arches: true, every: 4, lift: 1 },
+      { deck: 'flagstone', rail: 'brickWall', post: 'basalt', edge: 'parapet', newel: 'pillarCorner', pier: 'cube', arches: true, every: 3, lift: 1 },
+      { deck: 'woodFloor', rail: 'fence', post: 'stoneWall', pier: 'columnWide', newel: 'postCorner', every: 3 },
+    ] },
     shore: [
       { within: 1.6, tile: 'sand', chance: 1 },
       { within: 3, tile: 'reeds', chance: 0.12 },
@@ -51,7 +68,7 @@ export const WORLD: WorldGenDef = {
     harbour: {
       sites: ['megacity', 'city', 'village'],
       reach: 150,
-      pier: { deck: 'woodFloor', rail: 'fence', post: 'post', length: [10, 20], width: 3 },
+      pier: { deck: 'woodFloor', rail: 'fence', post: 'post', pier: 'post', newel: 'postCorner', length: [10, 20], width: 3 },
       quay: 'cobble',
       piers: [1, 3],
     },

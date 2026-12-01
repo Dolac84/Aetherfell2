@@ -52,7 +52,7 @@ const make = (spot: Spot, ceil: number, wall: TileKind, tile: TileKind | null = 
 /** The deck tile of the way of this rank (its bridge deck on the surface). */
 function deckOf(rank: number): TileKind {
   const g = Object.values(CONTENT.world.roads.grades).find((d) => d.rank === rank);
-  return tileCode(g?.bridge?.deck ?? 'flagstone');
+  return tileCode(g?.bridge?.[0]?.deck ?? 'flagstone');
 }
 
 /** Water `out` metres in from its bank (negative = on the bank): the bed sinks the further out. */

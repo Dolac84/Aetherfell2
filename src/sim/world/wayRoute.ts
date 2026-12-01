@@ -41,7 +41,7 @@ const STRIDE = 16;
 export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): { pts: Pt[]; spans: Span[] } | null {
   const wl = land.streamLevelAt;
   const look = def.bridge;
-  if (!wl || !look || !land.ground) return { pts, spans: [] };
+  if (!wl || !look?.length || !land.ground) return { pts, spans: [] };
   const wet = { waterLevelAt: (x: number, y: number): number => wl.call(land, x, y), groundAt: (x: number, y: number): number => land.ground?.(x, y) ?? 0 };
   interface Sample {
     j: number;

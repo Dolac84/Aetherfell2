@@ -114,8 +114,8 @@ export interface WayGradeDef {
   readonly width: number;
   /** Sideways wander as a share of the link's length (0 = straight). */
   readonly wander: number;
-  /** What the way is carried over water on (sim/world/crossings.ts); without it the way cannot cross. */
-  readonly bridge?: DeckLook;
+  /** The kinds of bridge that carry the way over water, one picked per crossing from the seed (sim/world/crossings.ts); without them the way cannot cross. */
+  readonly bridge?: readonly DeckLook[];
 }
 
 /** What a deck over water (a bridge or a pier) is made of: tile ids for the planking, the rail along its sides and the posts under it. */
@@ -123,6 +123,20 @@ export interface DeckLook {
   readonly deck: string;
   readonly rail: string;
   readonly post: string;
+  /** Shape along each side (default 'rail'; 'parapet' is a low wall). */
+  readonly edge?: string;
+  /** Shape standing on the side line over each pier (default: the edge shape). */
+  readonly newel?: string;
+  /** Shape of the piers down to the bed (default 'column'). */
+  readonly pier?: string;
+  /** Metres between piers, spread evenly over the span (default 3). */
+  readonly every?: number;
+  /** Piers the whole width, round arches between them, the deck one solid course of stone. */
+  readonly arches?: boolean;
+  /** Metres to raise the deck over the lowest that clears the water, when the banks allow (arches want room). */
+  readonly lift?: number;
+  /** Metres wider than the way. */
+  readonly wider?: number;
 }
 
 /** A rule for the tile at the water's edge: within `within` metres of the waterline, `chance` of the time, the ground is `tile`. */
@@ -173,7 +187,7 @@ export interface WaterGenDef {
     readonly wetter: number;
   };
   /** A river through a place: its surface `sink` m under the levelled ground, banks `bank` m wide, streets crossing on `bridge` decks. */
-  readonly town: { readonly sink: number; readonly bank: number; readonly bridge: DeckLook };
+  readonly town: { readonly sink: number; readonly bank: number; readonly bridge: readonly DeckLook[] };
   /** First rule that fits a tile beside water wins. */
   readonly shore: readonly ShoreRule[];
   /** Where a bank sits above the waterline (metres) and the longest bridge. */

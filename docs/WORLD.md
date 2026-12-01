@@ -27,7 +27,7 @@
   `prepare`), and far cells over 16 m up to `places.sight` add them up: colour blended and lifted by the share built
   (`WorldSample.cover`). Near cells (<= 16 m) still read the full plan. Checked in citySmoke.
 - Water: `water.ts` (rivers = one contour of a noise field, lakes = blobs; every water tile has its own height,
-  `Chunk.level`, never saved). `decks.ts` + `crossings.ts` build bridges/piers/harbours as 3D cells.
+  `Chunk.level`, never saved). `decks.ts` + `crossings.ts` build bridges/piers/harbours as 3D cells; each way grade (and towns) lists bridge kinds (`DeckLook`: edge/newel/pier shapes, pier spacing, stone arches, lift, width), one picked per crossing by position; piers always meet a solid cross beam.
   Tunables are in `content/world.ts` `water`.
 - Realms and the 3D layer: see `REALMS.md`.
 

@@ -1,5 +1,5 @@
 // Roofs of the house form: gable and hip, with eaves and verges that overhang the walls by a metre
-import { CAP, HIP, type Mats, Placer, RAMP, RIDGE, SLOPE_PLANK } from './placer';
+import { CAP, HIP, type Mats, Placer, RAMP, RIDGE, SLOPE_PLANK, SPIRE } from './placer';
 
 /** Pitched roof with a ridge along the longer side; the short ends are filled up into gables. Planks overhang every side. */
 export function gable(p: Placer, top: number, m: Mats): number {
@@ -61,7 +61,7 @@ export function hip(p: Placer, top: number, m: Mats): number {
     const put = (x: number, y: number, shape: number, turns: number): void => (over ? p.putSoft(x, y, z, shape, turns, m.roof) : p.put(x, y, z, shape, turns, m.roof));
     peak = Math.max(peak, z + 1);
     if (wi === 1 && di === 1) {
-      put(x0, y0, CAP, 0);
+      put(x0, y0, SPIRE, 0);
       break;
     }
     if (wi === 1 || di === 1) {

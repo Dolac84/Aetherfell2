@@ -1,4 +1,4 @@
-import { type Content, type Effect, PARTICLE_KINDS, Tile } from '../types';
+import { type Content, type DeckLook, type Effect, PARTICLE_KINDS, Tile } from '../types';
 import { SWING_DIRS } from '../types/input';
 import { colourProblem, paletteProblems } from './palettes';
 import { artProblems } from './artCheck';
@@ -7,6 +7,7 @@ import { itemDef } from './itemDefs';
 import { spellFor, spellKey } from './spellcraft';
 import { tileTableProblems } from './tiles';
 import { validateShapes } from './shapes';
+import { SHAPE_LEDGER } from './shapeTable';
 
 
 /**
@@ -263,9 +264,17 @@ export function validateContent(c: Content): string[] {
   for (const [g, def] of Object.entries(c.world.roads.grades)) tileId(def.tile, `world.roads grade '${g}'`);
   // Water: every tile it names exists, and the numbers make sense.
   const wt = c.world.water;
-  for (const [g, def] of Object.entries(c.world.roads.grades)) for (const t of def.bridge ? [def.bridge.deck, def.bridge.rail, def.bridge.post] : []) tileId(t, `world.roads grade '${g}' bridge`);
+  const deckLook = (d: DeckLook, where: string): void => {
+    for (const t of [d.deck, d.rail, d.post]) tileId(t, where);
+    for (const sh of [d.edge, d.newel, d.pier]) if (sh !== undefined) need(SHAPE_LEDGER.includes(sh), where, `shape '${sh}'`);
+    need((d.every ?? 3) >= 2, where, 'piers at least 2 m apart');
+  };
+  for (const [g, def] of Object.entries(c.world.roads.grades)) for (const d of def.bridge ?? []) deckLook(d, `world.roads grade '${g}' bridge`);
+  for (const d of wt.town.bridge) deckLook(d, 'world.water town bridge');
+  need(wt.town.bridge.length > 0, 'world.water town', 'a bridge');
   for (const r of wt.shore) tileId(r.tile, 'world.water shore');
-  for (const t of [wt.harbour.pier.deck, wt.harbour.pier.rail, wt.harbour.pier.post, wt.harbour.quay]) tileId(t, 'world.water harbour');
+  deckLook(wt.harbour.pier, 'world.water harbour pier');
+  tileId(wt.harbour.quay, 'world.water harbour');
   for (const k of wt.harbour.sites) need(k in c.sites, 'world.water harbour', `site '${k}'`);
   need(wt.rivers.width[0] > 0 && wt.rivers.width[0] <= wt.rivers.width[1], 'world.water rivers', 'width range');
   need(wt.lakes.radius[0] > 0 && wt.lakes.radius[0] <= wt.lakes.radius[1], 'world.water lakes', 'radius range');

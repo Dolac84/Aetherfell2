@@ -3,13 +3,14 @@ import { shapeByte } from '../../types';
 import { CONTENT } from '../../content';
 import { shapeId } from '../../content/shapes';
 import { tileCode } from '../../content/tiles';
+import { hash2 } from './noise';
 
 /**
  * Decks over water: bridges where a way crosses a river or lake, piers where a port meets the water. One shape of thing
  * (`Span`) and one builder serve both; they are ordinary cells of the 3D layer (slabs, panels, posts, ramps), so fire,
  * rain, blows, light, saving and sync treat them like any other timber or stone. A span is a plain rectangle of
- * 1 m cells running along x or y, with its deck top on a whole metre, a ramp onto it from the shore, rails down both
- * sides and posts to the bed. It depends on nothing but the water: sim/world/crossings.ts decides where spans go.
+ * 1 m cells running along x or y, with its deck top on a whole metre, a ramp onto it from the shore, rails (or low
+ * walls) down both sides and piers to the bed under cross beams, or round stone arches; its `DeckLook` says which. It depends on nothing but the water: sim/world/crossings.ts decides where spans go.
  */
 
 export interface Pt {
@@ -75,12 +76,15 @@ export function deckTop(land: Wet, axis: 'x' | 'y', c0: number, c1: number, l: n
 /**
  * Plans a bridge over the run of water a way makes between samples `a` and `b` of its route: straight along the nearer
  * axis through the middle of the run, two metres onto the land at either end. Null if it would be longer than allowed.
+ * The kind of bridge is one of `looks`, picked from where it stands.
  */
-export function planBridge(land: Wet, key: string, mid: Pt, dir: Pt, width: number, look: DeckLook): Span | null {
+export function planBridge(land: Wet, key: string, mid: Pt, dir: Pt, width: number, looks: readonly DeckLook[]): Span | null {
+  const look = looks[Math.floor(hash2(907, Math.floor(mid.x), Math.floor(mid.y)) * looks.length)] ?? looks[0];
+  if (!look) return null;
   const axis: 'x' | 'y' = Math.abs(dir.x) >= Math.abs(dir.y) ? 'x' : 'y';
   const m = axis === 'x' ? mid.x : mid.y;
   const lat = axis === 'x' ? mid.y : mid.x;
-  const W = Math.max(3, Math.ceil(width));
+  const W = Math.max(3, Math.ceil(width)) + (look.wider ?? 0);
   const l0 = Math.floor(lat) - Math.floor((W - 1) / 2);
   const l1 = l0 + W - 1;
   const lc = Math.floor(lat);
@@ -124,12 +128,12 @@ export function planBridge(land: Wet, key: string, mid: Pt, dir: Pt, width: numb
     return true;
   };
   const base = deckTop(land, axis, c0, c1, lc);
+  // Tried from the lift the look asks for upward, then lower down to the lowest deck that clears the water.
+  const lift = Math.min(look.lift ?? 0, 5);
   let top = -1;
-  for (let d = base; d <= base + 5; d++) {
-    if (fits(d)) {
-      top = d;
-      break;
-    }
+  for (let i = 0; i <= 5 && top < 0; i++) {
+    const d = i <= 5 - lift ? base + lift + i : base + 5 - i;
+    if (fits(d)) top = d;
   }
   if (top < 0) return null;
   return { kind: 'bridge', key, axis, c0, c1, l0, l1, top, look, ramps: [true, true], capHigh: false, capLow: false };
@@ -137,43 +141,66 @@ export function planBridge(land: Wet, key: string, mid: Pt, dir: Pt, width: numb
 
 /** The cells the deck stands over are the bed's problem: this puts the span into the 3D layer, only the cells inside the given box. */
 export function buildSpan(volume: Volume, land: Wet, s: Span, box: { x0: number; y0: number; x1: number; y1: number }): void {
-  const slab = shapeByte(shapeId('slabHigh'), 0);
-  const ramp = (rot: number): number => shapeByte(shapeId('ramp'), rot);
-  const panel = (rot: number): number => shapeByte(shapeId('rail'), rot);
-  const post = shapeByte(shapeId('column'), 0);
-  const deck = tileCode(s.look.deck);
-  const rail = tileCode(s.look.rail);
-  const pole = tileCode(s.look.post);
+  const L = s.look;
+  const sh = (id: string, rot = 0): number => shapeByte(shapeId(id), rot);
+  const deck = tileCode(L.deck);
+  const rail = tileCode(L.rail);
+  const pole = tileCode(L.post);
+  const edge = L.edge ?? 'rail';
   const inBox = (x: number, y: number): boolean => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
   const put = (c: number, l: number, z: number, shape: number, mat: number): void => {
     const [x, y] = spanCell(s, c, l);
     if (inBox(x, y)) volume.set(x, y, z, shape, mat);
   };
-  // A rail on the outer edge of the cell: rotation 0 is the -y side; each quarter turn goes round (+x, +y, -x).
+  // Piers spread evenly from end to end (the ends stand on the banks).
+  const len = s.c1 - s.c0;
+  const n = Math.max(1, Math.round(len / Math.max(2, L.every ?? 3)));
+  const piers = new Set<number>();
+  for (let k = 0; k <= n; k++) piers.add(s.c0 + Math.round((k * len) / n));
+  // Edge shapes stand on the outer side of the cell: rotation 0 is the -y side; each quarter turn goes round (+x, +y, -x).
   const edgeRot = s.axis === 'x' ? { low: 0, high: 2, lowEnd: 3, highEnd: 1 } : { low: 3, high: 1, lowEnd: 0, highEnd: 2 };
+  // Rising toward +c (ramps, the first half of an arch) and toward -c.
+  const up = s.axis === 'x' ? [0, 2] : [1, 3];
   for (let c = s.c0; c <= s.c1; c++) {
+    const atPier = piers.has(c);
+    const side = atPier && L.newel ? L.newel : edge;
     for (let l = s.l0; l <= s.l1; l++) {
-      put(c, l, s.top - 1, slab, deck);
-      if (l === s.l0) put(c, l, s.top, panel(edgeRot.low), rail);
-      if (l === s.l1) put(c, l, s.top, panel(edgeRot.high), rail);
-      if (c === s.c0 && s.capLow) put(c, l, s.top, panel(edgeRot.lowEnd), rail);
-      if (c === s.c1 && s.capHigh) put(c, l, s.top, panel(edgeRot.highEnd), rail);
+      // Over a pier the deck is a cross beam the full cell deep, so the pier meets it; an arch bridge is solid stone throughout.
+      if (L.arches) put(c, l, s.top - 1, sh('cube'), deck);
+      else put(c, l, s.top - 1, atPier ? sh('cube') : sh('slabHigh'), atPier ? pole : deck);
+      if (l === s.l0) put(c, l, s.top, sh(side, edgeRot.low), rail);
+      if (l === s.l1) put(c, l, s.top, sh(side, edgeRot.high), rail);
+      if (c === s.c0 && s.capLow) put(c, l, s.top, sh(edge, edgeRot.lowEnd), rail);
+      if (c === s.c1 && s.capHigh) put(c, l, s.top, sh(edge, edgeRot.highEnd), rail);
     }
   }
   // Ramps from the shore, rising toward the deck.
-  const up = s.axis === 'x' ? [0, 2] : [1, 3];
   for (let l = s.l0; l <= s.l1; l++) {
-    if (s.ramps[0]) put(s.c0 - 1, l, s.top - 1, ramp(up[0] ?? 0), deck);
-    if (s.ramps[1]) put(s.c1 + 1, l, s.top - 1, ramp(up[1] ?? 2), deck);
+    if (s.ramps[0]) put(s.c0 - 1, l, s.top - 1, sh('ramp', up[0]), deck);
+    if (s.ramps[1]) put(s.c1 + 1, l, s.top - 1, sh('ramp', up[1]), deck);
   }
-  // Posts down to the bed under both edges, every third cell.
-  for (let c = s.c0; c <= s.c1; c++) {
-    if ((c - s.c0) % 3 !== 0) continue;
-    for (const l of [s.l0, s.l1]) {
+  // Arches: between two piers, a half arch springs from each and they meet at the crown under the deck.
+  if (L.arches) {
+    const list = [...piers].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < list.length; i++) {
+      const a = list[i] as number;
+      const b = list[i + 1] as number;
+      if (b - a < 3) continue;
+      for (let l = s.l0; l <= s.l1; l++) {
+        put(a + 1, l, s.top - 2, sh('archCurve', up[0]), pole);
+        put(b - 1, l, s.top - 2, sh('archCurve', up[1]), pole);
+      }
+    }
+  }
+  // Piers down to the bed: under both sides on a timber bridge, the whole width under an arch bridge (solid up to the springing).
+  const pier = sh(L.pier ?? 'column');
+  for (const c of piers) {
+    for (let l = s.l0; l <= s.l1; l++) {
+      if (!L.arches && l !== s.l0 && l !== s.l1) continue;
       const [x, y] = spanCell(s, c, l);
       if (!inBox(x, y)) continue;
       const bed = land.groundAt(x + 0.5, y + 0.5);
-      for (let z = s.top - 2; z >= s.top - 9 && z + 1 > bed + 0.05; z--) volume.set(x, y, z, post, pole);
+      for (let z = s.top - 2; z >= s.top - 9 && z + 1 > bed + 0.05; z--) volume.set(x, y, z, L.arches && z === s.top - 2 ? sh('cube') : pier, pole);
     }
   }
 }
