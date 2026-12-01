@@ -23,7 +23,7 @@ export const WORLD: WorldGenDef = {
     above: 0.15,
     reach: 760,
     farthest: 64,
-    sketch: 256,
+    sight: 256,
     lowest: 0.8,
     highest: 120,
     wet: 0.05,

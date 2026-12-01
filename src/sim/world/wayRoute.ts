@@ -1,12 +1,13 @@
 import { CONTENT } from '../../content';
-import { SPAN, type Land, type Way, centre, dist, gradeOf, mouth, netOf, siteKey, sitesAround } from './wayParts';
-import type { Pt, SiteLayout, SiteSpot } from './sites';
+import { SPAN, type Land, type Way, centre, dist, gradeOf, mouth, netOf, siteKey, shapesAround } from './wayParts';
+import type { Pt, SiteSpot } from './sites';
+import type { SiteShape } from './siteShape';
 import { type Span, planBridge } from './decks';
 import type { WayGradeDef } from '../../types';
 import { hash2 } from './noise';
 
 
-/** How hard a route is: steps under water or off the allowed ground weigh heavily, climbing a little. */
+/** How hard a route is over the land: steps off the allowed ground weigh heavily, climbing a little (water is judged by bridgeUp). */
 export function cost(land: Land, pts: Pt[]): { cost: number; wet: number } {
   const r = CONTENT.world.roads;
   let c = 0;
@@ -26,42 +27,21 @@ export function cost(land: Land, pts: Pt[]): { cost: number; wet: number } {
       prev = g;
     }
   }
-  // Water: a short crossing costs a little (it will be bridged), a long one is as good as impassable.
-  const w = land.streamLevelAt;
-  if (w) {
-    const r2 = CONTENT.world.water;
-    let run = 0;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const p = pts[i] as Pt;
-      const q = pts[i + 1] as Pt;
-      const len = dist(p, q);
-      const steps = Math.max(1, Math.ceil(len / 3));
-      for (let k = 0; k < steps; k++) {
-        const t = k / steps;
-        if (!Number.isNaN(w.call(land, p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t))) run += len / steps;
-        else if (run > 0) {
-          c += 12;
-          if (run > r2.span - 6) bad += Math.ceil(run / 4);
-          run = 0;
-        }
-      }
-    }
-    if (run > 0) {
-      c += 12;
-      if (run > r2.span - 6) bad += Math.ceil(run / 4);
-    }
-  }
   return { cost: c + bad * 40, wet: n === 0 ? 0 : bad / n };
 }
 
+/** Metres a dry probe vouches for: a route is looked at every 2 m only within this of water. */
+const STRIDE = 16;
+
 /**
  * Where the route meets water, makes it cross on a bridge: each run of water becomes a straight deck along the nearer
- * axis, and the route is cut to go into one end and out of the other. A run too long to span is left as it is.
+ * axis, and the route is cut to go into one end and out of the other. Null as soon as one run cannot be bridged
+ * (too long, along a slope, banks that do not meet a deck): no road leads into water.
  */
-export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): { pts: Pt[]; spans: Span[]; unbridged: number } {
+export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): { pts: Pt[]; spans: Span[] } | null {
   const wl = land.streamLevelAt;
   const look = def.bridge;
-  if (!wl || !look || !land.ground) return { pts, spans: [], unbridged: 0 };
+  if (!wl || !look || !land.ground) return { pts, spans: [] };
   const wet = { waterLevelAt: (x: number, y: number): number => wl.call(land, x, y), groundAt: (x: number, y: number): number => land.ground?.(x, y) ?? 0 };
   interface Sample {
     j: number;
@@ -71,19 +51,27 @@ export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): 
     w: boolean;
   }
   const samples: Sample[] = [];
+  // Every 2 m along the route, but a stretch a single probe finds clear of water is dry without asking each step.
+  const near = land.waterNear;
   for (let j = 0; j + 1 < pts.length; j++) {
     const p = pts[j] as Pt;
     const q = pts[j + 1] as Pt;
     const m = Math.max(1, Math.ceil(dist(p, q) / 2));
+    let probed = -1;
+    let dry = false;
     for (let k = 0; k < m; k++) {
       const x = p.x + ((q.x - p.x) * k) / m;
       const y = p.y + ((q.y - p.y) * k) / m;
-      samples.push({ j, t: k, x, y, w: !Number.isNaN(wet.waterLevelAt(x, y)) });
+      if (near && k > probed) {
+        probed = Math.min(m - 1, k + STRIDE / 2);
+        const t = (k + probed) / 2 / m;
+        dry = !near.call(land, p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, STRIDE / 2 + 2);
+      }
+      samples.push({ j, t: k, x, y, w: dry ? false : !Number.isNaN(wet.waterLevelAt(x, y)) });
     }
   }
   const out: Pt[] = [];
   const spans: Span[] = [];
-  let unbridged = 0;
   let keep = 0; // pts before this index are already in `out`
   let i = 0;
   while (i < samples.length) {
@@ -114,13 +102,13 @@ export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): 
         out.push(first ? A : B, first ? B : A);
         spans.push(span);
         keep = after;
-      } else unbridged++;
-    } else unbridged++;
+      } else return null;
+    } else return null;
     i = e + 1;
   }
-  if (spans.length === 0) return { pts, spans, unbridged };
+  if (spans.length === 0) return { pts, spans };
   for (let k = keep; k < pts.length; k++) out.push(pts[k] as Pt);
-  return { pts: out, spans, unbridged };
+  return { pts: out, spans };
 }
 
 /** A route between two points with a gentle sideways bend: `bend` in -1..1 picks which way and how much. */
@@ -140,10 +128,8 @@ export function route(a: Pt, b: Pt, bend: number, wander: number, phase: number)
 }
 
 /** Does a route run through the wall of any walled place near it? Roads cross walls only at gates, so such a route is no route. */
-function crossesWall(land: Land, pts: Pt[], near: SiteLayout): boolean {
-  const walls = sitesAround(land, near.rx, near.ry, SPAN)
-    .filter((s) => s.layout.shape === 'city' && s.footprint.length > 0)
-    .map((s) => ({ m: (s.layout.shape === 'city' ? s.layout.walls.margin ?? 0 : 0) + 2, rects: s.footprint }));
+function crossesWall(land: Land, pts: Pt[], near: SiteShape): boolean {
+  const walls = shapesAround(land, near.rx, near.ry, SPAN).filter((s) => s.walls.length > 0);
   if (walls.length === 0) return false;
   for (let i = 0; i + 1 < pts.length; i++) {
     const p = pts[i] as Pt;
@@ -152,7 +138,7 @@ function crossesWall(land: Land, pts: Pt[], near: SiteLayout): boolean {
     for (let k = 0; k <= steps; k++) {
       const x = p.x + ((q.x - p.x) * k) / steps;
       const y = p.y + ((q.y - p.y) * k) / steps;
-      for (const w of walls) for (const r of w.rects) if (x >= r.x0 - w.m && x <= r.x1 + w.m + 1 && y >= r.y0 - w.m && y <= r.y1 + w.m + 1) return true;
+      for (const w of walls) for (const r of w.walls) if (x >= r.x0 - w.margin && x <= r.x1 + w.margin + 1 && y >= r.y0 - w.margin && y <= r.y1 + w.margin + 1) return true;
     }
   }
   return false;
@@ -179,33 +165,43 @@ export function linkOf<S extends SiteSpot>(land: Land, a: S, b: S): { p: S; q: S
   return { p, q, key: wayKey(a, b), grade, def, pa: mouth(p, centre(q)), pb: mouth(q, centre(p)), phase };
 }
 
-export function wayBetween(land: Land, a: SiteLayout, b: SiteLayout): Way | null {
+/**
+ * The way between two places, routed once and shared by the ground underfoot and the far view. Bends are tried from
+ * the easiest land first; each is bridged where it meets water (12 a crossing; a crossing it cannot bridge rules the
+ * bend out), and the search stops once no easier land is left to beat the best. With no bend left, the link is not made.
+ */
+export function wayBetween(land: Land, a: SiteShape, b: SiteShape): Way | null {
   const key = wayKey(a, b);
   const net = netOf(land.seed);
   const hit = net.ways.get(key);
   if (hit !== undefined) return hit;
+  if (net.ways.size > 40000) net.ways.clear();
   const r = CONTENT.world.roads;
   const link = linkOf(land, a, b);
   let way: Way | null = null;
   if (link) {
     const { p, q, grade, def, pa, pb, phase } = link;
-    let best: { pts: Pt[]; spans: Span[]; unbridged: number } | null = null;
+    const tries = [0, 0.5, -0.5, 1, -1]
+      .map((bend) => {
+        const pts = route(pa, pb, bend, def.wander, phase);
+        return { pts, c: cost(land, pts) };
+      })
+      .filter((t) => t.c.wet <= r.wet)
+      .sort((u, v) => u.c.cost - v.c.cost);
+    let best: { pts: Pt[]; spans: Span[] } | null = null;
     let bestCost = Infinity;
-    for (const bend of [0, 0.5, -0.5, 1, -1]) {
-      const pts = route(pa, pb, bend, def.wander, phase);
-      const c = cost(land, pts);
-      if (c.wet > r.wet) continue;
-      if (crossesWall(land, pts, p)) continue;
-      // A route over water it cannot bridge (it runs along a river, or the banks are too far apart) is a poor one.
-      const bridged = bridgeUp(land, pts, key, def);
-      const score = c.cost + bridged.unbridged * 400;
+    for (const t of tries) {
+      if (t.c.cost >= bestCost) break;
+      if (crossesWall(land, t.pts, p)) continue;
+      const bridged = bridgeUp(land, t.pts, key, def);
+      if (!bridged) continue;
+      const score = t.c.cost + bridged.spans.length * 12;
       if (score < bestCost) {
         bestCost = score;
         best = bridged;
       }
     }
-    // No road leads into water: a link that would have to ford a river is not made.
-    if (best && best.unbridged === 0) way = { key, grade, def, a: p, b: q, pts: best.pts, spans: best.spans };
+    if (best) way = { key, grade, def, a: p, b: q, pts: best.pts, spans: best.spans };
   }
   net.ways.set(key, way);
   return way;

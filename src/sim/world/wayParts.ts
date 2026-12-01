@@ -1,5 +1,6 @@
 import { CONTENT } from '../../content';
-import { type Pt, type SiteLayout, type SiteSpot, rawSiteInRegion, siteSpot } from './sites';
+import { type Pt, type SiteSpot, siteSpot } from './sites';
+import { type SiteShape, shapeReady, siteShape } from './siteShape';
 import type { Span } from './decks';
 import type { WayGradeDef } from '../../types';
 
@@ -18,6 +19,8 @@ export interface Land {
   rawGround(x: number, y: number, octaves?: number): number;
   /** Height of river or lake water at a point, NaN where dry (the sea is not asked: ways keep to land). Without it ways ignore rivers. */
   streamLevelAt?(x: number, y: number): number;
+  /** False when no river or lake lies within `r` m of a point (lets ways skip dry stretches); left out = maybe. */
+  waterNear?(x: number, y: number, r: number): boolean;
   /** The land as lived on (water carved in, places levelled). */
   ground?(x: number, y: number): number;
 }
@@ -27,8 +30,8 @@ export interface Way {
   key: string;
   grade: string;
   def: WayGradeDef;
-  a: SiteLayout;
-  b: SiteLayout;
+  a: SiteShape;
+  b: SiteShape;
   /** The route, from one place's gate to the other's, in world metres. */
   pts: Pt[];
   /** Bridges over the water the route meets (sim/world/decks.ts); the route runs straight across each. */
@@ -62,8 +65,7 @@ export interface Net {
   chosen: Map<string, string[]>;
   ways: Map<string, Way | null>;
   regions: Map<number, RegionWays>;
-  /** Far sight of the ways (farWays.ts): each link's cheap line, and the lines near each region. */
-  sketches: Map<string, Seg[]>;
+  /** Far sight of the ways (farWays.ts): the routed lines near each region, widened for coarse samples. */
   far: Map<number, Seg[]>;
 }
 
@@ -77,7 +79,7 @@ export function netOf(seed: number): Net {
   let n = nets.get(seed);
   if (!n) {
     if (nets.size > 6) nets.clear();
-    n = { chosen: new Map(), ways: new Map(), regions: new Map(), sketches: new Map(), far: new Map() };
+    n = { chosen: new Map(), ways: new Map(), regions: new Map(), far: new Map() };
     nets.set(seed, n);
   }
   return n;
@@ -92,7 +94,7 @@ export function gradeOf(s: SiteSpot): string | undefined {
   return CONTENT.sites[s.kind]?.way?.grade;
 }
 
-/** As sitesAround, but only which place and where (no layouts): cheap enough for the far view. */
+/** Which places with a way lie near, and where (no shapes): what links are chosen from. */
 export function spotsAround(land: Land, rx: number, ry: number, span: number): SiteSpot[] {
   const out: SiteSpot[] = [];
   const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
@@ -105,17 +107,30 @@ export function spotsAround(land: Land, rx: number, ry: number, span: number): S
   return out;
 }
 
-/** Every place with a way, in the regions within `span` of (rx, ry). */
-export function sitesAround(land: Land, rx: number, ry: number, span: number): SiteLayout[] {
-  const out: SiteLayout[] = [];
+/** The shape of every place with a way, in the regions within `span` of (rx, ry): what ways are routed from. */
+export function shapesAround(land: Land, rx: number, ry: number, span: number): SiteShape[] {
+  const out: SiteShape[] = [];
   const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
   for (let j = -span; j <= span; j++) {
     for (let i = -span; i <= span; i++) {
-      const s = rawSiteInRegion(land.seed, rx + i, ry + j, probe);
+      const s = siteShape(land.seed, rx + i, ry + j, probe);
       if (s && gradeOf(s) !== undefined) out.push(s);
     }
   }
   return out;
+}
+
+/** Lays out at most one missing city shape within `span` of (rx, ry); true when all there are ready. */
+export function warmShapes(land: Land, rx: number, ry: number, span: number): boolean {
+  const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
+  for (let j = -span; j <= span; j++) {
+    for (let i = -span; i <= span; i++) {
+      if (shapeReady(land.seed, rx + i, ry + j, probe)) continue;
+      siteShape(land.seed, rx + i, ry + j, probe);
+      return false;
+    }
+  }
+  return true;
 }
 
 /** The neighbours a place reaches out to: nearest first, skipping any that lie behind a nearer one on the same line. */

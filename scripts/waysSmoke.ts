@@ -7,6 +7,7 @@ import { TILES, tileCode } from '../src/content/tiles';
 import { CHUNK_SIZE } from '../src/types';
 import { landOf } from '../src/sim/world/terrain';
 import { waysTouching, wayHit } from '../src/sim/world/roads';
+import { farWayHit } from '../src/sim/world/farWays';
 import type { Way } from '../src/sim/world/roads';
 import { REGION_SIZE } from '../src/sim/world/sites';
 import type { SiteLayout } from '../src/sim/world/sites';
@@ -56,7 +57,7 @@ for (const seed of [1, 7, 4242, 90210]) {
     parent.set(k, r);
     return r;
   };
-  const key = (s: SiteLayout): string => `${s.rx},${s.ry}`;
+  const key = (s: { rx: number; ry: number }): string => `${s.rx},${s.ry}`;
   const keeping = sites.filter((s) => CONTENT.sites[s.kind]?.way !== undefined);
   for (const w of ways) parent.set(find(key(w.a)), find(key(w.b)));
   const linked = keeping.filter((s) => ways.some((w) => key(w.a) === key(s) || key(w.b) === key(s)));
@@ -187,7 +188,7 @@ check('most places that keep a way are linked to another', wayPlaces === 0 || re
       // A way never runs through the wall of a city it does not end at.
       const mg = (s.layout.walls.margin ?? 0) + 1;
       for (const w of ways) {
-        if (w.a === s || w.b === s) continue;
+        if (`${w.a.rx},${w.a.ry}` === `${s.rx},${s.ry}` || `${w.b.rx},${w.b.ry}` === `${s.rx},${s.ry}`) continue;
         for (const p of w.pts) if (s.footprint.some((r) => p.x > r.x0 - mg && p.x < r.x1 + mg && p.y > r.y0 - mg && p.y < r.y1 + mg)) through++;
       }
     }
@@ -220,6 +221,15 @@ check('most places that keep a way are linked to another', wayPlaces === 0 || re
   const wet = [...far].filter((c) => c === 'w').length;
   check('far ground 16 km off shows roads and rivers from the seed alone', roads > 4 && wet > 4 && mid.includes('r'), `${roads} road and ${wet} water cells at 256 m`);
   check('far roads do not change once ways near them are routed (nothing depends on exploring)', far === line(256) && mid === line(128));
+  // Far and near are one route: every point of every routed way here lies on the far line of that same way.
+  let off = 0;
+  let pts = 0;
+  for (let ry = -3; ry < 3; ry++) for (let rx = -3; rx < 3; rx++) for (const w of waysTouching(land, rx, ry)) for (const p of w.pts) {
+    pts++;
+    const h = farWayHit(land, p.x, p.y, 0);
+    if (!h || h.d > 0.01 || h.rank < w.def.rank) off++;
+  }
+  check('far roads run exactly where the roads underfoot run (same bends, same bridges)', pts > 100 && off === 0, `${off} of ${pts} route points off the far line`);
 }
 
 if (failed) throw new Error(`${failed} way check(s) failed`);

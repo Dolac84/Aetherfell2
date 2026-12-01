@@ -199,10 +199,10 @@ export interface WorldGenDef {
    * (`SiteDef.way`); a link between two places is as good as the lesser of their grades.
    * `above` is how strong the road signal must be to show from afar; `reach` the longest link (metres);
    * `lowest`/`highest` the ground a way may climb to; `wet` the share of a way that may lie under water before it is dropped.
-   * `farthest`: the coarsest far ground cell (m) that shows the routed ways; coarser cells up to `sketch` show each
-   * way's cheap far line instead (sim/world/farWays.ts), so far ground never waits for ways to be routed.
+   * `farthest`: the coarsest far ground cell (m) that reads ways from the fine near index; coarser cells up to `sight`
+   * read the same routed ways gathered per region (sim/world/farWays.ts), so far and near roads always match.
    */
-  readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly sketch: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
+  readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly sight: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
   /** Distant land: steep slopes turn to rock, high ground to snow, roads show as a track. */
   readonly far: { readonly rock: RGB; readonly steep: number; readonly snow: RGB; readonly snowLine: number; readonly snowJitter: number; readonly road: RGB };
   /** Rivers, lakes, shores, bridges and harbours. */

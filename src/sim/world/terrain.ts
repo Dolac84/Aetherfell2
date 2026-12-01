@@ -11,6 +11,7 @@ import { warmLand } from './landWarm';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
 import { carve, waterSpot } from './water';
+import { shapesNear } from './siteShape';
 import type { WaterSpot } from './water';
 
 /** Metres beyond a place's radius over which its plateau blends into the land. */
@@ -84,13 +85,14 @@ export class Terrain implements WorldSampler {
     // left hanging beside a plateau. A river is cut after: it runs on through a place, just under its levelled ground.
     const ws = this.waterSpotAt(x, y, spread);
     if (ws && !ws.flows) g = carve(g, ws);
-    for (const s of this.sitesNear(x, y)) {
+    const probe = (px: number, py: number): number => this.rawGround(px, py, 3);
+    for (const s of shapesNear(this.seed, x, y, probe)) {
       const d = Math.hypot(x - s.cx, y - s.cy);
       const outer = s.radius + PLATEAU_EDGE;
       if (d >= outer) continue;
       g = g + (this.flatOf(s) - g) * (1 - smoothstep(s.radius, outer, d));
-      // Mounds raise a building (a keep, a manor) on a flat top with sloping sides.
-      for (const m of s.mounds) {
+      // Mounds raise a building (a keep, a manor) on a flat top with sloping sides (only here is the full plan read).
+      for (const m of siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? []) {
         const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));
         if (md < m.skirt) g += m.h * (1 - smoothstep(0, m.skirt, md));
       }
@@ -100,12 +102,12 @@ export class Terrain implements WorldSampler {
   }
 
   /** The whole-metre height a place is levelled to, so floors raised on it sit flush with the ground. */
-  flatOf(s: SiteLayout): number {
+  flatOf(s: { cx: number; cy: number }): number {
     return Math.max(2, Math.round(this.rawGround(s.cx, s.cy, 3)));
   }
 
   /** The water at or beside a point (sim/world/water.ts), or null. */
-  waterSpotAt(x: number, y: number, spread = 0, far = false): WaterSpot | null {
+  waterSpotAt(x: number, y: number, spread = 0): WaterSpot | null {
     const s = waterSpot(this, x, y, spread);
     if (!s) return null;
     // Never over the sea: where the land lies under it the sea is the water, and near the shore a river sinks to meet it.
@@ -114,8 +116,8 @@ export class Terrain implements WorldSampler {
     if (s.flows && raw < 3) s.level = Math.min(s.level, -0.3 + (s.level + 0.3) * smoothstep(0, 3, raw));
     const T = CONTENT.world.water.town;
     let k = 1;
-    // Far samples (coarser than a place's plan is read at) leave out how places bend the water: plans cost too much there.
-    for (const p of far ? [] : this.sitesNear(x, y)) {
+    // Places bend the water by their shape alone (cheap and cached), so far ground sees the same water as near.
+    for (const p of shapesNear(this.seed, x, y, (px, py) => this.rawGround(px, py, 3))) {
       const near = 1 - smoothstep(p.radius, p.radius + PLATEAU_EDGE, Math.hypot(x - p.cx, y - p.cy));
       if (near <= 0) continue;
       if (s.flows) {
@@ -128,6 +130,12 @@ export class Terrain implements WorldSampler {
     if (k <= 0) return null;
     if (k < 1) s.edge = s.bank + 1 + (s.edge - s.bank - 1) * k;
     return s;
+  }
+
+  /** False when no river or lake lies within `r` m (water.ts edges are distances), so ways skip dry stretches. */
+  waterNear(x: number, y: number, r: number): boolean {
+    const s = waterSpot(this, x, y, r);
+    return s !== null && s.edge < 0;
   }
 
   /** Height of the river or lake water over this point, NaN where dry (ways plan their bridges with it). */
@@ -186,7 +194,7 @@ export class Terrain implements WorldSampler {
   }
 
   /** 0..1 how close to the middle of a way (0 where none runs); `spread` widens it for coarse samples; `far` reads the
-   * cheap far lines of the ways (farWays.ts) instead of the routed ways. */
+   * ways gathered per region for coarse samples (farWays.ts): the same routes, found a cheaper way. */
   roadAt(x: number, y: number, g: number, spread = 0, far = false): number {
     if (g < CONTENT.world.roads.lowest || g > CONTENT.world.roads.highest) return 0;
     const h = far ? farWayHit(this, x, y, spread) : this.wayAt(x, y, spread);
@@ -196,7 +204,8 @@ export class Terrain implements WorldSampler {
 
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
     const r = CONTENT.world.roads;
-    if (detail > r.sketch) return true;
+    // Far ground reads place shapes (for water) and routed ways, made a piece at a time before its samples ask.
+    if (detail > Math.max(r.sight, CONTENT.world.water.farthest)) return true;
     if (detail > r.farthest) return warmFar(this, x0, y0, x1, y1);
     return warmLand(this, x0, y0, x1, y1, detail <= 16);
   }
@@ -205,10 +214,10 @@ export class Terrain implements WorldSampler {
     return generateChunk(this, cx, cy).kind;
   }
 
-  /** The road signal of a sample: routed ways close by, their far lines further out, none past `roads.sketch`. */
+  /** The road signal of a sample: the routed ways, read per region far off, none past `roads.sight`. */
   private farRoad(x: number, y: number, g: number, detail: number): number {
     const r = CONTENT.world.roads;
-    if (detail > r.sketch) return 0;
+    if (detail > r.sight) return 0;
     return this.roadAt(x, y, g, detail * 0.5, detail > r.farthest);
   }
 
@@ -219,7 +228,7 @@ export class Terrain implements WorldSampler {
     let g = detail > 32 ? this.rawGround(x, y, o) : this.groundWith(x, y, o, spread);
     // Rivers and lakes show as far as the seed says (`water.farthest`); far ground is cut by them here, near ground in groundWith.
     if (detail <= CONTENT.world.water.farthest) {
-      const ws = this.waterSpotAt(x, y, spread, detail > 16);
+      const ws = this.waterSpotAt(x, y, spread);
       if (ws && detail > 32) g = carve(g, ws);
       if (ws && ws.edge < 0) water = ws.level;
     }

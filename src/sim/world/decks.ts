@@ -110,10 +110,15 @@ export function planBridge(land: Wet, key: string, mid: Pt, dir: Pt, width: numb
   const gAt = (q: number): number => land.groundAt(axis === 'x' ? q : lc + 0.5, axis === 'x' ? lc + 0.5 : q);
   // u runs along the ramp cell (-1..0) onto the first deck cell (0..): the ramp starts within a step of the bank, and no bank stands higher than a step over the ramp or deck.
   const surface = (deck: number, u: number): number => (u < 0 ? deck + u : deck);
+  // The banks are read once (ground is costly), then each deck height is tried against them.
+  const us = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75];
+  const ga = us.map((u) => gAt(c0 + u));
+  const gb = us.map((u) => gAt(c1 + 1 - u));
   const fits = (deck: number): boolean => {
-    for (let u = -1; u <= 0.75; u += 0.25) {
-      const lo = surface(deck, u) - gAt(c0 + u);
-      const hi = surface(deck, u) - gAt(c1 + 1 - u);
+    for (let i = 0; i < us.length; i++) {
+      const u = us[i] as number;
+      const lo = surface(deck, u) - (ga[i] as number);
+      const hi = surface(deck, u) - (gb[i] as number);
       if (lo < -0.5 || hi < -0.5 || (u === -1 && (lo > 0.35 || hi > 0.35))) return false;
     }
     return true;

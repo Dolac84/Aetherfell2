@@ -1,5 +1,6 @@
 // ways per region: waysTouching, wayHit
-import { CELL, type Land, landsBySeed, type RegionWays, SPAN, type Seg, type Way, type WayHit, cellKey, chosen, netOf, siteKey, sitesAround } from './wayParts';
+import { CELL, type Land, landsBySeed, type RegionWays, SPAN, type Seg, type Way, type WayHit, cellKey, chosen, netOf, siteKey, shapesAround } from './wayParts';
+import { siteShape } from './siteShape';
 import { type Pt, REGION_SIZE, type SiteLayout } from './sites';
 import { setGateRule } from './gateRule';
 import { wayBetween, wayBox } from './wayRoute';
@@ -15,7 +16,7 @@ function regionWays(land: Land, rx: number, ry: number): RegionWays {
   if (net.regions.size > 512) net.regions.clear();
   const rx0 = rx * REGION_SIZE;
   const ry0 = ry * REGION_SIZE;
-  const sites = sitesAround(land, rx, ry, SPAN + 1);
+  const sites = shapesAround(land, rx, ry, SPAN + 1);
   const byKey = new Map(sites.map((s) => [siteKey(s), s] as const));
   const seen = new Set<string>();
   const ways: Way[] = [];
@@ -96,12 +97,14 @@ function usedMouths(land: Land, site: SiteLayout): Pt[] {
   const out: Pt[] = [];
   const mine = chosen(land, site);
   const me = siteKey(site);
-  for (const o of sitesAround(land, site.rx, site.ry, SPAN)) {
+  const shape = siteShape(land.seed, site.rx, site.ry, (x, y) => land.rawGround(x, y, 3));
+  if (!shape) return out;
+  for (const o of shapesAround(land, site.rx, site.ry, SPAN)) {
     if (siteKey(o) === me) continue;
     if (!mine.includes(siteKey(o)) && !chosen(land, o).includes(me)) continue;
-    const w = wayBetween(land, site, o);
+    const w = wayBetween(land, shape, o);
     if (!w || w.pts.length === 0) continue;
-    const end = (w.a === site || siteKey(w.a) === me ? w.pts[0] : w.pts[w.pts.length - 1]) as Pt;
+    const end = (siteKey(w.a) === me ? w.pts[0] : w.pts[w.pts.length - 1]) as Pt;
     out.push(end);
   }
   return out;
