@@ -252,9 +252,11 @@ else {
       }
     }
     const well = tiles.kind(v.cx, v.cy) === tileCode('well');
-    const h = v.houses[0];
-    const far = h ? terrain.sample(h.x0, h.y0, 2).built : null;
-    check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far !== null, `${trees} trees in ${cells} plot cells, well ${well}, far ${far === null ? 'none' : TILES[far]?.id}`);
+    // From afar each building stands as its own shape (walls and roof), made once the far ground round it is prepared.
+    while (!terrain.prepare(v.cx - 300, v.cy - 300, v.cx + 300, v.cy + 300, 64));
+    const shapes = (terrain.farForms(v.cx - 5, v.cy - 5, v.cx + 5, v.cy + 5).forms).reduce((a, f) => a + f.length / 10, 0);
+    const far = shapes >= v.plan.length;
+    check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far, `${trees} trees in ${cells} plot cells, well ${well}, ${shapes} far shapes for ${v.plan.length} buildings`);
   } else check('a village stands in the world as laid out', false, 'no village found');
   void REGION_SIZE;
 }

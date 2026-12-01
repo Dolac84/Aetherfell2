@@ -30,6 +30,7 @@ import type { PostParams } from './gpuPost';
 import { GpuSky } from './gpuSky';
 import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
+import { GpuFarBuildings } from './gpuFarBuildings';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTileBlocks } from './gpuTileBlocks';
 import { camBasis, compileAhead, compilesDone, viewProj } from './glUtil';
@@ -81,6 +82,7 @@ export class GpuRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly terrain: GpuTerrain;
   private readonly structures: GpuStructures;
+  private readonly farBuildings: GpuFarBuildings;
   private readonly blocks: GpuTileBlocks;
   private readonly light: GpuLight;
   private readonly reflect: GpuReflect;
@@ -119,6 +121,7 @@ export class GpuRenderer {
     this.casters = new GpuCasters(gl);
     this.farShade = new GpuFarShade(gl, this.terrain);
     this.structures = new GpuStructures(gl, surf);
+    this.farBuildings = new GpuFarBuildings(gl, surf, sampler);
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuParticles(gl);
@@ -192,6 +195,7 @@ export class GpuRenderer {
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time);
     this.structures.scene = this.post.sceneTarget;
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames);
+    this.farBuildings.draw(vp, f.eye, f.env);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards);
     if (f.crumbs) this.crumbs.draw(vp, cam, f.env, h, f.crumbs);
     this.post.surfaces(false);

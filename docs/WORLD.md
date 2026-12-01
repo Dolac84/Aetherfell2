@@ -33,6 +33,7 @@
 - Things sleep (physics, AI, touch, heat; `ctx.awake`, `sim/awake.ts`) beyond `rules.awake` metres from every player, so far chunks are never dragged back in.
 - Sim level of detail (`rules.lod`): a still thing on its floor (not a creature) is looked at once every `rest` ticks and never pushes other still things; brains far from players think every `ctx.every(x, y)` times less often (`pace` rows), still walking every tick. Measure with `scripts/cityBench.ts` (megacity tick by system).
 - Towns lay their own ground through `SiteLayout.paint` (cities: streets, plazas, yards; villages: plots, square, paths in `siteVillage.ts`): chunkgen stamps it and far prints read it (`places.paint` samples per square side, baked a row a step), so far streets and squares show in their paving colour (`WorldSample.floor`/`paved`). A new layout shape only needs its own `paint`.
+- Far buildings: prints also keep each building's far shape (`sim/buildRolls.ts` `farForm`: the builder's own seeded rolls for materials, storeys and height, so far = near; citySmoke checks it), read by the renderer through `WorldSampler.farForms`. Far cells up to `places.sight` keep the places' plateaus (`levelled`), and `warmPrints` makes the shapes first, so far buildings never sink into raw hills.
 - Things with `smoke` (hearth, campfire) puff smoke from `rise` m above them (particles.ts, near only).
 
 ## Add / change

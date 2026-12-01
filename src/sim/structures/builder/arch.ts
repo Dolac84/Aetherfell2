@@ -1,6 +1,7 @@
 // The arch and wall forms (gateways, ramparts) and the decay that turns any structure into a ruin
-import { ARCH, type Info, type Mats, PARAPET, Placer, SLAB, STAIR_FINE, between, hash2, outward, plinth } from './placer';
+import { ARCH, type Info, type Mats, PARAPET, Placer, SLAB, STAIR_FINE, hash2, outward, plinth } from './placer';
 import type { Rng, StructureDef } from '../../../types';
+import { formRoll, wallRise } from '../../buildRolls';
 import { shapeId } from '../../../content/shapes';
 import { tileCode } from '../../../content/tiles';
 
@@ -15,7 +16,7 @@ function merlon(p: Placer, lx: number, ly: number, lz: number, n: number, turns:
 export function buildArch(def: StructureDef, p: Placer, rng: Rng, m: { wall: number; floor: number; roof: number; base: number }): Info {
   const { W, D } = p;
   const pier = def.pier ?? 2;
-  const H = def.opening ? between(rng, def.opening) : 4;
+  const H = formRoll(def, rng, W, D);
   for (let ly = 0; ly < D; ly++) {
     for (let lx = 0; lx < W; lx++) {
       const inPier = lx < pier || lx >= W - pier;
@@ -69,8 +70,8 @@ export function buildArch(def: StructureDef, p: Placer, rng: Rng, m: { wall: num
  */
 export function buildWall(def: StructureDef, p: Placer, rng: Rng, m: Mats): Info {
   const { W, D } = p;
-  const H = def.height ? between(rng, def.height) : 6;
-  const rise = def.rise ? Math.max(4, between(rng, def.rise)) : 0;
+  const H = formRoll(def, rng, W, D);
+  const rise = wallRise(def, rng);
   const thick = def.stairs ? D - 1 : D;
   const top = H + rise;
   for (let lx = 0; lx < W; lx++) {

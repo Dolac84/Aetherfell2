@@ -198,8 +198,6 @@ export interface WorldSample {
   road: number;
   /** Tile code of the building or wall standing here, seen from afar (its far colour and height); null for none. */
   built: TileKind | null;
-  /** 0..1 share of a coarse far cell that `built` covers (a town seen from afar); absent = all of it. */
-  cover?: number;
   /** Ground a town lays here (street paving, a square, village paths) and the 0..1 share of the cell it covers. */
   floor?: TileKind;
   paved?: number;
@@ -216,6 +214,9 @@ export interface WorldSampler {
    * (city plans and routed ways close by, far lines of the ways further out); true when all is ready. Call it until
    * true, within a budget, before reading new ground. */
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean;
+  /** Far shapes of the towns' buildings reaching into the box (sim/world/farPlaces.ts `FORM` floats each, only places
+   * already printed by `prepare`), and a number that goes up whenever a new place is printed. */
+  farForms?(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number };
 }
 
 /** Packs integer tile/chunk coords into one safe number key. */

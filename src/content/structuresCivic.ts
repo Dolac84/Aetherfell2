@@ -5,7 +5,6 @@ import type { StructureDef } from '../types';
 export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   tower: {
     name: 'stone tower',
-    far: 'towerWall',
     form: 'house',
     round: true,
     width: [6, 7],
@@ -19,7 +18,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   watchtower: {
     name: 'watchtower',
-    far: 'towerWall',
     form: 'house',
     round: true,
     width: [6, 6],
@@ -51,7 +49,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   ruinedTower: {
     name: 'broken tower',
-    far: 'ruinWall',
     form: 'house',
     round: true,
     width: [5, 6],
@@ -89,7 +86,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   brokenGate: {
     name: 'broken archway',
-    far: 'ruinWall',
     form: 'arch',
     width: [8, 9],
     depth: [4, 5],
@@ -112,7 +108,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   barracks: {
     name: 'barracks',
-    far: 'stoneWall',
     form: 'house',
     staff: { roles: ['guard'], count: 3 },
     width: [12, 14],
@@ -148,7 +143,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   church: {
     name: 'church',
-    far: 'towerWall',
     form: 'house',
     width: [9, 11],
     depth: [14, 16],
@@ -169,7 +163,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   belfry: {
     name: 'bell tower',
-    far: 'towerWall',
     form: 'house',
     width: [6, 6],
     depth: [6, 6],
@@ -182,7 +175,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   keep: {
     name: 'keep',
-    far: 'towerWall',
     form: 'house',
     mound: { height: 4, chance: 0.75 },
     staff: { roles: ['guard'], count: 2 },
@@ -207,7 +199,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   // ---- City defences ----
   wallTower: {
     name: 'wall tower',
-    far: 'towerWall',
     form: 'wall',
     width: [6, 6],
     depth: [6, 6],
@@ -237,7 +228,6 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
   },
   cityGate: {
     name: 'city gate',
-    far: 'towerWall',
     form: 'arch',
     width: [9, 9],
     depth: [6, 6],

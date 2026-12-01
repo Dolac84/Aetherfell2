@@ -1,17 +1,16 @@
 // The towns and cities seen from far away: each place's planned buildings and walls baked once into a coarse print.
 /**
  * A full plan is too big and costly to keep for every place on the horizon, so each village or city is laid out
- * once (the same seeded plan its buildings rise from underfoot), its structures are summed into `places.cell` m
- * squares (how much ground they cover, in which far colour), and the plan is let go. Far samples add those squares
- * up over their own cell: a town shows its true footprint, districts and walls in their own materials, from afar.
+ * once (the same seeded plan its buildings rise from underfoot): each building's far shape is kept (`FORM` floats, drawn by
+ * render/gpu/gpuFarBuildings.ts), the ground it lays is summed into `places.cell` m squares, and the plan is let go.
+ * Far samples add those squares up over their own cell, so far streets and squares show in their own paving.
  * `warmPrints` makes one print a call, inside the far terrain's frame budget, so a new horizon never stalls a frame.
  */
 import { CONTENT } from '../../content';
-import { TILES } from '../../content/tiles';
 import type { TileKind } from '../../types';
-import type { PlannedStructure } from '../../types/structures';
+import { farForm } from '../buildRolls';
 import { REGION_SIZE, type SiteLayout, greatAround, greatest, mayBeGreat, rawSiteInRegion, reachBeyond, siteSpot, siteStep } from './sites';
-import { type Land, cellKey } from './wayParts';
+import { type Land, cellKey, warmShapes } from './wayParts';
 
 interface Print {
   /** World cell of the first square, the squares per side, and the middle and radius (trees keep out of it). */
@@ -22,20 +21,15 @@ interface Print {
   cx: number;
   cy: number;
   radius: number;
-  /** Built ground (m²) in each square, and the tile code + 1 of the structure covering most of it. */
-  area: Uint16Array;
-  tile: Uint16Array;
+  /** Every building's far shape, `FORM` floats each (see `farFormsIn`). */
+  forms: Float32Array;
   /** Share (0..255) of each square the place lays its own ground on (streets, squares, paths), and that tile code + 1. */
   paved: Uint8Array;
   floor: Uint16Array;
 }
 
-/** What a far sample sees of the places under it. */
+/** What a far sample sees of the places under it (their buildings are drawn as shapes: `farFormsIn`). */
 export interface FarBuilt {
-  /** Tile code of the main material built there, or null. */
-  built: TileKind | null;
-  /** 0..1 share of the cell covered by buildings and walls. */
-  cover: number;
   /** True inside a place (its ground is cleared of trees). */
   cleared: boolean;
   /** The ground the place lays there (street paving, a square, village paths), or null, and the 0..1 share it covers. */
@@ -43,18 +37,11 @@ export interface FarBuilt {
   paved: number;
 }
 
-/** The far tile of a planned structure: its own far tile, else its (district's) wall material. */
-export function farTileOf(p: PlannedStructure): TileKind | undefined {
-  const def = CONTENT.structures[p.id];
-  const id = def?.far ?? p.look?.wall?.[0] ?? def?.materials.wall[0];
-  return id !== undefined ? CONTENT.tileIds[id] : undefined;
-}
-
-/** The tallest of two tiles (null-safe). */
-export function taller(a: TileKind | null, b: TileKind): TileKind {
-  return a === null || (TILES[b]?.height ?? 2.8) > (TILES[a]?.height ?? 2.8) ? b : a;
-}
-
+/** Floats per far building: corner x, y, extent fx, fy, floor z, wall top, roof peak (m over the floor), roof kind
+ * (0 gable, 1 hip, 2 flat), wall and roof tile codes. */
+export const FORM = 10;
+/** Goes up whenever a print is made, so a view of far buildings knows to look again. */
+export let printsMade = 0;
 const prints = new Map<number, Map<number, Print | null>>();
 const printsOf = (seed: number): Map<number, Print | null> => {
   let m = prints.get(seed);
@@ -64,13 +51,16 @@ const printsOf = (seed: number): Map<number, Print | null> => {
 
 /** Prints being baked, by region (one seed at a time is enough: a new seed starts them again). */
 const baking = new Map<number, Generator<void, Print | null>>();
+/** Regions whose surrounding shapes are all made (for the current seed: prints are per seed, see `printsOf`). */
+const shaped = new Set<number>();
+let shapedSeed = NaN;
 const placed = (kind: string): boolean => {
   const s = CONTENT.sites[kind]?.layout.shape;
   return s === 'village' || s === 'city';
 };
 
 /** Bakes a place's print, yielding after each row of squares whose ground it reads (a megacity's streets take ~200 steps). */
-function* bake(site: SiteLayout): Generator<void, Print | null> {
+function* bake(site: SiteLayout, land: Land): Generator<void, Print | null> {
   if (site.plan.length === 0) return null;
   const C = CONTENT.world.places.cell;
   let lx = Infinity;
@@ -87,21 +77,16 @@ function* bake(site: SiteLayout): Generator<void, Print | null> {
   const y0 = Math.floor(ly / C) * C;
   const nx = Math.ceil((hx - x0) / C);
   const ny = Math.ceil((hy - y0) / C);
-  const area = new Uint16Array(nx * ny);
-  const tile = new Uint16Array(nx * ny);
-  const most = new Uint16Array(nx * ny);
+  // Each building's outline, rolled as the builder will roll it (sim/buildRolls.ts), standing on the levelled ground.
+  const forms = new Float32Array(site.plan.length * FORM);
+  let n = 0;
   for (const p of site.plan) {
-    const t = farTileOf(p);
-    if (t === undefined) continue;
-    for (let j = Math.floor((p.y - y0) / C); j * C + y0 < p.y + p.fy; j++) {
-      const oy = Math.min(p.y + p.fy, y0 + (j + 1) * C) - Math.max(p.y, y0 + j * C);
-      for (let i = Math.floor((p.x - x0) / C); i * C + x0 < p.x + p.fx; i++) {
-        const a = oy * (Math.min(p.x + p.fx, x0 + (i + 1) * C) - Math.max(p.x, x0 + i * C));
-        const q = j * nx + i;
-        area[q] = Math.min(C * C, (area[q] ?? 0) + a);
-        if (a > (most[q] ?? 0)) (most[q] = a), (tile[q] = t + 1);
-      }
-    }
+    const recipe = CONTENT.structures[p.id];
+    if (!recipe) continue;
+    const f = farForm(p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe, p);
+    const z = Math.ceil((land.ground ?? land.rawGround).call(land, p.x + p.fx / 2, p.y + p.fy / 2) - 0.05);
+    forms.set([p.x, p.y, p.fx, p.fy, Math.max(0, z), f.top, f.peak, f.roof, f.wall, f.roofMat], n * FORM);
+    if (++n % 256 === 0) yield;
   }
   yield;
   // The ground it lays (streets, squares, paths): its own `paint`, read `places.paint` times along each side of a square.
@@ -134,7 +119,7 @@ function* bake(site: SiteLayout): Generator<void, Print | null> {
       yield;
     }
   }
-  return { x0, y0, nx, ny, cx: site.cx, cy: site.cy, radius: site.radius, area, tile, paved, floor };
+  return { x0, y0, nx, ny, cx: site.cx, cy: site.cy, radius: site.radius, forms: forms.subarray(0, n * FORM), paved, floor };
 }
 
 /** Makes at most one missing print for the places that may reach into the box; true when all there are ready. */
@@ -144,6 +129,17 @@ export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: n
   // Places in and round the box, and (further out) the few wide enough to reach into it.
   const far = 1 + reachBeyond(greatest());
   const [a0, a1, b0, b1] = [Math.floor(x0 / REGION_SIZE), Math.floor(x1 / REGION_SIZE), Math.floor(y0 / REGION_SIZE), Math.floor(y1 / REGION_SIZE)];
+  if (shapedSeed !== land.seed) (shaped.clear(), (shapedSeed = land.seed));
+  // The shapes round each region first (far ground is levelled to their plateaus), one piece a call.
+  for (let ry = b0; ry <= b1; ry++) {
+    for (let rx = a0; rx <= a1; rx++) {
+      const k = cellKey(rx, ry);
+      if (shaped.has(k)) continue;
+      if (!warmShapes(land, rx, ry, 1)) return false;
+      if (shaped.size > 65536) shaped.clear();
+      shaped.add(k);
+    }
+  }
   for (let ry = b0 - far; ry <= b1 + far; ry++) {
     for (let rx = a0 - far; rx <= a1 + far; rx++) {
       const k = cellKey(rx, ry);
@@ -163,13 +159,14 @@ export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: n
           m.set(k, null);
           return false;
         }
-        baking.set(k, (b = bake(site)));
+        baking.set(k, (b = bake(site, land)));
       }
       const r = b.next();
       if (r.done) {
         baking.delete(k);
         if (m.size > 16384) m.clear();
         m.set(k, r.value);
+        printsMade++;
       }
       return false;
     }
@@ -184,9 +181,6 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
   const C = CONTENT.world.places.cell;
   const rx = Math.floor(x / REGION_SIZE);
   const ry = Math.floor(y / REGION_SIZE);
-  let sum = 0;
-  let best = 0;
-  let built: TileKind | null = null;
   let cleared = false;
   let laid = 0;
   let most = 0;
@@ -205,9 +199,6 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
       for (let b = b0; b < b1; b++) {
         for (let a = a0; a < a1; a++) {
           const q = b * p.nx + a;
-          const ar = p.area[q] ?? 0;
-          sum += ar;
-          if (ar > best) (best = ar), (built = (p.tile[q] ?? 1) - 1);
           const pv = p.paved[q] ?? 0;
           laid += pv;
           if (pv > most) (most = pv), (floor = (p.floor[q] ?? 1) - 1);
@@ -216,5 +207,25 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
     }
   }
   const squares = Math.max(1, (detail / C) ** 2);
-  return { built, cover: Math.min(1, sum / (detail * detail)), cleared, floor, paved: Math.min(1, laid / 255 / squares) };
+  return { cleared, floor, paved: Math.min(1, laid / 255 / squares) };
+}
+
+/** The far shapes (`FORM` floats per building) of every printed place reaching into the box; only prints already made. */
+export function farFormsIn(land: Land, x0: number, y0: number, x1: number, y1: number): Float32Array[] {
+  const m = printsOf(land.seed);
+  const out: Float32Array[] = [];
+  const seen = new Set<number>();
+  for (let ry = Math.floor(y0 / REGION_SIZE) - 1; ry <= Math.floor(y1 / REGION_SIZE) + 1; ry++) {
+    for (let rx = Math.floor(x0 / REGION_SIZE) - 1; rx <= Math.floor(x1 / REGION_SIZE) + 1; rx++) {
+      const keys = [cellKey(rx, ry), ...greatAround(land.seed, rx, ry, 1, (px, py) => land.rawGround(px, py, 3)).map((g) => cellKey(g.rx, g.ry))];
+      for (const k of keys) {
+        const p = m.get(k);
+        if (!p || seen.has(k)) continue;
+        seen.add(k);
+        if (p.x0 > x1 || p.y0 > y1 || p.x0 + p.nx * CONTENT.world.places.cell < x0 || p.y0 + p.ny * CONTENT.world.places.cell < y0) continue;
+        if (p.forms.length > 0) out.push(p.forms);
+      }
+    }
+  }
+  return out;
 }

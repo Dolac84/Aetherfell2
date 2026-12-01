@@ -1,14 +1,14 @@
 import type { BiomeDef, BiomeId, TileKind, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
-import { REGION_SIZE, greatAround, siteInRegion, structuresIn } from './sites';
+import { REGION_SIZE, greatAround, siteInRegion } from './sites';
 import type { SiteLayout } from './sites';
 import { moundsAt } from './siteIndex';
 import { generateChunk } from './chunkgen';
 import { wayHit } from './roads';
 import { farWayHit, warmFar } from './farWays';
 import { warmLand } from './landWarm';
-import { farBuiltAt, farTileOf, taller, warmPrints } from './farPlaces';
+import { farBuiltAt, farFormsIn, printsMade, warmPrints } from './farPlaces';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
 import { carve, waterSpot } from './water';
@@ -90,19 +90,26 @@ export class Terrain implements WorldSampler {
     // left hanging beside a plateau. A river is cut after: it runs on through a place, just under its levelled ground.
     const ws = this.waterSpotAt(x, y, spread);
     if (ws && !ws.flows) g = carve(g, ws);
+    g = this.levelled(x, y, g, true);
+    if (ws && ws.flows) g = carve(g, ws);
+    return g;
+  }
+
+  /** Ground `g` with the places round (x, y) levelled into their plateaus (and their mounds raised, when `mounds`). */
+  private levelled(x: number, y: number, g: number, mounds: boolean): number {
     const probe = (px: number, py: number): number => this.rawGround(px, py, 3);
     for (const s of shapesNear(this.seed, x, y, probe)) {
       const d = Math.hypot(x - s.cx, y - s.cy);
       const outer = s.radius + PLATEAU_EDGE;
       if (d >= outer) continue;
       g = g + (this.flatOf(s) + terraceLift(s, x, y) - g) * (1 - smoothstep(s.radius, outer, d));
+      if (!mounds) continue;
       // Mounds raise a building (a keep, a manor) on a flat top with sloping sides (only here is the full plan read).
       for (const m of moundsAt(siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? [], x, y)) {
         const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));
         if (md < m.skirt) g += m.h * (1 - smoothstep(0, m.skirt, md));
       }
     }
-    if (ws && ws.flows) g = carve(g, ws);
     return g;
   }
 
@@ -207,10 +214,12 @@ export class Terrain implements WorldSampler {
     return Math.max(0, 1 - h.d / (h.half + spread + 0.001));
   }
 
+  farForms(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number } {
+    return { forms: farFormsIn(this, x0, y0, x1, y1), version: printsMade };
+  }
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
     const r = CONTENT.world.roads;
-    // Far ground reads place shapes (for water) and routed ways, made a piece at a time before its samples ask.
-    // Towns and cities past the near cells show as baked prints of their plans (farPlaces.ts), made a place at a time too.
+    // Far ground reads place shapes (water), routed ways and town prints (farPlaces.ts), each made a piece at a time first.
     const places = detail > 16 && detail <= CONTENT.world.places.sight;
     if (detail > Math.max(r.sight, CONTENT.world.water.farthest) && !places) return true;
     const ways = detail > Math.max(r.sight, CONTENT.world.water.farthest) || (detail > r.farthest ? warmFar(this, x0, y0, x1, y1) : warmLand(this, x0, y0, x1, y1, detail <= 16));
@@ -232,7 +241,9 @@ export class Terrain implements WorldSampler {
     const o = octavesFor(detail);
     const spread = detail > 2 ? detail * 0.6 : 0;
     let water: number | undefined;
-    let g = detail > 32 ? this.rawGround(x, y, o) : this.groundWith(x, y, o, spread);
+    // Far cells keep places' plateaus (far buildings stand on them) out to `places.sight`, where `prepare` made the shapes.
+    let g = detail <= 32 ? this.groundWith(x, y, o, spread) : this.rawGround(x, y, o);
+    if (detail > 32 && detail <= CONTENT.world.places.sight) g = this.levelled(x, y, g, false);
     // Rivers and lakes show as far as the seed says (`water.farthest`); far ground is cut by them here, near ground in groundWith.
     if (detail <= CONTENT.world.water.farthest) {
       const ws = this.waterSpotAt(x, y, spread);
@@ -247,30 +258,21 @@ export class Terrain implements WorldSampler {
         if (Math.abs(x - s.cx) > s.radius + 30 || Math.abs(y - s.cy) > s.radius + 30) continue;
         const l = s.layout;
         if (s.paint) {
-          // A town (it lays its own ground): cleared of trees, its buildings standing.
+          // A town (it lays its own ground) is cleared of trees; its buildings are drawn as shapes (`farForms`).
           if (Math.hypot(x - s.cx, y - s.cy) < s.radius) cleared = true;
-          // A far cell shows the tallest building it touches, in that building's wall.
-          for (const p of structuresIn(s, x - detail + 1, y - detail + 1, x, y)) {
-            const t = farTileOf(p);
-            if (t !== undefined) built = taller(built, t);
-          }
         } else if (l.shape === 'rings') {
           const d = Math.hypot(x - s.cx, y - s.cy);
           for (const r of l.rings) if (Math.abs(d - r) < Math.max(0.7, detail * 0.5)) built = l.wall;
         }
       }
     }
-    let cover: number | undefined;
     let floor: TileKind | null = null;
     let paved = 0;
     if (detail > 4 && detail <= CONTENT.world.places.sight) {
-      // Streets, squares and paths from the place's print; buildings too once a cell is coarser than the near plan reads.
+      // Streets, squares and paths from the place's print.
       const f = farBuiltAt(this, x, y, detail);
       (floor = f.floor), (paved = f.paved);
-      if (detail > 16) {
-        if (f.built !== null) (built = f.built), (cover = f.cover);
-        cleared = f.cleared;
-      }
+      if (detail > 16) cleared = f.cleared;
     } else if (detail <= 4 && cleared) {
       // Fine cells read the place's own ground where they stand.
       for (const s of this.sitesNear(x, y)) {
@@ -280,7 +282,6 @@ export class Terrain implements WorldSampler {
     }
     const nearSite = built !== null || cleared;
     const out: WorldSample = { ground: g, biome, trees: nearSite ? 0 : this.treeDensity(x, y, biome), road: this.farRoad(x, y, g, detail), built };
-    if (cover !== undefined) out.cover = cover;
     if (floor !== null && paved > 0) (out.floor = floor), (out.paved = paved);
     if (water !== undefined) out.water = water;
     return out;
@@ -294,8 +295,7 @@ export function landOf(seed: number): Terrain {
   let t = lands.get(seed);
   if (!t) {
     if (lands.size > 4) lands.clear();
-    t = new Terrain(seed);
-    lands.set(seed, t);
+    lands.set(seed, (t = new Terrain(seed)));
   }
   return t;
 }

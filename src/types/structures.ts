@@ -49,8 +49,6 @@ export interface StructureDef {
   staff?: { roles: readonly string[]; count: number };
   /** What stands inside (house form): beds, tables, chests, torches… each placed on a kind of spot. */
   furnish?: readonly Furnish[];
-  /** The tile shown for it in the far distance (a tall block). Default: the first wall material. */
-  far?: string;
   // Wall (a rampart: `width` is its length, `depth` its thickness, plus one more row if it has `stairs`)
   /** Height of the walkway on top, from the ground floor level. */
   height?: readonly [number, number];

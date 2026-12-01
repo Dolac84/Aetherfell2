@@ -1,6 +1,7 @@
 // The house form: plinth, floors, walls with doors and windows, stairs, columns and a roof
-import { ARCH, COLUMN, CUBE, type Info, LEAF, type Mats, PARAPET, Placer, ROUND, SLAB, STAIR, WINDOW, between, key, outward, plinth } from './placer';
+import { ARCH, COLUMN, CUBE, type Info, LEAF, type Mats, PARAPET, Placer, ROUND, SLAB, STAIR, WINDOW, key, outward, plinth } from './placer';
 import { gable, hip } from './roofs';
+import { formRoll } from '../../buildRolls';
 import { type Rng, type StructureDef, shapeByte } from '../../../types';
 import { tileCode } from '../../../content/tiles';
 import { STOREY } from '../builder';
@@ -9,9 +10,8 @@ import { STOREY } from '../builder';
 export function buildHouse(def: StructureDef, p: Placer, rng: Rng, m: Mats): Info {
   const { W, D } = p;
   const roofKind = def.roof ?? 'gable';
-  let S = def.storeys ? between(rng, def.storeys) : 1;
-  const stairsFit = W >= 6 && D >= 5;
-  if (!stairsFit) S = 1;
+  // Storeys: the roll the far view reads too (sim/buildRolls.ts); 1 when stairs do not fit.
+  const S = formRoll(def, rng, W, D);
   const flatTop = roofKind === 'flat';
   const top = S * STOREY;
   const doorX = Math.floor(W / 2);

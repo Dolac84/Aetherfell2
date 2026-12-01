@@ -4,7 +4,6 @@ import type { StructureDef } from '../types';
 export const GRAND_STRUCTURES: Record<string, StructureDef> = {
   cathedral: {
     name: 'cathedral',
-    far: 'towerWall',
     form: 'house',
     staff: { roles: ['elder'], count: 2 },
     width: [15, 17],
@@ -26,7 +25,6 @@ export const GRAND_STRUCTURES: Record<string, StructureDef> = {
   },
   palace: {
     name: 'palace',
-    far: 'ashlar',
     form: 'house',
     mound: { height: 3, chance: 0.6 },
     staff: { roles: ['guard', 'guard', 'elder', 'innkeeper'], count: 5 },
@@ -49,7 +47,6 @@ export const GRAND_STRUCTURES: Record<string, StructureDef> = {
   },
   marketHall: {
     name: 'market hall',
-    far: 'roofTile',
     form: 'house',
     staff: { roles: ['trader', 'tailor', 'alchemist', 'smith', 'brewer'], count: 6 },
     width: [18, 20],

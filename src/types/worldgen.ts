@@ -219,8 +219,9 @@ export interface WorldGenDef {
   readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly sight: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
   /** Towns and cities seen from afar (sim/world/farPlaces.ts): far cells coarser than 16 m and up to `sight` m read each
    * place's plan baked into `cell` m squares; the ground it lays (streets, squares, paths) is read `paint` times along
-   * each side of a square, so far streets show as lines of paving, not grass. */
-  readonly places: { readonly sight: number; readonly cell: number; readonly paint: number };
+   * each side of a square, so far streets show as lines of paving, not grass. Far buildings are drawn as their own
+   * shapes (render/gpu/gpuFarBuildings.ts) out to `reach` m. */
+  readonly places: { readonly sight: number; readonly cell: number; readonly paint: number; readonly reach: number };
   /** Distant land: steep slopes turn to rock, high ground to snow, roads show as a track. */
   readonly far: { readonly rock: RGB; readonly steep: number; readonly snow: RGB; readonly snowLine: number; readonly snowJitter: number; readonly road: RGB };
   /** Rivers, lakes, shores, bridges and harbours. */

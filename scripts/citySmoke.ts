@@ -2,7 +2,11 @@
 // Prints PASS/FAIL per check. Set DEBUG=1 for an ASCII map of the first city.
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
-import { farTileOf } from '../src/sim/world/farPlaces';
+import { FORM, farFormsIn } from '../src/sim/world/farPlaces';
+import { farForm } from '../src/sim/buildRolls';
+import { makeRng } from '../src/sim/rng';
+import { Simulation } from '../src/sim';
+import { buildStructure } from '../src/sim/structures';
 import { WARD_KINDS } from '../src/content/sitesWards';
 import { type SiteLayout, siteSpot, siteStep } from '../src/sim/world/sites';
 import { CONTENT } from '../src/content';
@@ -133,7 +137,6 @@ function organic(c: SiteLayout, who: string): void {
   const c = find(sim, 'city');
   if (c) {
     const t = sim.terrain;
-    const tiles = new Set(c.plan.map((p) => farTileOf(p)));
     let worst = 0;
     const out: string[] = [];
     let ok = true;
@@ -145,23 +148,38 @@ function organic(c: SiteLayout, who: string): void {
         worst = Math.max(worst, performance.now() - t0);
         if (done) break;
       }
-      let cells = 0;
-      let cover = 0;
-      let wrong = 0;
-      for (let y = Math.floor((c.cy - r) / d) * d; y <= c.cy + r; y += d) {
-        for (let x = Math.floor((c.cx - r) / d) * d; x <= c.cx + r; x += d) {
-          const s = t.sample(x, y, d);
-          if (s.built === null) continue;
-          cells++;
-          cover += (s.cover ?? 1) * d * d;
-          if (!tiles.has(s.built)) wrong++;
+      let inside = 0;
+      let paved = 0;
+      for (let y = Math.floor((c.cy - c.radius) / d) * d; y <= c.cy + c.radius; y += d) {
+        for (let x = Math.floor((c.cx - c.radius) / d) * d; x <= c.cx + c.radius; x += d) {
+          if (Math.hypot(x - d / 2 - c.cx, y - d / 2 - c.cy) > c.radius * 0.7) continue;
+          inside++;
+          if ((t.sample(x, y, d).paved ?? 0) > 0) paved++;
         }
       }
-      const area = c.plan.reduce((a, p) => a + p.fx * p.fy, 0);
-      ok &&= cells > 0 && wrong <= cells * 0.1 && Math.abs(cover - area) < area * 0.35;
-      out.push(`${d} m: ${cells} cells, ${Math.round(cover)}/${area} m² built, ${wrong} from a neighbour`);
+      ok &&= inside > 0 && paved >= inside * 0.8;
+      out.push(`${d} m: ${paved}/${inside} cells show the town's ground`);
     }
-    check('a city shows from afar in its own materials and footprint, out to the far ground', ok, out.join('; '));
+    check("a city's streets and squares show from afar, out to the far ground", ok, out.join('; '));
+    const forms = farFormsIn(t, c.cx - 10, c.cy - 10, c.cx + 10, c.cy + 10);
+    const n = forms.reduce((a, f) => a + f.length / FORM, 0);
+    check('every building of a city has a far shape', n >= c.plan.length * 0.95 && n <= c.plan.length, `${n} shapes for ${c.plan.length} buildings`);
+    // The far shape is the building: the same rolls give the same storeys, height and materials as the builder.
+    let same = 0;
+    const tried = c.plan.slice(0, 40);
+    for (const p of tried) {
+      const recipe = CONTENT.structures[p.id];
+      if (!recipe) continue;
+      const def = p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe;
+      const f = farForm(def, p);
+      const vol = Simulation.newVolume();
+      const rep = buildStructure(def, vol, { x: p.x, y: p.y, rot: p.rot, size: [p.w, p.d], ground: () => 10 }, makeRng({ rng: p.seed | 0 }));
+      const tall = rep.z1 + 1 - rep.floor;
+      const wallOk = [...Array(4).keys()].some((z) => vol.matAt(p.x, p.y + Math.floor(p.fy / 2), rep.floor + 1 + z) === f.wall) || recipe.form !== 'house';
+      if (Math.abs(tall - f.peak) <= 2 && (recipe.form !== 'house' || rep.storeys * 3 === f.top) && wallOk) same++;
+      else if (DEBUG) console.log('far form off', p.id, tall, f.peak, rep.storeys, f.top);
+    }
+    check('a far building stands as tall as the real one, in its wall material', same >= tried.length * 0.9, `${same}/${tried.length}`);
     check('making a far city print never stalls a step', worst < 40, `worst ${worst.toFixed(1)} ms`);
   }
 }

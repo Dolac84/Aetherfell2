@@ -37,7 +37,7 @@ If WebGL2 is missing, nothing is drawn and the console says the game needs WebGL
 ## Also drawn (details)
 - Tile walls, posts, windows, doors as boxes from tile data (village/ruin buildings, `gpuTileBlocks.ts`)
 - Tile billboards (trees, bushes, rocks) near the eye; canopy and far buildings raised from LOD (`lift`, `canopy`; treetops rise in with distance)
-- No pop-in at the edge of the real structures: buildings dissolve (dither) over the last 36 m of `GPU_STRUCT.range` while the ground raises the same buildings from `lift` over that band
+- No pop-in at the edge of the real structures: buildings dissolve (dither) over the last 36 m of `GPU_STRUCT.range` while their far shapes (`gpuFarBuildings.ts`: one instanced box + gable/hip/flat roof per planned building, from `farForm` data, painted from the shared surface atlas) dither in over the same band, out to `world.places.reach`. Terrain `lift` is only for other far blocks (ruin rings).
 - Water look (sky-tinted, glints, flat light) and distant fire glow; depth fade and river/lake heights come from the LOD block
 - Structures show correctly from inside (changed bricks re-uploaded, new ones first; a brick whose box holds the eye is drawn as a full-screen cover with rays built from the pixel, because box walls next to the eye got clipped and walls vanished)
 - Structure cell state: wet, fire glow, oil sheen, soot (a state atlas beside the brick atlas); doors are shape cells so they re-upload like any change
