@@ -20,6 +20,8 @@ export class GpuOverlay {
   private tex: WebGLTexture;
   /** Pixels the held item paints into (transparent = 0). Same size as the frame. */
   readonly surface: Surface = { width: 0, height: 0, pixels: new Uint32Array(0), clear: true };
+  /** The same bytes as `surface.pixels`, as a view the upload reads. Made once per resize, never per frame. */
+  private pixels8: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = compile(gl, VS, FS);
@@ -34,6 +36,7 @@ export class GpuOverlay {
       s.width = w;
       s.height = h;
       s.pixels = new Uint32Array(w * h);
+      this.pixels8 = new Uint8Array(s.pixels.buffer);
       const gl = this.gl;
       gl.deleteTexture(this.tex);
       this.tex = makeTexture(gl, gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE);
@@ -49,7 +52,7 @@ export class GpuOverlay {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.width, s.height, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(s.pixels.buffer));
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, s.width, s.height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels8);
     gl.uniform1i(loc(gl, this.prog, 'uTex'), 0);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
