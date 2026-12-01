@@ -85,6 +85,14 @@ function urn(o: { sealed: boolean }): ArtDef {
 
 const FURN_COLORS = { wood: ['@plank'], dark: ['#2a1c12', '#241810'], sheet: ['#cfc7ae', '#bdb59c', '#d8d0b8'], blanket: ['#8a3a30', '#3a4a78', '#4a6a3a', '#7a5a2a'], brass: ['@brass'], stone: ['@stone'], ember: ['@ember'], log: ['@bark'] };
 
+/**
+ * A table's own colours. Its legs and stretchers are a paler, warmer wood than its top, because a
+ * leg's side face takes only about half the key light the top does: at 20 px/m each surface is only
+ * a couple of pixels, and equal tones fuse top, legs and the air between them into one dark
+ * rectangle. The paler frame also keeps the gap between the legs reading as gap.
+ */
+const TABLE_COLORS = { wood: ['@plank'], dark: ['#2a1c12', '#241810'], frame: ['#b08a5c', '#a87f52', '#b89164'] };
+
 export const PROPS: Record<ArtId, ArtDef> = {
   // Town signs (content/thingsTown.ts): a post with pointing boards, and a bracket with a painted board hung from it.
   signpost: {
@@ -128,10 +136,20 @@ export const PROPS: Record<ArtId, ArtDef> = {
     ppm: 20,
     variants: 3,
     vary: 0.05,
-    colors: FURN_COLORS,
+    colors: TABLE_COLORS,
     parts: [
-      { shape: 'box', align: true, size: [0.46, 0.03, 0.46], raise: 0.7, color: 'wood', surface: 'wood' },
-      { shape: 'box', align: true, count: 4, spread: 0.62, turn: 45, size: [0.04, 0.35, 0.04], color: 'wood', surface: 'wood' },
+      // The top: a thick slab in the darker top wood, so its lit upper face is the widest bright band.
+      { shape: 'box', align: true, at: [0, 0.7, 0], size: [0.48, 0.065, 0.48], color: 'wood', surface: 'wood' },
+      // A taller dark apron tucked under it: the shadow band that stops the top fusing into the legs.
+      { shape: 'box', align: true, at: [0, 0.62, 0], size: [0.44, 0.05, 0.44], color: 'dark', surface: 'wood' },
+      // Four legs in the pale frame wood, wide enough to paint a column rather than a hairline.
+      { shape: 'box', align: true, at: [0.4, 0.28, 0.4], size: [0.085, 0.28, 0.085], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [0.4, 0.28, -0.4], size: [0.085, 0.28, 0.085], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [-0.4, 0.28, 0.4], size: [0.085, 0.28, 0.085], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [-0.4, 0.28, -0.4], size: [0.085, 0.28, 0.085], color: 'frame', surface: 'wood' },
+      // Low stretchers between the legs: the open air above them is what makes the silhouette furniture.
+      { shape: 'box', align: true, at: [0, 0.1, 0.4], size: [0.4, 0.045, 0.05], color: 'frame', surface: 'wood' },
+      { shape: 'box', align: true, at: [0, 0.1, -0.4], size: [0.4, 0.045, 0.05], color: 'frame', surface: 'wood' },
     ],
   },
   cupboard: {
