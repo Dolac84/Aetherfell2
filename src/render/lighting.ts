@@ -29,18 +29,33 @@ const WALL = 4;
  */
 export class LightMap {
   readonly lights: PointLight[] = [];
+  /** Light objects already handed out once, emptied and refilled instead of being thrown away. */
+  private spare: PointLight[] = [];
   private tiles: ReadonlyTiles | null = null;
 
   /** `alphaOf` = how far between its last two ticks each thing is drawn (lights stay with their sprites). */
   build(state: SimState, tiles: ReadonlyTiles, camX: number, camY: number, time: number, alphaOf: (e: Entity) => number): void {
     this.tiles = tiles;
     const lights = this.lights;
+    // Last frame's lights go into the spare pile and are refilled in place: no new object per light per frame.
+    for (const l of lights) this.spare.push(l);
     lights.length = 0;
     const fire = CONTENT.matterStates.fire.light;
     const near = (x: number, y: number, pad: number): boolean => Math.abs(x - camX) <= LM_SIZE / 2 + pad && Math.abs(y - camY) <= LM_SIZE / 2 + pad;
     const add = (L: LightDef, k: number, x: number, y: number, z: number, seed: number, shadow: boolean): void => {
       const fl = k * (1 - L.flicker * 0.5 + Math.sin(time * 17 + seed * 3.1) * L.flicker * 0.25 + Math.sin(time * 29 + seed) * L.flicker * 0.25);
-      lights.push({ x, y, z, r: L.r * fl, g: L.g * fl, b: L.b * fl, radius: L.radius, shadow });
+      const o = this.spare.pop();
+      if (o) {
+        o.x = x;
+        o.y = y;
+        o.z = z;
+        o.r = L.r * fl;
+        o.g = L.g * fl;
+        o.b = L.b * fl;
+        o.radius = L.radius;
+        o.shadow = shadow;
+        lights.push(o);
+      } else lights.push({ x, y, z, r: L.r * fl, g: L.g * fl, b: L.b * fl, radius: L.radius, shadow });
     };
     for (const e of state.entities.values()) {
       const d = thingDef(CONTENT, e.def);
