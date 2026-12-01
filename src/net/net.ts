@@ -8,6 +8,33 @@ import { PREFIX, friendId, makeCode, netProblem, peerOptions } from './peerSetup
 const SNAP_EVERY = 2;
 /** A guest says "still here" this often (ms), even while its tab is in the background. */
 const PING_MS = 2000;
+/**
+ * How long a guest waits to redial after failing (ms): doubles from 1 s to a 16 s cap, ±25% jitter so
+ * two friends (or two attempts) never retry in lockstep. A coast-to-coast link drops for a few seconds at
+ * a time, so the budget must outlast a bad window instead of burning three quick tries inside it.
+ */
+function rejoinDelay(tries: number): number {
+  return Math.round(Math.min(16000, 1000 * 2 ** tries) * (0.75 + Math.random() * 0.5));
+}
+
+/**
+ * Best-effort ICE restart on a link that has gone `disconnected`. `RTCPeerConnection.restartIce` exists in modern
+ * browsers, but it only completes if the signalling layer carries the new offer/answer — and this PeerJS build
+ * (1.5.5) negotiates SDP exactly once: `_negotiator.startConnection` is the only place an offer is made and there is
+ * no `negotiationneeded` handling, so a restart here produces candidates nobody sends. The attempt costs nothing and
+ * is right for a PeerJS that does renegotiate; the actual recovery is a clean new `Peer`, which is what `fail` does.
+ * Returns true when the browser offered a restart at all, so the caller can say what happened.
+ */
+function attemptIceRestart(conn: DataConnection | null): boolean {
+  const pc = conn?.peerConnection;
+  if (typeof pc?.restartIce !== 'function') return false;
+  try {
+    pc.restartIce();
+    return true;
+  } catch {
+    return false;
+  }
+}
 /** Co-op timings (seconds) and tries, set from `rules.coop`. */
 export interface CoopTimes {
   /** A friend whose game sends nothing for this long is let go. */
@@ -211,10 +238,14 @@ export class NetSession {
     // Every way this attempt can end lands here once: retry if we were playing, else say why and stop.
     const fail = (why: string): void => {
       if (this.peer !== peer) return;
+      const tries = this.coop.retries - this.retriesLeft;
+      // A blip that may still be ours to fix: try the cheap rescue first, then redial either way.
+      if (this.inGame) attemptIceRestart(this.host);
       this.endGuest();
       if (this.inGame && this.retriesLeft-- > 0) {
-        this.status = { role: 'guest', code, peers: 1, message: `${why} Rejoining…` };
-        this.timer = setTimeout(() => this.dial(code, name, h), 3000);
+        const wait = rejoinDelay(tries);
+        this.status = { role: 'guest', code, peers: 1, message: `${why} Rejoining in ${Math.round(wait / 1000)} s…` };
+        this.timer = setTimeout(() => this.dial(code, name, h), wait);
         return;
       }
       this.status = { role: this.inGame ? 'guest' : 'solo', code, peers: 0, message: this.inGame ? `${why} Reload and join again: your character waits for you.` : why };
