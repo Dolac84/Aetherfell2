@@ -9,6 +9,15 @@ const SNAP_EVERY = 2;
 /** A guest says "still here" this often (ms), even while its tab is in the background. */
 const PING_MS = 2000;
 /**
+ * A guest that hears nothing from its host for this long (ms) rejoins by itself. The host snapshots 10 times a
+ * second, so silence for six seconds means the fast road has died even though PeerJS has not said "close" yet
+ * (it only closes on a real ICE failure, and a dead road can sit in silence well past that). Rejoining early is
+ * cheaper than sitting frozen until `conn.on('close')` eventually fires, or never does.
+ */
+const HOST_SILENT_MS = 6000;
+/** How often the guest checks that silence (ms). */
+const WATCH_MS = 1000;
+/**
  * How long a guest waits to redial after failing (ms): doubles from 1 s to a 16 s cap, ±25% jitter so
  * two friends (or two attempts) never retry in lockstep. A coast-to-coast link drops for a few seconds at
  * a time, so the budget must outlast a bad window instead of burning three quick tries inside it.
@@ -86,13 +95,19 @@ export class NetSession {
   /** Host: tile changes gathered between snapshots; only the latest state of each tile is sent. */
   private tiles = new Map<string, SimEvent>();
   private pinger: ReturnType<typeof setInterval> | null = null;
+  /** Guest: checks that the host has not gone silent (see HOST_SILENT_MS). */
+  private watcher: ReturnType<typeof setInterval> | null = null;
   private enqueueLeave: (playerId: string) => void = () => {};
-  coop: CoopTimes = { timeout: 20, loadGrace: 60, joinWait: 30, retries: 3 };
+  coop: CoopTimes = { timeout: 20, loadGrace: 60, joinWait: 30, retries: 8 };
   /** Guest: the host's world has arrived at least once (so a lost link is worth rejoining). */
   private inGame = false;
   private welcomed = false;
   private retriesLeft = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Guest: when the host was last heard from (any message, either road). */
+  private heardAt = 0;
+  /** Guest: the current attempt's fail(), so the silence watchdog can end that exact attempt. */
+  private failNow: ((why: string) => void) | null = null;
 
   /**
    * Become a host. Joining friends turn into commands for the sim via `enqueue`. A friend's cheat
@@ -250,6 +265,7 @@ export class NetSession {
       }
       this.status = { role: this.inGame ? 'guest' : 'solo', code, peers: 0, message: this.inGame ? `${why} Reload and join again: your character waits for you.` : why };
     };
+    this.failNow = fail;
     this.timer = setTimeout(() => fail('Your friend did not answer in time. Check the code, and that their game is hosting, then try again.'), this.coop.joinWait * 1000);
     peer.on('error', (err) => fail(netProblem(err.type)));
     peer.on('open', () => {
@@ -257,6 +273,8 @@ export class NetSession {
         // Everything but the welcome (which carries the save) comes packed by packFast.
         const raw = data instanceof Uint8Array || data instanceof ArrayBuffer ? unpackFast(data) : data;
         if (!isHostMessage(raw)) return;
+        // Anything from the host means both roads are alive in the direction that matters.
+        this.heardAt = performance.now();
         if (raw.t === 'welcome') {
           if (this.timer) clearTimeout(this.timer);
           this.timer = null;
@@ -285,6 +303,13 @@ export class NetSession {
           const ping: GuestMessage = { t: 'ping' };
           void conn.send(ping);
         }, PING_MS);
+        // The other way round: a host that has gone quiet is chased up before PeerJS gives up on the link. The fast
+        // road may die while the sure one still looks open, and then a guest sits frozen with no update at all.
+        this.heardAt = performance.now();
+        this.watcher = setInterval(() => {
+          if (!this.welcomed || performance.now() - this.heardAt < HOST_SILENT_MS) return;
+          this.failNow?.('Lost touch with the host.');
+        }, WATCH_MS);
         // The fast road, opened once the sure one is up.
         const fast = peer.connect(PREFIX + code, { reliable: false, label: 'fast', serialization: 'raw' });
         this.hostFast = fast;
@@ -301,8 +326,10 @@ export class NetSession {
   /** Guest: let go of the host link, its timers and its peer. */
   private endGuest(): void {
     if (this.pinger) clearInterval(this.pinger);
+    if (this.watcher) clearInterval(this.watcher);
     if (this.timer) clearTimeout(this.timer);
-    this.pinger = this.timer = null;
+    this.pinger = this.watcher = this.timer = null;
+    this.failNow = null;
     const peer = this.peer;
     this.peer = this.host = this.hostFast = null;
     peer?.destroy();

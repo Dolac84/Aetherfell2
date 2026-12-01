@@ -20,7 +20,9 @@
 - ICE restart: attempted on a live link before redialling, but this PeerJS (1.5.5) negotiates SDP once and has no
   renegotiation path, so the restart cannot complete — the real recovery is the clean new `Peer` in `dial`.
 - Presence: guests `ping` every 2 s; silent ones let go after `rules.coop.timeout` (+ `loadGrace` just after joining). Characters wait in `state.absent` and
-  return by `aetherfell2.friendId`.
+  return by `aetherfell2.friendId`. The other way round, a guest that hears nothing from its host for 6 s
+  (`HOST_SILENT_MS`) rejoins by itself rather than waiting for `conn.on('close')` — PeerJS only closes on a real ICE
+  failure, so a dead fast road can leave a guest frozen in silence.
 - Shared record (journal, quests, places, feelings) goes out as a `shared` message on change.
 - Realms: the party travels together; host sends `realmChanged`, guests `followRealm`.
 - Self-hosted signalling: `?peer=host:port`.
