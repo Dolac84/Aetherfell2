@@ -21,9 +21,13 @@ function band(radius: number, at: number, thick: number, color: string, surface:
 /**
  * A strong box with a lid that is shut or thrown open, iron bands and a lock. Its front (the lock)
  * faces forward; `w` is half its width across, `d` half its depth, `h` the height of the box.
+ *
+ * The lid overhangs the body and sits on a dark seam. Without that seam a chest at 20 px/m is one
+ * flat rectangle: lid and box are the same wood in the same light, so nothing divides them.
  */
 function chest(o: { w: number; d: number; h: number; open: boolean; bands: number; lock: string }): ArtDef {
   const lidH = o.h * 0.28;
+  const lip = 0.02;
   const parts: ArtPart[] = [
     // The box.
     { shape: 'box', align: true, size: [o.d, o.h * 0.5, o.w], color: 'wood', surface: 'wood' },
@@ -40,14 +44,17 @@ function chest(o: { w: number; d: number; h: number; open: boolean; bands: numbe
   ];
   if (o.open) {
     // The lid thrown back on its hinges, the dark inside, and a heap of what it held.
-    parts.push({ shape: 'box', align: true, size: [0.03, lidH * 1.6, o.w], raise: o.h - 0.03, offset: [-o.d - 0.03, 0, 0], lean: -22, color: 'wood', surface: 'wood' });
+    parts.push({ shape: 'box', align: true, size: [0.03, lidH * 1.6, o.w + lip], raise: o.h - 0.03, offset: [-o.d - 0.03, 0, 0], lean: -22, color: 'wood', surface: 'wood' });
     parts.push({ shape: 'box', align: true, size: [o.d * 0.9, 0.01, o.w * 0.92], raise: o.h - 0.03, color: '#28180e' });
     parts.push({ shape: 'ball', count: [6, 9], size: [[0.05, 0.07], [0.04, 0.06], 0], spread: [0, o.d * 0.7], raise: o.h - 0.06, color: 'treasure', surface: 'metal', shade: 0.15 });
   } else {
-    parts.push({ shape: 'box', align: true, size: [o.d + 0.01, lidH, o.w + 0.01], raise: o.h, color: 'wood', surface: 'wood' });
-    parts.push({ shape: 'box', align: true, size: [0.02, 0.06, 0.05], raise: o.h - 0.08, offset: [o.d + 0.015, 0, 0], color: o.lock, surface: o.lock === 'rune' ? 'glow' : 'metal' });
+    // A dark seam where the lid meets the box: the line that makes it a lid rather than a wall.
+    parts.push({ shape: 'box', align: true, size: [o.d + 0.018, 0.022, o.w + lip + 0.004], raise: o.h - 0.022, color: 'seam' });
+    // The lid itself, overhanging the box on every side so its edge catches the light.
+    parts.push({ shape: 'box', align: true, size: [o.d + 0.018, lidH, o.w + lip], raise: o.h, color: 'wood', surface: 'wood' });
+    parts.push({ shape: 'box', align: true, size: [0.02, 0.06, 0.05], raise: o.h - 0.08, offset: [o.d + 0.025, 0, 0], color: o.lock, surface: o.lock === 'rune' ? 'glow' : 'metal' });
   }
-  return { ppm: 20, variants: 3, vary: 0.05, colors: { wood: ['@plank'], band: ['@iron'], treasure: ['@gold'], rune: ['@aether'], lockBrass: ['@brass'] }, parts };
+  return { ppm: 20, variants: 3, vary: 0.05, colors: { wood: ['@plank'], band: ['@iron'], treasure: ['@gold'], rune: ['@aether'], lockBrass: ['@brass'], seam: ['#241810', '#1e140c'] }, parts };
 }
 
 function barrel(o: { tarred: boolean }): ArtDef {
