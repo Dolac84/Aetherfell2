@@ -3,7 +3,7 @@ import { unpackKey, unpackSpot } from '../types';
 import type { LightDef } from '../types';
 import { CONTENT, heldLight, thingDef, spellFor } from '../content';
 
-export { computeEnv } from './env';
+export { computeEnv, newEnv } from './env';
 export type { Env } from './env';
 
 /** One light in the world this frame (a torch, a flame, a spell, a lamp): the one list every renderer lights from. */

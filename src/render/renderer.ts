@@ -1,6 +1,6 @@
 // frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
 import type { Entity, ReadonlyTiles, SimEvent, SimState, VolumeFrame, WorldSampler } from '../types';
-import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
+import { computeEnv, newEnv, LightMap, lerp, poseBetween } from './lighting';
 import type { Env } from './lighting';
 import { Viewport } from './viewport';
 import { TerrainLod } from './raycaster/terrainLod';
@@ -66,6 +66,11 @@ export class Renderer {
   private hitFlash = new Map<number, number>();
   lastProjection: Projection | null = null;
   lastEnv: Env | null = null;
+  /** The frame's Env, refilled in place each frame (computeEnv writes into it). */
+  private readonly envScratch: Env = newEnv();
+  /** The moving frames, refilled in place each frame. */
+  private readonly frameScratch: VolumeFrame[] = [];
+  private readonly framePool: VolumeFrame[] = [];
   stats = { gpuMs: 0, totalMs: 0 };
   /** Look options from the settings menu (main.ts keeps these up to date). */
   options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; light: LightQuality } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, light: { ...LIGHT_DEFAULT } };
@@ -156,7 +161,7 @@ export class Renderer {
     };
     const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.options.fovDegrees * Math.PI) / 360));
     this.lastProjection = p;
-    const env = computeEnv(state, this.flash, cx, cy, cz);
+    const env = computeEnv(state, this.flash, cx, cy, cz, this.envScratch);
     // Under a roof no rain falls on you (the streaks and splashes stop).
     if (env.rain > 0 && !state.volume.openSky(cx, cy, cz + 0.3)) env.rain = 0;
     this.lastEnv = env;
@@ -192,7 +197,7 @@ export class Renderer {
     this.crumble.update(f.dt, wind, tiles, state.volume);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.options.fovDegrees,
-      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time,
+      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf, this.frameScratch, this.framePool), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time,
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : 0, levels: this.options.colourLevels },
     });
     return true;
@@ -205,17 +210,28 @@ export class Renderer {
   }
 }
 
-/** Moving frames (airships) where they are between two ticks, from their owners' last two places. */
-function framesBetween(state: SimState, alphaOf: (e: Entity) => number): VolumeFrame[] {
-  const out: VolumeFrame[] = [];
+/**
+ * Moving frames (airships) where they are between two ticks, from their owners' last two places. Fills `out` in
+ * place (reusing the frame objects it holds from `pool`), so a frame that walks past the same ships allocates
+ * nothing. `pool` grows to the largest number of ships seen; entries beyond `out.length` stay spare.
+ */
+function framesBetween(state: SimState, alphaOf: (e: Entity) => number, out: VolumeFrame[], pool: VolumeFrame[]): VolumeFrame[] {
+  out.length = 0;
   for (const f of state.volume.frames.values()) {
     const e = state.entities.get(f.id);
+    let dst = pool[out.length];
+    if (!dst) {
+      dst = { ...f };
+      pool.push(dst);
+    }
     if (!e?.craft) {
-      out.push(f);
+      Object.assign(dst, f);
+      out.push(dst);
       continue;
     }
     const at = poseBetween(e, alphaOf(e));
-    out.push({ ...f, wx: at.x, wy: at.y, wz: at.z, yaw: at.yaw });
+    Object.assign(dst, f, { wx: at.x, wy: at.y, wz: at.z, yaw: at.yaw });
+    out.push(dst);
   }
   return out;
 }
