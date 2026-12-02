@@ -131,6 +131,11 @@ export const physicsSystem: SimSystem = (ctx: SimContext) => {
     const speed0 = Math.hypot(e.vel.x, e.vel.y, e.vz);
     let struck = false;
 
+    // A walker caught inside something of the 3D layer (raised round them, or put down inside a floor) climbs out on top.
+    if (e.actor && volumeBlocked(vol, e.pos.x, e.pos.y, d.body.radius * 0.5, e.z + MAX_STEP, e.z + d.body.height * 0.9)) {
+      e.z = e.prevZ = vol.standAt(e.pos.x, e.pos.y, e.z, d.body.height);
+      e.vz = 0;
+    }
     const floor0 = floorUnder(tiles, vol, e, d);
     const onGround0 = e.z <= floor0 + 0.05;
     const r = d.body.radius;

@@ -1,18 +1,35 @@
-import { CHUNK_SIZE, type Entity, type Location, type Placement, type PlannedStructure, type SimContext, type SpawnInit, type StructureReport, packKey } from '../../types';
+import { CHUNK_SIZE, turnCell, type Entity, type Location, type Placement, type PlannedStructure, type SimContext, type SpawnInit, type StructureReport, packKey } from '../../types';
 import type { House, SiteLayout } from './sites';
 import { fillText, thingDef } from '../../content';
 import { houseFor } from './cityParts';
 
 
 /** Buildings a place raises per tick, so a whole city goes up over a few seconds instead of in one stall. */
-export const BUILDS_PER_TICK = 3;
+export const BUILDS_PER_TICK = 8;
 /** A very large place (a megacity) goes up faster, so it is standing within about half a minute. */
 export const BUILDS_FULL_IN = 600;
 
-/** Raises the next few of a place's planned structures in `plan` (all of it, or one patch of a vast place), fallen at least `ruin` (0..1); true once all of them stand. */
-export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStructure[], ruin = 0): boolean {
+/** A plan in the order it goes up: nearest `from` first (kept per plan while `from` holds). */
+const orders = new WeakMap<readonly PlannedStructure[], { x: number; y: number; list: readonly PlannedStructure[] }>();
+function nearFirst(plan: readonly PlannedStructure[], from: { x: number; y: number } | undefined): readonly PlannedStructure[] {
+  if (!from) return plan;
+  const o = orders.get(plan);
+  if (o && o.x === from.x && o.y === from.y) return o.list;
+  const d = (s: PlannedStructure): number => (s.x + s.fx / 2 - from.x) ** 2 + (s.y + s.fy / 2 - from.y) ** 2;
+  const list = [...plan].sort((a, b) => d(a) - d(b));
+  orders.set(plan, { x: from.x, y: from.y, list });
+  return list;
+}
+
+/**
+ * Raises the next few of a place's planned structures in `plan` (all of it, or one patch of a vast place), fallen at least
+ * `ruin` (0..1), nearest `from` (where the party is as it begins) first; true once all of them stand.
+ */
+export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStructure[], ruin = 0, from?: { x: number; y: number }): boolean {
   const total = plan.length;
   let n = loc.built ?? 0;
+  if (n === 0 && from) loc.from = { x: from.x, y: from.y };
+  plan = nearFirst(plan, loc.from);
   const perTick = Math.max(BUILDS_PER_TICK, Math.ceil(total / BUILDS_FULL_IN));
   for (let k = 0; k < perTick && n < total; k++, n++) {
     const s = plan[n];
@@ -41,7 +58,8 @@ export function furnish(ctx: SimContext, loc: Location, report: StructureReport)
 }
 
 export function place(ctx: SimContext, thing: string, x: number, y: number, init: SpawnInit = {}): Entity {
-  const z = ctx.tiles.ground(x, y);
+  // On the floor here, never inside it (a house floor or a plinth over the ground).
+  const z = ctx.state.volume.standAt(x, y, ctx.tiles.ground(x, y), thingDef(ctx.content, thing).body.height);
   return ctx.spawn(thing, x, y, { z, prevZ: z, ...init });
 }
 
@@ -200,6 +218,12 @@ function hauntSpot(ctx: SimContext, site: SiteLayout, word: string, home: { x: n
     if (!best || Math.hypot(h.x0 - home.x, h.y0 - home.y) < Math.hypot(best.x0 - home.x, best.y0 - home.y)) best = h;
   }
   if (!best) return null;
+  // A post outside its front, beside the door (a gate's watch keeps the way from outside).
+  const s = best.structure;
+  if (ctx.content.structures[word]?.post === 'front') {
+    const [px, py] = turnCell(Math.floor(s.w / 2) + (rng.chance(0.5) ? -1 : 1) * Math.ceil(s.w / 4), -2, s.w, s.d, s.rot);
+    return { x: s.x + px + 0.5, y: s.y + py + 0.5 };
+  }
   const r = best.geometry.interior;
   for (let tries = 0; tries < 12; tries++) {
     const x = r.x0 + rng.int(r.x1 - r.x0 + 1) + 0.5;

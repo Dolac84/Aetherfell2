@@ -20,6 +20,8 @@ export interface Location {
   raised?: number[];
   /** ...and the one going up now. */
   patch?: number;
+  /** Where the party stood as the buildings going up now began: they rise nearest that spot first. */
+  from?: { x: number; y: number };
   /** Tick it was found (for "find a place" quests). */
   discoveredAt?: number;
   /** Where its buildings stand, by recipe id (plus 'square'): the spot outside a door. Townsfolk give directions to these. */

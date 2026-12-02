@@ -38,8 +38,9 @@ export function buildArch(def: StructureDef, p: Placer, rng: Rng, m: { wall: num
   const door = def.leaf && def.materials.door?.length ? tileCode(def.materials.door[rng.int(def.materials.door.length)] ?? 'door') : 0;
   if (door && def.leaf) {
     const leaf = shapeId(def.leaf);
+    const top = shapeId(def.leafTop ?? def.leaf);
     for (let lx = pier; lx < W - pier; lx++) {
-      for (let lz = 0; lz < H; lz++) if (lz < H - 1 || (lx !== pier && lx !== W - pier - 1)) p.put(lx, 1, lz, leaf, 0, door);
+      for (let lz = 0; lz < H; lz++) if (lz < H - 1 || (lx !== pier && lx !== W - pier - 1)) p.put(lx, 1, lz, lz === H - 2 || lz === H - 1 ? top : leaf, 0, door);
     }
   }
   if (def.deck) {

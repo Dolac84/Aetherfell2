@@ -215,8 +215,10 @@ export interface WorldSampler {
    * true, within a budget, before reading new ground. */
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean;
   /** Far shapes of the towns' buildings reaching into the box (sim/world/farPlaces.ts `FORM` floats each, only places
-   * already printed by `prepare`), and a number that goes up whenever a new place is printed. */
+   * already printed by `prepare` or `warmForms`), and a number that goes up whenever a new place is printed. */
   farForms?(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number };
+  /** Prints one more piece of the towns reaching into the box (for `farForms`, whatever far ground is built); true when all are. */
+  warmForms?(x0: number, y0: number, x1: number, y1: number): boolean;
 }
 
 /** Packs integer tile/chunk coords into one safe number key. */

@@ -38,8 +38,10 @@ check('a stair climbs the inner side of the stair run', s.volume.floorBelow(sx +
 // The portcullis: built drawn up, one leaf across the whole opening.
 const UP = shapeId('portcullisUp');
 const DOWN = shapeId('portcullis');
-const leaf = (): number[] => { const v: number[] = []; for (let x = X + 2; x < X + 7; x++) for (let z = z0; z < z0 + 4; z++) v.push(s.volume.shapeAt(x, Y + 1, z) & 63); return v; };
+const leaf = (): number[] => { const v: number[] = []; for (let x = X + 2; x < X + 7; x++) for (let z = z0; z < z0 + 3; z++) v.push(s.volume.shapeAt(x, Y + 1, z) & 63); return v; };
 check('drawn up, it leaves the way clear', !s.volume.solidBetween(X + 4.5, Y + 1.5, z0 + 0.1, z0 + 1.9) && !s.volume.solidBetween(X + 4.25, Y + 1.5, z0 + 0.1, z0 + 1.9));
+const hung = (): number => s.volume.shapeAt(X + 4, Y + 1, z0 + 4) & 63;
+check('drawn up, it hangs whole in the top of the arch, nothing of it left floating in the way', hung() === shapeId('portcullisHighUp') && [...Array(3).keys()].every((k) => !s.volume.solidBetween(X + 2.5 + k * 2, Y + 1.5, z0 + 0.05, z0 + 2.9)), String(hung()));
 check('a city gate is built with its portcullis drawn up', leaf().every((v) => v === UP) && s.volume.matAt(X + 4, Y + 1, z0) === tileCode('portcullis'), leaf().join(','));
 const use = (x: number, y: number, z: number): void => {
   s.queues.use.push({ player: me.id, tileX: x, tileY: y, z, entity: null });
@@ -49,7 +51,7 @@ me.pos.x = X + 4.5;
 me.pos.y = Y - 2;
 s.weather.time = 0.5;
 use(X + 4, Y + 1, z0);
-check('using it lets the whole portcullis down at once', leaf().every((v) => v === DOWN), leaf().join(','));
+check('using it lets the whole portcullis down at once', hung() === shapeId('portcullisHigh') && leaf().every((v) => v === DOWN), leaf().join(','));
 check('let down, it bars the way', s.volume.solidBetween(X + 4.5, Y + 1.5, z0 + 0.1, z0 + 1.9) || s.volume.solidBetween(X + 4.14, Y + 1.5, z0 + 0.1, z0 + 1.9));
 s.weather.time = 0;
 use(X + 4, Y + 1, z0 + 2);

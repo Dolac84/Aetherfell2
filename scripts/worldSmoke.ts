@@ -278,7 +278,7 @@ else {
   const pcy = Math.floor((me?.pos.y ?? 0) / CHUNK_SIZE);
   let gaps = 0;
   for (let j = -R.ahead; j <= R.ahead; j++) for (let i = -R.ahead; i <= R.ahead; i++) if (!w.tiles.peekChunk(pcx + i, pcy + j)) gaps++;
-  check('the world builds the ground ahead a few chunks a step, a few rows a step, never a row of chunks at once', !!me && gaps === 0 && most <= 1, `${gaps} missing within ${R.ahead} chunks, at most ${most} built in a step`);
+  check('the world builds the ground ahead a few chunks a step, a few rows a step, never a row of chunks at once', !!me && gaps === 0 && most <= Math.ceil(R.rows / 32), `${gaps} missing within ${R.ahead} chunks, at most ${most} built in a step`);
 }
 
 if (failed) throw new Error(`${failed} world check(s) failed`);

@@ -112,13 +112,13 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
         const site = layouts.get(loc.id) ?? siteInRegion(state.seed, Math.floor(loc.pos.x / REGION_SIZE), Math.floor(loc.pos.y / REGION_SIZE), probe);
         if (site) risePatch(ctx, loc, site, patchesOf(loc.id, site), players, fill, landed ? 0 : ruin > 0 ? ruin : -1, landed, tiles, budget);
       }
-      // A place goes up only once the ground under it is built (a few rows a step), never in one long step; one
-      // someone already stands in (arrived by a jump) cannot wait, and is built at once like any load.
-      else if (!loc.populated && nearest - loc.radius < ctx.content.rules.sites.fill && loadArea(state, tiles, loc.pos, loc.radius, nearest < loc.radius ? { ...budget, left: Infinity } : budget)) {
+      // A place goes up only once the ground under it is built (a few rows a step, from `sites.stage` out, so it is ready
+      // as the party arrives), never in one long step; one someone already stands in (arrived by a jump) cannot wait.
+      else if (!loc.populated && nearest - loc.radius < ctx.content.rules.sites.stage && loadArea(state, tiles, loc.pos, loc.radius, nearest < loc.radius ? { ...budget, left: Infinity } : budget) && nearest - loc.radius < fill) {
         const site = layouts.get(loc.id) ?? siteInRegion(state.seed, Math.floor(loc.pos.x / REGION_SIZE), Math.floor(loc.pos.y / REGION_SIZE), probe);
         // Buildings go up first, a few every tick; people and things move in once they stand.
         // Below the land a place is only its own buildings, fallen (`under.ruin`), with nobody living there.
-        if (!site || (!landed && ruin <= 0) || raise(ctx, loc, site.plan, ruin)) {
+        if (!site || (!landed && ruin <= 0) || raise(ctx, loc, site.plan, ruin, who?.pos)) {
           if (site && landed) populate(ctx, loc, site);
           loc.populated = true;
         }
@@ -218,7 +218,8 @@ function risePatch(ctx: SimContext, loc: Location, site: SiteLayout, patches: Ma
   // Someone already standing in it (arrived by a jump) cannot wait: its ground loads at once.
   const inside = players.some((p) => dist(k, p) < 8);
   if (!loadArea(ctx.state, tiles, { x: (x + 0.5) * PATCH, y: (y + 0.5) * PATCH }, PATCH_LOAD, inside ? { ...budget, left: Infinity } : budget)) return;
-  if (!raise(ctx, loc, patches.get(k) ?? [], ruin)) return;
+  const near = players.reduce((a, p) => (dist(k, p) < dist(k, a) ? p : a));
+  if (!raise(ctx, loc, patches.get(k) ?? [], ruin, near.pos)) return;
   raised.push(k);
   if (people) populate(ctx, loc, site, (qx, qy) => Math.floor(qx / PATCH) === x && Math.floor(qy / PATCH) === y);
   loc.populated = true;

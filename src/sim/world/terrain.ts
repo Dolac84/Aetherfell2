@@ -217,6 +217,9 @@ export class Terrain implements WorldSampler {
   farForms(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number } {
     return { forms: farFormsIn(this, x0, y0, x1, y1), version: printsMade };
   }
+  warmForms(x0: number, y0: number, x1: number, y1: number): boolean {
+    return warmPrints(this, x0, y0, x1, y1);
+  }
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
     const r = CONTENT.world.roads;
     // Far ground reads place shapes (water), routed ways and town prints (farPlaces.ts), each made a piece at a time first.

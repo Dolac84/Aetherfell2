@@ -236,6 +236,8 @@ export const CIVIC_STRUCTURES: Record<string, StructureDef> = {
     deck: true,
     stairs: false,
     leaf: 'portcullisUp',
+    leafTop: 'portcullisHighUp',
+    post: 'front',
     dwelling: false,
     materials: { wall: ['stoneWall'], floor: ['flagstone'], roof: ['flagstone'], door: ['portcullis'] },
   },

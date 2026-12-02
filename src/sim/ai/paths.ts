@@ -37,13 +37,16 @@ export function walkable(ctx: SimContext, cx: number, cy: number, from: number):
   return ctx.tiles.info(x, y).liquid && g < -0.4 ? NaN : h;
 }
 
-/** A door walkers may go through: not locked, and not a kept door (tile `watch`) barred shut for the night. */
+/** The role of the walker whose way is being found: a door's own keepers may pass it when it is barred. */
+let keeps: string | undefined;
+
+/** A door walkers may go through: not locked, and not a kept door (tile `watch`) barred shut for the night (unless they keep it). */
 function doorway(ctx: SimContext, x: number, y: number, z: number): boolean {
   const open = ctx.matter.doorOpen(x, y, z);
   if (open === null) return false;
   const inf = ctx.matter.info(x, y, z);
   if (inf?.lock !== undefined) return false;
-  return open || inf?.watch === undefined || !isNight(ctx.content.rules.day, ctx.state.weather.time);
+  return open || inf?.watch === undefined || inf.watch === keeps || !isNight(ctx.content.rules.day, ctx.state.weather.time);
 }
 
 function push(i: number, f: number): void {
@@ -88,7 +91,16 @@ function pop(): number {
  * null when there is no way that gets meaningfully closer. An unreachable goal cell (furniture,
  * a wall) is swapped for the nearest open cell next to it.
  */
-export function findPath(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] | null {
+export function findPath(ctx: SimContext, a: Vec2, b: Vec2, z: number, keeper?: string): Vec2[] | null {
+  keeps = keeper;
+  try {
+    return search(ctx, a, b, z);
+  } finally {
+    keeps = undefined;
+  }
+}
+
+function search(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] | null {
   let fromH = z;
   const ax = Math.floor(a.x);
   const ay = Math.floor(a.y);

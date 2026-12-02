@@ -16,4 +16,7 @@ export class RealmSampler implements WorldSampler {
   farForms(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number } {
     return this.current().farForms?.(x0, y0, x1, y1) ?? { forms: [], version: 0 };
   }
+  warmForms(x0: number, y0: number, x1: number, y1: number): boolean {
+    return this.current().warmForms?.(x0, y0, x1, y1) ?? true;
+  }
 }

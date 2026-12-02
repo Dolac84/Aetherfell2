@@ -3,17 +3,21 @@
  * Beyond `GPU_STRUCT.range` the 3D cells are gone, so each planned building is drawn from its far shape (sim/buildRolls.ts
  * `farForm`, baked per place in farPlaces.ts): one instanced box with a roof, scaled to the building's footprint, wall top
  * and peak, painted from the same surface atlas as the near walls and roofs, lit by the one light pass. It dithers in over
- * the band where the cells dither out, so the hand-over is seamless. All shape data: a new building recipe needs no code.
+ * the band where the cells dither out, so the hand-over is seamless. A building not raised in the 3D layer yet (a town still
+ * going up) is drawn whole however near, so a place stands from the moment it is seen. All shape data: no code per recipe.
  */
-import type { WorldSampler } from '../../types';
+import type { ReadonlyVolume, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import type { Env } from '../lighting';
 import { compile, loc } from './glUtil';
 import { GPU_STRUCT } from './gpuStructures';
 import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
 
-/** `max`: buildings drawn at most; `every`: frames between looks at which are near (or when the eye moves `move` m). */
-export const GPU_FAR_BUILDINGS = { max: 40000, every: 15, move: 12 } as const;
+/**
+ * `max`: buildings drawn at most; `every`: frames between looks at which are near (or when the eye moves `move` m);
+ * `warm`: ms a frame spent printing the towns round the eye (nearest rings first), whatever the far ground is busy with.
+ */
+export const GPU_FAR_BUILDINGS = { max: 40000, every: 15, move: 12, warm: 1.5, rings: [320, 700] } as const;
 /** Floats per building (farPlaces.ts FORM): x, y, fx, fy, floor z, wall top, roof peak, roof kind, wall tile, roof tile. */
 const STRIDE = 10;
 
@@ -35,13 +39,15 @@ const MESH = new Float32Array(V);
 const VS = `#version 300 es
 uniform mat4 uVP;
 in vec4 aV; in vec4 aA; in vec4 aB; in vec2 aC;
-out vec3 vPos; flat out float fMat; flat out float fRoof;
+out vec3 vPos; flat out float fMat; flat out float fRoof; flat out float fKeep;
 void main(){
   bool alongX = aA.z > aA.w;
   vec2 ext = alongX ? aA.wz : aA.zw;   // across the ridge, along it
-  float flat_ = aB.w > 1.5 ? 1.0 : 0.0;
+  float kind = mod(aB.w, 4.0);
+  fKeep = aB.w > 3.5 ? 1.0 : 0.0;
+  float flat_ = kind > 1.5 ? 1.0 : 0.0;
   float top = flat_ > 0.5 ? aB.z : aB.y;
-  float hip = aB.w > 0.5 && aB.w < 1.5 ? min(ext.x, ext.y) * 0.5 : 0.0;
+  float hip = kind > 0.5 && kind < 1.5 ? min(ext.x, ext.y) * 0.5 : 0.0;
   vec3 p;
   if (aV.z < 0.5) p = vec3(aV.xy * ext, 0.0);
   else if (aV.z < 1.5) p = vec3(aV.xy * ext, top);
@@ -58,11 +64,11 @@ precision highp float; precision highp int;
 ${SURFACE_SHADER}
 ${SURFACE_OUT}
 uniform vec3 uEye, uFog; uniform float uFogDist; uniform vec2 uFade;
-in vec3 vPos; flat in float fMat; flat in float fRoof; layout(location = 0) out vec4 o;
+in vec3 vPos; flat in float fMat; flat in float fRoof; flat in float fKeep; layout(location = 0) out vec4 o;
 void main(){
-  // Shows where the real cells have dithered out (the same pattern, the other half).
+  // Shows where the real cells have dithered out (the same pattern, the other half); whole where none are raised yet.
   float away = smoothstep(uFade.x, uFade.y, length(vPos.xy - uEye.xy));
-  if (away <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  if (fKeep < 0.5 && away <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   n = dot(n, uEye - vPos) < 0.0 ? -n : n;
   surfLodFrom(max(fwidth(vPos.xy), fwidth(vPos.zz)) * 16.0);
@@ -74,6 +80,14 @@ void main(){
   o = vec4(uFog * f, 1.0);
 }`;
 
+/** Has anything of the building at `forms[i]` been raised in the 3D layer (its middle or a corner, a metre in)? */
+function raisedAt(vol: ReadonlyVolume, forms: Float32Array, i: number): boolean {
+  const x = forms[i] ?? 0, y = forms[i + 1] ?? 0, fx = forms[i + 2] ?? 0, fy = forms[i + 3] ?? 0, z = (forms[i + 4] ?? 0) + 1;
+  if (vol.worldTop(x + fx / 2, y + fy / 2) >= z) return true;
+  for (const [a, b] of [[1, 1], [fx - 1, 1], [1, fy - 1], [fx - 1, fy - 1]] as const) if (vol.worldTop(x + a, y + b) >= z) return true;
+  return false;
+}
+
 export class GpuFarBuildings {
   private readonly prog: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
@@ -82,6 +96,10 @@ export class GpuFarBuildings {
   private count = 0;
   private frame = 0;
   private at = { x: NaN, y: NaN, v: -1 };
+  /** Near buildings drawn whole because they are not raised yet: looked at again until they are. */
+  private standing = 0;
+  /** Where every town round the eye was last found printed (NaN: not yet). */
+  private warmAt = { x: NaN, y: NaN };
   /** Buildings drawn in the last frame. */
   drawn = 0;
 
@@ -105,10 +123,23 @@ export class GpuFarBuildings {
     }
   }
 
+  /** Prints the towns round the eye a piece at a time, nearest ring first, so they show however busy the far ground is. */
+  private warm(ex: number, ey: number): void {
+    const w = this.sampler.warmForms;
+    if (!w || Math.hypot(ex - this.warmAt.x, ey - this.warmAt.y) < GPU_FAR_BUILDINGS.move) return;
+    const end = performance.now() + GPU_FAR_BUILDINGS.warm;
+    for (const r of [...GPU_FAR_BUILDINGS.rings, CONTENT.world.places.reach]) {
+      while (!w.call(this.sampler, ex - r, ey - r, ex + r, ey + r)) if (performance.now() > end) return;
+    }
+    this.warmAt = { x: ex, y: ey };
+  }
+
   /** Lists the far shapes between the near cells' fade and the far sight, nearest places first. */
-  private gather(ex: number, ey: number): void {
+  private gather(ex: number, ey: number, vol: ReadonlyVolume): void {
     const R = CONTENT.world.places.reach;
     const r0 = GPU_STRUCT.range - GPU_STRUCT.fade - 8;
+    const r1 = GPU_STRUCT.range;
+    let standing = 0;
     const got = this.sampler.farForms?.(ex - R, ey - R, ex + R, ey + R);
     this.at = { x: ex, y: ey, v: got?.version ?? 0 };
     let n = 0;
@@ -117,28 +148,38 @@ export class GpuFarBuildings {
         const dx = (forms[i] ?? 0) + (forms[i + 2] ?? 0) / 2 - ex;
         const dy = (forms[i + 1] ?? 0) + (forms[i + 3] ?? 0) / 2 - ey;
         const d2 = dx * dx + dy * dy;
-        if (d2 > R * R || d2 < r0 * r0) continue;
+        if (d2 > R * R) continue;
+        // Within the real cells' range: drawn whole while the building is not raised yet, else left to its cells.
+        let keep = 0;
+        if (d2 < r1 * r1) {
+          if (!raisedAt(vol, forms, i)) keep = 4;
+          else if (d2 < r0 * r0) continue;
+        }
         if ((n + 1) * STRIDE > this.data.length) {
           const bigger = new Float32Array(this.data.length * 2);
           bigger.set(this.data);
           this.data = bigger;
         }
         this.data.set(forms.subarray(i, i + STRIDE), n * STRIDE);
+        this.data[n * STRIDE + 7] = (forms[i + 7] ?? 0) + keep;
+        if (keep) standing++;
         n++;
       }
     }
     this.count = n;
+    this.standing = standing;
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, n * STRIDE), gl.DYNAMIC_DRAW);
   }
 
-  draw(vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env): void {
+  draw(vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume): void {
     const gl = this.gl;
+    this.warm(eye.x, eye.y);
     const moved = Math.hypot(eye.x - this.at.x, eye.y - this.at.y) > GPU_FAR_BUILDINGS.move || Number.isNaN(this.at.x);
     if (this.frame++ % GPU_FAR_BUILDINGS.every === 0 || moved) {
       const v = this.sampler.farForms ? this.sampler.farForms(0, 0, 0, 0).version : 0;
-      if (moved || v !== this.at.v) this.gather(eye.x, eye.y);
+      if (moved || v !== this.at.v || this.standing > 0) this.gather(eye.x, eye.y, vol);
     }
     this.drawn = this.count;
     if (this.count === 0) return;
