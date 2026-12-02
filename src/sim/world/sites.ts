@@ -151,6 +151,9 @@ export function siteStep(seed: number, rx: number, ry: number, rawGround: (x: nu
     return false;
   }
   if (!final || siteFinished(seed, rx, ry, rawGround)) return true;
+  // The final plan opens gates only where ways leave: those are routed first, a piece a step.
+  const raw = rawSiteInRegion(seed, rx, ry, rawGround);
+  if (raw && gateRule.warm && !gateRule.warm(seed, raw)) return false;
   finalStep(seed, rx, ry, rawGround, SLICES);
   return false;
 }

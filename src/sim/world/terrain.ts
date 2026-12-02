@@ -79,18 +79,18 @@ export class Terrain implements WorldSampler {
   }
 
   /** Ground height with rivers and lakes cut in and settlements levelled into gentle plateaus. */
-  ground(x: number, y: number, octaves = 6): number {
-    return this.groundWith(x, y, octaves, 0);
+  ground(x: number, y: number, octaves = 6, mounds = true): number {
+    return this.groundWith(x, y, octaves, 0, mounds);
   }
 
   /** As `ground`, with water widened by `spread` metres (distant samples, so rivers still show). */
-  groundWith(x: number, y: number, octaves: number, spread: number): number {
+  groundWith(x: number, y: number, octaves: number, spread: number, mounds = true): number {
     let g = this.rawGround(x, y, octaves);
     // A lake cuts its bed first (it keeps out of places, see waterSpotAt), then the places level what is left, so no bed is
     // left hanging beside a plateau. A river is cut after: it runs on through a place, just under its levelled ground.
     const ws = this.waterSpotAt(x, y, spread);
     if (ws && !ws.flows) g = carve(g, ws);
-    g = this.levelled(x, y, g, true);
+    g = this.levelled(x, y, g, mounds);
     if (ws && ws.flows) g = carve(g, ws);
     return g;
   }

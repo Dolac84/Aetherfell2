@@ -6,6 +6,8 @@ import { impacts } from './impacts';
 const MAX_STEP = 0.55;
 /** Knockback left after each tick (it fades in about a third of a second). */
 const KB_FADE = 0.8;
+/** Furthest a far walker moves in one paced step (m): under a wall's thickness, so none is ever stepped through. */
+const WALK_STEP = 0.5;
 
 function blockedAt(tiles: ReadonlyTiles, x: number, y: number, r: number): boolean {
   return tiles.blocked(x - r, y - r) || tiles.blocked(x + r, y - r) || tiles.blocked(x - r, y + r) || tiles.blocked(x + r, y + r);
@@ -86,15 +88,20 @@ function floorUnder(tiles: ReadonlyTiles, vol: ReadonlyVolume, e: Entity, d: Thi
  * or burst on impact.
  */
 export const physicsSystem: SimSystem = (ctx: SimContext) => {
-  const { state, tiles, dt, content } = ctx;
+  const { state, tiles, content } = ctx;
   const vol = state.volume;
   const rest = Math.max(1, content.rules.lod.rest);
   for (const e of state.entities.values()) {
     // Bodies far from every player sleep: their ground may not even be loaded, and asking for it would regrow it every tick.
     if (e.dead) continue;
-    // At rest (still, on its floor, not a creature): looked at once every `lod.rest` ticks, so a lost floor still drops it.
-    if (e.heldBy === null && still(e) && e.thrownBy === null && (state.tick + e.id) % rest !== 0) continue;
+    // At rest (still, on its floor, not a creature): looked at once every `lod.rest` ticks (times the pace further off),
+    // so a lost floor still drops it.
+    if (e.heldBy === null && still(e) && e.thrownBy === null && (state.tick + e.id) % (rest * ctx.every(e.pos.x, e.pos.y)) !== 0) continue;
     if (!ctx.awake(e.pos.x, e.pos.y)) continue;
+    // Folk walking on the ground far off move every few ticks, that many ticks at once (never so far a step skips a wall).
+    const pace = e.actor && !e.player && !e.kb && e.actor.onGround && e.vz === 0 ? walkPace(ctx, e) : 1;
+    if ((state.tick + e.id) % pace !== 0) continue;
+    const dt = ctx.dt * pace;
     const d = thingDef(content, e.def);
     if (e.heldBy !== null) {
       const h = state.entities.get(e.heldBy);
@@ -232,6 +239,14 @@ function bounce(ctx: SimContext, e: Entity, d: ThingDef, axis: 'x' | 'y'): boole
   return hard;
 }
 
+/** Ticks a far walker's move takes at once: the pace there, halved until one move stays under WALK_STEP. */
+function walkPace(ctx: SimContext, e: Entity): number {
+  const v = Math.hypot(e.vel.x, e.vel.y) * ctx.dt;
+  let k = ctx.every(e.pos.x, e.pos.y);
+  while (k > 1 && v * k > WALK_STEP) k >>= 1;
+  return k;
+}
+
 /** Still, and not a creature: two such things never push each other, so only moving bodies look for neighbours. */
 function still(e: Entity): boolean {
   return !e.actor && e.vel.x === 0 && e.vel.y === 0 && e.vz === 0 && !e.kb;
@@ -239,7 +254,7 @@ function still(e: Entity): boolean {
 
 function separateBodies(ctx: SimContext): void {
   const { tiles, content } = ctx;
-  for (const a of ctx.state.entities.values()) {
+  for (const a of ctx.query.lively()) {
     if (still(a) || a.dead || a.heldBy !== null) continue;
     const ad = thingDef(content, a.def);
     if (!ad.body.solid || !ctx.awake(a.pos.x, a.pos.y)) continue;

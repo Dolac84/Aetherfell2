@@ -42,7 +42,7 @@ export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): 
   const wl = land.streamLevelAt;
   const look = def.bridge;
   if (!wl || !look?.length || !land.ground) return { pts, spans: [] };
-  const wet = { waterLevelAt: (x: number, y: number): number => wl.call(land, x, y), groundAt: (x: number, y: number): number => land.ground?.(x, y) ?? 0 };
+  const wet = { waterLevelAt: (x: number, y: number): number => wl.call(land, x, y), groundAt: (x: number, y: number): number => land.ground?.(x, y, 6, false) ?? 0 };
   interface Sample {
     j: number;
     t: number;
@@ -171,29 +171,52 @@ export function linkOf<S extends SiteSpot>(land: Land, a: S, b: S): { p: S; q: S
  * bend out), and the search stops once no easier land is left to beat the best. With no bend left, the link is not made.
  */
 export function wayBetween(land: Land, a: SiteShape, b: SiteShape): Way | null {
+  const hit = netOf(land.seed).ways.get(wayKey(a, b));
+  if (hit !== undefined) return hit;
+  while (!wayStep(land, a, b));
+  return netOf(land.seed).ways.get(wayKey(a, b)) ?? null;
+}
+
+/** Ways being routed a piece at a time (by key). */
+const routing = new Map<string, Generator<void, void>>();
+
+/** One piece of routing the way between two places (a bend weighed, or one bridged); true once it is known. Whoever
+ *  reads the ground ahead calls this, so no frame ever routes a whole way; the result is the same however it is cut. */
+export function wayStep(land: Land, a: SiteShape, b: SiteShape): boolean {
   const key = wayKey(a, b);
   const net = netOf(land.seed);
-  const hit = net.ways.get(key);
-  if (hit !== undefined) return hit;
-  if (net.ways.size > 40000) net.ways.clear();
+  if (net.ways.has(key)) return true;
+  let g = routing.get(key);
+  if (!g) {
+    if (routing.size > 64) routing.clear();
+    routing.set(key, (g = routeSteps(land, a, b, key)));
+  }
+  if (!g.next().done) return false;
+  routing.delete(key);
+  return true;
+}
+
+function* routeSteps(land: Land, a: SiteShape, b: SiteShape, key: string): Generator<void, void> {
+  const net = netOf(land.seed);
   const r = CONTENT.world.roads;
   const link = linkOf(land, a, b);
   let way: Way | null = null;
   if (link) {
     const { p, q, grade, def, pa, pb, phase } = link;
-    const tries = [0, 0.5, -0.5, 1, -1]
-      .map((bend) => {
-        const pts = route(pa, pb, bend, def.wander, phase);
-        return { pts, c: cost(land, pts) };
-      })
-      .filter((t) => t.c.wet <= r.wet)
-      .sort((u, v) => u.c.cost - v.c.cost);
+    const tries: { pts: Pt[]; c: { cost: number; wet: number } }[] = [];
+    for (const bend of [0, 0.5, -0.5, 1, -1]) {
+      const pts = route(pa, pb, bend, def.wander, phase);
+      tries.push({ pts, c: cost(land, pts) });
+      yield;
+    }
+    const ok = tries.filter((t) => t.c.wet <= r.wet).sort((u, v) => u.c.cost - v.c.cost);
     let best: { pts: Pt[]; spans: Span[] } | null = null;
     let bestCost = Infinity;
-    for (const t of tries) {
+    for (const t of ok) {
       if (t.c.cost >= bestCost) break;
       if (crossesWall(land, t.pts, p)) continue;
       const bridged = bridgeUp(land, t.pts, key, def);
+      yield;
       if (!bridged) continue;
       const score = t.c.cost + bridged.spans.length * 12;
       if (score < bestCost) {
@@ -203,8 +226,8 @@ export function wayBetween(land: Land, a: SiteShape, b: SiteShape): Way | null {
     }
     if (best) way = { key, grade, def, a: p, b: q, pts: best.pts, spans: best.spans };
   }
+  if (net.ways.size > 40000) net.ways.clear();
   net.ways.set(key, way);
-  return way;
 }
 
 export function wayBox(w: Way): { x0: number; y0: number; x1: number; y1: number } {

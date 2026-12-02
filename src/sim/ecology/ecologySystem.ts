@@ -29,7 +29,7 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
     if (victim.talk && killer.player) ctx.emit({ type: 'journal', text: 'Word of the killing will spread. Villagers will not forget.' });
   }
   // Hitting someone who can talk sours their whole faction a little.
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     if (!e.npc || !e.actor || e.actor.lastAttacker === null || e.invuln !== 1) continue;
     const att = state.entities.get(e.actor.lastAttacker);
     const feels = state.factions[e.faction];

@@ -41,4 +41,24 @@ for (const kind of kinds) {
   }
   console.log(`${kind} ${s.name}: ${n} steps, ${over} over 16 ms`);
   for (const w of worst) console.log(`  ${w.ms.toFixed(1)} ms at ${w.d} m: ${w.by}`);
+  // Then stroll round the heart for 30 s: the steady load of a busy place.
+  const sum = new Map<string, number>();
+  let all = 0;
+  let top = 0;
+  const steps = 600;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    me.pos.x = s.cx + 0.5 + Math.cos(a) * 40;
+    me.pos.y = s.cy + Math.sin(a) * 40;
+    me.vel.x = me.vel.y = 0;
+    cur = new Map();
+    const t = performance.now();
+    run(sim, 1);
+    const ms = performance.now() - t;
+    all += ms;
+    top = Math.max(top, ms);
+    for (const [k, v] of cur) sum.set(k, (sum.get(k) ?? 0) + v);
+  }
+  const by = [...sum].sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, v]) => `${k} ${(v / steps).toFixed(2)}`).join(', ');
+  console.log(`  heart: ${(all / steps).toFixed(1)} ms a step, worst ${top.toFixed(1)}; ${sim.state.entities.size} things; ${by}`);
 }

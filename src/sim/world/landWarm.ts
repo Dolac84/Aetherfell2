@@ -8,7 +8,7 @@
 import { REGION_SIZE, greatAround, siteStep } from './sites';
 import type { SiteShape } from './siteShape';
 import { type Land, SPAN, cellKey, chosen, netOf, siteKey, shapesAround, warmShapes } from './wayParts';
-import { wayBetween, wayKey } from './wayRoute';
+import { wayKey, wayStep } from './wayRoute';
 
 /** Makes at most one missing piece for the ground in the box; true when everything there is ready. `places`: also
  * the finished plans of the places in reach (only what reads ground closely needs them). */
@@ -25,7 +25,7 @@ export function warmLand(land: Land, x0: number, y0: number, x1: number, y1: num
           for (const bk of chosen(land, a)) {
             const b = byKey.get(bk);
             if (!b || net.ways.has(wayKey(a, b))) continue;
-            wayBetween(land, a, b);
+            wayStep(land, a, b);
             return false;
           }
         }

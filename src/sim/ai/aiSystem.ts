@@ -18,7 +18,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
   if (state.cheats?.stopAi) return;
   const night = isDark(ctx.content, state.realm, state.weather.time);
   pathWork(true);
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     if (!isCreature(e) || e.dead || e.heldBy !== null) continue;
     const ai = e.ai;
     const a = e.actor;

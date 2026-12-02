@@ -99,6 +99,7 @@ export class Simulation {
       if (init?.z === undefined) e.z = e.prevZ = this.tiles.ground(x, y);
       dress(CONTENT, e, rng);
       state.entities.set(e.id, e);
+      this.query.track(e);
       return e;
     };
     return {
@@ -179,13 +180,10 @@ export class Simulation {
     state.queues.use = [];
     state.queues.kills = [];
     state.queues.calls = [];
-    for (const [id, e] of state.entities) {
+    for (const e of state.entities.values()) {
       if (!e.dead) continue;
-      if (e.player) {
-        e.dead = false;
-        continue;
-      }
-      state.entities.delete(id);
+      if (e.player) e.dead = false;
+      else state.entities.delete(e.id);
     }
     for (const k of state.tileChanges) {
       const { x, y } = unpackKey(k);

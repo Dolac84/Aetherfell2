@@ -21,8 +21,9 @@ export interface Land {
   streamLevelAt?(x: number, y: number): number;
   /** False when no river or lake lies within `r` m of a point (lets ways skip dry stretches); left out = maybe. */
   waterNear?(x: number, y: number, r: number): boolean;
-  /** The land as lived on (water carved in, places levelled). */
-  ground?(x: number, y: number): number;
+  /** The land as lived on (water carved in, places levelled). Ways ask without `mounds` (raised on a place's final plan,
+   *  which itself waits on the ways), so routing never needs a final plan and reads the same whenever it runs. */
+  ground?(x: number, y: number, octaves?: number, mounds?: boolean): number;
 }
 
 export interface Way {

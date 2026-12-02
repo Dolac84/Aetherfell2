@@ -24,7 +24,7 @@ export const meleeSystem: SimSystem = (ctx: SimContext) => {
   const { state, content } = ctx;
   const rules = content.rules.combat;
   const ch = rules.charge;
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     const a = e.actor;
     if (!a || e.dead) continue;
     const p = e.player;
