@@ -4,7 +4,7 @@ import type { SettingDef } from './settings';
 export const VIDEO_SETTINGS: readonly SettingDef[] = [
   {
     id: 'resolution',
-    group: 'Video',
+    group: 'Video', section: 'Screen',
     label: 'Pixel size',
     help: 'Bigger pixels look chunkier and run faster.',
     kind: 'choice',
@@ -18,7 +18,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'adaptive',
-    group: 'Video',
+    group: 'Video', section: 'Screen',
     label: 'Keep it smooth',
     help: 'Pixels grow chunkier by themselves when the game runs slower than this, and sharpen again when there is room.',
     kind: 'choice',
@@ -32,7 +32,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'viewDistance',
-    group: 'Video',
+    group: 'Video', section: 'Screen',
     label: 'View distance',
     help: 'How far away land, roads, rivers and lakes show. Farther needs a little more work in the background.',
     kind: 'choice',
@@ -43,10 +43,10 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: '512', label: 'Very far (32 km)' },
     ],
   },
-  { id: 'fieldOfView', group: 'Video', label: 'Field of view', help: 'How wide you see, top to bottom.', kind: 'slider', min: 45, max: 90, step: 1, value: 60, format: (v) => `${Math.round(v)}°` },
+  { id: 'fieldOfView', group: 'Video', section: 'Screen', label: 'Field of view', help: 'How wide you see, top to bottom.', kind: 'slider', min: 45, max: 90, step: 1, value: 60, format: (v) => `${Math.round(v)}°` },
   {
     id: 'colours',
-    group: 'Video',
+    group: 'Video', section: 'Screen',
     label: 'Colours',
     help: 'Fewer colours give the dithered old-computer look.',
     kind: 'choice',
@@ -58,12 +58,12 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: '256', label: 'Smooth' },
     ],
   },
-  { id: 'screenShake', group: 'Video', label: 'Screen shake', help: 'The view jolts when you are hit or land hard.', kind: 'toggle', value: true },
-  { id: 'headBob', group: 'Video', label: 'Head bob', help: 'The view bobs a little as you walk.', kind: 'toggle', value: true },
-  { id: 'strafeTilt', group: 'Video', label: 'Strafe tilt', help: 'The view leans a little into the way you step sideways.', kind: 'toggle', value: true },
+  { id: 'screenShake', group: 'Video', section: 'Motion', label: 'Screen shake', help: 'The view jolts when you are hit or land hard.', kind: 'toggle', value: true },
+  { id: 'headBob', group: 'Video', section: 'Motion', label: 'Head bob', help: 'The view bobs a little as you walk.', kind: 'toggle', value: true },
+  { id: 'strafeTilt', group: 'Video', section: 'Motion', label: 'Strafe tilt', help: 'The view leans a little into the way you step sideways.', kind: 'toggle', value: true },
   {
     id: 'lightPreset',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Lighting quality',
     help: 'Sets every lighting option below at once. Change any of them yourself and this shows Custom.',
     kind: 'choice',
@@ -84,7 +84,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'lightDetail',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Lighting resolution',
     help: 'Light worked out for every pixel, or for fewer and smoothed out across the rest. Smoothed is much faster.',
     kind: 'choice',
@@ -97,7 +97,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'sunShadows',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Sun and moon shadows',
     help: 'Shadows of walls, trees and creatures nearby, and of hills and buildings far off.',
     kind: 'choice',
@@ -110,7 +110,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'skyLight',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Sky light',
     help: 'Whether a roof or rock overhead keeps the light of the sky off. Simple lights indoors like outdoors.',
     kind: 'choice',
@@ -122,7 +122,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'cornerShading',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Corner shading',
     help: 'Darkens corners, creases and the ground by walls. More rays are smoother and slower.',
     kind: 'choice',
@@ -136,7 +136,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   },
   {
     id: 'lightsPerPixel',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Lights per pixel',
     help: 'How many nearby lights (torches, fires, spells) light each pixel. More is richer and slower.',
     kind: 'choice',
@@ -148,10 +148,10 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: '8', label: '8' },
     ],
   },
-  { id: 'lampShadows', group: 'Video', label: 'Shadows from torches and fires', help: 'Each nearby light casts its own shadows.', kind: 'toggle', value: true },
+  { id: 'lampShadows', group: 'Video', section: 'Lighting', label: 'Shadows from torches and fires', help: 'Each nearby light casts its own shadows.', kind: 'toggle', value: true },
   {
     id: 'reflections',
-    group: 'Video',
+    group: 'Video', section: 'Lighting',
     label: 'Reflections',
     help: 'Wet ground, ice and other shiny stuff mirror what is around them. Screen only mirrors what you can see; traced also knows what is hidden.',
     kind: 'choice',
@@ -162,5 +162,5 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: 'traced', label: 'Ray traced (slow)' },
     ],
   },
-  { id: 'showFps', group: 'Video', label: 'Show frame rate and details', help: 'The same as pressing F3.', kind: 'toggle', value: false },
+  { id: 'showFps', group: 'Video', section: 'Screen', label: 'Show frame rate and details', help: 'The same as pressing F3.', kind: 'toggle', value: false },
 ];

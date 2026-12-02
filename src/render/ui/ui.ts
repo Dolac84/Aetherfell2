@@ -10,6 +10,8 @@ import { promptText } from './prompt';
 import { StoreWindow } from './storeWindow';
 import { PaperdollWindow } from './paperdoll';
 import { SettingsMenu } from './settingsMenu';
+import { TIP_CSS, Tooltips } from './tooltip';
+import { cursorCss } from './cursor';
 import type { SettingsStore } from '../../settings';
 
 export type MenuAction = 'solo' | 'host' | 'join' | 'continue';
@@ -118,8 +120,9 @@ export class GameUI {
     store: SettingsStore,
   ) {
     const style = document.createElement('style');
-    style.textContent = hudVariables(CONTENT.hud) + UI_CSS;
+    style.textContent = hudVariables(CONTENT.hud) + UI_CSS + TIP_CSS + cursorCss(CONTENT.hud);
     document.head.appendChild(style);
+    new Tooltips(host);
     this.root = host;
     host.classList.add('prestart');
     const bars = el('div', 'hud-bars', host);

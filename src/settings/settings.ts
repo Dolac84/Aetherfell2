@@ -13,6 +13,8 @@ export const SETTING_GROUPS: readonly SettingGroup[] = ['Sound', 'Video', 'Contr
 interface SettingBase {
   id: string;
   group: SettingGroup;
+  /** The sub-menu inside its tab ('Lighting', 'Volume'...). Left out: the tab's 'General' page. */
+  section?: string;
   label: string;
   /** One plain sentence shown under the label. */
   help?: string;
@@ -44,20 +46,20 @@ const pct = (v: number): string => `${Math.round(v)}%`;
 
 export const SETTINGS: readonly SettingDef[] = [
   // Sound
-  { id: 'masterVolume', group: 'Sound', label: 'Overall volume', kind: 'slider', min: 0, max: 100, step: 1, value: 70, format: pct },
-  { id: 'musicVolume', group: 'Sound', label: 'Music', help: 'The score that composes itself as you play.', kind: 'slider', min: 0, max: 100, step: 1, value: 80, format: pct },
-  { id: 'effectsVolume', group: 'Sound', label: 'Sound effects', help: 'Steps, swings, spells, creatures, doors.', kind: 'slider', min: 0, max: 100, step: 1, value: 100, format: pct },
-  { id: 'ambienceVolume', group: 'Sound', label: 'Surroundings', help: 'Wind, rain, fire, water, leaves, birds and crickets.', kind: 'slider', min: 0, max: 100, step: 1, value: 100, format: pct },
+  { id: 'masterVolume', group: 'Sound', section: 'Volume', label: 'Overall volume', kind: 'slider', min: 0, max: 100, step: 1, value: 70, format: pct },
+  { id: 'musicVolume', group: 'Sound', section: 'Volume', label: 'Music', help: 'The score that composes itself as you play.', kind: 'slider', min: 0, max: 100, step: 1, value: 80, format: pct },
+  { id: 'effectsVolume', group: 'Sound', section: 'Volume', label: 'Sound effects', help: 'Steps, swings, spells, creatures, doors.', kind: 'slider', min: 0, max: 100, step: 1, value: 100, format: pct },
+  { id: 'ambienceVolume', group: 'Sound', section: 'Volume', label: 'Surroundings', help: 'Wind, rain, fire, water, leaves, birds and crickets.', kind: 'slider', min: 0, max: 100, step: 1, value: 100, format: pct },
   {
     id: 'musicMood',
-    group: 'Sound',
+    group: 'Sound', section: 'Music',
     label: 'Music mood',
     help: 'Normally the music follows what is happening. Pick a mood to hear only that one.',
     kind: 'choice',
     value: 'follow',
     options: [{ value: 'follow', label: 'Follow the adventure' }, ...STYLE_IDS.map((id) => ({ value: id, label: STYLES[id].name }))],
   },
-  { id: 'muteInBackground', group: 'Sound', label: 'Quiet when in the background', help: 'Fades the sound out while you are in another window or tab.', kind: 'toggle', value: true },
+  { id: 'muteInBackground', group: 'Sound', section: 'Volume', label: 'Quiet when in the background', help: 'Fades the sound out while you are in another window or tab.', kind: 'toggle', value: true },
 
   ...VIDEO_SETTINGS,
   // Controls
