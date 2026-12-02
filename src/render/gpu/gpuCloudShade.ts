@@ -65,7 +65,9 @@ export class GpuCloudShade {
     const S = CONTENT.sky.shade;
     // The finest level whose cells are no smaller than a texel, so each step reads one averaged cell.
     const pick = (m: number): number => Math.max(0, Math.min(L.levels.length - 1, Math.round(Math.log2(m / CONTENT.sky.air.cell))));
-    this.prog = compile(gl, VS, fs(air.glsl, pick(S.near), pick(S.far)));
+    // The far map starts a level finer: where finer cells reach (the nearer few km) far shadows keep the heaps' shape, and
+    // beyond them airAt falls back to the coarser levels by itself.
+    this.prog = compile(gl, VS, fs(air.glsl, pick(S.near), Math.max(pick(S.near), pick(S.far) - 1)));
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.tex = gl.createTexture() as WebGLTexture;

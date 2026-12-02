@@ -48,6 +48,15 @@ export class SettingsLink {
         lampShadows: settings.bool('lampShadows'),
         reflections: settings.str('reflections') === 'traced' ? 'traced' : settings.str('reflections') === 'screen' ? 'screen' : 'off',
       },
+      fx: {
+        bloom: settings.num('bloom') / 100,
+        flare: settings.bool('lensFlare'),
+        vignette: settings.num('vignette') / 100,
+        grain: settings.num('filmGrain') / 100,
+        fringe: settings.num('colourFringe') / 100,
+        grade: settings.str('colourGrade'),
+      },
+      cloudSmooth: settings.str('cloudShape') !== 'blocky',
     };
     this.resolution(0);
     input.mouse.sensitivity = 0.0022 * (settings.num('mouseSensitivity') / 100);

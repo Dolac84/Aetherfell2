@@ -5,7 +5,8 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 
 ## Look is kept
 - Render target = the low-res size (`Viewport`, `AdaptiveRes` pick the line count). Shown with nearest scaling.
-- Last pass = palette quantise + ordered dither + vignette as a fullscreen shader (`gpuPost.ts`); colour levels, hurt/underwater tints stay uniforms.
+- Last pass = screen effects + palette quantise + ordered dither as a fullscreen shader (`gpuPost.ts`); colour levels, hurt/underwater tints stay uniforms.
+- **Screen effects** (Video settings, preset *Screen effects* Off/Subtle/Pretty sets them all): bloom (`gpuBloom.ts`: brightest pixels gathered at quarter size with a soft knee, blurred, added back filtered; 0 skips the passes), sun lens flare (glow, streak, ring, ghosts; scaled by how much of the sun's disc is open sky in the depth and cloud cover), colour mood (`GRADES` table: saturation, contrast, lift, tint), vignette, film grain (shifts the dither), colour fringe. All in the one finishing pass except bloom.
 - Surfaces use procedural textures from material data: `materials/textures.ts` paints each tile surface once into a **texture atlas** (CPU, cached), shaders only sample.
 - No external art, no polygon models: held item stays a perspective-warped sprite quad.
 
@@ -29,7 +30,7 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 5. Particles, rain streaks: instanced additive/alpha quads, depth-tested no write.
 6. Held item: sprite quad drawn with depth cleared (always on top), same lighting.
 7. Fog + ambient air: depth-based fog in each shader (`1-exp(-d/fogDist)`, colour from `Env`); **air motes** (dust, pollen, ash) as particles in a camera-local box, count/colour/drift from data per biome and realm (`RealmDef`, biome tables), cheap depth cue. **Speed lines** (`gpuSpeedLines.ts`): world-fixed streaks in the same kind of box, stretched by the eye's own measured speed (glider, airship, falling).
-8. Post: quantise/dither/vignette, then present. HTML HUD (`ui/`) stays DOM on top.
+8. Post: bloom (quarter size), then fringe, bloom, flare, grade, vignette, tints, grain, quantise/dither, present. HTML HUD (`ui/`) stays DOM on top.
 
 ## Fallback
 If WebGL2 is missing, nothing is drawn and the console says the game needs WebGL2.

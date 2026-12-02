@@ -105,7 +105,7 @@ export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0, 
   const amb = 0.2 + day * 0.27;
   const fl = flash * 0.9;
   // Ground mist: thick over damp land and after rain, mostly at night and dusk (the same moisture the clouds follow).
-  let fogDist = 2600 * sight * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + soakAt(w, x, y) * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
+  let fogDist = 3400 * sight * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + soakAt(w, x, y) * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
   let fog = horizon;
   // Standing in a cloud (a high peak in low cloud): the sight shortens to what the cloud lets through, in the cloud's colour.
   // The same air cells the clouds are drawn from: in any layer (low cloud, ground mist) the sight shortens.

@@ -15,7 +15,8 @@ import type { Surface } from '../vfx/glow';
 import { GpuAir } from './gpuAir';
 import { GpuSpeedLines } from './gpuSpeedLines';
 import { GpuClouds } from './gpuClouds';
-import { GpuGodRays } from './gpuGodRays';
+import { GpuGodRays, sunOnScreen } from './gpuGodRays';
+import { GpuBloom } from './gpuBloom';
 import { GpuOverlay } from './gpuOverlay';
 import { GpuParticles } from './gpuParticles';
 import { GpuCrumbs } from './gpuCrumbs';
@@ -70,6 +71,8 @@ export interface GpuFrame {
   realm: string;
   time: number;
   post: PostParams;
+  /** Video setting: clouds read smoothly between air cells (soft edges) or as whole cells (faster). */
+  cloudSmooth: boolean;
 }
 
 interface TimerExt {
@@ -99,6 +102,7 @@ export class GpuRenderer {
   private readonly air: GpuAir;
   private readonly speedLines: GpuSpeedLines;
   private readonly post: GpuPost;
+  private readonly bloom: GpuBloom;
   private readonly timer: TimerExt | null;
   private query: WebGLQuery | null = null;
   private frames = 0;
@@ -134,6 +138,7 @@ export class GpuRenderer {
     this.air = new GpuAir(gl);
     this.speedLines = new GpuSpeedLines(gl);
     this.post = new GpuPost(gl);
+    this.bloom = new GpuBloom(gl);
     this.light.program(quality);
     if (quality.reflections !== 'off') this.reflect.warm(quality.reflections === 'traced');
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
@@ -206,6 +211,7 @@ export class GpuRenderer {
     // Shiny surfaces (wet, ice, polished stuff) mirror the lit scene: from the screen or by a ray through the solid field.
     if (f.light.reflections !== 'off') this.reflect.draw(f.light.reflections === 'traced', cam, vp, f.eye, f.env, s.alb, s.nrm, this.post.depthTexture, this.post.sceneTarget, this.post.litTarget, this.solid, this.casters, w, h, NEAR, FAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.sceneTarget);
+    this.clouds.smooth = f.cloudSmooth;
     this.clouds.draw(cam, f.eye, f.env, f.weather, w, h, this.post.depthTexture, this.post.sceneTarget, NEAR, FAR);
     this.rays.draw(cam, f.env, w, h, this.post.depthTexture, this.clouds.cover, this.post.sceneTarget);
     gl.viewport(0, 0, w, h);
@@ -220,7 +226,12 @@ export class GpuRenderer {
       f.paintHand(hand);
       this.overlay.draw();
     }
-    this.post.finish(f.post);
+    // Screen effects: the glow of the brightest pixels, and the sun's place for the lens flare.
+    const bloom = f.post.fx.bloom > 0 ? this.bloom.run(this.post.colourTexture, w, h) : null;
+    const sun = sunOnScreen(cam, f.env);
+    const edge = 1 - Math.max(0, Math.min(1, (Math.max(Math.abs(sun.sx), Math.abs(sun.sy)) - 1) / 0.3));
+    const e = f.env;
+    this.post.finish(f.post, { bloom, clouds: this.clouds.cover, sun: [sun.sx * 0.5 + 0.5, sun.sy * 0.5 + 0.5, sun.seen * edge], sunCol: [e.sunR, e.sunG, e.sunB], time: f.time });
     if (timing && this.timer && this.query) gl.endQuery(this.timer.TIME_ELAPSED_EXT);
   }
 

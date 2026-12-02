@@ -32,6 +32,21 @@ vec4 airAt(vec3 p, int k, out vec3 c){
     return texelFetch(uAir, ivec3(r.x, (int(W.w) - 1) * ${n} + r.y, r.z), 0);
   }
   float w = uCell * exp2(float(${nl - 1})); c = vec3(w, w, min(w, uCapZ)); return vec4(0.0, 1.0, 0.0, 0.0);
+}
+// The same, read smoothly between cell centres (the texture filters across; heights mixed by hand), so clump edges are
+// soft curves rather than cell blocks. Twice the reads of airAt.
+vec4 airSoft(vec3 p, int k, out vec3 c){
+  const float N = ${n}.0; const float T = ${tall}.0;
+  for (; k < ${nl}; k++){
+    float w = uCell * exp2(float(k)); c = vec3(w, w, min(w, uCapZ));
+    vec4 W = uW[k]; if (W.w < 0.5) continue;
+    vec3 f = p / c - W.xyz;
+    if (f.x < 0.0 || f.y < 0.0 || f.z < 0.0 || f.x >= N || f.y >= N || f.z >= T) continue;
+    vec2 uv = vec2(clamp(f.x, 0.5, N - 0.5) / N, ((W.w - 1.0) * N + clamp(f.y, 0.5, N - 0.5)) / (N * ${nl + 1}.0));
+    float z = clamp(f.z - 0.5, 0.0, T - 1.0); float z0 = floor(z);
+    return mix(texture(uAir, vec3(uv, z0)), texture(uAir, vec3(uv, min(z0 + 1.0, T - 1.0))), z - z0);
+  }
+  float w = uCell * exp2(float(${nl - 1})); c = vec3(w, w, min(w, uCapZ)); return vec4(0.0, 1.0, 0.0, 0.0);
 }`;
 
 const VS = `#version 300 es
@@ -122,7 +137,7 @@ export class GpuAirFill {
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.win = new Float32Array(nl * 4);
     this.spare = nl;
-    this.tex = this.array(gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST, gl.CLAMP_TO_EDGE);
+    this.tex = this.array(gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR, gl.CLAMP_TO_EDGE); // LINEAR only for airSoft; airAt fetches whole cells
     const N = 256;
     const pats = new Float32Array(N * N * layers.length);
     layers.forEach((l, i) => pats.set(cloudPattern(l), i * N * N));
