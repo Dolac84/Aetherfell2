@@ -146,6 +146,8 @@ export interface TileCellData {
 
 /** Read access to the tile world. Generates chunks lazily (deterministic from the seed). */
 export interface ReadonlyTiles {
+  /** Whether the chunk holding (x, y) is made yet (reading any other way makes it). */
+  loaded(x: number, y: number): boolean;
   kind(x: number, y: number): TileKind;
   info(x: number, y: number): TileInfo;
   wet(x: number, y: number): number;

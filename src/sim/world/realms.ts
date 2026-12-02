@@ -10,7 +10,7 @@ function travelling(state: SimState, e: Entity): boolean {
   return holder !== undefined && travelling(state, holder);
 }
 
-function emptyRealm(tick: number): RealmWorld {
+export function emptyRealm(tick: number): RealmWorld {
   return {
     chunks: new Map(),
     volume: new VolumeStore(),

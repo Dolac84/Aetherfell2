@@ -109,7 +109,8 @@ export class Simulation {
       rng,
       dt: TICK_DT,
       content: CONTENT,
-      awake: (x, y) => this.watchers.awake(x, y),
+      // Things on ground not loaded yet wait for it (acting there would make it, a stall mid-step).
+      awake: (x, y) => this.watchers.awake(x, y) && this.tiles.loaded(x, y),
       every: (x, y) => this.watchers.every(x, y),
       emit: (e) => this.events.push(e),
       get heard(): readonly SimEvent[] {
@@ -168,7 +169,9 @@ export class Simulation {
     this.applyCommands();
     this.playInputs();
     this.query.rebuild(state.entities.values());
+    this.tiles.peek = true;
     for (const sys of this.systems) sys(this.ctx);
+    this.tiles.peek = false;
     checkWipe(this.ctx);
     travel(this.ctx, this.tiles, this.query);
 

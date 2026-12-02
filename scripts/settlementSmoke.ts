@@ -229,4 +229,24 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
   }
 }
 
+// Arriving at a run: the work of a place is spread over steps, yet it stands and is lived in before the party reaches it.
+{
+  const { sim, me } = world(77);
+  for (const kind of ['village', 'city']) {
+    const s = find(sim, kind);
+    if (!s) continue;
+    let ready = false;
+    for (let d = 600; d > s.radius; d -= 0.35) {
+      me.pos.x = s.cx + 0.5;
+      me.pos.y = s.cy - d;
+      me.vel.x = me.vel.y = 0;
+      run(sim, 1);
+    }
+    const loc = sim.state.locations.find((l) => l.name === s.name);
+    ready = !!loc?.populated && (loc.built ?? 0) >= s.plan.length;
+    const folk = [...sim.state.entities.values()].filter((e) => e.npc?.locationId === loc?.id).length;
+    check(`a ${kind} walked to at a run is built and peopled before you reach it`, ready && folk > 0, `${loc?.built ?? 0}/${s.plan.length} built, ${folk} folk`);
+  }
+}
+
 if (failures() > 0) throw new Error(`${failures()} settlement check(s) failed`);

@@ -14,13 +14,14 @@ export function furnishHalls(ctx: SimContext, players: Entity[]): void {
   const { state } = ctx;
   const realm = ctx.content.realms[state.realm];
   if (!realm) return;
-  for (const p of players) {
+  // One chunk a step, nearest first, and only once its ground is in (furnishing reads it; making it here would stall).
+  for (let r = 0; r <= 2; r++) for (const p of players) {
     const pcx = Math.floor(p.pos.x / CHUNK_SIZE);
     const pcy = Math.floor(p.pos.y / CHUNK_SIZE);
-    for (let j = -2; j <= 2; j++) {
-      for (let i = -2; i <= 2; i++) {
+    for (let j = -r; j <= r; j++) {
+      for (let i = -r; i <= r; i++) {
         const key = packKey(pcx + i, pcy + j);
-        if (state.regions.has(key)) continue;
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r || state.regions.has(key) || !state.chunks.has(key)) continue;
         state.regions.add(key);
         for (const h of hallsInChunk(state.seed, pcx + i, pcy + j)) {
           const biome = realm.lattice?.biomes?.[h.biome];
@@ -28,6 +29,7 @@ export function furnishHalls(ctx: SimContext, players: Entity[]): void {
           lists.forEach((list, k) => list.forEach((s, n) => put(ctx, h, s, n + k * 64)));
         }
         roadLamps(ctx, pcx + i, pcy + j);
+        return;
       }
     }
   }

@@ -1,9 +1,11 @@
-import { CHUNK_SIZE, type Entity, type Location, type PlannedStructure, type SimContext, type SimState, type SimSystem, type Vec2, packKey, unpackKey } from '../../types';
+import { type Entity, type Location, type PlannedStructure, type SimContext, type SimSystem, type Vec2, packKey, unpackKey } from '../../types';
 import { REGION_SIZE, type SiteLayout, greatAround, siteInRegion, siteStep } from './sites';
 import type { Terrain } from './terrain';
 import type { WorldTiles } from './worldTiles';
 import { populate, raise } from './worldPopulate';
 import { furnishHalls } from './underFurnish';
+import { type Budget, PATCH, PATCH_LOAD, loadAhead, loadArea, unloadFarChunks, warmWaysDown } from './worldLoad';
+export { unloadFarChunks } from './worldLoad';
 
 
 /**
@@ -24,6 +26,8 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
   const placed = new Set<number>();
   let placedCount = 0;
   let realmSeen = '';
+  /** Where each player stood last step, so ground loads where they are heading (walking, gliding or aboard a ship alike). */
+  const lastPos = new Map<number, Vec2>();
   const probe = (x: number, y: number): number => terrain.rawGround(x, y, 3);
 
   return (ctx: SimContext) => {
@@ -45,10 +49,12 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
       if (l) placed.add(packKey(Math.floor(l.pos.x / REGION_SIZE), Math.floor(l.pos.y / REGION_SIZE)));
     }
     // Ground ahead: the land's costly pieces first (ways, city plans), then the chunk, one piece a step in all.
-    const budget: Budget = { left: ctx.content.rules.chunks.rows, warm: ctx.content.realms[state.realm]?.ground === 'surface' ? terrain : null };
-    loadAhead(state, players, tiles, ctx.content.rules.chunks.ahead, budget);
+    const budget: Budget = { left: ctx.content.rules.chunks.rows, warm: terrain };
+    loadAhead(state, players, tiles, ctx.content.rules.chunks.ahead, ctx.content.rules.chunks.lead, budget, lastPos);
     // A realm of halls is furnished chunk by chunk as the party comes near (its own data says with what).
     if (ctx.content.realms[state.realm]?.ground === 'lattice') furnishHalls(ctx, players);
+    // The halls below a way down are made while the party stands near it, so going down is no stall.
+    warmWaysDown(ctx, players);
     // Villages, ruins and the rest are places of the land. A realm under it shows those that have a cavern beneath them,
     // by its own name pattern; it has no places of its own.
     const realm = ctx.content.realms[state.realm];
@@ -119,8 +125,7 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
         // Buildings go up first, a few every tick; people and things move in once they stand.
         // Below the land a place is only its own buildings, fallen (`under.ruin`), with nobody living there.
         if (!site || (!landed && ruin <= 0) || raise(ctx, loc, site.plan, ruin, who?.pos)) {
-          if (site && landed) populate(ctx, loc, site);
-          loc.populated = true;
+          if (!site || !landed || populate(ctx, loc, site)) loc.populated = true;
         }
       }
       if (!loc.discovered && who && nearest < loc.radius + 8) {
@@ -138,47 +143,9 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
   };
 }
 
-/** What a step may still build (chunk rows), and the land whose costly pieces come first (none below). */
-interface Budget {
-  left: number;
-  warm: Terrain | null;
-}
 
-/** Readies the land under a chunk a piece at a time, then builds the chunk a few rows at a time, while the step's budget lasts. */
-function build(tiles: WorldTiles, cx: number, cy: number, budget: Budget): void {
-  const x0 = cx * CHUNK_SIZE;
-  const y0 = cy * CHUNK_SIZE;
-  // One costly piece (a way, a city plan: about a chunk's work) ends the step, unless the ground cannot wait.
-  while (budget.warm && !budget.warm.prepare(x0, y0, x0 + CHUNK_SIZE, y0 + CHUNK_SIZE, 1)) {
-    if (budget.left === Infinity) continue;
-    budget.left = 0;
-    return;
-  }
-  budget.left = tiles.grow(cx, cy, budget.left);
-}
 
-/** Builds the nearest missing chunks round each traveller, a few a step (rules.chunks), well inside what unloading keeps. */
-function loadAhead(state: SimState, players: readonly Entity[], tiles: WorldTiles, ahead: number, budget: Budget): void {
-  for (let r = 0; r <= ahead && budget.left > 0; r++) {
-    for (const p of players) {
-      const pcx = Math.floor(p.pos.x / CHUNK_SIZE);
-      const pcy = Math.floor(p.pos.y / CHUNK_SIZE);
-      // Ring r (square), so nearer chunks always come first.
-      for (let j = -r; j <= r && budget.left > 0; j++) {
-        for (let i = -r; i <= r && budget.left > 0; i++) {
-          if (Math.max(Math.abs(i), Math.abs(j)) !== r || state.chunks.has(packKey(pcx + i, pcy + j))) continue;
-          // The ground right round a traveller cannot wait (they jumped here): it is built at once, like a load.
-          build(tiles, pcx + i, pcy + j, r <= 1 ? { left: Infinity, warm: budget.warm } : budget);
-        }
-      }
-    }
-  }
-}
 
-/** Builds missing chunks under a circle within the step's budget; true once all of them are in memory. */
-/** A vast place goes up in squares this wide (by where each building's corner stands); its ground loads this far round a square's middle. */
-const PATCH = 64;
-const PATCH_LOAD = PATCH / 2 + 40;
 
 function byPatch(plan: readonly PlannedStructure[]): Map<number, PlannedStructure[]> {
   const out = new Map<number, PlannedStructure[]>();
@@ -219,72 +186,10 @@ function risePatch(ctx: SimContext, loc: Location, site: SiteLayout, patches: Ma
   const inside = players.some((p) => dist(k, p) < 8);
   if (!loadArea(ctx.state, tiles, { x: (x + 0.5) * PATCH, y: (y + 0.5) * PATCH }, PATCH_LOAD, inside ? { ...budget, left: Infinity } : budget)) return;
   const near = players.reduce((a, p) => (dist(k, p) < dist(k, a) ? p : a));
-  if (!raise(ctx, loc, patches.get(k) ?? [], ruin, near.pos)) return;
+  if (!raise(ctx, loc, patches.get(k) ?? [], ruin, near.pos, site.plan.length)) return;
+  if (people && !populate(ctx, loc, site, (qx, qy) => Math.floor(qx / PATCH) === x && Math.floor(qy / PATCH) === y)) return;
   raised.push(k);
-  if (people) populate(ctx, loc, site, (qx, qy) => Math.floor(qx / PATCH) === x && Math.floor(qy / PATCH) === y);
   loc.populated = true;
   loc.patch = undefined;
   loc.built = 0;
-}
-
-function loadArea(state: SimState, tiles: WorldTiles, at: Vec2, radius: number, budget: Budget): boolean {
-  const x0 = Math.floor((at.x - radius) / CHUNK_SIZE);
-  const x1 = Math.floor((at.x + radius) / CHUNK_SIZE);
-  const y0 = Math.floor((at.y - radius) / CHUNK_SIZE);
-  const y1 = Math.floor((at.y + radius) / CHUNK_SIZE);
-  let ready = true;
-  for (let cy = y0; cy <= y1; cy++) {
-    for (let cx = x0; cx <= x1; cx++) {
-      if (state.chunks.has(packKey(cx, cy))) continue;
-      ready = false;
-      if (budget.left > 0) build(tiles, cx, cy, budget);
-    }
-  }
-  return ready;
-}
-
-/**
- * Forgets untouched chunks far from everyone (they regrow from the seed when needed). Also run by
- * guests on their copy of the world, around themselves, so a long session does not fill memory.
- */
-export function unloadFarChunks(state: SimState, centres: readonly Vec2[], tiles: WorldTiles): void {
-  const keep = 7;
-  let removed = false;
-  // Ground under a place still going up stays: it waits for all of it (loadArea), so forgetting some would stall it.
-  const rising = state.locations.filter((l) => !l.populated && l.raised === undefined);
-  for (const [key, c] of state.chunks) {
-    if (c.dirty) continue;
-    let near = rising.some((l) => {
-      const x = (c.cx + 0.5) * CHUNK_SIZE - l.pos.x;
-      const y = (c.cy + 0.5) * CHUNK_SIZE - l.pos.y;
-      return Math.abs(x) <= l.radius + CHUNK_SIZE && Math.abs(y) <= l.radius + CHUNK_SIZE;
-    });
-    // So does the ground under a vast place's patch going up.
-    for (const l of state.locations) {
-      if (l.patch === undefined) continue;
-      const m = unpackKey(l.patch);
-      near ||= Math.abs((c.cx + 0.5) * CHUNK_SIZE - (m.x + 0.5) * PATCH) <= PATCH_LOAD + CHUNK_SIZE && Math.abs((c.cy + 0.5) * CHUNK_SIZE - (m.y + 0.5) * PATCH) <= PATCH_LOAD + CHUNK_SIZE;
-    }
-    for (const p of centres) {
-      const pcx = Math.floor(p.x / CHUNK_SIZE);
-      const pcy = Math.floor(p.y / CHUNK_SIZE);
-      if (Math.abs(pcx - c.cx) <= keep && Math.abs(pcy - c.cy) <= keep) {
-        near = true;
-        break;
-      }
-    }
-    if (!near) {
-      state.chunks.delete(key);
-      removed = true;
-    }
-  }
-  if (removed) tiles.resetCache();
-  // Regions far from everyone can be forgotten; their places stay registered and are never added twice.
-  if (state.regions.size > 2000) {
-    for (const k of state.regions) {
-      const r = unpackKey(k);
-      const far = centres.every((p) => Math.abs(Math.floor(p.x / REGION_SIZE) - r.x) > 4 || Math.abs(Math.floor(p.y / REGION_SIZE) - r.y) > 4);
-      if (far) state.regions.delete(k);
-    }
-  }
 }

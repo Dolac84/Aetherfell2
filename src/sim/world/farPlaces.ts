@@ -150,8 +150,9 @@ export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: n
         m.set(k, null);
         continue;
       }
-      // A big city's plan is worked a few streets a call; it is printed once done, a row of squares a call.
-      if (!siteStep(land.seed, rx, ry, probe, false)) return false;
+      // A big city's plan (and its final streets, which its levelled ground reads) is worked a few streets a call; it is
+      // printed once done, a row of squares a call.
+      if (!siteStep(land.seed, rx, ry, probe)) return false;
       let b = baking.get(k);
       if (!b) {
         const site = rawSiteInRegion(land.seed, rx, ry, probe);

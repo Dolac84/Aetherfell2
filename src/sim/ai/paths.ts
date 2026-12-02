@@ -4,7 +4,7 @@ import { isNight } from '../../content';
 
 /** Largest box of cells one search may cover (side), and how many cells it may open before giving up. */
 const SIDE = 160;
-const BUDGET = 5000;
+const BUDGET = 2500;
 const N = SIDE * SIDE;
 // Scratch reused by every search, so finding a way makes no garbage.
 const walk = new Int8Array(N); // 1 open, 2 blocked (once seen this search)
@@ -13,6 +13,12 @@ const cost = new Float32Array(N);
 const from = new Int32Array(N);
 const seen = new Uint16Array(N);
 let stamp = 0;
+/** Cells all searches opened since `pathWork(true)` (the brains share a budget a step, `rules.lod.paths`). */
+let spent = 0;
+export function pathWork(reset = false): number {
+  if (reset) spent = 0;
+  return spent;
+}
 const heap: number[] = [];
 const heapF: number[] = [];
 
@@ -29,7 +35,8 @@ const DROP = 2.5;
 export function walkable(ctx: SimContext, cx: number, cy: number, from: number): number {
   const x = cx + 0.5;
   const y = cy + 0.5;
-  if (ctx.tiles.blocked(x, y)) return NaN;
+  // Ground not made yet is never made by a search (that stalls a step): it counts as closed until the world loads it.
+  if (!ctx.tiles.loaded(x, y) || ctx.tiles.blocked(x, y)) return NaN;
   const g = ctx.tiles.ground(x, y);
   const h = Math.max(g, ctx.state.volume.floorBelow(x, y, from + STEP, from - DROP));
   if (h - from > (h === g ? SLOPE : STEP) || from - h > DROP) return NaN;
@@ -180,6 +187,7 @@ function search(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] | null {
       }
     }
   }
+  spent += opened;
   if (!found) {
     // No progress worth walking for: give up.
     if (Math.hypot(bx - ax, by - ay) - bestH < 3) return null;

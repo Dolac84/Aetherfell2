@@ -16,6 +16,8 @@ export interface Location {
   populated: boolean;
   /** How many of the place's planned buildings (or of its patch going up) have been raised so far (a few at a time). */
   built?: number;
+  /** How many of its people and things have moved in so far (a few a tick), while it fills. */
+  filled?: number;
   /** A place wider than the fill distance goes up in 64 m patches round the players: those standing (packed keys)... */
   raised?: number[];
   /** ...and the one going up now. */
