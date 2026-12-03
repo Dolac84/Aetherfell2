@@ -120,7 +120,11 @@ export function cityWall(o: Outline, gates: readonly { th: number; open: boolean
       if (place(g0, GATE_W, GATE_D, kit.gate, ROT_OUT[at0.side])) out.push(at0);
     } else place(g0, GATE_W, WALL_D, kit.run, ROT_OUT[at0.side]);
     const s = sOf(g.th);
-    for (const [a, ds] of [[g0 - TOWER, -1], [g0 + GATE_W, 1]] as const) {
+    // Which tower comes first round the line: the line may run either way along the gate's axis here.
+    const t0 = at(o, g.th - 0.02, radiusAt(o, g.th - 0.02));
+    const t1 = at(o, g.th + 0.02, radiusAt(o, g.th + 0.02));
+    const fwd = (along ? t1.x - t0.x : t1.y - t0.y) >= 0 ? 1 : -1;
+    for (const [a, ds] of [[g0 - TOWER, -fwd], [g0 + GATE_W, fwd]] as const) {
       const p = place(a, TOWER, TOWER, kit.tower, ROT_OUT[at0.side]);
       const fp = along ? { x: a + TOWER / 2, y: face } : { x: face, y: a + TOWER / 2 };
       if (p) stops.push({ s: s + ds * (half - TOWER / 2), stop: { face: fp, box: boxOf(p) } });
@@ -167,14 +171,25 @@ export function cityWall(o: Outline, gates: readonly { th: number; open: boolean
     // Each run steps at most two metres off the last, so the walkway on top always joins (it is three wide).
     const L = Math.abs(slope) < 1e-3 ? MAX_RUN : Math.max(2, Math.min(MAX_RUN, Math.floor(2 / Math.abs(slope))));
     const runs: { a: number; w: number; f: number }[] = [];
-    let last = Math.round(pf + slope * (a0 - pa));
-    for (let a = a0; a <= a1; ) {
-      const w = Math.min(L, a1 - a + 1);
-      const f = Math.max(last - 2, Math.min(last + 2, Math.round(pf + slope * (a + w / 2 - pa))));
-      runs.push({ a, w, f });
-      last = f;
-      a += w;
-    }
+    for (let a = a0; a <= a1; a += L) runs.push({ a, w: Math.min(L, a1 - a + 1), f: 0 });
+    // Each end run overlaps its tower by at least 3 across (the walkway's width), and the runs between drift toward Q's
+    // span no faster than they can still step onto it, so both ends join their towers instead of touching a corner.
+    const span = (b: Box): [number, number] => {
+      const [b0, b1] = horizontal ? [b.y0, b.y1] : [b.x0, b.x1];
+      return side === 'n' || side === 'w' ? [b0 - WALL_D + 3, b1 - 2] : [b0 + 2, b1 + WALL_D - 3];
+    };
+    const [p0, p1] = span(P.box);
+    const [q0, q1] = span(Q.box);
+    const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+    let last = 0;
+    runs.forEach((r, i) => {
+      // Two-metre steps where the line allows; three (still joined) where the stretch must turn harder to meet Q.
+      const left = 3 * (runs.length - 1 - i);
+      const want = Math.round(pf + slope * (r.a + r.w / 2 - pa));
+      const toQ = (v: number): number => clamp(v, q0 - left, q1 + left);
+      r.f = i === 0 ? clamp(toQ(want), p0, p1) : clamp(toQ(clamp(want, last - 2, last + 2)), last - 3, last + 3);
+      last = r.f;
+    });
     // The longest piece of the stretch carries the stair up (one row deeper, on the inside).
     const up = runs.reduce((best, r) => (r.w > best.w ? r : best), runs[0] ?? { a: 0, w: 0, f: 0 });
     for (const r of runs) {

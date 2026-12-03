@@ -5,6 +5,8 @@ import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { buildStructure } from '../src/sim/structures';
 import { makeRng } from '../src/sim/simState';
+import { cityWall } from '../src/sim/world/cityWall';
+import { outline } from '../src/sim/world/cityLines';
 import { GROUND_Z } from '../src/types';
 import { spawner } from './smokeKit';
 
@@ -66,6 +68,9 @@ check('by day anyone draws it up', leaf().every((v) => v === UP));
   const at = { x: X + 4.5, y: Y + 3.5 };
   const g = spawn('villager', at.x, at.y, { npc: { name: 'Odo', role: 'guard', home: at, haunts: { home: at, cityGate: at }, locationId: 999, questId: null, stock: [] } });
   g.z = z0;
+  // A second guard at the same gate: keepers never undo one another.
+  const b = spawn('villager', at.x + 2, at.y, { npc: { name: 'Bea', role: 'guard', home: at, haunts: { home: at, cityGate: at }, locationId: 999, questId: null, stock: [] } });
+  b.z = z0;
   me.pos.x = X + 4.5;
   me.pos.y = Y + 4.8;
   me.z = z0;
@@ -81,13 +86,33 @@ check('by day anyone draws it up', leaf().every((v) => v === UP));
   const bye = me.player?.dialogue?.options.findIndex((o) => o.action === 'farewell') ?? -1;
   run(sim, 1, () => ({ choice: bye }));
   run(sim, 200);
-  check('and leave it up while you pass', leaf().every((v) => v === UP));
+  check('and leave it up while you pass, the other guard leaving it be', leaf().every((v) => v === UP));
   run(sim, CONTENT.talk.watch.seconds * 20 + 80);
   check('then let it down again', leaf().every((v) => v === DOWN));
   s.weather.time = 0.4;
   run(sim, 80);
   check('by day the guard draws it up again', leaf().every((v) => v === UP));
   s.entities.delete(g.id);
+  s.entities.delete(b.id);
+}
+
+// Wall pieces join along an edge everywhere, gates included (no corner-only touches, no gap beside a gate tower).
+{
+  let loose = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = makeRng({ rng: seed });
+    const o = outline(0, 0, 60 + (seed % 5) * 30, 0.25, () => r.next());
+    const n = 1 + (seed % 4);
+    const gates = Array.from({ length: n }, (_, i) => ({ th: (i / n) * Math.PI * 2 + r.next(), open: i !== 2 }));
+    const P = cityWall(o, gates, { run: 'r', stair: 's', tower: 't', gate: 'g', towerEvery: 30 }, seed).pieces;
+    const joined = (a: (typeof P)[0], q: (typeof P)[0]): boolean => {
+      const ox = Math.min(a.x + a.fx, q.x + q.fx) - Math.max(a.x, q.x);
+      const oy = Math.min(a.y + a.fy, q.y + q.fy) - Math.max(a.y, q.y);
+      return ox >= 0 && oy >= 0 && ox + oy > 0;
+    };
+    loose += P.filter((a) => P.filter((q) => q !== a && joined(a, q)).length < 2).length;
+  }
+  check('every wall piece joins the ones either side of it', loose === 0, `${loose} loose`);
 }
 
 // The same rule on the ground: a kept door tile.

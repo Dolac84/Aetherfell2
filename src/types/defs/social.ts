@@ -96,7 +96,8 @@ export interface TalkDef {
   /** Hiring folk into the party: option labels ({fee}) and their answers. */
   party: { hire: string; joined: string; broke: string; gear: string; dismiss: string; left: string };
   /** Doors kept at night (tile `watch`): how long they leave it open, their answer, and the notice at a barred one. */
-  watch: { yes: string; barred: string; seconds: number };
+  /** `seconds`: how long a guard who agreed holds the gate up; `pass`: how long a keeper who opened it at night to walk through holds it. */
+  watch: { yes: string; barred: string; seconds: number; pass: number };
 }
 
 export interface FactionDef {

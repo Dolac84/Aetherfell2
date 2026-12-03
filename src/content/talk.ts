@@ -20,5 +20,5 @@ export const TALK: TalkDef = {
     dismiss: 'We part ways here.',
     left: 'As you like. I will find my own way home.',
   },
-  watch: { seconds: 40, yes: 'At this hour? Go on then, be quick about it.', barred: 'It is barred for the night. Ask a guard to open it.' },
+  watch: { seconds: 40, pass: 8, yes: 'At this hour? Go on then, be quick about it.', barred: 'It is barred for the night. Ask a guard to open it.' },
 };

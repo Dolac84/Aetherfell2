@@ -1,5 +1,5 @@
 import type { Effect, Entity, SimContext, SimSystem, ThingDef } from '../../types';
-import { GROUND_Z, countItem, packKey, removeItem, unpackSpot } from '../../types';
+import { GROUND_Z, TICK_RATE, countItem, packKey, removeItem, unpackSpot } from '../../types';
 import { isNight, rainAt, rollLoot, thingDef } from '../../content';
 
 const HEAT: readonly Effect[] = [{ type: 'heat', amount: 1 }];
@@ -263,6 +263,8 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     }
     ctx.matter.setDoor(u.tileX, u.tileY, uz, !open);
     ctx.emit({ type: 'doorToggled', x: u.tileX, y: u.tileY, open: !open });
+    // A keeper who opens a kept door holds it a moment, so the other keepers leave it be while they pass through.
+    if (!open && keeper && pl?.npc) pl.npc.letThrough = Math.max(pl.npc.letThrough ?? 0, state.tick + content.talk.watch.pass * TICK_RATE);
   }
 };
 
