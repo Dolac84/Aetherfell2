@@ -49,6 +49,17 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
       if (sim.state.volume.solidBetween(e.pos.x, e.pos.y, e.z + 0.05, e.z + 0.6)) stuck++;
     }
     check('furniture stands clear of walls and floors', stuck === 0, `${stuck} stuck`);
+    // A hearth has a chimney: a stack from a metre over it up through the roof, open sky over its top (where its smoke leaves).
+    const vol = sim.state.volume;
+    const hearths = things.filter((e) => e.def === 'hearth');
+    const flues = hearths.filter((e) => {
+      const top = vol.worldTop(e.pos.x, e.pos.y);
+      const roof = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => vol.worldTop(e.pos.x + (a ?? 0), e.pos.y + (b ?? 0))));
+      return vol.solidBetween(e.pos.x, e.pos.y, e.z + 1.2, top - 0.2) && top >= roof + 1 && vol.openSky(e.pos.x, e.pos.y, top + 0.1);
+    });
+    check('a hearth has a chimney through the roof, open to the sky', hearths.length > 0 && flues.length === hearths.length, `${flues.length}/${hearths.length}`);
+    const camp = CONTENT.things['campfire']?.smoke;
+    check('smoke out in the open still rises from the fire itself', !!camp && vol.openSky(-500, -500, camp.rise));
     // Press use in front of a bed: it heals and then needs a rest; a cupboard opens and spills its contents.
     {
       const bed = things.find((e) => e.def === 'bed');

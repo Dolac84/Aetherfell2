@@ -5,6 +5,8 @@
 allocate in hot loops. Look is **sprites + procedural textures**; perspective on held items is a sprite transform.
 
 - `adaptiveRes.ts` lowers/raises the line count to hold the wished fps (setting 'Keep it smooth'; numbers in `ADAPTIVE`).
+- Far lights (`gpu/gpuFarLights.ts`): past `FAR_LIGHT.near` (30-44 m, lighting.ts) a light's traced light fades out as a cheap additive glow point fades in (`LightMap.far`, out to the 3D cells' fade); past that each far building glows by the lights its recipe holds (`litOf` in farPlaces.ts, 3 extra `FORM` floats read straight from gpuFarBuildings' buffer). Glows sit half their size nearer the eye so house lights spill over walls; dimmed by day.
+- Smoke under a roof leaves from the top of what stands over it (`thingEmitters.ts`); a `ThingDef.chimney` (hearth) raises that stack through the roof when furnished (`builder/furnish.ts`).
 - `viewport.ts` low-res frame size scaled cleanly. `lighting.ts` gathers the lights (and a 1 m grid for the held item). A thing's light sits `LightDef.at` m above it, its height
   interpolated like its sprite; `flame: false` = no flame motes. `vfx/`: `particles.ts` + `thingEmitters.ts` (motes things give off) + `spellEmitters.ts`.
 - `raycaster/` (CPU helpers the GPU reads): far cached LOD blocks (`terrainLod.ts`, `lodLooks.ts`, 8-32 km), `tileBillboards.ts`,

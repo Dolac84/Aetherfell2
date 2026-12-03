@@ -31,6 +31,7 @@ import type { PostParams } from './gpuPost';
 import { GpuSky } from './gpuSky';
 import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
+import { GpuFarLights } from './gpuFarLights';
 import { GpuFarBuildings } from './gpuFarBuildings';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTileBlocks } from './gpuTileBlocks';
@@ -86,6 +87,7 @@ export class GpuRenderer {
   private readonly terrain: GpuTerrain;
   private readonly structures: GpuStructures;
   private readonly farBuildings: GpuFarBuildings;
+  private readonly farLights: GpuFarLights;
   private readonly blocks: GpuTileBlocks;
   private readonly light: GpuLight;
   private readonly reflect: GpuReflect;
@@ -126,6 +128,7 @@ export class GpuRenderer {
     this.farShade = new GpuFarShade(gl, this.terrain);
     this.structures = new GpuStructures(gl, surf);
     this.farBuildings = new GpuFarBuildings(gl, surf, sampler);
+    this.farLights = new GpuFarLights(gl, this.farBuildings);
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuParticles(gl);
@@ -211,6 +214,8 @@ export class GpuRenderer {
     // Shiny surfaces (wet, ice, polished stuff) mirror the lit scene: from the screen or by a ray through the solid field.
     if (f.light.reflections !== 'off') this.reflect.draw(f.light.reflections === 'traced', cam, vp, f.eye, f.env, s.alb, s.nrm, this.post.depthTexture, this.post.sceneTarget, this.post.litTarget, this.solid, this.casters, w, h, NEAR, FAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.sceneTarget);
+    gl.viewport(0, 0, w, h);
+    this.farLights.draw(vp, cam, f.eye, f.env, h, f.lightmap.far, f.lightmap.farCount);
     this.clouds.smooth = f.cloudSmooth;
     this.clouds.draw(cam, f.eye, f.env, f.weather, w, h, this.post.depthTexture, this.post.sceneTarget, NEAR, FAR);
     this.rays.draw(cam, f.env, w, h, this.post.depthTexture, this.clouds.cover, this.post.sceneTarget);

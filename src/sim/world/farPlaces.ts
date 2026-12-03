@@ -6,8 +6,8 @@
  * Far samples add those squares up over their own cell, so far streets and squares show in their own paving.
  * `warmPrints` makes one print a call, inside the far terrain's frame budget, so a new horizon never stalls a frame.
  */
-import { CONTENT } from '../../content';
-import type { TileKind } from '../../types';
+import { CONTENT, thingDef } from '../../content';
+import type { StructureDef, TileKind } from '../../types';
 import { farForm } from '../buildRolls';
 import { REGION_SIZE, type SiteLayout, greatAround, greatest, mayBeGreat, rawSiteInRegion, reachBeyond, siteSpot, siteStep } from './sites';
 import { type Land, cellKey, warmShapes } from './wayParts';
@@ -38,8 +38,31 @@ export interface FarBuilt {
 }
 
 /** Floats per far building: corner x, y, extent fx, fy, floor z, wall top, roof peak (m over the floor), roof kind
- * (0 gable, 1 hip, 2 flat), wall and roof tile codes. */
-export const FORM = 10;
+ * (0 gable, 1 hip, 2 flat), wall and roof tile codes, then its glow (`litOf`): lights inside, colour (0xRRGGBB of
+ * rgb / 1.25), mean reach. */
+export const FORM = 13;
+
+const lit = new WeakMap<StructureDef, readonly [number, number, number]>();
+/** How lit a building is from its recipe: the lights it is furnished with (count x chance, less what decay takes), their mean colour and reach. */
+function litOf(def: StructureDef): readonly [number, number, number] {
+  let got = lit.get(def);
+  if (got) return got;
+  let n = 0, r = 0, g = 0, b = 0, reach = 0;
+  for (const f of def.furnish ?? []) {
+    const L = thingDef(CONTENT, f.thing).light;
+    if (!L) continue;
+    const k = (f.chance ?? 1) * (typeof f.count === 'number' ? f.count : (f.count[0] + f.count[1]) / 2) * (1 - (def.decay ?? 0));
+    n += k;
+    r += L.r * k;
+    g += L.g * k;
+    b += L.b * k;
+    reach += L.radius * k;
+  }
+  const c = (v: number): number => Math.max(0, Math.min(255, Math.round((v / Math.max(n, 1e-6) / 1.25) * 255)));
+  got = n > 0 ? [n, c(r) * 65536 + c(g) * 256 + c(b), reach / n] : [0, 0, 0];
+  lit.set(def, got);
+  return got;
+}
 /** Goes up whenever a print is made, so a view of far buildings knows to look again. */
 export let printsMade = 0;
 const prints = new Map<number, Map<number, Print | null>>();
@@ -85,7 +108,7 @@ function* bake(site: SiteLayout, land: Land): Generator<void, Print | null> {
     if (!recipe) continue;
     const f = farForm(p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe, p);
     const z = Math.ceil((land.ground ?? land.rawGround).call(land, p.x + p.fx / 2, p.y + p.fy / 2) - 0.05);
-    forms.set([p.x, p.y, p.fx, p.fy, Math.max(0, z), f.top, f.peak, f.roof, f.wall, f.roofMat], n * FORM);
+    forms.set([p.x, p.y, p.fx, p.fy, Math.max(0, z), f.top, f.peak, f.roof, f.wall, f.roofMat, ...litOf(recipe)], n * FORM);
     if (++n % 256 === 0) yield;
   }
   yield;

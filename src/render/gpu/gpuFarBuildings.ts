@@ -18,8 +18,9 @@ import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
  * `warm`: ms a frame spent printing the towns round the eye (nearest rings first), whatever the far ground is busy with.
  */
 export const GPU_FAR_BUILDINGS = { max: 40000, every: 15, move: 12, warm: 1.5, rings: [320, 700] } as const;
-/** Floats per building (farPlaces.ts FORM): x, y, fx, fy, floor z, wall top, roof peak, roof kind, wall tile, roof tile. */
-const STRIDE = 10;
+/** Floats per building (farPlaces.ts FORM): x, y, fx, fy, floor z, wall top, roof peak, roof kind, wall tile, roof tile, then its glow (gpuFarLights.ts reads it). */
+export const FAR_FORM_STRIDE = 13;
+const STRIDE = FAR_FORM_STRIDE;
 
 // The unit house: walls (role 0 ground, 1 wall top) on a 1 x 1 footprint; the roof's ridge (roles 2, 3) runs along y.
 // Each vertex: x, y, role, part (0 wall, 1 roof slope, 2 gable end: wall on a gable, roof on a hip).
@@ -91,9 +92,10 @@ function raisedAt(vol: ReadonlyVolume, forms: Float32Array, i: number): boolean 
 export class GpuFarBuildings {
   private readonly prog: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
-  private readonly buf: WebGLBuffer;
+  /** The buildings drawn (`count` of them, `FAR_FORM_STRIDE` floats each): the far lights draw their glows from it. */
+  readonly buf: WebGLBuffer;
   private data = new Float32Array(STRIDE * 1024);
-  private count = 0;
+  count = 0;
   private frame = 0;
   private at = { x: NaN, y: NaN, v: -1 };
   /** Near buildings drawn whole because they are not raised yet: looked at again until they are. */
