@@ -1,7 +1,7 @@
 # GPU rendering (WebGL2, the only renderer)
 
 **What:** ALL drawing on the GPU, one pass list, one shared depth buffer, retro look. Render stays read-only on sim state;
-sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu` ms.
+sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu` ms. Uniform places are looked up once per program (`loc` caches them). CPU-side bulk work belongs here: profile first (headless CDP), then move it onto the card.
 
 ## Look is kept
 - Render target = the low-res size (`Viewport`, `AdaptiveRes` pick the line count). Shown with nearest scaling.
@@ -20,6 +20,7 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 | Lights (`LightMap.lights`: thing/spell/held light, realm lamp, `fire` state light) | RGBA32F list per 4 m square, nearest 16 | per frame |
 | What blocks light (tile walls, closed doors, 3D cells, ground heights) | 96x96x48 m R8 solid field + height grid (`gpuSolid.ts`) | on a step / 3D change / every 12 frames |
 | Moving frames (airships) blocking light | 32 m grid of 0.5 m cells per frame (2 nearest), each keeping its true shape; every light ray turned into it (`gpuFrameShade.ts`) | pose every frame; cells on a 3D change, every 10 frames |
+| Live air (smoke, fog) | two R16F 3D textures stepped by a shader (`gpuLiveAir.ts`); sources sent as points | each air step |
 | Particles | one instanced quad buffer | per frame |
 
 ## Pass order (one depth buffer)

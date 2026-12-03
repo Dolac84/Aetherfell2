@@ -121,8 +121,15 @@ export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, ne
   return new Float32Array([fa * rx, f * ux, A * -fx, fx, fa * ry, f * uy, A * -fy, fy, fa * rz, f * uz, A * -fz, fz, fa * tx, f * ty, -A * tz + B, tz]);
 }
 
+const LOCS = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+
+/** A uniform's place in a program, looked up once and kept (asking every frame made garbage for hundreds of uniforms). */
 export function loc(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): WebGLUniformLocation | null {
-  return gl.getUniformLocation(p, name);
+  let m = LOCS.get(p);
+  if (!m) LOCS.set(p, (m = new Map()));
+  let l = m.get(name);
+  if (l === undefined) m.set(name, (l = gl.getUniformLocation(p, name)));
+  return l;
 }
 
 /**

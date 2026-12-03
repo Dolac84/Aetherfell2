@@ -6,6 +6,9 @@
  * look `smoke`: fire on the ground and in the 3D layer); every `smoke.step` seconds smoke rises, spreads to its four
  * sides and thins, and only the box that holds smoke is worked on, so no fire costs nothing. Render-side only: the
  * sim's fire is the source of truth, every friend sees smoke from the same fires.
+ * On the graphics card (`gpu`, gpu/gpuLiveAir.ts) the cells live only there: this class keeps the window and the box,
+ * and queues each step's sources and the moves (`ops`) for the card to run the same rule; the CPU rule stays the
+ * reference (and runs where float targets are missing).
  */
 import { CONTENT } from '../content';
 import type { LiveAirDef, ReadonlyTiles, ReadonlyVolume, WeatherState } from '../types';
@@ -15,6 +18,9 @@ const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
 /** Puts `step` seconds' worth of a source in: calls `add` per spot, true when anything went in. */
 export type AirFeed = (live: AirSmoke, w: WeatherState, step: number) => boolean;
+
+/** Work for the card, in order: clear cells outside the old window (`old` null: clear all), or put the sources in and step. */
+export type AirOp = { kind: 'move'; o: [number, number, number]; old: [number, number, number] | null } | { kind: 'step'; o: [number, number, number]; adds: number[]; k: [number, number, number, number] };
 
 export class AirSmoke {
   readonly n: number;
@@ -33,6 +39,11 @@ export class AirSmoke {
   private box = [1, 0, 1, 0, 1, 0];
   private acc = 0;
   private readonly tmp: Float32Array;
+  /** Cells worked on the graphics card: `ops` waits for it, `adds` is this step's sources (slot, amount pairs). */
+  gpu = false;
+  readonly ops: AirOp[] = [];
+  private adds: number[] = [];
+  private quiet = 0;
 
   constructor(readonly def: LiveAirDef = CONTENT.sky.smoke) {
     const S = def;
@@ -85,7 +96,7 @@ export class AirSmoke {
         changed = true;
       }
     }
-    if (changed) {
+    if (changed && !this.gpu) {
       for (let i = 0; i < this.s.length; i++) this.bytes[i] = Math.min(255, Math.round((this.s[i] ?? 0) * 255));
       this.version++;
     }
@@ -95,7 +106,11 @@ export class AirSmoke {
   private move(tx: number, ty: number, tz: number): void {
     const n = this.n;
     const T = this.tall;
-    if (!Number.isFinite(this.ox) || !(Math.abs(tx - this.ox) < n && Math.abs(ty - this.oy) < n && Math.abs(tz - this.oz) < T)) {
+    const whole = !Number.isFinite(this.ox) || !(Math.abs(tx - this.ox) < n && Math.abs(ty - this.oy) < n && Math.abs(tz - this.oz) < T);
+    if (this.gpu) {
+      this.ops.push({ kind: 'move', o: [tx, ty, tz], old: whole ? null : [this.ox, this.oy, this.oz] });
+      if (whole) this.box = [1, 0, 1, 0, 1, 0];
+    } else if (whole) {
       this.s.fill(0);
       this.box = [1, 0, 1, 0, 1, 0];
     } else {
@@ -115,7 +130,8 @@ export class AirSmoke {
     const gz = Math.floor(z / this.cell);
     if (!this.inside(gx, gy, gz)) return false;
     const i = this.slot(gx, gy, gz);
-    this.s[i] = Math.min(1, (this.s[i] ?? 0) + amount);
+    if (this.gpu) this.adds.push(i, amount);
+    else this.s[i] = Math.min(1, (this.s[i] ?? 0) + amount);
     const b = this.box;
     if (b[0]! > b[1]!) this.box = [gx, gx, gy, gy, gz, gz];
     else this.box = [Math.min(b[0]!, gx), Math.max(b[1]!, gx), Math.min(b[2]!, gy), Math.max(b[3]!, gy), Math.min(b[4]!, gz), Math.max(b[5]!, gz)];
@@ -130,6 +146,7 @@ export class AirSmoke {
     const keep = Math.max(0, 1 - up - side * 4);
     const thin = Math.max(0, 1 - S.fade * dt);
     const b = this.box;
+    if (this.gpu) return this.queueStep(dt, up, side, keep, thin);
     // Work on the box grown by one cell (where smoke can go), inside the window.
     const x0 = Math.max(this.ox, b[0]! - 1);
     const x1 = Math.min(this.ox + this.n - 1, b[1]! + 1);
@@ -153,6 +170,16 @@ export class AirSmoke {
     }
     for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = this.slot(x, y, z); s[i] = t[i] ?? 0; }
     this.box = nb;
+  }
+
+  /** The card runs the step; here the box only grows by where smoke can go, and empties once the last source has thinned away. */
+  private queueStep(dt: number, up: number, side: number, keep: number, thin: number): void {
+    const b = this.box;
+    this.quiet = this.adds.length ? 0 : this.quiet + dt;
+    this.ops.push({ kind: 'step', o: [this.ox, this.oy, this.oz], adds: this.adds, k: [keep, up, side, thin] });
+    this.adds = [];
+    if (this.quiet * this.def.fade > 7) this.box = [1, 0, 1, 0, 1, 0];
+    else this.box = [Math.max(this.ox, b[0]! - 1), Math.min(this.ox + this.n - 1, b[1]! + 1), Math.max(this.oy, b[2]! - 1), Math.min(this.oy + this.n - 1, b[3]! + 1), b[4]!, Math.min(this.oz + this.tall - 1, b[5]! + 1)];
   }
 }
 

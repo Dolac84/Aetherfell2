@@ -186,11 +186,18 @@ export class GpuTerrain {
     const L = this.levels.indexOf(l);
     let coarse = false;
     const textured = L < GPU_TERRAIN.texLevels;
+    // Every cell inside one of this level's blocks gets the same block back, so it is asked once per block, not per cell.
+    const span = (LEVEL_CELL[L] ?? 128) * BLOCK;
+    let kx = NaN;
+    let ky = NaN;
+    let b = this.lod.get(L, ox, oy);
     for (let j = 0; j < V; j++) {
       for (let i = 0; i < V; i++) {
         const x = ox + i * l.cs;
         const y = oy + j * l.cs;
-        const b = this.lod.get(L, x, y);
+        const bx = Math.floor(x / span);
+        const by = Math.floor(y / span);
+        if (bx !== kx || by !== ky) (b = this.lod.get(L, x, y)), (kx = bx), (ky = by);
         if (b.level !== L) coarse = true;
         const fx = (x - b.ox) / b.cs;
         const fy = (y - b.oy) / b.cs;

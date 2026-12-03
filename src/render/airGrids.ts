@@ -29,6 +29,7 @@ export class WrapGrid {
     const cy = Math.floor(y / this.cell);
     const end = performance.now() + ms;
     let changed = false;
+    let filled = 0;
     for (let o = 0; o < this.order.length; o += 2) {
       const ix = cx + (this.order[o] ?? 0);
       const iy = cy + (this.order[o + 1] ?? 0);
@@ -38,7 +39,8 @@ export class WrapGrid {
       this.ky[s] = iy;
       this.data[s] = Math.round(Math.max(0, Math.min(1, this.fn(ix, iy))) * 255);
       changed = true;
-      if ((o & 31) === 0 && performance.now() > end) break;
+      // A cell can cost a lot (rivers, lakes, the world's seed), so the clock is read every few cells actually filled.
+      if ((++filled & 3) === 0 && performance.now() > end) break;
     }
     if (changed) this.version++;
   }
