@@ -13,7 +13,7 @@ import { landOf } from '../src/sim/world/terrain';
 import { isWater, lakesIn, waterNear } from '../src/sim/world/water';
 import { waysTouching } from '../src/sim/world/roads';
 import { harbourOf } from '../src/sim/world/crossings';
-import { spanBox, spanCell } from '../src/sim/world/decks';
+import { spanAt, spanBox, spanCell, spanCells, spanLocal } from '../src/sim/world/decks';
 import type { Span } from '../src/sim/world/decks';
 import { REGION_SIZE } from '../src/sim/world/sites';
 import { generateChunk } from '../src/sim/world/chunkgen';
@@ -124,7 +124,7 @@ function gather(seed: number): Span[] {
   return [...out.values()];
 }
 
-/** Walk the middle of a span end to end as a body would (stepping up at most 0.55 m onto a floor); returns the worst step and whether the deck was walked at its top. */
+/** Walk the middle of a span end to end a tenth of a metre at a time as a body would (stepping up at most 0.55 m onto a floor); returns the worst step and whether the deck was walked at its top. */
 function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
   const lc = Math.floor((s.l0 + s.l1) / 2) + 0.5;
   let z = -Infinity;
@@ -134,9 +134,9 @@ function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
   const from = s.ramps[0] ? s.c0 - 2 : s.c0;
   const to = s.ramps[1] ? s.c1 + 2.5 : s.c1;
   const back = !s.ramps[0] && s.ramps[1];
-  for (let i = 0; i <= (to - from) * 4; i++) {
-    const c = back ? to - i * 0.25 : from + i * 0.25;
-    const [x, y] = s.axis === 'x' ? [c, lc] : [lc, c];
+  for (let i = 0; i <= (to - from) * 10; i++) {
+    const c = back ? to - i * 0.1 : from + i * 0.1;
+    const { x, y } = spanAt(s, c, lc);
     const g = sim.tiles.ground(x, y);
     const lvl = sim.tiles.waterLevel(x, y);
     const base = g >= lvl ? g : lvl - 1.1;
@@ -155,10 +155,9 @@ function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
 function load(seed: number, spans: Span[]): Simulation {
   const sim = new Simulation(createState(seed));
   for (const s of spans) {
-    const [ax, ay] = spanCell(s, s.c0 - 2, s.l0 - 2);
-    const [bx, by] = spanCell(s, s.c1 + 2, s.l1 + 2);
-    for (let cy = Math.floor(Math.min(ay, by) / CHUNK_SIZE); cy <= Math.floor(Math.max(ay, by) / CHUNK_SIZE); cy++) {
-      for (let cx = Math.floor(Math.min(ax, bx) / CHUNK_SIZE); cx <= Math.floor(Math.max(ax, bx) / CHUNK_SIZE); cx++) sim.tiles.chunk(cx, cy);
+    const b = spanBox(s);
+    for (let cy = Math.floor((b.y0 - 2) / CHUNK_SIZE); cy <= Math.floor((b.y1 + 2) / CHUNK_SIZE); cy++) {
+      for (let cx = Math.floor((b.x0 - 2) / CHUNK_SIZE); cx <= Math.floor((b.x1 + 2) / CHUNK_SIZE); cx++) sim.tiles.chunk(cx, cy);
     }
   }
   return sim;
@@ -189,27 +188,27 @@ function load(seed: number, spans: Span[]): Simulation {
     for (const s of pick) {
       const slab = sim.state.volume;
       let ok = true;
-      for (let c = s.c0; c <= s.c1; c++) {
-        for (let l = s.l0; l <= s.l1; l++) {
-          const [x, y] = spanCell(s, c, l);
-          if (slab.shapeAt(x, y, s.top - 1) === 0 || ![tileCode(s.look.deck), tileCode(s.look.post)].includes(slab.matAt(x, y, s.top - 1))) ok = false;
-        }
+      const cells = spanCells(s, spanBox(s)).filter((k) => k.c >= s.c0 && k.c <= s.c1);
+      for (const { x, y } of cells) {
+        if (slab.shapeAt(x, y, s.top - 1) === 0 || ![tileCode(s.look.deck), tileCode(s.look.post)].includes(slab.matAt(x, y, s.top - 1))) ok = false;
       }
       built += ok ? 1 : 0;
       // A pier under the deck meets it: the cell over a pier's top is a solid cross beam or stone, never a half-height slab.
-      for (let c = s.c0; c <= s.c1; c++) {
-        const [x, y] = spanCell(s, c, s.l0);
+      for (const { x, y } of cells.filter((k) => k.l === s.l0)) {
         if (slab.shapeAt(x, y, s.top - 2) === 0 || slab.shapeAt(x, y, s.top - 1) === 0) continue;
         if (s.look.arches && slab.shapeAt(x, y, s.top - 2) !== cube) continue;
         piers++;
         if (slab.shapeAt(x, y, s.top - 1) === cube) pinned++;
       }
-      for (let c = s.c0; c <= s.c1; c++) {
-        for (const l of [s.l0, s.l1]) {
-          const [x, y] = spanCell(s, c, l);
-          railWanted++;
-          if (slab.shapeAt(x, y, s.top) !== 0) railed++;
-        }
+      // Every deck cell that looks off the side of the deck carries a rail or low wall (a slanted deck's edge steps).
+      for (const { x, y } of cells) {
+        const off = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+          const v = Math.floor(spanLocal(s, x + (dx ?? 0) + 0.5, y + (dy ?? 0) + 0.5).v);
+          return v < s.l0 || v > s.l1;
+        });
+        if (!off) continue;
+        railWanted++;
+        if (slab.shapeAt(x, y, s.top) !== 0) railed++;
       }
       const w = walk(sim, s);
       steps++;
@@ -369,7 +368,7 @@ function findRiver(seed: number, minLevel: number): { x: number; y: number; leve
   if (!s) check('a bridge to burn', false);
   else {
     const sim = load(1, [s]);
-    const [x, y] = spanCell(s, Math.floor((s.c0 + s.c1) / 2), s.l0);
+    const [x, y] = spanCell(s, Math.floor((s.c0 + s.c1) / 2), Math.floor((s.l0 + s.l1) / 2));
     sim.matter.set('fire', x, y, s.top - 1, 220);
     let peak = 0;
     for (let i = 0; i < 40; i++) {

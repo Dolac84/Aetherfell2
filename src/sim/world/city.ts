@@ -1,4 +1,5 @@
 // A walled city's plan, grown like a real one: winding wall, bowed main streets to the gates, ring and side streets, houses lining them.
+import { CONTENT } from '../../content';
 import type { CityLayout, PlannedStructure, TileKind } from '../../types';
 import type { CityPlan } from './cityParts';
 import type { House, Pt, Rect, Signpost, StreetRun } from './sites';
@@ -10,7 +11,8 @@ import { BUILD_IN, districtMap } from './cityQuarters';
 import { type Lots, MAIN, PLAZA, STREET, landmarks, lineStreets } from './cityLots';
 
 /** Is there water at this spot? (Supplied by the world: rivers and lakes are not built on.) */
-export type WetProbe = (x: number, y: number) => boolean;
+/** Water at a spot, or (with `margin`) within that many metres of it. */
+export type WetProbe = (x: number, y: number, margin?: number) => boolean;
 
 /** Where the street along the inside of the wall runs, in from the wall's face. */
 const POMERIUM = 9;
@@ -186,6 +188,9 @@ export function* cityPlanSteps(seed: number, rx: number, ry: number, cx: number,
   const paint = (x: number, y: number): TileKind | null => {
     if (wet(x, y)) return null;
     const c = grid.get(x, y);
+    // A district's own banks (mud along a poor quarter's river), off its streets.
+    const bank = c !== MAIN && c !== PLAZA && c !== STREET ? map.at(x, y)?.river?.bank : undefined;
+    if (bank && wet(x, y, bank.within)) return CONTENT.tileIds[bank.tile] ?? null;
     if (c === MAIN || c === PLAZA) return l.tiles.main;
     if (c === STREET) return map.paving(x, y).street;
     return depthIn(o, x + 0.5, y + 0.5) >= -14 ? map.paving(x, y).ground : null;
@@ -209,5 +214,5 @@ export function* cityPlanSteps(seed: number, rx: number, ry: number, cx: number,
     if (++rows % 8 === 0) yield;
   }
   const mouths = wall.gates.map((g) => ({ x: g.x + outward(g.side).x * OUT, y: g.y + outward(g.side).y * OUT }));
-  return { plan, houses, paint, radius: o.max + 14, square: { x: cx, y: cy + Math.floor(P * 0.6) }, mouths, footprint, gates: wall.gates.map((g) => ({ x: g.x, y: g.y })), signs, streets };
+  return { plan, houses, paint, radius: o.max + 14, square: { x: cx, y: cy + Math.floor(P * 0.6) }, mouths, footprint, gates: wall.gates.map((g) => ({ x: g.x, y: g.y })), signs, streets, districtAt: map.at };
 }

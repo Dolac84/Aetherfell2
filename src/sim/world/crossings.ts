@@ -7,7 +7,8 @@ import { REGION_SIZE } from './sites';
 import type { SiteLayout } from './sites';
 import type { Terrain } from './terrain';
 import { waysTouching } from './roads';
-import { buildSpan, deckTop, planBridge, spanBox } from './decks';
+import { buildSpan, corners, deckTop, planBridge, spanBox } from './decks';
+import { buildBanks } from './banks';
 import type { Pt, Span, Wet } from './decks';
 import { lengthOf, pointAt } from './cityLines';
 
@@ -109,7 +110,7 @@ function planHarbour(land: Terrain, site: SiteLayout, key: string): Harbour | nu
     const farEnd = firstWet + sign * (reach - 1);
     const c0 = sign > 0 ? shoreIn : farEnd;
     const c1 = sign > 0 ? farEnd : shoreIn;
-    const base = deckTop(wet, axis, Math.min(c0, c1), Math.max(c0, c1), lc);
+    const base = deckTop(wet, { axis }, Math.min(c0, c1), Math.max(c0, c1), lc);
     // The shore must meet the foot of the ramp: a pier is not built under a cliff or off a steep beach. A high bank (a
     // river through a town) raises the deck a metre or two to meet it.
     const landing = (q: number): number => wet.groundAt(axis === 'x' ? q : lc + 0.5, axis === 'x' ? lc + 0.5 : q);
@@ -181,9 +182,35 @@ export function harbourTile(list: readonly Harbour[], x: number, y: number): Til
   return null;
 }
 
+/** Do two spans (ramps and `m` metres round them) overlap? Separating axes over both rectangles' sides. */
+export function spansMeet(a: Span, b: Span, m: number): boolean {
+  const pa = corners(a, m);
+  const pb = corners(b, m);
+  for (const p of [pa, pb]) {
+    for (let i = 0; i < 2; i++) {
+      const p0 = p[i] as Pt;
+      const p1 = p[i + 1] as Pt;
+      const nx = p0.y - p1.y;
+      const ny = p1.x - p0.x;
+      const proj = (q: Pt[]): [number, number] => {
+        const d = q.map((k) => k.x * nx + k.y * ny);
+        return [Math.min(...d), Math.max(...d)];
+      };
+      const [a0, a1] = proj(pa);
+      const [b0, b1] = proj(pb);
+      if (a1 <= b0 || b1 <= a0) return false;
+    }
+  }
+  return true;
+}
+
 const bridged = new Map<number, Map<string, Span[]>>();
 
-/** Bridges where a place's streets cross its river or lake: each wet run along a street gets a span (decks.ts `planBridge`). */
+/**
+ * Bridges where a place's streets cross its river or lake: each wet run along a street gets a span (decks.ts `planBridge`)
+ * of a kind its district builds (`DistrictDef.river`: none, or now and then none, in a poor one). Widest streets first;
+ * a bridge that would touch one already planned is left out, so no two cross.
+ */
 export function streetBridges(land: Terrain, site: SiteLayout): Span[] {
   let byKey = bridged.get(land.seed);
   if (!byKey) {
@@ -196,7 +223,8 @@ export function streetBridges(land: Terrain, site: SiteLayout): Span[] {
   if (hit) return hit;
   const out: Span[] = [];
   const wet = wetOf(land);
-  site.streets.forEach((st, i) => {
+  const order = site.streets.map((st, i) => ({ st, i })).sort((a, b) => b.st.w - a.st.w || a.i - b.i);
+  for (const { st, i } of order) {
     // Walk the street a metre at a time; each wet stretch gets one span across it.
     const len = lengthOf(st.pts);
     let from: number | null = null;
@@ -206,11 +234,14 @@ export function streetBridges(land: Terrain, site: SiteLayout): Span[] {
       if (isWet && from === null) from = t;
       if (isWet || from === null) continue;
       const mid = pointAt(st.pts, (from + t - 1) / 2);
-      const span = planBridge(wet, `st:${site.rx}:${site.ry}:${i}:${from}`, mid.p, mid.dir, st.w, CONTENT.world.water.town.bridge);
-      if (span) out.push(span);
+      const river = site.districtAt?.(Math.floor(mid.p.x), Math.floor(mid.p.y))?.river;
+      const f = from;
       from = null;
+      if (river?.ford && hash2(land.seed + 911, Math.floor(mid.p.x), Math.floor(mid.p.y)) < river.ford) continue;
+      const span = planBridge(wet, `st:${site.rx}:${site.ry}:${i}:${f}`, mid.p, mid.dir, st.w, river?.bridges ?? CONTENT.world.water.town.bridge);
+      if (span && !out.some((o) => spansMeet(o, span, 1))) out.push(span);
     }
-  });
+  }
   byKey.set(key, out);
   return out;
 }
@@ -243,5 +274,7 @@ export function buildSpansChunk(volume: Volume, land: Terrain, cx: number, cy: n
   const y0 = cy * CHUNK_SIZE;
   const box = { x0, y0, x1: x0 + CHUNK_SIZE - 1, y1: y0 + CHUNK_SIZE - 1 };
   const wet = wetOf(land);
-  for (const s of spansIn(land, box.x0, box.y0, box.x1, box.y1)) buildSpan(volume, wet, s, box);
+  const spans = spansIn(land, box.x0, box.y0, box.x1, box.y1);
+  for (const s of spans) buildSpan(volume, wet, s, box);
+  buildBanks(volume, land, box, spans);
 }

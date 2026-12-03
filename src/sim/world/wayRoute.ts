@@ -2,7 +2,7 @@ import { CONTENT } from '../../content';
 import { SPAN, type Land, type Way, centre, dist, gradeOf, mouth, netOf, siteKey, shapesAround } from './wayParts';
 import type { Pt, SiteSpot } from './sites';
 import type { SiteShape } from './siteShape';
-import { type Span, planBridge } from './decks';
+import { type Span, planBridge, spanAt } from './decks';
 import type { WayGradeDef } from '../../types';
 import { hash2 } from './noise';
 
@@ -95,8 +95,8 @@ export function bridgeUp(land: Land, pts: Pt[], key: string, def: WayGradeDef): 
       if (span) {
         for (let k = keep; k <= before; k++) out.push(pts[k] as Pt);
         const lat = (span.l0 + span.l1 + 1) / 2;
-        const A = span.axis === 'x' ? { x: span.c0 + 0.5, y: lat } : { x: lat, y: span.c0 + 0.5 };
-        const B = span.axis === 'x' ? { x: span.c1 + 0.5, y: lat } : { x: lat, y: span.c1 + 0.5 };
+        const A = spanAt(span, span.c0 + 0.5, lat);
+        const B = spanAt(span, span.c1 + 0.5, lat);
         // Enter at the end nearer the route's start.
         const first = dist(A, out[out.length - 1] ?? A) <= dist(B, out[out.length - 1] ?? B);
         out.push(first ? A : B, first ? B : A);

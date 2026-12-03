@@ -165,7 +165,9 @@ export function validateContent(c: Content): string[] {
         const dw = `${w} district '${d.name}'`;
         for (const id of [...Object.keys(d.lots), ...Object.keys(d.block?.buildings ?? {})]) need(id in c.structures, dw, `structure '${id}'`);
         for (const id of Object.values(d.materials ?? {}).flat()) need(id in c.tileIds, dw, `material '${id}'`);
-        for (const id of [d.tiles?.street, d.tiles?.ground]) if (id !== undefined) need(id in c.tileIds, dw, `tile '${id}'`);
+        for (const id of [d.tiles?.street, d.tiles?.ground, d.river?.bank?.tile, d.river?.wall?.block]) if (id !== undefined) need(id in c.tileIds, dw, `tile '${id}'`);
+        for (const b of d.river?.bridges ?? []) for (const id of [b.deck, b.rail, b.post]) need(id in c.tileIds, dw, `bridge tile '${id}'`);
+        for (const id of [d.river?.wall?.edge, ...(d.river?.bridges ?? []).flatMap((b) => [b.edge, b.newel, b.pier])]) if (id !== undefined) need(SHAPE_LEDGER.includes(id), dw, `shape '${id}'`);
       }
       for (const st of [l.streets, ...(l.streetStyles ?? []), ...kinds.flatMap((k) => (k.streets ? [k.streets] : []))]) {
         if (st.width % 2 === 0 || st.main % 2 === 0) out.push(`${w}: street widths must be odd`);

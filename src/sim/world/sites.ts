@@ -1,10 +1,10 @@
-import type { HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind } from '../../types';
+import type { DistrictDef, HouseGeometry, LocationKind, PlannedStructure, SiteDef, SiteLayoutDef, TileKind } from '../../types';
 import { CONTENT } from '../../content';
 import { finish } from './siteFeatures';
 import { villageLayout, villagePaint } from './siteVillage';
 import { gateRule } from './gateRule';
 import { hash2 } from './noise';
-import { isWater } from './water';
+import { isWater, waterNear } from './water';
 import { indexPlan } from './siteIndex';
 import { cityPlanSteps } from './city';
 import type { CityPlan } from './cityParts';
@@ -95,6 +95,8 @@ export interface SiteLayout {
   streets: StreetRun[];
   /** Tile laid at a spot by the layout itself, or null to leave it (cities draw streets this way). */
   paint?: (x: number, y: number) => TileKind | null;
+  /** The city district at a cell (how it meets its river: banks, walls, bridges). */
+  districtAt?: (x: number, y: number) => DistrictDef | undefined;
 }
 
 
@@ -115,7 +117,7 @@ const finishing = new Set<string>();
 const pending = new Map<string, Generator<void, CityPlan>>();
 /** Slices of a city plan one warming call works (a slice is about a street's houses). */
 const SLICES = 8;
-const wetter = (seed: number) => (x: number, y: number): boolean => isWetAt(seed, x, y);
+const wetter = (seed: number) => (x: number, y: number, margin = 0): boolean => (margin > 0 ? waterNear(seed, x, y, margin) : isWetAt(seed, x, y));
 
 /** Works the plan on by up to `slices`; the plan when done, else undefined (the rest waits for the next call). */
 function advance(key: string, make: () => Generator<void, CityPlan>, slices: number): CityPlan | undefined {
@@ -180,7 +182,7 @@ function finalStep(seed: number, rx: number, ry: number, rawGround: (x: number, 
     if (!open) return site;
     const c = advance(`final:${key}`, () => cityPlanSteps(seed, rx, ry, site.cx, site.cy, l, wetter(seed), open), slices);
     if (!c) return undefined;
-    const out = finish({ ...site, plan: c.plan, index: indexPlan(c.plan), paint: c.paint, mouths: c.mouths, gates: c.gates, houses: c.houses, square: c.square, signs: c.signs, streets: c.streets });
+    const out = finish({ ...site, plan: c.plan, index: indexPlan(c.plan), paint: c.paint, mouths: c.mouths, gates: c.gates, houses: c.houses, square: c.square, signs: c.signs, streets: c.streets, districtAt: c.districtAt });
     if (finalCache.size > 1024) finalCache.clear();
     finalCache.set(key, out);
     return out;
@@ -270,7 +272,7 @@ function layout(seed: number, kind: LocationKind, def: SiteDef, rx: number, ry: 
   const wet = wetter(seed);
   const name = siteName(seed, rx, ry, kind);
   if (l.shape === 'city' && c) {
-    return finish({ kind, rx, ry, cx, cy, radius: c.radius, name, layout: l, houses: c.houses, plan: c.plan, index: indexPlan(c.plan), square: c.square, paint: c.paint, mouths: c.mouths, footprint: c.footprint, gates: c.gates, signs: c.signs, streets: c.streets, mounds: [], workplaces: [] });
+    return finish({ kind, rx, ry, cx, cy, radius: c.radius, name, layout: l, houses: c.houses, plan: c.plan, index: indexPlan(c.plan), square: c.square, paint: c.paint, mouths: c.mouths, footprint: c.footprint, gates: c.gates, signs: c.signs, streets: c.streets, districtAt: c.districtAt, mounds: [], workplaces: [] });
   }
   const v = l.shape === 'village' ? villageLayout(seed, l, rx, ry, cx, cy, wet) : { houses: [], plan: [] };
   const r = def.radius;

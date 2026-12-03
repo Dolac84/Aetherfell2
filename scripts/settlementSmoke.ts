@@ -5,6 +5,7 @@ import { CONTENT, hauntNow, validateContent } from '../src/content';
 import type { Entity } from '../src/types';
 import { siteInRegion } from '../src/sim/world/sites';
 import { isWater } from '../src/sim/world/water';
+import { tileCode } from '../src/content/tiles';
 import { landOf } from '../src/sim/world/terrain';
 import { streetBridges } from '../src/sim/world/crossings';
 import type { SiteLayout } from '../src/sim/world/sites';
@@ -177,14 +178,19 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
     const key = (x: number, y: number): number => (x + 20000) * 40000 + (y + 20000);
     const seen = new Set<number>();
     const stack: [number, number][] = [[c.cx, c.cy], ...(c.mouths ?? []).map((m): [number, number] => [m.x, m.y])];
+    // A district's river bank (mud) is not paving, but it is ground the walk goes on over, like the water.
+    const bankAt = (x: number, y: number): boolean => {
+      const bank = c.districtAt?.(x, y)?.river?.bank?.tile;
+      return bank !== undefined && c.paint?.(x, y) === tileCode(bank);
+    };
     const paved = (x: number, y: number): boolean => {
       const t = c.paint?.(x, y);
-      return t !== null && t !== undefined && t !== ground;
+      return t !== null && t !== undefined && t !== ground && !bankAt(x, y);
     };
     while (stack.length > 0) {
       const [x, y] = stack.pop()!;
       // Streets cross rivers on bridges, so the walk goes on over water.
-      if (seen.has(key(x, y)) || !(paved(x, y) || (Math.abs(x - c.cx) <= r && Math.abs(y - c.cy) <= r && isWater(4321, x, y)))) continue;
+      if (seen.has(key(x, y)) || !(paved(x, y) || bankAt(x, y) || (Math.abs(x - c.cx) <= r && Math.abs(y - c.cy) <= r && isWater(4321, x, y)))) continue;
       seen.add(key(x, y));
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }

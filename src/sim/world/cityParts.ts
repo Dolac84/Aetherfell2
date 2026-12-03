@@ -1,5 +1,5 @@
 // Shared parts of a city plan: wall piece sizes, the plan a city returns, and helpers to set buildings.
-import { type CompassSide, type PlannedStructure, type StructureDef, type TileKind, houseGeometry, turnToward } from '../../types';
+import { type CompassSide, type DistrictDef, type PlannedStructure, type StructureDef, type TileKind, houseGeometry, turnToward } from '../../types';
 import type { House, Pt, Rect, Signpost, StreetRun } from './sites';
 import { structureSize } from '../../content/structures';
 
@@ -30,6 +30,7 @@ export interface CityPlan {
   /** A signpost on each ward's plaza, and every street run (for bridges). */
   signs: Signpost[];
   streets: StreetRun[];
+  districtAt: (x: number, y: number) => DistrictDef | undefined;
 }
 
 export function planned(id: string, x: number, y: number, rot: number, w: number, d: number, seed: number): PlannedStructure {

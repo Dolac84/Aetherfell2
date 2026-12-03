@@ -2,6 +2,7 @@ import type { PopulationEntry } from './brains';
 import type { RoleId } from './ids';
 import type { TileKind } from '../tiles';
 import type { StructureMaterials } from '../structures';
+import type { DeckLook } from '../worldgen';
 
 
 /**
@@ -65,6 +66,20 @@ export interface DistrictDef {
   tiles?: { street?: string; ground?: string };
   /** What the signpost where a main street enters it reads (default: its name). */
   sign?: string;
+  /** How it meets a river running through it (default: the town's bridges, plain banks). */
+  river?: DistrictRiver;
+}
+
+/** A district's river: its bridges, its banks. Tile ids. */
+export interface DistrictRiver {
+  /** Bridge kinds its streets cross on (default: content/world.ts `water.town.bridge`); empty: none, streets end at the water. */
+  bridges?: readonly DeckLook[];
+  /** Share of its crossings left without a bridge. */
+  ford?: number;
+  /** Ground on its banks within `within` m of the water (mud, gravel). */
+  bank?: { tile: string; within: number };
+  /** A retaining wall: the bank filled with `block` up to the street, a low wall (`edge` shape, default 'parapet') along the water. */
+  wall?: { block: string; edge?: string };
 }
 
 /** A building set in the middle of a city, at an offset from its centre, its front towards the middle. */

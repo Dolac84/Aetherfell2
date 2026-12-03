@@ -69,6 +69,9 @@ export const SHAPES: Record<string, ShapeDef> = {
   panelMid: { name: 'middle panel', pieces: [{ box: [0, 0.4, 0, 1, 0.6, 1] }], swing: 'doorOpen' },
   panelThin: { name: 'thin panel', pieces: [{ box: [0, 0, 0, 1, 0.15, 1] }] },
   parapet: { name: 'low wall', pieces: [{ box: [0, 0, 0, 1, 0.3, 0.5] }] },
+  // Corner pieces of a low wall and a rail: along the -y and the -x edges at once (a slanted bridge's stepped edge).
+  parapetL: { name: 'low wall corner', pieces: [{ box: [0, 0, 0, 1, 0.3, 0.5] }, { box: [0, 0.3, 0, 0.3, 1, 0.5] }] },
+  railL: { name: 'rail corner', pieces: [{ box: [0, 0, 0.8, 1, 0.15, 0.95] }, { box: [0, 0.15, 0.8, 0.15, 1, 0.95] }, { box: [0, 0, 0, 0.15, 0.15, 0.8] }] },
   // A hand rail along the -y edge with its post at the -x end.
   rail: { name: 'rail', pieces: [{ box: [0, 0, 0.8, 1, 0.15, 0.95] }, { box: [0, 0, 0, 0.15, 0.15, 0.8] }] },
   // Round (eight-sided) columns, slim and stout.
@@ -129,4 +132,5 @@ export const SHAPE_LEDGER: readonly string[] = [
   'archCurve', 'spire', 'gable', 'hipLow', 'window', 'vee', 'slopePlank', 'wallHalf', 'pillarCorner', 'tetra', 'roundCorner',
   'doorOpen',
   'bilge', 'portcullis', 'portcullisUp', 'portcullisHigh', 'portcullisHighUp',
+  'parapetL', 'railL',
 ];

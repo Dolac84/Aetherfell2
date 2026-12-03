@@ -22,7 +22,7 @@ export type { SoundClass, MaterialDef, LightDef, HeldLightDef, WeaponStats, Burs
 export type { BreakDef, ItemCategory, ItemForm, VesselBody, ItemLook, ItemDef, GlideDef } from './defs/items';
 export type { Delivery, SpellSound, SpellDef, MoteLook, SpellLook, EssenceLook, LookTweak, EssencePart, ShapePart, PowerPart, RuneDef, StatusDef } from './defs/magic';
 export type { BehaviourDef, BehaviourKind, BrainDef, FightStyle, LootEntry, LootDef, HabitatDef, Placement, PopulationEntry } from './defs/brains';
-export type { SiteLayoutDef, CompassSide, DistrictDef, Landmark, CityLayout, WardDef, SiteDef, StreetStyle, VillageStyle } from './defs/sites';
+export type { SiteLayoutDef, CompassSide, DistrictDef, DistrictRiver, Landmark, CityLayout, WardDef, SiteDef, StreetStyle, VillageStyle } from './defs/sites';
 export type { QuestTemplate, QuestWords, TradeDef, RoleDef, FactionDef, DayPart, Routine, TalkDef } from './defs/social';
 export type { VoiceSpan, VoiceDef, SpeechDef, BarkSet, BarkRules } from './defs/speech';
 export type { SwingFeel, Handling, HandlingDef, HandlingTune } from './defs/handling';
