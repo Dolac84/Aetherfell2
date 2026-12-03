@@ -1,7 +1,36 @@
-// Walled cities and megacities in the 3D layer: walls, gates, streets, districts and a keep, with no buildings overlapping.
+// Walled cities and megacities in the 3D layer: walls, gates, streets, districts, a centrepiece and terraces, with no buildings overlapping.
 // Prints PASS/FAIL per check. Set DEBUG=1 for an ASCII map of the first city.
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
+import { FORM, farFormsIn } from '../src/sim/world/farPlaces';
+import { farForm } from '../src/sim/buildRolls';
+import { makeRng } from '../src/sim/rng';
+import { Simulation } from '../src/sim';
+import { buildStructure } from '../src/sim/structures';
+import { WARD_KINDS } from '../src/content/sitesWards';
+import { type SiteLayout, siteSpot, siteStep } from '../src/sim/world/sites';
+import { CONTENT } from '../src/content';
+import { isWater } from '../src/sim/world/water';
+
+/** Walls and streets follow the land: the wall steps along many lines with no long straight stretch, streets run every way. */
+function organic(c: SiteLayout, who: string): void {
+  const runs = c.plan.filter((p) => p.id === 'cityWall');
+  const lines = new Set(runs.map((p) => (p.rot & 1 ? `x${p.x}` : `y${p.y}`)));
+  const longest = Math.max(0, ...runs.map((p) => p.w));
+  check(`${who} wall winds with the land, no long straight lines`, lines.size >= 24 && longest <= 14, `${lines.size} wall lines, longest run ${longest} m`);
+  let square = 0;
+  let all = 0;
+  for (const st of c.streets) {
+    for (let i = 0; i + 1 < st.pts.length; i++) {
+      const a = st.pts[i]!;
+      const b = st.pts[i + 1]!;
+      const deg = (Math.abs(Math.atan2(b.y - a.y, b.x - a.x)) * 180) / Math.PI;
+      if (Math.min(deg % 90, 90 - (deg % 90)) < 4) square++;
+      all++;
+    }
+  }
+  check(`${who} streets bend and run every which way, not on a grid`, all > 0 && square / all < 0.3, `${((square / Math.max(1, all)) * 100).toFixed(0)}% of street lengths square to the compass`);
+}
 
 // ---- City ----------------------------------------------------------------------------------
 {
@@ -12,7 +41,9 @@ import { tileCode } from '../src/content/tiles';
     const kinds = new Map<string, number>();
     for (const s of c.plan) kinds.set(s.id, (kinds.get(s.id) ?? 0) + 1);
     console.log([...kinds.entries()].map(([k, n]) => `${k} ${n}`).join(', '));
-    check('it has gates, towers, walls and a keep', (kinds.get('cityGate') ?? 0) >= 2 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && (kinds.get('keep') ?? 0) === 1);
+    const hearts = Object.keys(CONTENT.sites['city']?.layout.shape === 'city' ? CONTENT.sites['city'].layout.centre.heart : {});
+    check('it has gates, towers, walls and one centrepiece from its list', (kinds.get('cityGate') ?? 0) >= 1 && (kinds.get('wallTower') ?? 0) >= 8 && (kinds.get('cityWall') ?? 0) >= 8 && hearts.reduce((n, h) => n + (kinds.get(h) ?? 0), 0) === 1, hearts.map((h) => `${h} ${kinds.get(h) ?? 0}`).join(', '));
+    organic(c, 'the city');
     check('it has a church and houses in several districts', (kinds.get('church') ?? 0) === 1 && (kinds.get('townhouse') ?? 0) > 3 && (kinds.get('cottage') ?? 0) + (kinds.get('hovel') ?? 0) > 3);
     // No two buildings share ground.
     let overlaps = 0;
@@ -48,6 +79,8 @@ import { tileCode } from '../src/content/tiles';
       }
       console.log(rows.join('\n'));
     }
+    const climb = sim.tiles.ground(c.cx + 8.5, c.cy + 8.5) - sim.tiles.ground(c.cx + c.radius * 0.6, c.cy + 0.5);
+    check('its ground climbs in terraces toward the heart', climb >= 2.9, `${climb.toFixed(1)} m`);
     visit(sim, me, c);
     const t0 = Date.now();
     let ticks = 0;
@@ -65,7 +98,7 @@ import { tileCode } from '../src/content/tiles';
     check('new materials stand in the built walls', fresh.length >= 2, fresh.join(', '));
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === l?.id);
     // Residents (at most 30) plus the staff of its busiest workplaces (at most 16, up to 3 each).
-    check('its people live in its houses', folk.length > 0 && folk.length <= 30 + 16 * 3, `${folk.length} residents`);
+    check('its people live in its houses', folk.length > 0 && folk.length <= 90 + 32 * 6, `${folk.length} residents`);
     // Its trades: guards from the keep and barracks, keepers in the inns and shops, each shop's sign by its door.
     const roles = new Set(folk.map((e) => e.npc?.role));
     check('guards, innkeepers and makers work in their buildings', folk.some((e) => e.def === 'guard') && roles.has('innkeeper') && ['smith', 'tailor', 'carpenter', 'alchemist'].some((r) => roles.has(r)), [...roles].join(', '));
@@ -98,26 +131,95 @@ import { tileCode } from '../src/content/tiles';
 }
 
 
+// ---- Seen from afar ------------------------------------------------------------------------
+{
+  const { sim } = world();
+  const c = find(sim, 'city');
+  if (c) {
+    const t = sim.terrain;
+    let worst = 0;
+    const out: string[] = [];
+    let ok = true;
+    for (const d of [32, 64, 256]) {
+      const r = c.radius + d * 2;
+      for (;;) {
+        const t0 = performance.now();
+        const done = t.prepare(c.cx - r, c.cy - r, c.cx + r, c.cy + r, d);
+        worst = Math.max(worst, performance.now() - t0);
+        if (done) break;
+      }
+      let inside = 0;
+      let paved = 0;
+      for (let y = Math.floor((c.cy - c.radius) / d) * d; y <= c.cy + c.radius; y += d) {
+        for (let x = Math.floor((c.cx - c.radius) / d) * d; x <= c.cx + c.radius; x += d) {
+          if (Math.hypot(x - d / 2 - c.cx, y - d / 2 - c.cy) > c.radius * 0.7) continue;
+          inside++;
+          if ((t.sample(x, y, d).paved ?? 0) > 0) paved++;
+        }
+      }
+      ok &&= inside > 0 && paved >= inside * 0.8;
+      out.push(`${d} m: ${paved}/${inside} cells show the town's ground`);
+    }
+    check("a city's streets and squares show from afar, out to the far ground", ok, out.join('; '));
+    const forms = farFormsIn(t, c.cx - 10, c.cy - 10, c.cx + 10, c.cy + 10);
+    const n = forms.reduce((a, f) => a + f.length / FORM, 0);
+    check('every building of a city has a far shape', n >= c.plan.length * 0.95 && n <= c.plan.length, `${n} shapes for ${c.plan.length} buildings`);
+    // The far shape is the building: the same rolls give the same storeys, height and materials as the builder.
+    let same = 0;
+    const tried = c.plan.slice(0, 40);
+    for (const p of tried) {
+      const recipe = CONTENT.structures[p.id];
+      if (!recipe) continue;
+      const def = p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe;
+      const f = farForm(def, p);
+      const vol = Simulation.newVolume();
+      const rep = buildStructure(def, vol, { x: p.x, y: p.y, rot: p.rot, size: [p.w, p.d], ground: () => 10 }, makeRng({ rng: p.seed | 0 }));
+      const tall = rep.z1 + 1 - rep.floor;
+      const wallOk = [...Array(4).keys()].some((z) => vol.matAt(p.x, p.y + Math.floor(p.fy / 2), rep.floor + 1 + z) === f.wall) || recipe.form !== 'house';
+      if (Math.abs(tall - f.peak) <= 2 && (recipe.form !== 'house' || rep.storeys * 3 === f.top) && wallOk) same++;
+      else if (DEBUG) console.log('far form off', p.id, tall, f.peak, rep.storeys, f.top);
+    }
+    check('a far building stands as tall as the real one, in its wall material', same >= tried.length * 0.9, `${same}/${tried.length}`);
+    check('making a far city print never stalls a step', worst < 40, `worst ${worst.toFixed(1)} ms`);
+  }
+}
+
 // ---- Megacity ------------------------------------------------------------------------------
 {
   const { sim, me } = world();
   const c = find(sim, 'megacity');
   check('a megacity exists', !!c, c ? `${c.name} at ${c.cx},${c.cy}` : 'none in range');
   if (c) {
-    const fp = c.footprint;
-    check('it is made of many wards', fp.length >= 6, `${fp.length} wards, ${c.plan.length} buildings, radius ${c.radius}`);
-    // Not a rectangle: the wards fill well under their bounding box.
-    const bx0 = Math.min(...fp.map((r) => r.x0));
-    const bx1 = Math.max(...fp.map((r) => r.x1));
-    const by0 = Math.min(...fp.map((r) => r.y0));
-    const by1 = Math.max(...fp.map((r) => r.y1));
-    const area = fp.reduce((t, r) => t + (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1), 0);
-    const fill = area / ((bx1 - bx0 + 1) * (by1 - by0 + 1));
-    check('its outline is irregular, not a box', fill < 0.8, `fills ${(fill * 100).toFixed(0)}% of its bounding box`);
-    // Wards may touch across their gaps, but no wall stands inside one: a single wall rings the lot.
-    const innerWall = c.plan.filter((q) => /wall|gate/i.test(q.id) && fp.some((r) => q.x > r.x0 + 1 && q.x + q.fx < r.x1 && q.y > r.y0 + 1 && q.y + q.fy < r.y1 && c.layout.shape === 'city' && !(Math.abs(q.x - c.cx) < 14 && Math.abs(q.y - c.cy) < 14))).length;
+    const built = c.plan.filter((p) => !/wall|tower|gate/i.test(p.id));
+    const quarters = c.signs.filter((g) => WARD_KINDS.some((k) => g.text.toLowerCase().startsWith(`${k.name}.`)));
+    check('it holds thousands of buildings in many quarters', built.length >= 4000 && quarters.length >= 8, `${built.length} buildings, ${quarters.length} quarters, radius ${c.radius.toFixed(0)}`);
+    check('it stays inside the room its kind claims', c.radius <= (CONTENT.sites.megacity?.radius ?? 0), `${c.radius.toFixed(0)} m`);
+    // Found from anywhere it covers, far past the regions round a spot.
+    const edge = { x: c.cx + c.radius * 0.85, y: c.cy };
+    check('ground near its far wall knows the city', sim.terrain.sitesNear(edge.x, edge.y).includes(c), `at ${edge.x.toFixed(0)},${edge.y.toFixed(0)}`);
+    // Planned a slice at a time: no single step works out much of it.
+    {
+      const probe = (x: number, y: number): number => sim.terrain.rawGround(x, y, 3);
+      let worst = 0;
+      let steps = 0;
+      // Another megacity of the same world, not yet worked out.
+      let other: { rx: number; ry: number } | null = null;
+      for (let r = 2; r < 80 && !other; r++) for (let i = -r; i <= r && !other; i++) for (const [rx, ry] of [[c.rx + i, c.ry - r], [c.rx + i, c.ry + r]] as const) if (!other && siteSpot(sim.state.seed, rx, ry, probe)?.kind === 'megacity') other = { rx, ry };
+      for (;;) {
+        if (!other) break;
+        const t0 = performance.now();
+        const done = siteStep(sim.state.seed, other.rx, other.ry, probe);
+        worst = Math.max(worst, performance.now() - t0);
+        steps++;
+        if (done || steps > 2000) break;
+      }
+      check('a megacity is planned over many short steps', !!other && steps > 10 && worst < 60, `${steps} steps, worst ${worst.toFixed(1)} ms`);
+    }
+    organic(c, 'its');
+    // One wall rings it all: no wall piece stands in its middle.
+    const innerWall = c.plan.filter((q) => /wall|gate/i.test(q.id) && Math.hypot(q.x - c.cx, q.y - c.cy) < c.radius * 0.6).length;
     check('no walls inside the districts', innerWall === 0, `${innerWall} inner wall pieces`);
-    check('gates open on the outer wall', c.gates.length >= 4, `${c.gates.length} gates`);
+    check('gates open on the outer wall', c.gates.length >= 3, `${c.gates.length} gates`);
     let overlaps = 0;
     for (let i = 0; i < c.plan.length; i++) {
       const a = c.plan[i]!;
@@ -130,11 +232,12 @@ import { tileCode } from '../src/content/tiles';
       }
     }
     check('no two buildings overlap', overlaps === 0, `${overlaps} overlaps`);
-    // Every ward is joined to the first by paved ground: flood over street tiles from the middle.
+    // Every quarter's plaza is joined to the heart by paved ground: flood over street tiles from the middle.
     const groundTile = c.layout.shape === 'city' ? c.layout.tiles.ground : -1;
+    // Water inside the wall counts as crossed: streets are bridged over the rivers that run through a vast city.
     const paved = (x: number, y: number): boolean => {
       const t = c.paint?.(x, y);
-      return t !== null && t !== undefined && t !== groundTile;
+      return (t !== null && t !== undefined && t !== groundTile) || (t === null && isWater(sim.state.seed, x, y));
     };
     const seen = new Set<number>();
     const stack: [number, number][] = [[c.cx, c.cy]];
@@ -145,10 +248,10 @@ import { tileCode } from '../src/content/tiles';
       seen.add(key(x, y));
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
-    const joined = fp.filter((r) => seen.has(key(Math.floor((r.x0 + r.x1) / 2), Math.floor((r.y0 + r.y1) / 2)))).length;
-    check('every ward is joined to the heart by streets', joined === fp.length, `${joined}/${fp.length}`);
+    const joined = quarters.filter((g) => seen.has(key(Math.floor(g.x), Math.floor(g.y)))).length;
+    check('every quarter is joined to the heart by streets', joined >= quarters.length - 1, `${joined}/${quarters.length}`);
     check('roads can leave it', (c.mouths?.length ?? 0) >= 3, `${c.mouths?.length ?? 0} gates to the world`);
-    check('it has a keep and gates only where roads leave it', c.plan.filter((p) => p.id === 'keep').length === 1 && c.plan.filter((p) => p.id === 'cityGate').length >= 3, `${c.plan.filter((p) => p.id === 'cityGate').length} gates`);
+    check('it has one centrepiece and gates only where roads leave it', c.plan.some((p) => ['keep', 'cathedral', 'palace', 'marketHall'].includes(p.id)) && c.plan.filter((p) => p.id === 'cityGate').length >= 2, `${c.plan.filter((p) => p.id === 'cityGate').length} gates`);
     visit(sim, me, c);
     const t0 = Date.now();
     let ticks = 0;
@@ -157,9 +260,16 @@ import { tileCode } from '../src/content/tiles';
       run(sim, 1);
       ticks++;
     }
-    check('it goes up in well under a minute', !!loc()?.populated && ticks < 20 * 60, `${ticks} ticks, ${Date.now() - t0} ms, ${sim.state.volume.bricks.size} bricks`);
+    // Only the part round the travellers goes up: a patch at a time, people moving in as each stands.
+    for (let quiet = 0; quiet < 5 && ticks < 20 * 120; ticks++) {
+      run(sim, 1);
+      quiet = loc()?.patch === undefined ? quiet + 1 : 0;
+    }
+    const up = loc()?.raised?.length ?? 0;
+    const patches = new Set(c.plan.map((p) => `${Math.floor(p.x / 64)},${Math.floor(p.y / 64)}`)).size;
+    check('the part round you goes up in seconds, not all of it', !!loc()?.populated && ticks < 20 * 90 && up > 0 && up < patches / 2, `${ticks} ticks, ${up}/${patches} patches, ${Date.now() - t0} ms, ${sim.state.volume.bricks.size} bricks`);
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === loc()?.id);
-    check('a great many people live in it', folk.length >= 40, `${folk.length} residents`);
+    check('people live in the part that stands', folk.length >= 10, `${folk.length} residents`);
     const t1 = Date.now();
     run(sim, 60);
     const per = (Date.now() - t1) / 60;

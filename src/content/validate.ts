@@ -1,4 +1,4 @@
-import { type Content, type Effect, PARTICLE_KINDS, Tile } from '../types';
+import { type Content, type DeckLook, type Effect, PARTICLE_KINDS, Tile } from '../types';
 import { SWING_DIRS } from '../types/input';
 import { colourProblem, paletteProblems } from './palettes';
 import { artProblems } from './artCheck';
@@ -7,6 +7,7 @@ import { itemDef } from './itemDefs';
 import { spellFor, spellKey } from './spellcraft';
 import { tileTableProblems } from './tiles';
 import { validateShapes } from './shapes';
+import { SHAPE_LEDGER } from './shapeTable';
 
 
 /**
@@ -29,6 +30,7 @@ export function validateContent(c: Content): string[] {
     if (!(l.height > 0 && l.scale > 0 && l.softness > 0)) out.push(`${w}: height, size, softness must be positive`);
     if (l.opacity < 0 || l.opacity > 1 || l.shadow < 0 || l.shadow > 1) out.push(`${w}: opacity and shadow are shares between 0 and 1`);
     if (!(l.detail >= 1 && l.detail <= 6)) out.push(`${w}: detail runs from 1 to 6`);
+    if (l.land && !(l.land.dry >= 0 && l.land.dry <= l.height && l.land.ground >= 0 && l.land.ground <= 1 && l.land.grow >= 0 && l.land.grow < 1 && l.land.hills >= 0)) out.push(`${w}: land dry 0..height, ground 0..1, grow 0..1, hills >= 0`);
   }
   const ai = c.sky.air;
   if (!(ai.cell > 0 && ai.count >= 16 && ai.count % 8 === 0 && ai.tall >= 8 && ai.tall % 8 === 0 && ai.tall <= 64 && ai.ext > 0 && ai.self >= 0 && ai.perFrame >= 1 && ai.refresh > 0 && ai.lod >= 2 && ai.lod <= ai.count * 0.1875)) out.push('sky air: positive cell, ext and refresh, perFrame >= 1, count a multiple of 8 (>= 16), tall a multiple of 8 (8..64), lod 2..count × 0.1875 (twice lod must fit in a level that lags the eye)');
@@ -157,8 +159,8 @@ export function validateContent(c: Content): string[] {
     else if (l.shape === 'circle') [l.stone, l.floor].forEach((k) => tile(k, w));
     else if (l.shape === 'city') {
       [l.tiles.main, l.tiles.street, l.tiles.ground].forEach((k) => tile(k, w));
-      for (const id of [l.walls.run, l.walls.tower, l.walls.gate, l.centre.keep, ...l.centre.landmarks.map((m) => m.structure)]) need(id in c.structures, w, `structure '${id}'`);
-      const kinds = l.sprawl?.kinds ?? [];
+      for (const id of [l.walls.run, l.walls.stair, l.walls.tower, l.walls.gate, ...Object.keys(l.centre.heart), ...l.centre.landmarks.map((m) => m.structure)]) need(id in c.structures, w, `structure '${id}'`);
+      const kinds = l.quarters?.kinds ?? [];
       for (const d of [...l.districts, ...kinds.flatMap((k) => k.districts)]) {
         const dw = `${w} district '${d.name}'`;
         for (const id of [...Object.keys(d.lots), ...Object.keys(d.block?.buildings ?? {})]) need(id in c.structures, dw, `structure '${id}'`);
@@ -167,7 +169,7 @@ export function validateContent(c: Content): string[] {
       }
       for (const st of [l.streets, ...(l.streetStyles ?? []), ...kinds.flatMap((k) => (k.streets ? [k.streets] : []))]) {
         if (st.width % 2 === 0 || st.main % 2 === 0) out.push(`${w}: street widths must be odd`);
-        if ((st.jitter ?? 0) * 3 > st.every || (st.bend ?? 0) > 4) out.push(`${w}: street jitter must be at most a third of 'every', bend at most 4`);
+        if ((st.jitter ?? 0) * 3 > st.every || (st.bend ?? 0) * 2 > st.every) out.push(`${w}: street jitter must be at most a third of 'every', bend at most half`);
       }
     } else [l.innerTile, l.floor].forEach((k) => tile(k, w));
     if (s.way) {
@@ -263,9 +265,17 @@ export function validateContent(c: Content): string[] {
   for (const [g, def] of Object.entries(c.world.roads.grades)) tileId(def.tile, `world.roads grade '${g}'`);
   // Water: every tile it names exists, and the numbers make sense.
   const wt = c.world.water;
-  for (const [g, def] of Object.entries(c.world.roads.grades)) for (const t of def.bridge ? [def.bridge.deck, def.bridge.rail, def.bridge.post] : []) tileId(t, `world.roads grade '${g}' bridge`);
+  const deckLook = (d: DeckLook, where: string): void => {
+    for (const t of [d.deck, d.rail, d.post]) tileId(t, where);
+    for (const sh of [d.edge, d.newel, d.pier]) if (sh !== undefined) need(SHAPE_LEDGER.includes(sh), where, `shape '${sh}'`);
+    need((d.every ?? 3) >= 2, where, 'piers at least 2 m apart');
+  };
+  for (const [g, def] of Object.entries(c.world.roads.grades)) for (const d of def.bridge ?? []) deckLook(d, `world.roads grade '${g}' bridge`);
+  for (const d of wt.town.bridge) deckLook(d, 'world.water town bridge');
+  need(wt.town.bridge.length > 0, 'world.water town', 'a bridge');
   for (const r of wt.shore) tileId(r.tile, 'world.water shore');
-  for (const t of [wt.harbour.pier.deck, wt.harbour.pier.rail, wt.harbour.pier.post, wt.harbour.quay]) tileId(t, 'world.water harbour');
+  deckLook(wt.harbour.pier, 'world.water harbour pier');
+  tileId(wt.harbour.quay, 'world.water harbour');
   for (const k of wt.harbour.sites) need(k in c.sites, 'world.water harbour', `site '${k}'`);
   need(wt.rivers.width[0] > 0 && wt.rivers.width[0] <= wt.rivers.width[1], 'world.water rivers', 'width range');
   need(wt.lakes.radius[0] > 0 && wt.lakes.radius[0] <= wt.lakes.radius[1], 'world.water lakes', 'radius range');

@@ -102,6 +102,8 @@ export interface ReadonlyVolume {
   worldTop(x: number, y: number): number;
   /** Highest solid top at or below `zMax` (and not below `zMin`) at this point, or -Infinity. */
   floorBelow(x: number, y: number, zMax: number, zMin?: number): number;
+  /** The lowest height at or above `z` where a body `height` tall stands clear here (on a floor, out of any wall). */
+  standAt(x: number, y: number, z: number, height: number): number;
   /** Lowest solid underside at or above `z` at this point, or Infinity. */
   ceilingAbove(x: number, y: number, z: number): number;
   /** Is there anything solid at this point between heights z0 and z1? */

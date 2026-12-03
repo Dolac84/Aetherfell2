@@ -112,7 +112,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const at = hauntNow(s.ctx.content, s.ctx.state.weather, s.me);
     const spot = n.haunts[at] ?? n.home;
     // Under a roof they keep to a step or two; in the open they potter about more.
-    const roofed = s.ctx.state.volume.topAt(spot.x, spot.y) > s.ctx.tiles.ground(spot.x, spot.y) + 2;
+    const roofed = s.ctx.tiles.loaded(spot.x, spot.y) && s.ctx.state.volume.topAt(spot.x, spot.y) > s.ctx.tiles.ground(spot.x, spot.y) + 2;
     const reach = roofed ? 1 : b.potter;
     // On the way somewhere: keep going, unless the day moved on and that is no longer the place.
     const end = ai.aim ?? ai.goal;

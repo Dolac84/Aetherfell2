@@ -1,5 +1,6 @@
 // Lays out a village-shaped place (houses round a square, along lanes, or scattered) from its layout data and styles.
-import type { PlannedStructure, SiteLayoutDef, VillageStyle } from '../../types';
+import type { PlannedStructure, SiteLayoutDef, TileKind, VillageStyle } from '../../types';
+import { tileCode } from '../../content/tiles';
 import { CONTENT } from '../../content';
 import { structuredHouse } from './cityParts';
 import { hash2 } from './noise';
@@ -86,3 +87,47 @@ function pickBuilding(weights: Readonly<Record<string, number>>, roll: number): 
   return Object.keys(weights)[0] ?? null;
 }
 
+/** The ground a village lays (plots, the square, paths bowing out to each door), for the ground underfoot and its far print alike. */
+export function villagePaint(seed: number, l: VillageDef, cx: number, cy: number, radius: number, houses: readonly House[]): (x: number, y: number) => TileKind | null {
+  const centre = l.centre !== undefined ? tileCode(l.centre) : null;
+  return (x, y) => {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > radius + 2) return null;
+    // Buildings are raised in the 3D layer; their plots are cleared and levelled here.
+    for (const h of houses) {
+      const b = h.bounds;
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return l.ground;
+    }
+    if (centre !== null && x === cx && y === cy) return centre;
+    if (d < l.square) return l.path;
+    for (const h of houses) if (onPath(x, y, cx, cy, h.doorX, h.doorY, (l.bend ?? 0) * (hash2(seed + 92, h.doorX, h.doorY) * 2 - 1))) return l.path;
+    return d < radius ? l.ground : null;
+  };
+}
+
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len = vx * vx + vy * vy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+/** On a path from (ax, ay) to (bx, by) that bows sideways by `bend` of its length (a curve walked as six straight steps). */
+function onPath(x: number, y: number, ax: number, ay: number, bx: number, by: number, bend: number): boolean {
+  if (bend === 0) return distToSegment(x, y, ax, ay, bx, by) < 0.9;
+  const qx = (ax + bx) / 2 - (by - ay) * bend;
+  const qy = (ay + by) / 2 + (bx - ax) * bend;
+  if (x < Math.min(ax, bx, qx) - 1 || x > Math.max(ax, bx, qx) + 1 || y < Math.min(ay, by, qy) - 1 || y > Math.max(ay, by, qy) + 1) return false;
+  let px = ax;
+  let py = ay;
+  for (let k = 1; k <= 6; k++) {
+    const t = k / 6;
+    const nx = (1 - t) * (1 - t) * ax + 2 * t * (1 - t) * qx + t * t * bx;
+    const ny = (1 - t) * (1 - t) * ay + 2 * t * (1 - t) * qy + t * t * by;
+    if (distToSegment(x, y, px, py, nx, ny) < 0.9) return true;
+    px = nx;
+    py = ny;
+  }
+  return false;
+}

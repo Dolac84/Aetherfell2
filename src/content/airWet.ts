@@ -9,6 +9,10 @@ import { SKY } from './sky';
 export const MOIST_CELL = 600;
 let moistureFn: ((x: number, y: number) => number) | null = null;
 const moistCells = new Map<number, number>();
+/** Highest ground the coarse ground map holds (metres): clouds ride up over hills and gather on them. */
+export const GROUND_MAX = 1000;
+let groundFn: ((x: number, y: number) => number) | null = null;
+const groundCells = new Map<number, number>();
 let waterFn: ((x: number, y: number) => number) | null = null;
 const waterCells = new Map<number, number>();
 
@@ -18,6 +22,20 @@ export function setAirMoisture(fn: ((x: number, y: number) => number) | null): v
   moistCells.clear();
 }
 
+/** The world's ground height (metres at a point, smooth: no small bumps) for clouds to ride over; `null` = flat. */
+export function setAirGround(fn: ((x: number, y: number) => number) | null): void {
+  groundFn = fn;
+  groundCells.clear();
+}
+/** Ground height of one coarse cell (MOIST_CELL wide) as a share of GROUND_MAX (cached; 0 where the world gives none). */
+export function groundCell(ix: number, iy: number): number {
+  const fn = groundFn;
+  return fn ? cached(groundCells, ix, iy, () => Math.max(0, Math.min(1, fn((ix + 0.5) * MOIST_CELL, (iy + 0.5) * MOIST_CELL) / GROUND_MAX))) : 0;
+}
+/** Smooth coarse ground height under a map spot (metres; 0 where the world gives none). */
+export function airGround(x: number, y: number): number {
+  return groundFn ? smooth(groundCell, MOIST_CELL, x, y) * GROUND_MAX : 0;
+}
 /** How far a point is from the edge of open water (metres, below 0 on the water; Infinity when none is near); `null` = no water anywhere. */
 export function setAirWater(fn: ((x: number, y: number) => number) | null): void {
   waterFn = fn;

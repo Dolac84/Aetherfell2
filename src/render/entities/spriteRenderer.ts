@@ -18,6 +18,8 @@ function farFade(d: number): number {
 
 /** Time each frame may spend painting pictures it has not drawn before (creatures first, then trees). */
 const PAINT_BUDGET_MS = 4;
+/** Metres beyond the edges of the view a thing is still drawn (its picture's half width, with room to spare). */
+const VIEW_MARGIN = 4;
 
 export interface Billboard {
   x: number;
@@ -82,9 +84,22 @@ export class SpriteRenderer {
   private pruned = 0;
   private remember(e: Entity, x: number, y: number, z: number, sprite: Sprite, scale: number, flip: boolean, colours: Uint32Array | null, time: number): void {
     const b = this.drawn.get(e.id);
-    const v = { x, y, z, sprite, scale, flip, colours, at: time, vx: e.vel.x + (e.kb?.x ?? 0), vy: e.vel.y + (e.kb?.y ?? 0), vz: e.vz };
-    if (b) Object.assign(b, v);
-    else this.drawn.set(e.id, v);
+    const vx = e.vel.x + (e.kb?.x ?? 0);
+    const vy = e.vel.y + (e.kb?.y ?? 0);
+    // Kept and refilled: thousands of things in view made a heap of fresh objects every frame.
+    if (b) {
+      b.x = x;
+      b.y = y;
+      b.z = z;
+      b.sprite = sprite;
+      b.scale = scale;
+      b.flip = flip;
+      b.colours = colours;
+      b.at = time;
+      b.vx = vx;
+      b.vy = vy;
+      b.vz = e.vz;
+    } else this.drawn.set(e.id, { x, y, z, sprite, scale, flip, colours, at: time, vx, vy, vz: e.vz });
     if (this.drawn.size > 400 && time - this.pruned > 1) {
       this.pruned = time;
       for (const [k, o] of this.drawn) if (time - o.at > 2) this.drawn.delete(k);
@@ -131,6 +146,9 @@ export class SpriteRenderer {
       const def = thingDef(CONTENT, e.def);
       const far = def.far ?? 160;
       if (dx * dx + dy * dy > far * far) continue;
+      // Out of view (behind, or off either side by more than a big thing's width): no picture is picked or painted.
+      const ahead = dx * p.FX + dy * p.FY;
+      if (!def.craft && !e.tether && (ahead < -VIEW_MARGIN || Math.abs(dx * p.RX + dy * p.RY) > ((ahead + VIEW_MARGIN) * p.W) / (2 * p.F) + VIEW_MARGIN)) continue;
       // A craft is drawn as its cells up close; its picture dithers in over the same band its cells dither out.
       const fade = def.craft ? farFade(Math.hypot(dx, dy)) : 1;
       if (fade <= 0) continue;

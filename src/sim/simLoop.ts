@@ -1,5 +1,5 @@
 // Simulation class: step order, commands, realm travel, wipe check, prediction (C)
-import { CONTENT, setAirMoisture, setAirWater } from '../content';
+import { CONTENT, setAirGround, setAirMoisture, setAirWater } from '../content';
 import { waterSpot } from './world/water';
 import { breakItem } from './breakage';
 import { type Command, type Entity, type InputSnapshot, type ItemStack, type SimContext, type SimEvent, type SimState, type SimSystem, type SpawnInit, TICK_DT, type ThingId, type WorldSampler, emptyInput, unpackKey } from '../types';
@@ -61,6 +61,8 @@ export class Simulation {
     this.terrain = new Terrain(state.seed);
     // Clouds gather over damp land: the sky reads this world's moisture (render and rain agree).
     setAirMoisture((x, y) => this.terrain.moisture(x, y));
+    // Clouds ride up over hills and gather on them: the bare shape of the land, no small bumps.
+    setAirGround((x, y) => this.terrain.rawGround(x, y, 3));
     // Mist gathers over rivers and lakes: how far a spot is from open water.
     setAirWater((x, y) => waterSpot(this.terrain, x, y)?.edge ?? Infinity);
     this.tiles = new WorldTiles(state, this.terrain);
@@ -99,6 +101,7 @@ export class Simulation {
       if (init?.z === undefined) e.z = e.prevZ = this.tiles.ground(x, y);
       dress(CONTENT, e, rng);
       state.entities.set(e.id, e);
+      this.query.track(e);
       return e;
     };
     return {
@@ -109,7 +112,9 @@ export class Simulation {
       rng,
       dt: TICK_DT,
       content: CONTENT,
-      awake: (x, y) => this.watchers.awake(x, y),
+      // Things on ground not loaded yet wait for it (acting there would make it, a stall mid-step).
+      awake: (x, y) => this.watchers.awake(x, y) && this.tiles.loaded(x, y),
+      every: (x, y) => this.watchers.every(x, y),
       emit: (e) => this.events.push(e),
       get heard(): readonly SimEvent[] {
         return events();
@@ -157,7 +162,7 @@ export class Simulation {
   step(): SimEvent[] {
     const { state } = this;
     state.tick++;
-    this.watchers.refresh(state, CONTENT.rules.awake);
+    this.watchers.refresh(state, CONTENT.rules.awake, CONTENT.rules.lod.pace);
     for (const e of state.entities.values()) {
       e.prev.x = e.pos.x;
       e.prev.y = e.pos.y;
@@ -167,7 +172,9 @@ export class Simulation {
     this.applyCommands();
     this.playInputs();
     this.query.rebuild(state.entities.values());
+    this.tiles.peek = true;
     for (const sys of this.systems) sys(this.ctx);
+    this.tiles.peek = false;
     checkWipe(this.ctx);
     travel(this.ctx, this.tiles, this.query);
 
@@ -175,13 +182,10 @@ export class Simulation {
     state.queues.use = [];
     state.queues.kills = [];
     state.queues.calls = [];
-    for (const [id, e] of state.entities) {
+    for (const e of state.entities.values()) {
       if (!e.dead) continue;
-      if (e.player) {
-        e.dead = false;
-        continue;
-      }
-      state.entities.delete(id);
+      if (e.player) e.dead = false;
+      else state.entities.delete(e.id);
     }
     for (const k of state.tileChanges) {
       const { x, y } = unpackKey(k);

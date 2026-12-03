@@ -1,5 +1,5 @@
 // The underworld's chunks: tiles, water and ground from `underAt`, a sealed rock roof as 3D cells, hall spots, far sampler
-import type { Chunk, TileKind, Volume, WorldSample, WorldSampler } from '../../types';
+import type { Chunk, SamplerSource, TileKind, Volume, WorldSample, WorldSampler } from '../../types';
 import { CHUNK_SIZE, shapeByte } from '../../types';
 import { CONTENT } from '../../content';
 import { shapeId } from '../../content/shapes';
@@ -117,6 +117,10 @@ export class LatticeSampler implements WorldSampler {
   /** Nothing costly is cached for the halls. */
   prepare(): boolean {
     return true;
+  }
+
+  source(): SamplerSource {
+    return { seed: this.seed, ground: 'lattice' };
   }
 
   sample(x: number, y: number, detail: number): WorldSample {

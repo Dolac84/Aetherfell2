@@ -24,6 +24,8 @@ uniform mat4 uVP; uniform vec3 uEye, uFog; uniform float uFogDist; uniform vec2 
 /* The eye as a whole cell plus the rest, and the view with the eye at 0: the march runs in the brick's own small numbers (a ship's cells sit
    60 km out at the dock, where a float's step is 4 mm: hits, faces and depth came out as noise and rings that crawled as the view moved). */
 uniform ivec3 uEyeCell; uniform vec3 uEyeFrac; uniform mat4 uVP0;
+/* Depth of what nearer batches already drew (gpuOccluder.ts): a pixel whose box starts behind it is hidden, so it skips its march. */
+uniform highp sampler2D uOcc; uniform float uOccOn;
 uniform vec3 uFwd, uRight, uUp; uniform vec3 uRes; /* x,y = target size, z = tanY */ uniform float uTime; uniform float uRainWet; uniform vec2 uFade; uniform usampler2D uAtlas, uPage, uFine; uniform ivec2 uGrid0;
 in vec3 vWorld; flat in vec4 fB0; flat in vec4 fB1; flat in vec4 fB2; layout(location = 0) out vec4 o;
 ${SURFACE_SHADER}
@@ -98,6 +100,7 @@ void main(){
   float tin = max(max(min(ta.x, tb.x), min(ta.y, tb.y)), max(min(ta.z, tb.z), 0.0));
   float tout = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
   if (tin > tout) discard;
+  if (uOccOn > 0.5){ vec4 ep = uVP0 * vec4(d * tin, 1.0); if ((ep.z / ep.w) * 0.5 + 0.5 > texelFetch(uOcc, ivec2(gl_FragCoord.xy), 0).r) discard; }
   vec3 p = org + d * (tin + 1e-4);
   ivec3 cell = origin + clamp(ivec3(floor(p)), ivec3(bmin), ivec3(bmax) - 1);
   ivec3 st = ivec3(sign(d)); vec3 tDelta = abs(inv);

@@ -124,14 +124,15 @@ export const RULES: RulesDef = {
   },
   pickReach: 4.5,
   gravity: 22,
-  sites: { fill: 180, keep: 280 },
-  chunks: { ahead: 4, rows: 24 },
+  sites: { fill: 180, keep: 280, stage: 360 },
+  chunks: { ahead: 4, rows: 32, lead: 4 },
   hireFee: 50,
   awake: 200,
+  lod: { pace: [[32, 1], [64, 2], [120, 4], [200, 8]], rest: 8, paths: 2000 },
   crafts: { dock: { x: -60000, y: -60000, z: 64 }, spacing: 48 },
   coop: { timeout: 20, loadGrace: 60, joinWait: 30, retries: 8 },
   day: { minutes: 16, sunrise: 0.25, nightFrom: 0.8, nightUntil: 0.23, morningUntil: 0.45, afternoonUntil: 0.7 },
   // Folk with no routine of their own: out and about by day, the tavern or home of an evening, in out of the rain.
-  routine: { night: ['home'], morning: ['square', 'edge'], afternoon: ['square', 'tavern', 'edge'], evening: ['tavern', 'square', 'home'], rain: ['home', 'tavern'] },
+  routine: { night: ['home'], morning: ['square', 'marketHall', 'edge'], afternoon: ['square', 'marketHall', 'tavern', 'cathedral', 'edge'], evening: ['tavern', 'square', 'cathedral', 'home'], rain: ['home', 'tavern', 'marketHall'] },
   factions: { player: 'party', folk: 'village', default: 'wild' },
 };

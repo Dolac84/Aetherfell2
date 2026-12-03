@@ -187,15 +187,20 @@ export interface RulesDef {
    * `fill` metres. What lives there belongs to the place and stays until everyone is `keep` metres
    * away (it must be more than `fill`, or the place empties before you arrive).
    */
-  sites: { fill: number; keep: number };
+  /** `stage`: from how far out (past a place's edge) its ground starts loading, so it can rise as soon as the party is within `fill`. */
+  sites: { fill: number; keep: number; stage: number };
   /** World ground loaded ahead of need: every chunk within `ahead` chunks of a traveller, nearest first, built `rows`
    * tile rows a step (a chunk is about 65) after the land's costly pieces under it (ways, city plans; one a step),
    * so neither a step nor a frame (drawing reads only loaded ground) ever builds much at once. */
-  chunks: { ahead: number; rows: number };
+  chunks: { ahead: number; rows: number; lead: number };
   /** Silver a townsperson asks to join the party (they then follow and fight with you). */
   hireFee: number;
   /** Metres from every player beyond which bodies sleep (no physics, so far chunks are not dragged back in). */
   awake: number;
+  /** The sim's level of detail. `pace`: rows [within m, every n ticks], how often brains far from every player think
+   * (they still walk every tick). `rest`: a still thing lying on its floor (not a creature) is looked at once every
+   * `rest` ticks, staggered, so a city's thousands of pots and chairs cost almost nothing until something moves them. */
+  lod: { pace: readonly (readonly [number, number])[]; rest: number; paths: number };
   /** Where crafts keep their cells in the 3D layer (a quiet corner nobody walks to), one box every `spacing` m along x. */
   crafts: { dock: { x: number; y: number; z: number }; spacing: number };
   /** Co-op (seconds): a friend silent for `timeout` is let go (plus `loadGrace` just after joining, while their

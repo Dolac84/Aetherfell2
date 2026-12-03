@@ -5,7 +5,7 @@
  * sun puts it, slants at dusk, drifts with its cloud and is soft at its edge. A ground point at height z reads the
  * texel it projects onto along the light. Two maps: `near` metres a texel round the eye, `far` beyond (SkyDef.shade).
  */
-import { CONTENT } from '../../content';
+import { CONTENT, layerSpan } from '../../content';
 import type { WeatherState } from '../../types';
 import type { Env } from '../lighting';
 import type { GpuAirFill } from './gpuAirFill';
@@ -65,7 +65,9 @@ export class GpuCloudShade {
     const S = CONTENT.sky.shade;
     // The finest level whose cells are no smaller than a texel, so each step reads one averaged cell.
     const pick = (m: number): number => Math.max(0, Math.min(L.levels.length - 1, Math.round(Math.log2(m / CONTENT.sky.air.cell))));
-    this.prog = compile(gl, VS, fs(air.glsl, pick(S.near), pick(S.far)));
+    // The far map starts a level finer: where finer cells reach (the nearer few km) far shadows keep the heaps' shape, and
+    // beyond them airAt falls back to the coarser levels by itself.
+    this.prog = compile(gl, VS, fs(air.glsl, pick(S.near), Math.max(pick(S.near), pick(S.far) - 1)));
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.tex = gl.createTexture() as WebGLTexture;
@@ -95,7 +97,8 @@ export class GpuCloudShade {
     this.near = corner(S.near);
     this.far = corner(S.far);
     const shaders = CONTENT.sky.layers.filter((l) => l.shadow > 0);
-    const band = [Math.min(...shaders.map((l) => l.height)), Math.max(...shaders.map((l) => l.height + Math.max(30, l.thickness ?? 0)))];
+    const spans = shaders.map(layerSpan);
+    const band = [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))];
     const p = this.prog;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, this.size, this.size);

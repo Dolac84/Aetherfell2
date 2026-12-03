@@ -1,8 +1,8 @@
 import type { Chunk, SimState, TileAccess, TileCellData, TileInfo, TileKind } from '../../types';
-import { CHUNK_SIZE, TICK_RATE, packKey } from '../../types';
+import { CHUNK_SIZE, TICK_RATE, Tile, packKey } from '../../types';
 import { TILES } from '../../content/tiles';
 import { CONTENT } from '../../content';
-import { chunkRows } from './chunkgen';
+import { chunkRows, emptyChunk } from './chunkgen';
 import { buildSpansChunk } from './crossings';
 import { generateLatticeChunk, roofLatticeChunk } from './underworld';
 import type { Terrain } from './terrain';
@@ -19,6 +19,10 @@ export class WorldTiles implements TileAccess {
   private last: Chunk | null = null;
   /** Chunks being built a few rows a step (grow), by key, with the realm they belong to. */
   private growing = new Map<number, { realm: string; rows: Generator<void, Chunk> }>();
+  /** While a step runs, reading ground not made yet never makes it (a stall; the world system makes ground, a few rows a
+   * step): it reads as a stand-in, walled off at its rough height. Writes still make it. */
+  peek = false;
+  private standIns = new Map<number, Chunk>();
 
   constructor(
     private readonly state: SimState,
@@ -47,13 +51,13 @@ export class WorldTiles implements TileAccess {
   }
 
   /** Builds up to `rows` more rows of chunk (cx, cy) and returns the rows left over (it is in memory once done).
-   * The halls below are built whole (they are cheap). */
+   * The halls below are built whole, each costing a chunk's rows (the land's costly pieces they follow are readied first). */
   grow(cx: number, cy: number, rows: number): number {
     const key = packKey(cx, cy);
     if (this.state.chunks.has(key)) return rows;
     if (CONTENT.realms[this.state.realm]?.ground === 'lattice') {
       this.chunk(cx, cy);
-      return rows - 1;
+      return rows - CS;
     }
     const gen = this.rowsOf(key, cx, cy);
     for (; rows > 0; rows--) {
@@ -82,6 +86,10 @@ export class WorldTiles implements TileAccess {
     return c;
   }
 
+  loaded(x: number, y: number): boolean {
+    return this.state.chunks.has(packKey(Math.floor(Math.floor(x) / CS), Math.floor(Math.floor(y) / CS)));
+  }
+
   peekChunk(cx: number, cy: number): Chunk | undefined {
     return this.state.chunks.get(packKey(cx, cy));
   }
@@ -96,12 +104,24 @@ export class WorldTiles implements TileAccess {
     this.last = null;
   }
 
-  private at(x: number, y: number): { c: Chunk; i: number } {
+  private read(cx: number, cy: number): Chunk {
+    const key = packKey(cx, cy);
+    if (!this.peek || key === this.lastKey || this.state.chunks.has(key) || CONTENT.realms[this.state.realm]?.ground === 'lattice') return this.chunk(cx, cy);
+    let s = this.standIns.get(key);
+    if (s) return s;
+    if (this.standIns.size > 256) this.standIns.clear();
+    this.standIns.set(key, (s = emptyChunk(cx, cy)));
+    s.kind.fill(Tile.StoneWall);
+    s.height.fill(this.terrain.rawGround((cx + 0.5) * CS, (cy + 0.5) * CS, 3));
+    return s;
+  }
+
+  private at(x: number, y: number, make = false): { c: Chunk; i: number } {
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     const cx = Math.floor(tx / CS);
     const cy = Math.floor(ty / CS);
-    const c = this.chunk(cx, cy);
+    const c = make ? this.chunk(cx, cy) : this.read(cx, cy);
     return { c, i: (ty - cy * CS) * CS + (tx - cx * CS) };
   }
 
@@ -146,7 +166,7 @@ export class WorldTiles implements TileAccess {
     const ty = Math.floor(y);
     const cx = Math.floor(tx / CS);
     const cy = Math.floor(ty / CS);
-    const c = this.chunk(cx, cy);
+    const c = this.read(cx, cy);
     const li = tx - cx * CS;
     const lj = ty - cy * CS;
     const fx = x - tx;
@@ -201,7 +221,7 @@ export class WorldTiles implements TileAccess {
   }
 
   private write(field: 'wet' | 'fire' | 'oil' | 'soot' | 'frost' | 'door', x: number, y: number, v: number): void {
-    const { c, i } = this.at(x, y);
+    const { c, i } = this.at(x, y, true);
     const nv = Math.max(0, Math.min(255, Math.round(v)));
     if (c[field][i] === nv) return;
     c[field][i] = nv;
@@ -209,7 +229,7 @@ export class WorldTiles implements TileAccess {
   }
 
   setKind(x: number, y: number, kind: TileKind): void {
-    const { c, i } = this.at(x, y);
+    const { c, i } = this.at(x, y, true);
     if (c.kind[i] === kind) return;
     c.kind[i] = kind;
     c.fuel[i] = TILES[kind].fuel;
@@ -235,7 +255,7 @@ export class WorldTiles implements TileAccess {
     if (v <= 0) this.state.burning.delete(k);
   }
   setFuel(x: number, y: number, v: number): void {
-    const { c, i } = this.at(x, y);
+    const { c, i } = this.at(x, y, true);
     c.fuel[i] = Math.max(0, Math.min(65535, Math.round(v)));
   }
   setOil(x: number, y: number, v: number): void {
@@ -251,7 +271,7 @@ export class WorldTiles implements TileAccess {
     this.write('door', x, y, v);
   }
   setCell(x: number, y: number, cell: TileCellData): void {
-    const { c, i } = this.at(x, y);
+    const { c, i } = this.at(x, y, true);
     c.kind[i] = cell.kind;
     c.wet[i] = cell.wet;
     c.fire[i] = cell.fire;

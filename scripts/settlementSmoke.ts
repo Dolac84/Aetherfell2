@@ -49,6 +49,17 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
       if (sim.state.volume.solidBetween(e.pos.x, e.pos.y, e.z + 0.05, e.z + 0.6)) stuck++;
     }
     check('furniture stands clear of walls and floors', stuck === 0, `${stuck} stuck`);
+    // A hearth has a chimney: a stack from a metre over it up through the roof, open sky over its top (where its smoke leaves).
+    const vol = sim.state.volume;
+    const hearths = things.filter((e) => e.def === 'hearth');
+    const flues = hearths.filter((e) => {
+      const top = vol.worldTop(e.pos.x, e.pos.y);
+      const roof = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => vol.worldTop(e.pos.x + (a ?? 0), e.pos.y + (b ?? 0))));
+      return vol.solidBetween(e.pos.x, e.pos.y, e.z + 1.2, top - 0.2) && top >= roof + 1 && vol.openSky(e.pos.x, e.pos.y, top + 0.1);
+    });
+    check('a hearth has a chimney through the roof, open to the sky', hearths.length > 0 && flues.length === hearths.length, `${flues.length}/${hearths.length}`);
+    const camp = CONTENT.things['campfire']?.smoke;
+    check('smoke out in the open still rises from the fire itself', !!camp && vol.openSky(-500, -500, camp.rise));
     // Press use in front of a bed: it heals and then needs a rest; a cupboard opens and spills its contents.
     {
       const bed = things.find((e) => e.def === 'bed');
@@ -226,6 +237,55 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
     check('the ruin goes up and is populated', !!loc && (loc.built ?? 0) >= r.plan.length && loc.populated, `${loc?.built}/${r.plan.length}`);
     const way = [...sim.state.entities.values()].find((e) => e.site === loc?.id && e.def === 'descent');
     check('the stair down stands free of the walls', !!way && sim.state.volume.topAt(way.pos.x, way.pos.y) <= sim.tiles.ground(way.pos.x, way.pos.y) + 0.05);
+  }
+}
+
+// Arriving at a run: the work of a place is spread over steps, yet it stands and is lived in before the party reaches it.
+{
+  const { sim, me } = world(77);
+  for (const kind of ['village', 'city']) {
+    const s = find(sim, kind);
+    if (!s) continue;
+    let ready = false;
+    for (let d = 600; d > s.radius; d -= 0.35) {
+      me.pos.x = s.cx + 0.5;
+      me.pos.y = s.cy - d;
+      me.vel.x = me.vel.y = 0;
+      run(sim, 1);
+    }
+    const loc = sim.state.locations.find((l) => l.name === s.name);
+    ready = !!loc?.populated && (loc.built ?? 0) >= s.plan.length;
+    const folk = [...sim.state.entities.values()].filter((e) => e.npc?.locationId === loc?.id).length;
+    check(`a ${kind} walked to at a run is built and peopled before you reach it`, ready && folk > 0, `${loc?.built ?? 0}/${s.plan.length} built, ${folk} folk`);
+  }
+}
+
+// ---- Far places sleep, and wake as they were --------------------------------------------------
+{
+  const { sim, me } = world();
+  const v = find(sim, 'village');
+  if (v) {
+    visit(sim, me, v);
+    run(sim, 80);
+    const loc = sim.state.locations.find((l) => l.name === v.name);
+    const ground = (e: Entity): number => e.z - sim.tiles.ground(e.pos.x, e.pos.y);
+    const folk = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && e.actor);
+    const things = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && !e.actor).sort((p, q) => ground(q) - ground(p));
+    const who = folk[0];
+    const up = things[0];
+    if (who) who.hp -= 1;
+    const was = { hp: who?.hp, z: up?.z, x: up?.pos.x };
+    const before = sim.state.entities.size;
+    for (let d = 60; d <= 700; d += 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const away = [...sim.state.entities.values()].filter((e) => e.site === loc?.id).length;
+    check('a place nobody is near sleeps: its people and things leave the live world', !!who && !!up && away === 0 && sim.state.entities.size < before, `${before} -> ${sim.state.entities.size} things, ${away} of the place awake`);
+    for (let d = 700; d >= 0; d -= 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const back = who ? sim.state.entities.get(who.id) : undefined;
+    const thing = up ? sim.state.entities.get(up.id) : undefined;
+    check('coming back wakes them as they were (a wound stays)', !!back && back.hp === was.hp, `hp ${back?.hp} (was ${was.hp})`);
+    check('a thing up on a 3D floor wakes where it stood', !!thing && thing.z === was.z && thing.pos.x === was.x && !!up && ground(up) > 0.5, `z ${thing?.z} (was ${was.z}), ${up ? ground(up).toFixed(1) : '-'} m up`);
   }
 }
 

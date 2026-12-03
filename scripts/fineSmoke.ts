@@ -1,13 +1,15 @@
 // FINE CELLS: a 3D cell split into 2 x 2 x 2 half-metre cells; the shape palette, splitting, standing, saving, fire on ground and cell
-import { CUBE, STONE, THATCH, WOOD, check, failures, flatten, world } from './matterKit';
+import { CUBE, STONE, THATCH, WOOD, check, failures, flatten, run, world } from './matterKit';
+import { spawner } from './smokeKit';
 import { tileCode } from '../src/content/tiles';
 import { SHAPES, SHAPE_FINE, SHAPE_LEDGER, SHAPE_SAMPLES, SHAPE_TOP, shapeId, splitShape } from '../src/content/shapes';
 import { VolumeStore } from '../src/sim/world/volume';
 import { shapeByte } from '../src/types';
 
 // The palette: every shape is something solid, and the shapes that are open below are open below.
-const empty = SHAPE_LEDGER.filter((id) => id !== 'fine' && ![...Array(SHAPE_SAMPLES * SHAPE_SAMPLES).keys()].some((s) => !Number.isNaN(SHAPE_TOP[shapeId(id) * SHAPE_SAMPLES * SHAPE_SAMPLES + s] ?? Number.NaN)));
-check(`all ${SHAPE_LEDGER.length - 1} shapes have something to stand on`, empty.length === 0 && Object.keys(SHAPES).length === SHAPE_LEDGER.length, empty.join(', '));
+// (A door drawn right out of the way, like a raised portcullis, is the one shape left empty.)
+const empty = SHAPE_LEDGER.filter((id) => id !== 'fine' && !(SHAPES[id]?.open && SHAPES[id]?.pieces.length === 0) && ![...Array(SHAPE_SAMPLES * SHAPE_SAMPLES).keys()].some((s) => !Number.isNaN(SHAPE_TOP[shapeId(id) * SHAPE_SAMPLES * SHAPE_SAMPLES + s] ?? Number.NaN)));
+check(`all ${SHAPE_LEDGER.length - 2} shapes have something to stand on`, empty.length === 0 && Object.keys(SHAPES).length === SHAPE_LEDGER.length, empty.join(', '));
 
 // A whole ramp split into halves: a small ramp at the foot, a block behind it, a small ramp on top of that.
 const ramp = shapeByte(shapeId('ramp'), 0);
@@ -61,6 +63,22 @@ s.volume.setFine(gx * 2, gy * 2, (gz + 2) * 2, 0, 0);
 s.queues.effects.push({ target: cell, effects: [{ type: 'soak', amount: 200 }, { type: 'chill', amount: 400 }], source: null, from: null });
 for (let i = 0; i < 4; i++) sim.step();
 check('and a split cell freezes like any other', s.volume.cellGet('frost', gx, gy, gz + 2) > 0);
+
+// A walker caught inside the 3D layer (a floor raised round them, or put down inside one) climbs out on top; one on the ground stays.
+{
+  const { spawn } = spawner(sim);
+  const bx = Math.floor(me.pos.x) + 30;
+  const by = Math.floor(me.pos.y) + 30;
+  flatten(sim, bx - 2, by - 2, 8, tileCode('grass'));
+  const g = Math.floor(sim.tiles.ground(bx + 0.5, by + 0.5));
+  for (const z of [g, g + 1]) s.volume.set(bx, by, z, CUBE, STONE);
+  const ground = sim.tiles.ground(bx + 4.5, by + 0.5);
+  const caught = spawn('villager', bx + 0.5, by + 0.5, { z: g + 0.2, prevZ: g + 0.2 });
+  const free = spawn('villager', bx + 4.5, by + 0.5, { z: ground, prevZ: ground });
+  run(sim, 3);
+  check('a walker caught inside a block climbs out on top of it', caught.z >= g + 2 - 0.05, `${caught.z.toFixed(2)} vs top ${g + 2}`);
+  check('one on open ground stays on the ground', Math.abs(free.z - ground) < 0.3, `${free.z.toFixed(2)} vs ${ground.toFixed(2)}`);
+}
 
 console.log(failures() === 0 ? 'fine cell checks passed' : `${failures()} fine cell checks FAILED`);
 if (failures() > 0) throw new Error('fine cell checks failed');

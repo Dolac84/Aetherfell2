@@ -67,8 +67,8 @@ export const TOWN_ROLES: Record<RoleId, RoleDef> = {
     routine: {
       morning: ['cityGate', 'square', 'edge'],
       afternoon: ['square', 'cityGate', 'edge'],
-      evening: ['square', 'barracks', 'tavern'],
-      night: ['barracks', 'cityGate', 'keep', 'home'],
+      evening: ['cityGate', 'square', 'barracks', 'tavern'],
+      night: ['cityGate'],
       rain: ['barracks', 'cityGate', 'keep'],
     },
     dress: { without: ['robe', 'hat'], colors: { tunic: ['#6e2a2a', '#2a3a6e'], cape: ['#6e2a2a', '#2a3a6e'] } },

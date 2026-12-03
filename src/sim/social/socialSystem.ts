@@ -2,7 +2,7 @@ import type { DialogueOption, DialogueView, Entity, Quest, RoleDef, SimContext, 
 import { bagOf, addItem, countItem, removeItem } from '../../types';
 import { answer, direction, distanceWords, submenu } from './topics';
 import { partyChoice, partyOptions } from './party';
-import { dayPart, fillText, itemDef, mended, pluralName, rainAt, siteBaseName, thingDef } from '../../content';
+import { KEEPERS, dayPart, fillText, isNight, itemDef, keptDoorNear, mended, pluralName, rainAt, siteBaseName, thingDef } from '../../content';
 
 /**
  * Conversation: greetings that depend on the hour and on what the party has done, rumours that
@@ -59,6 +59,18 @@ const GREETINGS = {
   evening: 'Evening, traveller.',
 } as const;
 
+/** A door this keeper keeps (tile `watch`) barred shut for the night, by them or at one of their routine spots. */
+function barredNear(ctx: SimContext, npc: Entity): readonly [number, number, number] | null {
+  const n = npc.npc;
+  if (!n || !KEEPERS.has(n.role) || !isNight(ctx.content.rules.day, ctx.state.weather.time)) return null;
+  for (const s of [npc.pos, ...Object.values(n.haunts)]) {
+    const z = s === npc.pos ? Math.floor(npc.z) : Math.floor(ctx.tiles.ground(s.x, s.y));
+    const d = keptDoorNear(ctx.matter, s.x, s.y, z, 6, n.role, false);
+    if (d) return d;
+  }
+  return null;
+}
+
 /** How this person's people feel about the party (-1..1). */
 function folkMood(ctx: SimContext, npc: Entity): number {
   const f = ctx.content.rules.factions;
@@ -105,6 +117,7 @@ function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[]
   if (q?.state === 'offered') opts.push({ label: role?.quest?.offer ?? 'Any work for me?', action: 'quest' });
   if (q && questReady(q, pl)) opts.push({ label: role?.quest?.turnIn ?? 'It is done.', action: 'turnIn' });
   if (role?.trade) opts.push({ label: role.trade.label, action: 'trade' });
+  if (barredNear(ctx, npc)) opts.push({ label: ask.watch, action: 'letThrough' });
   opts.push(...partyOptions(ctx, npc, folkMood(ctx, npc)));
   opts.push({ label: ask.farewell, action: 'farewell' });
   return opts;
@@ -135,6 +148,20 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       const said = partyChoice(ctx, npc, pl, opt.action);
       if (said === null) return null;
       text = said;
+      break;
+    }
+    case 'letThrough': {
+      // They draw up the gate and leave it up a while (their `tendDoors` waits) so the party can pass.
+      const d = barredNear(ctx, npc);
+      if (!d || !npc.npc) return null;
+      if (folkMood(ctx, npc) < ctx.content.talk.refuseBelow) {
+        text = ctx.content.talk.refuse[ctx.rng.int(ctx.content.talk.refuse.length)] ?? '';
+        break;
+      }
+      ctx.matter.setDoor(d[0], d[1], d[2], true);
+      ctx.emit({ type: 'doorToggled', x: d[0], y: d[1], open: true });
+      npc.npc.letThrough = state.tick + ctx.content.talk.watch.seconds * 20;
+      text = ctx.content.talk.watch.yes;
       break;
     }
     case 'back':

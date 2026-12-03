@@ -24,7 +24,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
   }
 
   // Everyone lifts and heaves big things the same way (players' keys and creatures' brains ask alike).
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     const a = e.actor;
     if (!a || e.dead) continue;
     if (a.holding !== null && ctx.state.entities.get(a.holding)?.dead !== false) a.holding = null;
@@ -35,7 +35,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
   }
 
   // Creatures pick up and throw with the same hands players use (their brain asks via wantPick / wantThrow).
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     const a = e.actor;
     if (!a || e.player || e.dead) continue;
     const pick = a.wantPick ?? null;

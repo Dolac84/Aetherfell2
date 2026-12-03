@@ -1,5 +1,5 @@
 // Hands the renderer whichever realm's far ground is current (RealmSampler).
-import type { WorldSampler } from '../types';
+import type { SamplerSource, WorldSampler } from '../types';
 
 /** Hands the renderer whichever realm's far ground is current, without it ever needing to know about realms. */
 export class RealmSampler implements WorldSampler {
@@ -10,7 +10,10 @@ export class RealmSampler implements WorldSampler {
   naturalKinds(cx: number, cy: number): Uint8Array {
     return this.current().naturalKinds(cx, cy);
   }
-  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean {
-    return this.current().prepare(x0, y0, x1, y1, places);
+  prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
+    return this.current().prepare(x0, y0, x1, y1, detail);
+  }
+  source(): SamplerSource | undefined {
+    return this.current().source?.();
   }
 }

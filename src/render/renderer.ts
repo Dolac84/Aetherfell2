@@ -1,9 +1,10 @@
 // frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
+import type { JobPool } from '../jobs/jobPool';
 import type { Entity, ReadonlyTiles, SimEvent, SimState, VolumeFrame, WorldSampler } from '../types';
 import { computeEnv, newEnv, LightMap, lerp, poseBetween } from './lighting';
 import type { Env } from './lighting';
 import { Viewport } from './viewport';
-import { TerrainLod } from './raycaster/terrainLod';
+import { LEVEL_CELL, TerrainLod } from './raycaster/terrainLod';
 import { project } from './raycaster/camera';
 import type { Camera, Projection } from './raycaster/camera';
 import { SpriteRenderer } from './entities/spriteRenderer';
@@ -14,7 +15,9 @@ import { Particles } from './vfx/particles';
 import { Crumble } from './vfx/crumble';
 import { Breaks } from './vfx/breaks';
 import { GpuRenderer } from './gpu/gpuRenderer';
+import { Ripples } from './gpu/gpuWater';
 import { LIGHT_DEFAULT, type LightQuality } from './gpu/gpuLight';
+import { POST_FX_DEFAULT, type PostFx } from './gpu/gpuPost';
 
 export interface FrameInput {
   state: SimState;
@@ -57,6 +60,7 @@ export class Renderer {
   private gpuFailed = false;
   private readonly sampler: WorldSampler;
   private time = 0;
+  private readonly ripples = new Ripples();
   private flash = 0;
   private hurt = 0;
   private shake = 0;
@@ -73,23 +77,26 @@ export class Renderer {
   private readonly framePool: VolumeFrame[] = [];
   stats = { gpuMs: 0, totalMs: 0 };
   /** Look options from the settings menu (main.ts keeps these up to date). */
-  options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; light: LightQuality } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, light: { ...LIGHT_DEFAULT } };
+  options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; viewDistance: number; light: LightQuality; fx: PostFx; cloudSmooth: boolean } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, viewDistance: 256, light: { ...LIGHT_DEFAULT }, fx: { ...POST_FX_DEFAULT }, cloudSmooth: true };
 
-  constructor(canvas: HTMLCanvasElement, sampler: WorldSampler, tiles: ReadonlyTiles) {
+  /** `jobs`: background work on other cores (the far land and towns), shared by every view of this page. */
+  constructor(canvas: HTMLCanvasElement, sampler: WorldSampler, tiles: ReadonlyTiles, private readonly jobs: JobPool) {
     this.viewport = new Viewport(canvas, 200);
-    this.lod = new TerrainLod(sampler, tiles);
+    this.lod = new TerrainLod(sampler, tiles, jobs);
     this.world = tiles;
     this.sampler = sampler;
   }
 
   /** Lets go of the graphics card canvas (a world swap makes a fresh Renderer; the old one must not stay on top, frozen). */
   dispose(): void {
+    this.jobs.forget();
     this.gpu?.dispose();
     this.gpu = null;
   }
 
   onEvent(e: SimEvent, state: SimState, localId: number | null): void {
     this.particles.onEvent(e, state);
+    if (e.type === 'splash' || (e.type === 'footstep' && e.surface === 'water')) this.ripples.add(e.x, e.y, e.type === 'splash' ? 0.4 + e.size : 0.2, this.time);
     const cam = this.lastProjection?.cam;
     if (cam) this.breaks.onEvent(e, state, this.sprites, this.crumble, cam.x, cam.y, this.time, this.world, state.volume);
     this.viewModel.onEvent(e, state, localId);
@@ -161,7 +168,10 @@ export class Renderer {
     };
     const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.options.fovDegrees * Math.PI) / 360));
     this.lastProjection = p;
-    const env = computeEnv(state, this.flash, cx, cy, cz, this.envScratch);
+    // View distance: the coarsest far ground drawn (128 m cells reach about 8 km), and the clear air widens with it.
+    const reach = LEVEL_CELL.indexOf(this.options.viewDistance as (typeof LEVEL_CELL)[number]);
+    this.lod.reach = reach < 0 ? LEVEL_CELL.indexOf(256) : reach;
+    const env = computeEnv(state, this.flash, cx, cy, cz, this.envScratch, (LEVEL_CELL[this.lod.reach] ?? 128) / 128);
     // Under a roof no rain falls on you (the streaks and splashes stop).
     if (env.rain > 0 && !state.volume.openSky(cx, cy, cz + 0.3)) env.rain = 0;
     this.lastEnv = env;
@@ -175,7 +185,7 @@ export class Renderer {
     const { state, tiles } = f;
     if (this.gpuFailed) return false;
     try {
-      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles, this.options.light);
+      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles, this.options.light, this.jobs);
       // Nothing is drawn while the shaders still build, so the menu shows at once instead of after them.
       if (!this.gpu.ready()) return false;
     } catch (e) {
@@ -184,6 +194,7 @@ export class Renderer {
       return false;
     }
     this.lod.beginFrame(4, cx, cy);
+    this.jobs.pump(4);
     // What a guest foresees itself (its own traveller, crafts and what is fixed aboard them) moves every tick, so it is drawn
     // by the time since that tick, like the view; the rest by the time since the host's last update. One on the host.
     const alphaOf = (e: Entity): number => (e.id === f.localId || e.craft || e.ride || (me?.actor?.holding ?? null) === e.id ? (f.selfAlpha ?? f.alpha) : f.alpha);
@@ -197,8 +208,8 @@ export class Renderer {
     this.crumble.update(f.dt, wind, tiles, state.volume);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.options.fovDegrees,
-      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf, this.frameScratch, this.framePool), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time,
-      post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : 0, levels: this.options.colourLevels },
+      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf, this.frameScratch, this.framePool), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time, ripples: this.ripples,
+      post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : 0, levels: this.options.colourLevels, fx: this.options.fx }, cloudSmooth: this.options.cloudSmooth,
     });
     return true;
   }

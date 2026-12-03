@@ -104,7 +104,7 @@ export function go(s: Senses, mode: AiMode, goal: Vec2 | null, target: number | 
 
 /** Like `go`, but walks a found way there (round houses, in through doors); straight at it when none is found. */
 export function goVia(s: Senses, mode: AiMode, to: Vec2): true {
-  const path = findPath(s.ctx, s.me.pos, to, s.me.z);
+  const path = findPath(s.ctx, s.me.pos, to, s.me.z, s.me.npc?.role);
   const first = path?.[0];
   if (!path || !first) return go(s, mode, to);
   go(s, mode, first);

@@ -35,9 +35,9 @@ export const LIGHT_DEFAULT: Readonly<LightQuality> = { scale: 2, sun: 2, sky: tr
 /**
  * All numbers live here: lights are sorted into `bin`-metre squares over `span` metres, at most `perBin` each; near sun
  * rays walk `sunSteps` cells of the solid field; `ao` rays of `aoLen` m; the sky ray `skyLen` m up; `indoor` = ambient
- * where the sky ray is blocked (x times ambient + y).
+ * where the sky ray is blocked (x times ambient + y); near-field shadows fade out between `nearFade` m from the eye.
  */
-export const GPU_LIGHT = { bin: 4, span: 96, perBin: 16, maxPerPixel: 8, steps: 24, sunSteps: 48, pick: 0.15, ao: 4, aoLen: 1.2, aoDark: 0.16, skyLen: 10, indoor: [0.4, 0.02] } as const;
+export const GPU_LIGHT = { bin: 4, span: 96, perBin: 16, maxPerPixel: 8, steps: 24, sunSteps: 48, pick: 0.15, ao: 4, aoLen: 1.2, aoDark: 0.16, skyLen: 10, indoor: [0.4, 0.02], nearFade: [26, 38] } as const;
 const BINS = GPU_LIGHT.span / GPU_LIGHT.bin;
 const K = GPU_LIGHT.perBin;
 
@@ -68,6 +68,9 @@ void main(){
   vec3 p = uEye + r * zv; float dist = length(p - uEye);
   float keep = 1.0 - min(0.97, 1.0 - exp(-dist / uFogDist)); // the pass's own fog hides light the same way
   vec3 from = p + (sprite ? -normalize(r) * 0.2 : n * 0.08);
+  // The near field (1 m cells, walls, sprites) only reaches so far: its shadows and corner shading fade out by distance
+  // from the eye (never at the field's own stepped edge) into the far land walk, so nothing pops as you move.
+  float nearW = 1.0 - smoothstep(${GPU_LIGHT.nearFade[0].toFixed(1)}, ${GPU_LIGHT.nearFade[1].toFixed(1)}, length(p.xy - uEye.xy));
   // The nearest lights whose radius reaches this point, from its square's short list.
   ivec2 b = ivec2(floor((p.xy - uBin0) / ${GPU_LIGHT.bin.toFixed(1)}));
   // Ranked by reach (distance over radius). The ones that only just made the cut fade out against the first one left out,
@@ -91,16 +94,16 @@ void main(){
     vec3 to = L.xyz - from; float d = length(to); vec3 dir = to / max(d, 1e-4);
     float ndl = sprite ? 1.0 : max(0.0, dot(n, dir)); if (ndl <= 0.0) continue;
     float f = 1.0 - dd[i]; float k = f * f * (sprite ? 1.0 : 0.35 + 0.65 * ndl) * clamp((cut - dd[i]) / ${GPU_LIGHT.pick.toFixed(2)}, 0.0, 1.0);
-    if (LAMP_SHADOWS == 1 && d > 0.7) k *= shadowRay(from, dir, d - 0.6, ${GPU_LIGHT.steps}, true, self);
+    if (LAMP_SHADOWS == 1 && d > 0.7 && nearW > 0.0) k *= mix(1.0, shadowRay(from, dir, d - 0.6, ${GPU_LIGHT.steps}, true, self), nearW);
     lit += c * k;
   }
   // Sky light: open sky above or a roof, and the corners and creases near the point (ambient occlusion).
   float sky = SKY == 1 ? shadowRay(from, vec3(0.0, 0.0, 1.0), ${GPU_LIGHT.skyLen.toFixed(1)}, ${GPU_LIGHT.skyLen + 2}, false, -1) : 1.0;
   vec3 tA = normalize(abs(n.z) < 0.9 ? cross(n, vec3(0.0, 0.0, 1.0)) : cross(n, vec3(1.0, 0.0, 0.0))); vec3 tB = cross(n, tA);
   float spin = fract(sin(dot(vec2(px), vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; float ao = 1.0;
-  if (!sprite) for (int i = 0; i < AO; i++){
+  if (!sprite && nearW > 0.0) for (int i = 0; i < AO; i++){
     float an = spin + float(i) * ${(2 * Math.PI).toFixed(4)} / float(AO); vec3 dir = normalize(n + 0.9 * (cos(an) * tA + sin(an) * tB));
-    ao -= ${(GPU_LIGHT.aoDark * GPU_LIGHT.ao).toFixed(2)} / float(AO) * (1.0 - shadowRay(from, dir, ${GPU_LIGHT.aoLen.toFixed(2)}, 5, false, -1));
+    ao -= nearW * ${(GPU_LIGHT.aoDark * GPU_LIGHT.ao).toFixed(2)} / float(AO) * (1.0 - shadowRay(from, dir, ${GPU_LIGHT.aoLen.toFixed(2)}, 5, false, -1));
   }
   vec3 L = (sky > 0.5 ? uAmb : uAmb * ${GPU_LIGHT.indoor[0].toFixed(2)} + ${GPU_LIGHT.indoor[1].toFixed(2)}) * ao + lit;
   // The sun or moon: through the near field (walls, cells, every sprite), then over the land far off, then the clouds.
@@ -109,10 +112,17 @@ void main(){
   if (ndl > 0.0) {
     float vis = 1.0;
 #if SUN > 0
-    if (sd.z > 0.0) vis = shadowRay(from, sd, 200.0, SUN > 1 ? ${GPU_LIGHT.sunSteps} : ${GPU_LIGHT.sunSteps / 2}, true, self);
+    if (sd.z > 0.0 && nearW > 0.0) {
+      float nv = shadowRay(from, sd, 200.0, SUN > 1 ? ${GPU_LIGHT.sunSteps} : ${GPU_LIGHT.sunSteps / 2}, true, self);
+#if SUN > 1
+      if (nv > 0.0) nv *= landSun(from, sd, true);
+#endif
+      vis = SUN > 1 ? nv : mix(1.0, nv, nearW);
+    }
 #endif
 #if SUN > 1
-    if (vis > 0.0 && sd.z > 0.0) vis *= landSun(from, sd);
+    // Past the near field's reach the land walk does it all; in between the two blend.
+    if (sd.z > 0.0 && nearW < 1.0) vis = mix(landSun(from, sd, false), vis, nearW);
 #endif
     L += uSun * ndl * vis * cloudShade(p);
   }

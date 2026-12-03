@@ -37,6 +37,18 @@ const ADD_FS = `#version 300 es
 precision highp float; uniform sampler2D uRays; uniform vec2 uSize; uniform vec3 uCol; out vec4 o;
 void main(){ o = vec4(uCol * texture(uRays, gl_FragCoord.xy / uSize).r, 0.0); }`;
 
+/** The sun on the screen (-1..1 each way) and how much it counts (0 when down or behind the eye), for sun rays and lens flare. */
+export function sunOnScreen(cam: CamBasis, env: Env): { sx: number; sy: number; seen: number } {
+  const ce = Math.cos(env.sunEl);
+  const s = [ce * Math.cos(env.sunAz), ce * Math.sin(env.sunAz), Math.sin(env.sunEl)];
+  const dot = (a: ArrayLike<number>): number => (a[0] ?? 0) * (s[0] ?? 0) + (a[1] ?? 0) * (s[1] ?? 0) + (a[2] ?? 0) * (s[2] ?? 0);
+  const f = dot(cam.fwd);
+  const sx = f > 0.01 ? dot(cam.right) / (f * cam.tanY * cam.aspect) : 9;
+  const sy = f > 0.01 ? dot(cam.up) / (f * cam.tanY) : 9;
+  const up = Math.max(0, Math.min(1, (env.sunEl + 0.02) / 0.1));
+  return { sx, sy, seen: env.open ? up * Math.max(0, Math.min(1, f / 0.3)) : 0 };
+}
+
 export class GpuGodRays {
   private readonly rays: WebGLProgram;
   private readonly add: WebGLProgram;
@@ -60,16 +72,8 @@ export class GpuGodRays {
   draw(cam: CamBasis, env: Env, w: number, h: number, depth: WebGLTexture, clouds: WebGLTexture | null, sceneFbo: WebGLFramebuffer): void {
     const R = CONTENT.sky.rays;
     if (!env.open || R.strength <= 0) return;
-    // The sun on the screen: off when it is down or behind the eye.
-    const ce = Math.cos(env.sunEl);
-    const s = [ce * Math.cos(env.sunAz), ce * Math.sin(env.sunAz), Math.sin(env.sunEl)];
-    const dot = (a: ArrayLike<number>): number => (a[0] ?? 0) * (s[0] ?? 0) + (a[1] ?? 0) * (s[1] ?? 0) + (a[2] ?? 0) * (s[2] ?? 0);
-    const f = dot(cam.fwd);
-    const tx = cam.tanY * cam.aspect;
-    const sx = f > 0.01 ? dot(cam.right) / (f * tx) : 9;
-    const sy = f > 0.01 ? dot(cam.up) / (f * cam.tanY) : 9;
-    const up = Math.max(0, Math.min(1, (env.sunEl + 0.02) / 0.1));
-    const k = R.strength * up * Math.max(0, Math.min(1, f / 0.3)) * (1 - Math.max(0, Math.min(1, (Math.max(Math.abs(sx), Math.abs(sy)) - 0.8) / 0.8)));
+    const { sx, sy, seen } = sunOnScreen(cam, env);
+    const k = R.strength * seen * (1 - Math.max(0, Math.min(1, (Math.max(Math.abs(sx), Math.abs(sy)) - 0.8) / 0.8)));
     if (k <= 0.002) return;
     const gl = this.gl;
     const hw = Math.max(1, Math.ceil(w / 2));

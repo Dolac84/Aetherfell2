@@ -68,6 +68,8 @@ export class BagArea {
       if (icon.shown !== shown) {
         icon.shown = shown;
         icon.count.textContent = shown > 1 ? String(shown) : '';
+        const def = itemDef(CONTENT, s.id);
+        if (def) icon.el.dataset.tip = [`${def.name}${shown > 1 ? ` ×${shown}` : ''}`, ...describe(def)].join('\n');
         icon.el.classList.toggle('hidden', shown <= 0);
       }
     }

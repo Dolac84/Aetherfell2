@@ -94,7 +94,7 @@ export interface ActorData {
 export interface DialogueOption {
   label: string;
   /** What the option does — resolved by the social system. */
-  action: 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'hire' | 'dismiss' | 'gear';
+  action: 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'hire' | 'dismiss' | 'gear' | 'letThrough';
   /** Which place (a landmark key) or person (an entity id) a 'place'/'person' topic asks about. */
   arg?: string;
 }
@@ -192,6 +192,8 @@ export interface NpcData {
   /** Quest this NPC hands out, if any. */
   questId: number | null;
   stock: ItemStack[];
+  /** Until this tick they leave the doors they keep open (someone asked them to let them through). */
+  letThrough?: number;
 }
 
 export interface ProjectileData {

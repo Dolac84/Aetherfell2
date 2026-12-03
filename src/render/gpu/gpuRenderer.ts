@@ -3,6 +3,7 @@
  * view, one shared depth buffer, passes in this order: sky, terrain (LOD clipmap), air motes, post (dither, tints).
  * Read-only on sim state; the CPU renderer stays alongside until the last stage is verified (docs/GPU-RENDER.md).
  */
+import type { JobPool } from '../../jobs/jobPool';
 import { CONTENT } from '../../content';
 import type { AirDef, WorldSampler } from '../../types';
 import type { Env } from '../lighting';
@@ -15,7 +16,8 @@ import type { Surface } from '../vfx/glow';
 import { GpuAir } from './gpuAir';
 import { GpuSpeedLines } from './gpuSpeedLines';
 import { GpuClouds } from './gpuClouds';
-import { GpuGodRays } from './gpuGodRays';
+import { GpuGodRays, sunOnScreen } from './gpuGodRays';
+import { GpuBloom } from './gpuBloom';
 import { GpuOverlay } from './gpuOverlay';
 import { GpuParticles } from './gpuParticles';
 import { GpuCrumbs } from './gpuCrumbs';
@@ -30,12 +32,15 @@ import type { PostParams } from './gpuPost';
 import { GpuSky } from './gpuSky';
 import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
+import { GpuFarLights } from './gpuFarLights';
+import { GpuFarBuildings } from './gpuFarBuildings';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTileBlocks } from './gpuTileBlocks';
 import { camBasis, compileAhead, compilesDone, viewProj } from './glUtil';
+import type { Ripples } from './gpuWater';
 
 const NEAR = 0.3;
-const FAR = 20000;
+const FAR = 60000;
 
 /** No wind, where the air is still. */
 const STILL = { x: 0, y: 0 } as const;
@@ -68,7 +73,11 @@ export interface GpuFrame {
   paintHand: ((s: Surface) => void) | null;
   realm: string;
   time: number;
+  /** Rings on the water from things that fell or waded in. */
+  ripples: Ripples;
   post: PostParams;
+  /** Video setting: clouds read smoothly between air cells (soft edges) or as whole cells (faster). */
+  cloudSmooth: boolean;
 }
 
 interface TimerExt {
@@ -81,6 +90,8 @@ export class GpuRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly terrain: GpuTerrain;
   private readonly structures: GpuStructures;
+  private readonly farBuildings: GpuFarBuildings;
+  private readonly farLights: GpuFarLights;
   private readonly blocks: GpuTileBlocks;
   private readonly light: GpuLight;
   private readonly reflect: GpuReflect;
@@ -97,6 +108,7 @@ export class GpuRenderer {
   private readonly air: GpuAir;
   private readonly speedLines: GpuSpeedLines;
   private readonly post: GpuPost;
+  private readonly bloom: GpuBloom;
   private readonly timer: TimerExt | null;
   private query: WebGLQuery | null = null;
   private frames = 0;
@@ -106,7 +118,7 @@ export class GpuRenderer {
   /** GPU time of a frame in ms (0 when the browser cannot measure it). */
   gpuMs = 0;
 
-  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles, quality: LightQuality) {
+  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles, quality: LightQuality, jobs: JobPool) {
     this.canvas.style.cssText = 'position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none';
     const gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
     if (!gl) throw new Error('WebGL2 not available');
@@ -121,6 +133,8 @@ export class GpuRenderer {
     this.casters = new GpuCasters(gl);
     this.farShade = new GpuFarShade(gl, this.terrain);
     this.structures = new GpuStructures(gl, surf);
+    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod, jobs);
+    this.farLights = new GpuFarLights(gl, this.farBuildings);
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuParticles(gl);
@@ -133,6 +147,7 @@ export class GpuRenderer {
     this.air = new GpuAir(gl);
     this.speedLines = new GpuSpeedLines(gl);
     this.post = new GpuPost(gl);
+    this.bloom = new GpuBloom(gl);
     this.light.program(quality);
     if (quality.reflections !== 'off') this.reflect.warm(quality.reflections === 'traced');
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
@@ -190,9 +205,11 @@ export class GpuRenderer {
     this.post.begin(w, h);
     this.sky.draw(cam, f.eye, f.env, f.time);
     this.post.surfaces(true);
-    this.terrain.draw(vp, f.eye, f.env, f.time);
+    this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time);
+    this.structures.scene = this.post.sceneTarget;
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames);
+    this.farBuildings.draw(vp, f.eye, f.env, f.volume);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards);
     if (f.crumbs) this.crumbs.draw(vp, cam, f.env, h, f.crumbs);
     this.post.surfaces(false);
@@ -203,6 +220,9 @@ export class GpuRenderer {
     // Shiny surfaces (wet, ice, polished stuff) mirror the lit scene: from the screen or by a ray through the solid field.
     if (f.light.reflections !== 'off') this.reflect.draw(f.light.reflections === 'traced', cam, vp, f.eye, f.env, s.alb, s.nrm, this.post.depthTexture, this.post.sceneTarget, this.post.litTarget, this.solid, this.casters, w, h, NEAR, FAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.sceneTarget);
+    gl.viewport(0, 0, w, h);
+    this.farLights.draw(vp, cam, f.eye, f.env, h, f.lightmap.far, f.lightmap.farCount);
+    this.clouds.smooth = f.cloudSmooth;
     this.clouds.draw(cam, f.eye, f.env, f.weather, w, h, this.post.depthTexture, this.post.sceneTarget, NEAR, FAR);
     this.rays.draw(cam, f.env, w, h, this.post.depthTexture, this.clouds.cover, this.post.sceneTarget);
     gl.viewport(0, 0, w, h);
@@ -217,7 +237,12 @@ export class GpuRenderer {
       f.paintHand(hand);
       this.overlay.draw();
     }
-    this.post.finish(f.post);
+    // Screen effects: the glow of the brightest pixels, and the sun's place for the lens flare.
+    const bloom = f.post.fx.bloom > 0 ? this.bloom.run(this.post.colourTexture, w, h) : null;
+    const sun = sunOnScreen(cam, f.env);
+    const edge = 1 - Math.max(0, Math.min(1, (Math.max(Math.abs(sun.sx), Math.abs(sun.sy)) - 1) / 0.3));
+    const e = f.env;
+    this.post.finish(f.post, { bloom, clouds: this.clouds.cover, sun: [sun.sx * 0.5 + 0.5, sun.sy * 0.5 + 0.5, sun.seen * edge], sunCol: [e.sunR, e.sunG, e.sunB], time: f.time });
     if (timing && this.timer && this.query) gl.endQuery(this.timer.TIME_ELAPSED_EXT);
   }
 

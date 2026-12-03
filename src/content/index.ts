@@ -42,10 +42,11 @@ import { validateContent } from './validate';
 export { fillText, pluralName, siteBaseName, thingDef, isCreature, isFollower, looksDangerous, moveFactor, isDisabled, isPanicking, rollLoot, skillXp, stackWeight, throwSpeed, liftable, heaveSpeed, holdsLoot } from './helpers';
 export { validateContent } from './validate';
 
-export { cloudDensity3, layerCover, layerDensity, layerEdge, levelFor, MOIST_SHIFT, airColumn, airAt, rainAt, rainFrom, sunThrough, soakAt, overcastAt } from './skyField';
+export { cloudDensity3, layerSpan, layerCover, layerDensity, layerEdge, levelFor, MOIST_SHIFT, airColumn, airAt, rainAt, rainFrom, sunThrough, soakAt, overcastAt } from './skyField';
 export { cloudPattern } from './cloudPatterns';
-export { airMoisture, airWater, setAirMoisture, setAirWater, moistCell, waterCell, MOIST_CELL } from './airWet';
+export { airMoisture, airWater, airGround, setAirMoisture, setAirWater, setAirGround, moistCell, waterCell, groundCell, MOIST_CELL, GROUND_MAX } from './airWet';
 export { dayPart, isDark, isNight, nightFalls, sunAngle, sunHeight } from './day';
+export { KEEPERS, keptDoorNear } from './watch';
 export type { DayPart } from './day';
 export { hauntNow } from './routine';
 

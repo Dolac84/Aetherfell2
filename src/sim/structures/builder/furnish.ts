@@ -2,6 +2,8 @@
 import { type Info, Placer, key } from './placer';
 import type { Furnish, Furnishing, Rng } from '../../../types';
 import { STOREY } from '../builder';
+import { CONTENT, thingDef } from '../../../content';
+import { tileCode } from '../../../content/tiles';
 
 /** Picks spots for furniture inside a house and gives each the way it faces. */
 export function furnishSpots(list: readonly Furnish[], p: Placer, info: Info, rng: Rng): Furnishing[] {
@@ -45,6 +47,12 @@ export function furnishSpots(list: readonly Furnish[], p: Placer, info: Info, rn
       // Keep a neighbour or two free, so there is room to walk between things.
       used.add(key(c.lx + 1, c.ly, k));
       used.add(key(c.lx - 1, c.ly, k));
+      const chimney = thingDef(CONTENT, f.thing).chimney;
+      if (chimney) {
+        raiseChimney(p, c.lx, c.ly, k, tileCode(chimney.tile), chimney.above);
+        // Nothing stands in the stack on the floors above.
+        for (let up = k + 1; up < info.storeys; up++) used.add(key(c.lx, c.ly, up));
+      }
       const [wx, wy] = p.world(c.lx, c.ly);
       const r = p.site.rot & 3;
       const vx = r === 0 ? c.fx : r === 1 ? -c.fy : r === 2 ? -c.fx : c.fy;
@@ -53,4 +61,14 @@ export function furnishSpots(list: readonly Furnish[], p: Placer, info: Info, rn
     }
   }
   return out;
+}
+
+/** A stack of cells from a metre over a fire on storey `k` straight up through the floors and the roof, `above` m over the roof. */
+function raiseChimney(p: Placer, lx: number, ly: number, k: number, mat: number, above: number): void {
+  let top = k * STOREY;
+  for (const c of p.cells.values()) if (c.lx === lx && c.ly === ly && c.lz > top) top = c.lz;
+  for (let lz = k * STOREY + 1; lz <= top + Math.max(1, Math.round(above)); lz++) {
+    p.soft.delete(key(lx, ly, lz));
+    p.cube(lx, ly, lz, mat);
+  }
 }

@@ -51,8 +51,16 @@ render/     reads state + content, draws. Never writes sim state.
 audio/      reacts to events + state, reads content. Never writes sim state.
 net/        moves commands, events, snapshots. Knows nothing about rules.
 input/      raw devices → InputSnapshot.
-main.ts     the only place that connects all of the above.
+jobs/       background jobs on worker cores (JobPool; table JOBS in jobKinds.ts). Render imports only its types and lanes.ts.
+main.ts     the only place that connects all of the above (and starts the pool's worker, jobWorker.ts, inlined).
 ```
+
+**Which work runs on other cores (src/jobs):** only pure work of the seed and a place whose result is flat typed
+arrays: far-land blocks (`lodBlock`) and far town prints (`farPrints`). Each worker keeps its own caches of the land
+(ways, city plans, prints); jobs in the same 4 km square (`lanes.ts`) go to the same core, so nothing is planned twice
+and only small requests go out and finished arrays come back (moved, not copied). The sim, near chunks and anything the
+world changes stay on the main thread. A new job = a generator in `JOBS`; without workers the pool runs it here, a little
+a frame. Never give a job state the sim changes (it would differ between cores and friends).
 
 Inside `sim/`, systems meet through state, the effect queue, and `SimContext` services (`tiles`,
 `matter`, `query`, `rng`, `emit`, `spawn`, `dropItems`, `build`, `content`). Two small queues besides

@@ -8,6 +8,7 @@ const CELL = 4;
  * so each call takes the next of these rather than a fresh array. Eight covers any nesting the sim does.
  */
 const OUT_POOL = 8;
+const lively = (e: Entity): boolean => !!e.actor || e.vel.x !== 0 || e.vel.y !== 0 || e.vz !== 0 || !!e.kb;
 
 /** Uniform grid of entities, rebuilt once per tick. Answers "what is near here?" cheaply. */
 export class SpatialHash implements SpatialQuery {
@@ -17,17 +18,22 @@ export class SpatialHash implements SpatialQuery {
   /** The answer arrays `near()` hands out in turn (see OUT_POOL). */
   private readonly outs: Entity[][] = Array.from({ length: OUT_POOL }, () => []);
   private nextOut = 0;
+  /** Things that move or think this tick; the systems that need motion walk this rather than the whole set. */
+  private busy: Entity[] = [];
 
   rebuild(entities: Iterable<Entity>): void {
     // Empty last tick's buckets into the spare pile; the map is refilled below with exactly the cells in use now,
-    // so it never grows to remember cells nobody is in any more.
+    // so it never grows to remember cells nobody is in any more (which is why upstream's empty-cell prune is not
+    // needed here: after a rebuild the map holds no empty list at all).
     for (const list of this.cells.values()) {
       list.length = 0;
       this.spare.push(list);
     }
     this.cells.clear();
+    this.busy.length = 0;
     for (const e of entities) {
       if (e.dead) continue;
+      if (lively(e)) this.busy.push(e);
       const k = packKey(Math.floor(e.pos.x / CELL), Math.floor(e.pos.y / CELL));
       const list = this.cells.get(k);
       if (list) list.push(e);
@@ -37,6 +43,15 @@ export class SpatialHash implements SpatialQuery {
         this.cells.set(k, fresh);
       }
     }
+  }
+
+  /** A thing made mid-tick joins the lively list at once (as iterating every thing would have met it). */
+  track(e: Entity): void {
+    if (lively(e)) this.busy.push(e);
+  }
+
+  lively(): readonly Entity[] {
+    return this.busy;
   }
 
   near(x: number, y: number, r: number): Entity[] {

@@ -110,6 +110,14 @@ export const SHAPES: Record<string, ShapeDef> = {
   // A door leaf swung open: the middle panel turned back against its -x jamb.
   doorOpen: { name: 'open door', pieces: [{ box: [0, 0.45, 0, 0.12, 1, 1] }], swing: 'panelMid', open: true },
   // The rounded slope upside down: solid toward +x and the top, curving away underneath (a hull's bilge, a balloon's belly).
+  // A portcullis let down: three iron bars and a crossbar in the middle plane of the cell (bars wide enough for the 8 x 8 height samples to catch).
+  portcullis: { name: 'portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisUp' },
+  // A portcullis drawn up: only the bar tips show at the top of the cell, the one by the jamb thick enough to be felt.
+  // A portcullis drawn up: gone from the way (its cells stay, empty, so it can drop again as one)...
+  portcullisUp: { name: 'raised portcullis', pieces: [], swing: 'portcullis', open: true },
+  // ...and hanging in the top of the arch, where its bars show whether it is up or down.
+  portcullisHigh: { name: 'portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisHighUp' },
+  portcullisHighUp: { name: 'raised portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisHigh', open: true },
   bilge: { name: 'bilge', pieces: [{ box: FULL, cuts: [[-0.9808, 0, -0.1951, -0.1951], [-0.8315, 0, -0.5556, -0.4063], [-0.5556, 0, -0.8315, -0.4063], [-0.1951, 0, -0.9808, -0.1951]] }] },
 };
 
@@ -120,5 +128,5 @@ export const SHAPE_LEDGER: readonly string[] = [
   'postThin', 'postCorner', 'panelMid', 'panelThin', 'parapet', 'rail', 'column', 'columnWide', 'roundRamp', 'cove',
   'archCurve', 'spire', 'gable', 'hipLow', 'window', 'vee', 'slopePlank', 'wallHalf', 'pillarCorner', 'tetra', 'roundCorner',
   'doorOpen',
-  'bilge',
+  'bilge', 'portcullis', 'portcullisUp', 'portcullisHigh', 'portcullisHighUp',
 ];

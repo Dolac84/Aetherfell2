@@ -30,6 +30,15 @@ export class VolumeStore implements Volume {
   dropFrame(id: number): void { this.frames.delete(id); }
   topAt(x: number, y: number): number { return this.frames.size ? framedTop(this, this.frames.values(), x, y) : this.rawTop(x, y); }
   floorBelow(x: number, y: number, zMax: number, zMin?: number): number { return this.frames.size ? framedFloor(this, this.frames.values(), x, y, zMax, zMin) : this.rawFloor(x, y, zMax, zMin); }
+  standAt(x: number, y: number, z: number, height: number): number {
+    // Climb out through whatever fills the body's room, a cell top at a time, to the first floor with headroom.
+    let at = z;
+    for (let i = 0; i < 64 && this.solidBetween(x, y, at + 0.01, at + height); i++) {
+      const top = this.floorBelow(x, y, at + height + 1, at + 0.01);
+      at = top > at ? top : at + 0.5;
+    }
+    return at;
+  }
   ceilingAbove(x: number, y: number, z: number): number { return this.frames.size ? framedCeiling(this, this.frames.values(), x, y, z) : this.rawCeiling(x, y, z); }
   solidBetween(x: number, y: number, z0: number, z1: number): boolean { return this.frames.size ? framedSolid(this, this.frames.values(), x, y, z0, z1) : this.rawSolid(x, y, z0, z1); }
   floorOn(frame: number, x: number, y: number, zMax: number): number { const f = this.frames.get(frame); return f ? framedFloor(this, [f], x, y, zMax, Infinity) : -Infinity; }

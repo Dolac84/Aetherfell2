@@ -3,6 +3,8 @@ import { SWING_DIRS } from '../../types';
 import { isCreature, isDark, isDisabled, isPanicking, moveFactor, thingDef, weaponStats } from '../../content';
 import { decide } from './behaviours';
 import { sense } from './senses';
+import { tendDoors } from './watch';
+import { pathWork } from './paths';
 
 /**
  * Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
@@ -15,7 +17,8 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
   // The "stop every mind" cheat: nobody thinks (sim/cheats holds them still).
   if (state.cheats?.stopAi) return;
   const night = isDark(ctx.content, state.realm, state.weather.time);
-  for (const e of state.entities.values()) {
+  pathWork(true);
+  for (const e of ctx.query.lively()) {
     if (!isCreature(e) || e.dead || e.heldBy !== null) continue;
     const ai = e.ai;
     const a = e.actor;
@@ -38,9 +41,13 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
     const reach = weaponStats(ctx.content, def, a.weapon)?.reach ?? 1.4;
     const base = (def.actor?.speed ?? 3) * moveFactor(ctx.content, e.status);
 
-    if (--ai.think <= 0) {
-      ai.think = 6 + rng.int(8);
+    // Ways found this step are shared out (rules.lod.paths cells): once spent, the rest think next step instead of all at once.
+    if (--ai.think <= 0 && pathWork() > ctx.content.rules.lod.paths) ai.think = 1;
+    else if (ai.think <= 0) {
+      // Far from every player a brain thinks less often (rules.lod.pace); a blow or a call still wakes it at once.
+      ai.think = (6 + rng.int(8)) * ctx.every(e.pos.x, e.pos.y);
       decide(sense(ctx, e, brain, night));
+      tendDoors(ctx, e);
     }
 
     let target = ai.target !== null ? state.entities.get(ai.target) : undefined;

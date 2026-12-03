@@ -1,9 +1,10 @@
 // Finds a walkable way between two points (A* over 1 m cells: ground, walls of the 3D layer, doors, deep water) for creatures that must get somewhere.
 import type { SimContext, Vec2 } from '../../types';
+import { isNight } from '../../content';
 
 /** Largest box of cells one search may cover (side), and how many cells it may open before giving up. */
 const SIDE = 160;
-const BUDGET = 5000;
+const BUDGET = 2500;
 const N = SIDE * SIDE;
 // Scratch reused by every search, so finding a way makes no garbage.
 const walk = new Int8Array(N); // 1 open, 2 blocked (once seen this search)
@@ -12,6 +13,12 @@ const cost = new Float32Array(N);
 const from = new Int32Array(N);
 const seen = new Uint16Array(N);
 let stamp = 0;
+/** Cells all searches opened since `pathWork(true)` (the brains share a budget a step, `rules.lod.paths`). */
+let spent = 0;
+export function pathWork(reset = false): number {
+  if (reset) spent = 0;
+  return spent;
+}
 const heap: number[] = [];
 const heapF: number[] = [];
 
@@ -28,12 +35,25 @@ const DROP = 2.5;
 export function walkable(ctx: SimContext, cx: number, cy: number, from: number): number {
   const x = cx + 0.5;
   const y = cy + 0.5;
-  if (ctx.tiles.blocked(x, y)) return NaN;
+  // Ground not made yet is never made by a search (that stalls a step): it counts as closed until the world loads it.
+  if (!ctx.tiles.loaded(x, y) || ctx.tiles.blocked(x, y)) return NaN;
   const g = ctx.tiles.ground(x, y);
   const h = Math.max(g, ctx.state.volume.floorBelow(x, y, from + STEP, from - DROP));
   if (h - from > (h === g ? SLOPE : STEP) || from - h > DROP) return NaN;
-  if (ctx.state.volume.solidBetween(x, y, h + 0.6, h + 1.5) && (ctx.matter.doorOpen(cx, cy, Math.floor(h + 0.3)) === null || ctx.matter.info(cx, cy, Math.floor(h + 0.3))?.lock !== undefined)) return NaN;
+  if (ctx.state.volume.solidBetween(x, y, h + 0.6, h + 1.5) && !doorway(ctx, cx, cy, Math.floor(h + 0.3))) return NaN;
   return ctx.tiles.info(x, y).liquid && g < -0.4 ? NaN : h;
+}
+
+/** The role of the walker whose way is being found: a door's own keepers may pass it when it is barred. */
+let keeps: string | undefined;
+
+/** A door walkers may go through: not locked, and not a kept door (tile `watch`) barred shut for the night (unless they keep it). */
+function doorway(ctx: SimContext, x: number, y: number, z: number): boolean {
+  const open = ctx.matter.doorOpen(x, y, z);
+  if (open === null) return false;
+  const inf = ctx.matter.info(x, y, z);
+  if (inf?.lock !== undefined) return false;
+  return open || inf?.watch === undefined || inf.watch === keeps || !isNight(ctx.content.rules.day, ctx.state.weather.time);
 }
 
 function push(i: number, f: number): void {
@@ -78,7 +98,16 @@ function pop(): number {
  * null when there is no way that gets meaningfully closer. An unreachable goal cell (furniture,
  * a wall) is swapped for the nearest open cell next to it.
  */
-export function findPath(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] | null {
+export function findPath(ctx: SimContext, a: Vec2, b: Vec2, z: number, keeper?: string): Vec2[] | null {
+  keeps = keeper;
+  try {
+    return search(ctx, a, b, z);
+  } finally {
+    keeps = undefined;
+  }
+}
+
+function search(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] | null {
   let fromH = z;
   const ax = Math.floor(a.x);
   const ay = Math.floor(a.y);
@@ -158,6 +187,7 @@ export function findPath(ctx: SimContext, a: Vec2, b: Vec2, z: number): Vec2[] |
       }
     }
   }
+  spent += opened;
   if (!found) {
     // No progress worth walking for: give up.
     if (Math.hypot(bx - ax, by - ay) - bestH < 3) return null;

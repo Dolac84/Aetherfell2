@@ -65,8 +65,13 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** Sun path, sky and fog colours, and ambient light for the current moment, seen from (x, y, z). */
-export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0, out: Env = newEnv()): Env {
+/**
+ * Sun path, sky and fog colours, and ambient light for the current moment, seen from (x, y, z).
+ * `out`: an Env to fill in place (the renderer keeps one and passes it every frame), so a frame allocates none of
+ * these tuples; an Env returned to a caller that did not supply one is a fresh object, as before.
+ * `sight`: how far the clear air reaches, as a share of the usual (the view distance setting).
+ */
+export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0, out: Env = newEnv(), sight = 1): Env {
   const realm = CONTENT.realms[state.realm];
   if (realm && !realm.sky) {
     // Under the land: no sun, moon, stars or weather; a dim tinted dark and a short sight.
@@ -130,7 +135,7 @@ export function computeEnv(state: SimState, flash: number, x = 0, y = 0, z = 0, 
   const amb = 0.2 + day * 0.27;
   const fl = flash * 0.9;
   // Ground mist: thick over damp land and after rain, mostly at night and dusk (the same moisture the clouds follow).
-  let fogDist = 2600 * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + soakAt(w, x, y) * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
+  let fogDist = 3400 * sight * (1 - rain * 0.72) * (1 - night * 0.45) * (1 - 0.55 * Math.min(1, Math.max(0, (airMoisture(x, y) - 0.45) * 2.5) + soakAt(w, x, y) * 0.5) * (0.3 + 0.7 * Math.max(night, dusk)));
   // The fog starts as the horizon's colour, in its own tuple (the horizon is read on its own by the sky pass).
   const fog = out.fog;
   fog[0] = horizon[0];

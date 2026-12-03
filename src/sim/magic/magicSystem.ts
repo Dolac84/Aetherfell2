@@ -32,7 +32,7 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
   }
 
   // Creatures that can cast: their aether refills, and a spell their brain asked for is let go.
-  for (const e of state.entities.values()) {
+  for (const e of ctx.query.lively()) {
     const a = e.actor;
     if (!a || e.player || e.dead) continue;
     const caster = thingDef(content, e.def).actor?.caster;

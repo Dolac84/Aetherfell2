@@ -36,7 +36,10 @@ export function emitThings(out: MoteSink, state: SimState, camX: number, camY: n
     // Fires that smoke (hearths, campfires) send it up from their vent, when near enough to see.
     if (d.smoke && dx * dx + dy * dy < seen * seen && Math.random() < dt * d.smoke.rate * pace(state, e, d.smoke.pace)) {
       const r = d.smoke.spread ?? 0.15;
-      out.one(fx(d.smoke.fx ?? 'tileSmoke'), e.pos.x + (Math.random() - 0.5) * 2 * r, e.pos.y + (Math.random() - 0.5) * 2 * r, e.z + d.smoke.rise + (Math.random() - 0.5) * 2 * r, wind.x * 0.4, wind.y * 0.4, 1.0, 0.75 + Math.random() * 0.5);
+      // Smoke never goes through a roof: under one it leaves from the top of what stands over it (a hearth's chimney).
+      const rise = e.z + d.smoke.rise;
+      const z = e.ride || state.volume.openSky(e.pos.x, e.pos.y, rise) ? rise : state.volume.worldTop(e.pos.x, e.pos.y) + 0.2;
+      out.one(fx(d.smoke.fx ?? 'tileSmoke'), e.pos.x + (Math.random() - 0.5) * 2 * r, e.pos.y + (Math.random() - 0.5) * 2 * r, z + (Math.random() - 0.5) * 2 * r, wind.x * 0.4, wind.y * 0.4, 1.0, 0.75 + Math.random() * 0.5);
     }
     // A torch in someone's hand burns at the end of their arm (your own is drawn with the view model).
     const held = d.actor ? heldLight(CONTENT, e) : undefined;

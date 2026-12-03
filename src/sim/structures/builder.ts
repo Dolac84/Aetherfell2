@@ -1,13 +1,13 @@
 // buildStructure entry: recipe -> cells
 import type { CellWriter, Furnishing, Rng, StructureDef, StructureReport, StructureSite } from '../../types';
-import { Placer, type Site, between, hash2, key, pick, turn } from './builder/placer';
+import { rollLook } from '../buildRolls';
+import { Placer, type Site, between, hash2, key, turn } from './builder/placer';
 import { buildArch, buildWall, decay } from './builder/arch';
 import { buildHouse } from './builder/house';
 import { furnishSpots } from './builder/furnish';
 
 
-/** Metres between one floor and the next. */
-export const STOREY = 3;
+export { STOREY } from '../buildRolls';
 
 /**
  * Builds a structure from a recipe: picks a size and materials, snaps shapes into walls, floors,
@@ -35,12 +35,8 @@ export function buildStructure(def: StructureDef, out: CellWriter, site: Structu
   }
   const resolved: Site = { x: sx, y: sy, z: sz, rot: site.rot, ...(site.ground ? { ground: site.ground } : {}) };
   const p = new Placer(resolved, W, D);
-  const wall = pick(rng, def.materials.wall, def.materials.wall);
-  const trim = pick(rng, def.materials.trim, [def.materials.wall[0] ?? 'stoneWall']);
-  const hasTrim = !!def.materials.trim && def.materials.trim.length > 0;
-  const floor = pick(rng, def.materials.floor, def.materials.floor);
-  const roofMat = pick(rng, def.materials.roof, def.materials.roof);
-  const base = pick(rng, def.materials.foundation, [def.materials.wall[0] ?? 'stoneWall']);
+  // Materials, then the form's size roll: the same rolls the far view reads (sim/buildRolls.ts).
+  const { wall, trim, hasTrim, floor, roof: roofMat, base } = rollLook(def, rng);
   const info = def.form === 'arch' ? buildArch(def, p, rng, { wall, floor, roof: roofMat, base }) : def.form === 'wall' ? buildWall(def, p, rng, { wall, trim: hasTrim ? trim : wall, floor, roof: roofMat, base }) : buildHouse(def, p, rng, { wall, trim: hasTrim ? trim : wall, floor, roof: roofMat, base });
   if (def.decay && def.decay > 0) decay(p, def.decay, resolved.rot + W * 7 + D * 13, info.height);
   let furnishings: Furnishing[] = def.form === 'house' && def.furnish ? furnishSpots(def.furnish, p, info, rng) : [];

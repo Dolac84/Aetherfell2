@@ -55,6 +55,9 @@ export interface SimState {
   rng: number;
   nextEntityId: number;
   entities: Map<number, Entity>;
+  /** People and things of places far from everyone, by place id: out of the live world until someone comes near
+   * (sim/world/placeSleep.ts). Never saved or sent on its own: saves and realm changes put them back in `entities`. */
+  asleep: Map<number, Entity[]>;
   /** peer id → entity id */
   players: Record<string, number>;
   chunks: Map<number, Chunk>;
@@ -106,6 +109,9 @@ export interface Rng {
 export interface SpatialQuery {
   /** Entities whose centre lies within r of (x, y). */
   near(x: number, y: number, r: number): Entity[];
+  /** Every thing that acts (has `actor`) or moves, as of the start of this tick: systems for doers and movers walk
+   *  this instead of every thing (a city's thousands of resting props cost them nothing). */
+  lively(): readonly Entity[];
 }
 
 export type SpawnInit = Partial<Omit<Entity, 'id' | 'def' | 'pos'>>;
@@ -135,6 +141,9 @@ export interface SimContext {
   /** Near enough a player for things here to act (rules.awake). Far things sleep: their ground may not be loaded, and
    * reading it would build it again every time the world forgets it. */
   awake(x: number, y: number): boolean;
+  /** Ticks between looks for a thing here (rules.lod.pace): 1 beside a player, more further out. Brains and the like
+   * scale their own waits by it, so a city of hundreds costs about what the few people round you cost. */
+  every(x: number, y: number): number;
 }
 
 export type SimSystem = (ctx: SimContext) => void;

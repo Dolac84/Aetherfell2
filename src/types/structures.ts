@@ -49,13 +49,13 @@ export interface StructureDef {
   staff?: { roles: readonly string[]; count: number };
   /** What stands inside (house form): beds, tables, chests, torches… each placed on a kind of spot. */
   furnish?: readonly Furnish[];
-  /** The tile shown for it in the far distance (a tall block). Default: the first wall material. */
-  far?: string;
   // Wall (a rampart: `width` is its length, `depth` its thickness, plus one more row if it has `stairs`)
   /** Height of the walkway on top, from the ground floor level. */
   height?: readonly [number, number];
   /** A stair up the inner side near the left end. */
   stairs?: boolean;
+  /** A tower on the wall: it rises this much over the walkway, which runs through it at walk level (ends and inner side open). */
+  rise?: readonly [number, number];
   // Arch
   /** Clear height of the opening. */
   opening?: readonly [number, number];
@@ -63,6 +63,12 @@ export interface StructureDef {
   pier?: number;
   /** A walkway (with a rail) across the top. */
   deck?: boolean;
+  /** A gate across the opening, one row in from the front: `materials.door` cells built in this shape (its open state). */
+  leaf?: string;
+  /** The leaf's top row (under the arch), in its open state: where a drawn-up gate hangs, so the way below stays clear. */
+  leafTop?: string;
+  /** Folk this building's routine sends here stand outside its front, either side of the door (a gate's watch keeps it from outside). */
+  post?: 'front';
 }
 
 /** One kind of thing to stand inside a building, and where. */

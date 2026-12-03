@@ -52,6 +52,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Rows of book spines between dark shelf boards.
   bookshelf: {
+    soak: 0.6,
     base: [96, 40, 34],
     layers: [
       { kind: 'bricks', w: 2, h: 5, mortar: [34, 22, 14], salt: 316, vary: 60 },

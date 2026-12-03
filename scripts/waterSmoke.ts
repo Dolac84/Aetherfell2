@@ -6,7 +6,8 @@
 import { Simulation, createState } from '../src/sim';
 import { CONTENT, validateContent } from '../src/content';
 import { TILES, tileCode } from '../src/content/tiles';
-import { CHUNK_SIZE, Tile, emptyInput } from '../src/types';
+import { CHUNK_SIZE, Tile, emptyInput, shapeByte } from '../src/types';
+import { shapeId } from '../src/content/shapes';
 import type { Entity } from '../src/types';
 import { landOf } from '../src/sim/world/terrain';
 import { isWater, lakesIn, waterNear } from '../src/sim/world/water';
@@ -173,8 +174,13 @@ function load(seed: number, spans: Span[]): Simulation {
   let worst = 0;
   let flat = 0;
   let seeds = 0;
+  let piers = 0;
+  let pinned = 0;
+  const kinds = new Set<string>();
+  const cube = shapeByte(shapeId('cube'), 0);
   for (const seed of SEEDS) {
     const spans = gather(seed);
+    for (const s of spans) kinds.add(JSON.stringify(s.look));
     bridges += spans.length;
     if (spans.length === 0) continue;
     seeds++;
@@ -186,10 +192,18 @@ function load(seed: number, spans: Span[]): Simulation {
       for (let c = s.c0; c <= s.c1; c++) {
         for (let l = s.l0; l <= s.l1; l++) {
           const [x, y] = spanCell(s, c, l);
-          if (slab.shapeAt(x, y, s.top - 1) === 0 || slab.matAt(x, y, s.top - 1) !== tileCode(s.look.deck)) ok = false;
+          if (slab.shapeAt(x, y, s.top - 1) === 0 || ![tileCode(s.look.deck), tileCode(s.look.post)].includes(slab.matAt(x, y, s.top - 1))) ok = false;
         }
       }
       built += ok ? 1 : 0;
+      // A pier under the deck meets it: the cell over a pier's top is a solid cross beam or stone, never a half-height slab.
+      for (let c = s.c0; c <= s.c1; c++) {
+        const [x, y] = spanCell(s, c, s.l0);
+        if (slab.shapeAt(x, y, s.top - 2) === 0 || slab.shapeAt(x, y, s.top - 1) === 0) continue;
+        if (s.look.arches && slab.shapeAt(x, y, s.top - 2) !== cube) continue;
+        piers++;
+        if (slab.shapeAt(x, y, s.top - 1) === cube) pinned++;
+      }
       for (let c = s.c0; c <= s.c1; c++) {
         for (const l of [s.l0, s.l1]) {
           const [x, y] = spanCell(s, c, l);
@@ -211,6 +225,8 @@ function load(seed: number, spans: Span[]): Simulation {
   check('every bridge is laid in the 3D layer, deck cell by deck cell', steps > 0 && built === steps, `${built}/${steps}`);
   check('every bridge has its rails', railWanted > 0 && railed === railWanted, `${railed}/${railWanted}`);
   check('a body walks onto, across and off every bridge (no step over 0.55 m)', steps > 0 && worst <= 0.56 && decks === steps, `worst step ${worst.toFixed(2)} m, ${decks}/${steps} stood on the deck`);
+  check('piers meet the deck with no gap', piers > 0 && pinned === piers, `${pinned}/${piers}`);
+  check('bridges come in several kinds', kinds.size >= 3, `${kinds.size} kinds`);
   check('a deck lies just over the water', steps > 0 && flat === steps, `${flat}/${steps}`);
 }
 

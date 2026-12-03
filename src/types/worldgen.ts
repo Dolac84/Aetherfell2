@@ -45,6 +45,9 @@ export interface SurfaceDef {
   readonly spin?: boolean;
   /** How much it mirrors its surroundings, 0..1 (ice, polished stone, metal); reflections read it. */
   readonly shine?: number;
+  /** How much a wet, oily or frosted film soaks into it instead of lying on top, 0..1 (dirt, grass, thatch high; stone,
+   * metal, ice low; content/surfaces.ts SURFACE_SOAK when unset). A soaked film darkens it but hardly mirrors anything. */
+  readonly soak?: number;
 }
 
 /** When a biome applies: first matching biome (in registry order) wins. Bounds are exclusive. */
@@ -114,8 +117,8 @@ export interface WayGradeDef {
   readonly width: number;
   /** Sideways wander as a share of the link's length (0 = straight). */
   readonly wander: number;
-  /** What the way is carried over water on (sim/world/crossings.ts); without it the way cannot cross. */
-  readonly bridge?: DeckLook;
+  /** The kinds of bridge that carry the way over water, one picked per crossing from the seed (sim/world/crossings.ts); without them the way cannot cross. */
+  readonly bridge?: readonly DeckLook[];
 }
 
 /** What a deck over water (a bridge or a pier) is made of: tile ids for the planking, the rail along its sides and the posts under it. */
@@ -123,6 +126,20 @@ export interface DeckLook {
   readonly deck: string;
   readonly rail: string;
   readonly post: string;
+  /** Shape along each side (default 'rail'; 'parapet' is a low wall). */
+  readonly edge?: string;
+  /** Shape standing on the side line over each pier (default: the edge shape). */
+  readonly newel?: string;
+  /** Shape of the piers down to the bed (default 'column'). */
+  readonly pier?: string;
+  /** Metres between piers, spread evenly over the span (default 3). */
+  readonly every?: number;
+  /** Piers the whole width, round arches between them, the deck one solid course of stone. */
+  readonly arches?: boolean;
+  /** Metres to raise the deck over the lowest that clears the water, when the banks allow (arches want room). */
+  readonly lift?: number;
+  /** Metres wider than the way. */
+  readonly wider?: number;
 }
 
 /** A rule for the tile at the water's edge: within `within` metres of the waterline, `chance` of the time, the ground is `tile`. */
@@ -138,6 +155,8 @@ export interface ShoreRule {
  * (its surface just under the lowest rim). Water carves its bed and lifts a small bank, and shores are tiles by rule.
  */
 export interface WaterGenDef {
+  /** The coarsest far ground cell (m) that still shows rivers and lakes (widened to show); coarser ground is dry. */
+  readonly farthest: number;
   readonly rivers: {
     readonly salt: number;
     readonly scale: number;
@@ -171,7 +190,7 @@ export interface WaterGenDef {
     readonly wetter: number;
   };
   /** A river through a place: its surface `sink` m under the levelled ground, banks `bank` m wide, streets crossing on `bridge` decks. */
-  readonly town: { readonly sink: number; readonly bank: number; readonly bridge: DeckLook };
+  readonly town: { readonly sink: number; readonly bank: number; readonly bridge: readonly DeckLook[] };
   /** First rule that fits a tile beside water wins. */
   readonly shore: readonly ShoreRule[];
   /** Where a bank sits above the waterline (metres) and the longest bridge. */
@@ -197,9 +216,15 @@ export interface WorldGenDef {
    * (`SiteDef.way`); a link between two places is as good as the lesser of their grades.
    * `above` is how strong the road signal must be to show from afar; `reach` the longest link (metres);
    * `lowest`/`highest` the ground a way may climb to; `wet` the share of a way that may lie under water before it is dropped.
-   * `farthest`: the coarsest far ground cell (m) that shows ways; coarser (the horizon) skips them, so it never waits for ways to be routed.
+   * `farthest`: the coarsest far ground cell (m) that reads ways from the fine near index; coarser cells up to `sight`
+   * read the same routed ways gathered per region (sim/world/farWays.ts), so far and near roads always match.
    */
-  readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
+  readonly roads: { readonly above: number; readonly reach: number; readonly farthest: number; readonly sight: number; readonly lowest: number; readonly highest: number; readonly wet: number; readonly grades: Readonly<Record<string, WayGradeDef>> };
+  /** Towns and cities seen from afar (sim/world/farPlaces.ts): far cells coarser than 16 m and up to `sight` m read each
+   * place's plan baked into `cell` m squares; the ground it lays (streets, squares, paths) is read `paint` times along
+   * each side of a square, so far streets show as lines of paving, not grass. Far buildings are drawn as their own
+   * shapes (render/gpu/gpuFarBuildings.ts) out to `reach` m. */
+  readonly places: { readonly sight: number; readonly cell: number; readonly paint: number; readonly reach: number };
   /** Distant land: steep slopes turn to rock, high ground to snow, roads show as a track. */
   readonly far: { readonly rock: RGB; readonly steep: number; readonly snow: RGB; readonly snowLine: number; readonly snowJitter: number; readonly road: RGB };
   /** Rivers, lakes, shores, bridges and harbours. */

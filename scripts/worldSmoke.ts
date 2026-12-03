@@ -1,11 +1,15 @@
 // Headless checks for data-driven world generation and the far-away terrain: biomes come from
 // content, marshes grow sedge and peat, and changed tiles (burnt forest, fire) show in the distant
 // LOD blocks; tree pictures fade out where the far canopy takes over. Prints PASS/FAIL per check.
+import { FORM } from '../src/sim/world/farPlaces';
 import { Simulation, createState } from '../src/sim';
 import { CONTENT, validateContent } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { CHUNK_SIZE } from '../src/types';
 import { BLOCK, TerrainLod } from '../src/render/raycaster/terrainLod';
+import { JobPool } from '../src/jobs/jobPool';
+
+const jobs = new JobPool(null);
 import type { LodBlock } from '../src/render/raycaster/terrainLod';
 import { FLORA_FADE, FLORA_RANGE, TileBillboards } from '../src/render/raycaster/tileBillboards';
 import { TILES } from '../src/content/tiles';
@@ -76,7 +80,7 @@ for (let y = -30000; y < 30000 && !forestChunk; y += 331) {
 if (!forestChunk) check('found a thick forest to burn', false);
 else {
   const { cx, cy } = forestChunk;
-  const lod = new TerrainLod(terrain, tiles);
+  const lod = new TerrainLod(terrain, tiles, jobs);
   const level = 1;
   const wx = cx * CHUNK_SIZE + 3;
   const wy = cy * CHUNK_SIZE + 3;
@@ -85,6 +89,7 @@ else {
     // Blocks are built a row at a time over frames: keep going until the asked level has landed, then n frames more.
     for (let i = 0, left = n; left > 0 && i < 400; i++) {
       lod.beginFrame(50, wx, wy);
+      jobs.pump(50);
       b = lod.get(level, wx, wy);
       if (b.level === level) left--;
     }
@@ -131,10 +136,11 @@ else {
   check('far terrain turns dark where the land burnt', after.green < before.green * 0.75, `green ${before.green.toFixed(0)} → ${after.green.toFixed(0)}`);
   check('far terrain glows where fire still burns', after.glow > 5 && before.glow === 0, `glow ${after.glow.toFixed(1)}`);
   // A block built after the fire (say, after walking away and back) shows it too.
-  const fresh = new TerrainLod(terrain, tiles);
+  const fresh = new TerrainLod(terrain, tiles, jobs);
   let fb: LodBlock | null = null;
   for (let i = 0, left = 8; left > 0 && i < 400; i++) {
     fresh.beginFrame(50, wx, wy);
+    jobs.pump(50);
     fb = fresh.get(3, wx, wy);
     if (fb.level === 3) left--;
   }
@@ -252,9 +258,11 @@ else {
       }
     }
     const well = tiles.kind(v.cx, v.cy) === tileCode('well');
-    const h = v.houses[0];
-    const far = h ? terrain.sample(h.x0, h.y0, 2).built : null;
-    check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far !== null, `${trees} trees in ${cells} plot cells, well ${well}, far ${far === null ? 'none' : TILES[far]?.id}`);
+    // From afar each building stands as its own shape (walls and roof), made once the far ground round it is prepared.
+    while (!terrain.prepare(v.cx - 300, v.cy - 300, v.cx + 300, v.cy + 300, 64));
+    const shapes = (terrain.farForms(v.cx - 5, v.cy - 5, v.cx + 5, v.cy + 5).forms).reduce((a, f) => a + f.length / FORM, 0);
+    const far = shapes >= v.plan.length;
+    check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far, `${trees} trees in ${cells} plot cells, well ${well}, ${shapes} far shapes for ${v.plan.length} buildings`);
   } else check('a village stands in the world as laid out', false, 'no village found');
   void REGION_SIZE;
 }
@@ -276,7 +284,7 @@ else {
   const pcy = Math.floor((me?.pos.y ?? 0) / CHUNK_SIZE);
   let gaps = 0;
   for (let j = -R.ahead; j <= R.ahead; j++) for (let i = -R.ahead; i <= R.ahead; i++) if (!w.tiles.peekChunk(pcx + i, pcy + j)) gaps++;
-  check('the world builds the ground ahead a few chunks a step, a few rows a step, never a row of chunks at once', !!me && gaps === 0 && most <= 1, `${gaps} missing within ${R.ahead} chunks, at most ${most} built in a step`);
+  check('the world builds the ground ahead a few chunks a step, a few rows a step, never a row of chunks at once', !!me && gaps === 0 && most <= Math.ceil(R.rows / 32), `${gaps} missing within ${R.ahead} chunks, at most ${most} built in a step`);
 }
 
 if (failed) throw new Error(`${failed} world check(s) failed`);

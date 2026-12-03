@@ -124,7 +124,7 @@ export function worldCheat(ctx: SimContext, e: Entity, def: CheatDef, value: Che
           for (const z of zs) {
             const lock = ctx.matter.info(x, y, z)?.lock;
             if (!lock) continue;
-            for (const lz of ctx.matter.leaf(x, y, z)) ctx.matter.setKind(x, y, lz, lock.into);
+            for (const [cx, cy, lz] of ctx.matter.leaf(x, y, z)) ctx.matter.setKind(cx, cy, lz, lock.into);
             n++;
           }
         }

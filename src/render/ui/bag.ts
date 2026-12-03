@@ -82,7 +82,10 @@ export class BagWindow {
       this.area.cancel();
       this.cancelWorldDrag();
       const canvas = document.getElementById('screen');
-      if (canvas) canvas.style.cursor = '';
+      if (canvas) {
+        canvas.classList.remove('grabbable');
+        delete canvas.dataset.tip;
+      }
     }
     this.footKey = '';
   }
@@ -240,9 +243,11 @@ export class BagWindow {
   private hover(x: number, y: number): void {
     const canvas = document.getElementById('screen');
     if (!canvas) return;
-    const over = this.targetAt(x, y) === 'view' && this.worldItemAt(x, y) !== null;
-    const want = over ? 'grab' : '';
-    if (canvas.style.cursor !== want) canvas.style.cursor = want;
+    const item = this.targetAt(x, y) === 'view' ? this.worldItemAt(x, y) : null;
+    canvas.classList.toggle('grabbable', item !== null);
+    const def = item ? itemDef(CONTENT, item.item) : undefined;
+    if (def) canvas.dataset.tip = `${def.name}\nDrag it into your bag to pick it up.`;
+    else delete canvas.dataset.tip;
   }
 
   /** Is that loose item close enough to reach? null when it is gone. */

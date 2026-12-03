@@ -68,10 +68,10 @@ export interface MatterAccess {
   info(x: number, y: number, z: number): TileInfo | null;
   /** Is the door here open? null when it is no door (a door is a ground door tile, or a cell of door stuff in a door shape). */
   doorOpen(x: number, y: number, z: number): boolean | null;
-  /** Opens or shuts the door here; a door of the 3D layer swings every door cell stacked with this one (one leaf). */
+  /** Opens or shuts the door here; a door of the 3D layer swings every door cell touching this one (one leaf: a tall door, a wide gate). */
   setDoor(x: number, y: number, z: number, open: boolean): void;
-  /** Heights of the door cells stacked with this one (one leaf), this one first; just [z] on the ground. */
-  leaf(x: number, y: number, z: number): number[];
+  /** The door cells of one leaf (touching door cells of the same stuff, at most 64), this one first; just this spot on the ground. */
+  leaf(x: number, y: number, z: number): (readonly [number, number, number])[];
   kind(x: number, y: number, z: number): TileKind | -1;
   /** True where a cell of the 3D layer (not ground) holds something. */
   solid(x: number, y: number, z: number): boolean;

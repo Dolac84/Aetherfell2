@@ -35,6 +35,13 @@ export interface CloudLayerDef {
   tower?: number;
   /** 0..1: how lumpy the sides and top are. */
   billow?: number;
+  /**
+   * How the land under a cloud moves it, as real clouds form where rising air cools to its dew point:
+   * `dry` metres its base climbs over dry land (and sinks over wet), `ground` 0..1 how much its base rides up over high
+   * ground (heaps cap the hills; high sheets ignore them), `grow` 0..1 how much thicker it grows over damp or high land
+   * (thinner over dry lowland), `hills` how much more of it gathers over high ground (pattern units per km, like `softness`).
+   */
+  land?: { dry: number; ground: number; grow: number; hills: number };
   /** 0..1: how much the land's moisture matters to this layer: more cloud over wet land, less over dry (0 = none). */
   wet?: number;
   /** 0..1: how much open water close by (rivers, lakes: `SkyDef.damp`) thickens this layer (ground mist over a river). */

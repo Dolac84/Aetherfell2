@@ -14,15 +14,19 @@ export function touchBodies(ctx: SimContext): void {
   for (const e of state.entities.values()) {
     if (e.dead || e.heldBy !== null || !ctx.awake(e.pos.x, e.pos.y)) continue;
     let spot: { x: number; y: number; z: number } | null | undefined;
+    // Further off a body is looked at less often (rules.lod pace) and takes that many turns' worth at once.
+    const pace = ctx.every(e.pos.x, e.pos.y);
     for (const row of rows) {
-      if (state.tick % row.every !== e.id % row.every) continue;
+      const every = row.every * pace;
+      if (state.tick % every !== e.id % every) continue;
       const def = thingDef(content, e.def);
       if (def.body.ghost || def.mote) break;
       if (spot === undefined) spot = underfoot(ctx, e);
       const v = amount(ctx, e, spot, row);
       if (v < row.min) continue;
+      const scale = (row.scaled ? v : 1) * pace;
       const r = { target: { kind: 'entity' as const, id: e.id }, effects: row.effects, source: null, from: null };
-      state.queues.effects.push(row.scaled ? { ...r, scale: v } : r);
+      state.queues.effects.push(scale !== 1 ? { ...r, scale } : r);
     }
   }
 }

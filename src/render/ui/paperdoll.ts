@@ -93,7 +93,7 @@ export class PaperdollWindow {
         const el = document.createElement('div');
         el.className = region === HAND_SLOT ? 'doll-slot doll-hand' : 'doll-slot';
         el.dataset.region = region;
-        el.title = def.name;
+        el.dataset.tip = def.name;
         el.style.left = `${b.x * 100}%`;
         el.style.top = `${b.y * 100}%`;
         el.style.width = `${b.w * 100}%`;
@@ -150,10 +150,11 @@ export class PaperdollWindow {
         s.el.classList.toggle('full', !!id);
         if (id) {
           s.img.src = iconUrl(id);
-          s.el.title = itemDef(CONTENT, id)?.name ?? s.region;
+          const def = itemDef(CONTENT, id);
+          s.el.dataset.tip = def ? [def.name, ...describe(def)].join('\n') : s.region;
         } else {
           s.img.style.display = 'none';
-          s.el.title = this.slotName(s.region);
+          s.el.dataset.tip = this.slotName(s.region);
         }
       }
     }

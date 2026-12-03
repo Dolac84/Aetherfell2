@@ -8,8 +8,8 @@ import type { SiteLayout } from './sites';
 import type { Terrain } from './terrain';
 import { waysTouching } from './roads';
 import { buildSpan, deckTop, planBridge, spanBox } from './decks';
-import { wander } from './cityParts';
 import type { Pt, Span, Wet } from './decks';
+import { lengthOf, pointAt } from './cityLines';
 
 /**
  * Where water meets people. Bridges come with the ways (sim/world/roads.ts routes each way straight across the water it
@@ -197,18 +197,16 @@ export function streetBridges(land: Terrain, site: SiteLayout): Span[] {
   const out: Span[] = [];
   const wet = wetOf(land);
   site.streets.forEach((st, i) => {
-    const at = (t: number): Pt => {
-      const c = st.line.c + wander(st.line, Math.round(t));
-      return st.axis === 'x' ? { x: t + 0.5, y: c + 0.5 } : { x: c + 0.5, y: t + 0.5 };
-    };
+    // Walk the street a metre at a time; each wet stretch gets one span across it.
+    const len = lengthOf(st.pts);
     let from: number | null = null;
-    for (let t = st.a; t <= st.b + 1; t++) {
-      const p = at(t);
-      const isWet = t <= st.b && !Number.isNaN(land.streamLevelAt(p.x, p.y));
+    for (let t = 0; t <= len + 1; t++) {
+      const p = pointAt(st.pts, t).p;
+      const isWet = t <= len && !Number.isNaN(land.streamLevelAt(p.x, p.y));
       if (isWet && from === null) from = t;
       if (isWet || from === null) continue;
-      const dir = st.axis === 'x' ? { x: 1, y: 0 } : { x: 0, y: 1 };
-      const span = planBridge(wet, `st:${site.rx}:${site.ry}:${i}:${from}`, at((from + t - 1) / 2), dir, st.line.w, CONTENT.world.water.town.bridge);
+      const mid = pointAt(st.pts, (from + t - 1) / 2);
+      const span = planBridge(wet, `st:${site.rx}:${site.ry}:${i}:${from}`, mid.p, mid.dir, st.w, CONTENT.world.water.town.bridge);
       if (span) out.push(span);
       from = null;
     }

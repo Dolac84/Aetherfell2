@@ -87,6 +87,8 @@ export interface TileInfo {
   readonly breaksInto?: TileKind;
   /** Locked shut: only the `key` item opens it (used up), turning it into tile `into`. */
   readonly lock?: { key: string; into: TileKind };
+  /** Kept by folk of this role (a city gate and its guards): shut at night, it opens only for them, or for whoever asks one. */
+  readonly watch?: string;
   /** It turns into another tile by itself after a while (ash grows over, a burnt trunk falls). */
   readonly later?: TileLater<TileKind>;
 }
@@ -144,6 +146,8 @@ export interface TileCellData {
 
 /** Read access to the tile world. Generates chunks lazily (deterministic from the seed). */
 export interface ReadonlyTiles {
+  /** Whether the chunk holding (x, y) is made yet (reading any other way makes it). */
+  loaded(x: number, y: number): boolean;
   kind(x: number, y: number): TileKind;
   info(x: number, y: number): TileInfo;
   wet(x: number, y: number): number;
@@ -196,6 +200,9 @@ export interface WorldSample {
   road: number;
   /** Tile code of the building or wall standing here, seen from afar (its far colour and height); null for none. */
   built: TileKind | null;
+  /** Ground a town lays here (street paving, a square, village paths) and the 0..1 share of the cell it covers. */
+  floor?: TileKind;
+  paved?: number;
   /** Height of river or lake water over this point, when there is some (the sea is where `ground` < 0). */
   water?: number;
 }
@@ -205,9 +212,18 @@ export interface WorldSampler {
   sample(x: number, y: number, detail: number): WorldSample;
   /** Tile kinds of chunk (cx, cy) exactly as generated from the seed, before anything changed them. */
   naturalKinds(cx: number, cy: number): Uint8Array;
-  /** Makes at most one costly cached piece of the land in the box (ways, city plans; `places` for close reads);
-   * true when all is ready. Call it until true, within a budget, before reading new ground. */
-  prepare(x0: number, y0: number, x1: number, y1: number, places: boolean): boolean;
+  /** Makes at most one costly cached piece of the land in the box that samples of this `detail` (cell metres) read
+   * (city plans and routed ways close by, far lines of the ways further out); true when all is ready. Call it until
+   * true, within a budget, before reading new ground. */
+  prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean;
+  /** What the far ground is made from, so a background job (src/jobs) can make the same sampler on another core. */
+  source?(): SamplerSource | undefined;
+}
+
+/** A sampler as plain data: the world's seed and which ground it is (`land` overworld, `lattice` the underworld). */
+export interface SamplerSource {
+  seed: number;
+  ground: 'land' | 'lattice';
 }
 
 /** Packs integer tile/chunk coords into one safe number key. */

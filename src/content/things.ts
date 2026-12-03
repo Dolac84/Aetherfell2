@@ -70,8 +70,10 @@ export const THINGS: Record<ThingId, ThingDef> = {
     name: 'hearth',
     body: { radius: 0.5, height: 0.8, mass: 400, solid: true, anchored: true },
     material: 'stone',
-    light: { r: 1, g: 0.55, b: 0.2, radius: 8, flicker: 0.3 },
-    smoke: { rise: 3.6, rate: 2.5 },
+    light: { r: 1, g: 0.55, b: 0.2, radius: 8, flicker: 0.3, at: 0.6 },
+    smoke: { rise: 0.9, rate: 2.5 },
+    // In a house it raises a stone stack up through the roof; its smoke leaves from the top.
+    chimney: { tile: 'stoneWall', above: 1.5 },
     sprite: 'hearth',
   },
   ruinChest: {

@@ -11,6 +11,7 @@ export const RIDGE = shapeId('ridge');
 export const STAIR = shapeId('stair');
 export const HIP = shapeId('hip');
 export const CAP = shapeId('cap');
+export const SPIRE = shapeId('spire');
 export const BRACKET = shapeId('bracket');
 export const SLOPE_PLANK = shapeId('slopePlank');
 export const WINDOW = shapeId('window');
