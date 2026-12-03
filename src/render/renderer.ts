@@ -92,6 +92,7 @@ export class Renderer {
     this.jobs.forget();
     this.gpu?.dispose();
     this.gpu = null;
+    this.viewport.dispose();
   }
 
   onEvent(e: SimEvent, state: SimState, localId: number | null): void {

@@ -5,15 +5,22 @@
 export class Viewport {
   width = 0;
   height = 0;
+  /** The `resize` handler as added, kept so `dispose()` can take it off the window again. */
+  private readonly onResize = (): void => this.resize();
 
   constructor(readonly canvas: HTMLCanvasElement, private targetHeight = 200) {
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', this.onResize);
   }
 
   setTargetHeight(h: number): void {
     this.targetHeight = h;
     this.resize();
+  }
+
+  /** Stops listening for window resizes (a world swap makes a fresh Renderer and Viewport; the old one must not stay pinned). */
+  dispose(): void {
+    window.removeEventListener('resize', this.onResize);
   }
 
   resize(): void {

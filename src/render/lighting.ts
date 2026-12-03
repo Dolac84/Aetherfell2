@@ -67,17 +67,19 @@ export class LightMap {
       } else lights.push({ x, y, z, r: L.r * fl, g: L.g * fl, b: L.b * fl, radius: L.radius, shadow });
     };
     for (const e of state.entities.values()) {
+      // Distance first: a thing past the far reach gives off no light whatever it is, and working out whether it
+      // would have is the costly part (two lookups per thing per frame). Those within reach take the same path.
+      const alpha = alphaOf(e);
+      const x = lerp(e.prev.x, e.pos.x, alpha);
+      const y = lerp(e.prev.y, e.pos.y, alpha);
+      const dist = Math.hypot(x - camX, y - camY);
+      if (dist > FAR_LIGHT.reach) continue;
       const d = thingDef(CONTENT, e.def);
       // A thing's own light, a bolt's, or the light of what an actor holds in its hand.
       const held = e.projectile || d.light ? undefined : heldLight(CONTENT, e);
       const L = e.projectile ? spellFor(CONTENT, e.projectile.spell)?.light : d.light ?? held;
       const burning = (e.status.burning ?? 0) > 0;
       if (!L && !(burning && fire)) continue;
-      const alpha = alphaOf(e);
-      const x = lerp(e.prev.x, e.pos.x, alpha);
-      const y = lerp(e.prev.y, e.pos.y, alpha);
-      const dist = Math.hypot(x - camX, y - camY);
-      if (dist > FAR_LIGHT.reach) continue;
       // Between ticks like its sprite, so a lamp on a climbing ship stays where it is drawn.
       const z = lerp(e.prevZ, e.z, alpha);
       const lit = L ?? fire;
