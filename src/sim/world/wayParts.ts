@@ -24,6 +24,8 @@ export interface Land {
   /** The land as lived on (water carved in, places levelled). Ways ask without `mounds` (raised on a place's final plan,
    *  which itself waits on the ways), so routing never needs a final plan and reads the same whenever it runs. */
   ground?(x: number, y: number, octaves?: number, mounds?: boolean): number;
+  /** Ground `g` with the places levelled ('raw': mounds from plans before gates); far prints stand on it, no water worked out. */
+  levelled?(x: number, y: number, g: number, mounds: boolean | 'raw'): number;
 }
 
 export interface Way {

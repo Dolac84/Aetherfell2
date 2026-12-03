@@ -6,6 +6,7 @@ allocate in hot loops. Look is **sprites + procedural textures**; perspective on
 
 - `adaptiveRes.ts` lowers/raises the line count to hold the wished fps (setting 'Keep it smooth'; numbers in `ADAPTIVE`).
 - Far lights (`gpu/gpuFarLights.ts`): past `FAR_LIGHT.near` (30-44 m, lighting.ts) a light's traced light fades out as a cheap additive glow point fades in (`LightMap.far`, out to the 3D cells' fade); past that each far building glows by the lights its recipe holds (`litOf` in farPlaces.ts, 3 extra `FORM` floats read straight from gpuFarBuildings' buffer). Glows sit half their size nearer the eye so house lights spill over walls; dimmed by day.
+- Far towns: every place within `world.places.reach` (8 km at the usual view distance, scaled by the setting) is printed in the background nearest ring first (`GpuFarBuildings.warm`, 1.5 ms a frame); shapes are drawn out to `GPU_FAR_BUILDINGS.boxes` (3 km), glows to the full reach. Prints stand on `Terrain.levelled(..., 'raw')` (plateaus, raw-plan mounds, no water: far fewer stalls).
 - Smoke under a roof leaves from the top of what stands over it (`thingEmitters.ts`); a `ThingDef.chimney` (hearth) raises that stack through the roof when furnished (`builder/furnish.ts`).
 - `viewport.ts` low-res frame size scaled cleanly. `lighting.ts` gathers the lights (and a 1 m grid for the held item). A thing's light sits `LightDef.at` m above it, its height
   interpolated like its sprite; `flame: false` = no flame motes. `vfx/`: `particles.ts` + `thingEmitters.ts` (motes things give off) + `spellEmitters.ts`.

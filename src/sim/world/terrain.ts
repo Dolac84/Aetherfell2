@@ -1,7 +1,7 @@
 import type { BiomeDef, BiomeId, TileKind, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
-import { REGION_SIZE, greatAround, siteInRegion } from './sites';
+import { REGION_SIZE, greatAround, rawSiteInRegion, siteInRegion } from './sites';
 import type { SiteLayout } from './sites';
 import { moundsAt } from './siteIndex';
 import { generateChunk } from './chunkgen';
@@ -95,8 +95,8 @@ export class Terrain implements WorldSampler {
     return g;
   }
 
-  /** Ground `g` with the places round (x, y) levelled into their plateaus (and their mounds raised, when `mounds`). */
-  private levelled(x: number, y: number, g: number, mounds: boolean): number {
+  /** Ground `g` with the places round (x, y) levelled into their plateaus and mounds raised ('raw': from the plan before gates, no ways). */
+  levelled(x: number, y: number, g: number, mounds: boolean | 'raw'): number {
     const probe = (px: number, py: number): number => this.rawGround(px, py, 3);
     for (const s of shapesNear(this.seed, x, y, probe)) {
       const d = Math.hypot(x - s.cx, y - s.cy);
@@ -105,7 +105,7 @@ export class Terrain implements WorldSampler {
       g = g + (this.flatOf(s) + terraceLift(s, x, y) - g) * (1 - smoothstep(s.radius, outer, d));
       if (!mounds) continue;
       // Mounds raise a building (a keep, a manor) on a flat top with sloping sides (only here is the full plan read).
-      for (const m of moundsAt(siteInRegion(this.seed, s.rx, s.ry, probe)?.mounds ?? [], x, y)) {
+      for (const m of moundsAt((mounds === 'raw' ? rawSiteInRegion : siteInRegion)(this.seed, s.rx, s.ry, probe)?.mounds ?? [], x, y)) {
         const md = Math.hypot(Math.max(m.x0 - x, 0, x - m.x1 - 1), Math.max(m.y0 - y, 0, y - m.y1 - 1));
         if (md < m.skirt) g += m.h * (1 - smoothstep(0, m.skirt, md));
       }

@@ -1,6 +1,7 @@
 // Headless checks for data-driven world generation and the far-away terrain: biomes come from
 // content, marshes grow sedge and peat, and changed tiles (burnt forest, fire) show in the distant
 // LOD blocks; tree pictures fade out where the far canopy takes over. Prints PASS/FAIL per check.
+import { FORM } from '../src/sim/world/farPlaces';
 import { Simulation, createState } from '../src/sim';
 import { CONTENT, validateContent } from '../src/content';
 import { tileCode } from '../src/content/tiles';
@@ -254,7 +255,7 @@ else {
     const well = tiles.kind(v.cx, v.cy) === tileCode('well');
     // From afar each building stands as its own shape (walls and roof), made once the far ground round it is prepared.
     while (!terrain.prepare(v.cx - 300, v.cy - 300, v.cx + 300, v.cy + 300, 64));
-    const shapes = (terrain.farForms(v.cx - 5, v.cy - 5, v.cx + 5, v.cy + 5).forms).reduce((a, f) => a + f.length / 10, 0);
+    const shapes = (terrain.farForms(v.cx - 5, v.cy - 5, v.cx + 5, v.cy + 5).forms).reduce((a, f) => a + f.length / FORM, 0);
     const far = shapes >= v.plan.length;
     check('a village stands in the world as laid out: plots cleared, well in the square, buildings seen from afar', cells > 0 && trees === 0 && well && far, `${trees} trees in ${cells} plot cells, well ${well}, ${shapes} far shapes for ${v.plan.length} buildings`);
   } else check('a village stands in the world as laid out', false, 'no village found');

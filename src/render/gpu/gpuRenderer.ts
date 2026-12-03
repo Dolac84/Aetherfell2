@@ -127,7 +127,7 @@ export class GpuRenderer {
     this.casters = new GpuCasters(gl);
     this.farShade = new GpuFarShade(gl, this.terrain);
     this.structures = new GpuStructures(gl, surf);
-    this.farBuildings = new GpuFarBuildings(gl, surf, sampler);
+    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod);
     this.farLights = new GpuFarLights(gl, this.farBuildings);
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);

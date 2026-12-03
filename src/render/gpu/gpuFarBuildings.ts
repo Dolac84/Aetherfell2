@@ -10,14 +10,16 @@ import type { ReadonlyVolume, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import type { Env } from '../lighting';
 import { compile, loc } from './glUtil';
+import { LEVEL_CELL, type TerrainLod } from '../raycaster/terrainLod';
 import { GPU_STRUCT } from './gpuStructures';
 import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
 
 /**
- * `max`: buildings drawn at most; `every`: frames between looks at which are near (or when the eye moves `move` m);
- * `warm`: ms a frame spent printing the towns round the eye (nearest rings first), whatever the far ground is busy with.
+ * `max`: buildings listed at most; `every`: frames between looks at which are near (or when the eye moves `move` m);
+ * `warm`: ms a frame spent printing the towns round the eye (nearest rings first, then out to the view distance), whatever
+ * the far ground is busy with; `boxes`: past this (m) a building is only its glow (gpuFarLights.ts), its shape too small to see.
  */
-export const GPU_FAR_BUILDINGS = { max: 40000, every: 15, move: 12, warm: 1.5, rings: [320, 700] } as const;
+export const GPU_FAR_BUILDINGS = { max: 200000, every: 15, move: 12, warm: 1.5, rings: [320, 700, 1500, 3000, 6000], boxes: 3000 } as const;
 /** Floats per building (farPlaces.ts FORM): x, y, fx, fy, floor z, wall top, roof peak, roof kind, wall tile, roof tile, then its glow (gpuFarLights.ts reads it). */
 export const FAR_FORM_STRIDE = 13;
 const STRIDE = FAR_FORM_STRIDE;
@@ -96,6 +98,8 @@ export class GpuFarBuildings {
   readonly buf: WebGLBuffer;
   private data = new Float32Array(STRIDE * 1024);
   count = 0;
+  /** The first `boxes` of them are near enough to draw as shapes. */
+  private boxes = 0;
   private frame = 0;
   private at = { x: NaN, y: NaN, v: -1 };
   /** Near buildings drawn whole because they are not raised yet: looked at again until they are. */
@@ -105,7 +109,7 @@ export class GpuFarBuildings {
   /** Buildings drawn in the last frame. */
   drawn = 0;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly surf: WebGLTexture, private readonly sampler: WorldSampler) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly surf: WebGLTexture, private readonly sampler: WorldSampler, private readonly lod: TerrainLod) {
     this.prog = compile(gl, VS, FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
@@ -130,42 +134,52 @@ export class GpuFarBuildings {
     const w = this.sampler.warmForms;
     if (!w || Math.hypot(ex - this.warmAt.x, ey - this.warmAt.y) < GPU_FAR_BUILDINGS.move) return;
     const end = performance.now() + GPU_FAR_BUILDINGS.warm;
-    for (const r of [...GPU_FAR_BUILDINGS.rings, CONTENT.world.places.reach]) {
+    const R = this.reach();
+    for (const r of [...GPU_FAR_BUILDINGS.rings.filter((r) => r < R), R]) {
       while (!w.call(this.sampler, ex - r, ey - r, ex + r, ey + r)) if (performance.now() > end) return;
     }
     this.warmAt = { x: ex, y: ey };
   }
 
-  /** Lists the far shapes between the near cells' fade and the far sight, nearest places first. */
+  /** How far towns are printed and shown: `places.reach` at the usual view distance, wider or nearer with the setting. */
+  private reach(): number {
+    return (CONTENT.world.places.reach * (LEVEL_CELL[this.lod.reach] ?? 256)) / 256;
+  }
+
+  /** Lists the far shapes between the near cells' fade and the far sight: those near enough to draw as shapes first. */
   private gather(ex: number, ey: number, vol: ReadonlyVolume): void {
-    const R = CONTENT.world.places.reach;
+    const R = this.reach();
+    const B2 = GPU_FAR_BUILDINGS.boxes ** 2;
     const r0 = GPU_STRUCT.range - GPU_STRUCT.fade - 8;
     const r1 = GPU_STRUCT.range;
     let standing = 0;
     const got = this.sampler.farForms?.(ex - R, ey - R, ex + R, ey + R);
     this.at = { x: ex, y: ey, v: got?.version ?? 0 };
     let n = 0;
-    for (const forms of got?.forms ?? []) {
-      for (let i = 0; i + STRIDE <= forms.length && n < GPU_FAR_BUILDINGS.max; i += STRIDE) {
-        const dx = (forms[i] ?? 0) + (forms[i + 2] ?? 0) / 2 - ex;
-        const dy = (forms[i + 1] ?? 0) + (forms[i + 3] ?? 0) / 2 - ey;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > R * R) continue;
-        // Within the real cells' range: drawn whole while the building is not raised yet, else left to its cells.
-        let keep = 0;
-        if (d2 < r1 * r1) {
-          if (!raisedAt(vol, forms, i)) keep = 4;
-          else if (d2 < r0 * r0) continue;
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 1) this.boxes = n;
+      for (const forms of got?.forms ?? []) {
+        for (let i = 0; i + STRIDE <= forms.length && n < GPU_FAR_BUILDINGS.max; i += STRIDE) {
+          const dx = (forms[i] ?? 0) + (forms[i + 2] ?? 0) / 2 - ex;
+          const dy = (forms[i + 1] ?? 0) + (forms[i + 3] ?? 0) / 2 - ey;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > R * R || (d2 > B2) === (pass === 0)) continue;
+          // Within the real cells' range: drawn whole while the building is not raised yet, else left to its cells.
+          let keep = 0;
+          if (d2 < r1 * r1) {
+            if (!raisedAt(vol, forms, i)) keep = 4;
+            else if (d2 < r0 * r0) continue;
+          }
+          if ((n + 1) * STRIDE > this.data.length) {
+            const bigger = new Float32Array(this.data.length * 2);
+            bigger.set(this.data);
+            this.data = bigger;
+          }
+          this.data.set(forms.subarray(i, i + STRIDE), n * STRIDE);
+          this.data[n * STRIDE + 7] = (forms[i + 7] ?? 0) + keep;
+          if (keep) standing++;
+          n++;
         }
-        if ((n + 1) * STRIDE > this.data.length) {
-          const bigger = new Float32Array(this.data.length * 2);
-          bigger.set(this.data);
-          this.data = bigger;
-        }
-        this.data.set(forms.subarray(i, i + STRIDE), n * STRIDE);
-        this.data[n * STRIDE + 7] = (forms[i + 7] ?? 0) + keep;
-        if (keep) standing++;
-        n++;
       }
     }
     this.count = n;
@@ -183,8 +197,8 @@ export class GpuFarBuildings {
       const v = this.sampler.farForms ? this.sampler.farForms(0, 0, 0, 0).version : 0;
       if (moved || v !== this.at.v || this.standing > 0) this.gather(eye.x, eye.y, vol);
     }
-    this.drawn = this.count;
-    if (this.count === 0) return;
+    this.drawn = this.boxes;
+    if (this.boxes === 0) return;
     const p = this.prog;
     gl.useProgram(p);
     gl.bindVertexArray(this.vao);
@@ -196,6 +210,6 @@ export class GpuFarBuildings {
     gl.uniform3f(loc(gl, p, 'uFog'), env.fog[0] / 255, env.fog[1] / 255, env.fog[2] / 255);
     gl.uniform1f(loc(gl, p, 'uFogDist'), env.fogDist);
     gl.uniform2f(loc(gl, p, 'uFade'), GPU_STRUCT.range - GPU_STRUCT.fade, GPU_STRUCT.range);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, MESH.length / 4, this.count);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, MESH.length / 4, this.boxes);
   }
 }

@@ -107,7 +107,9 @@ function* bake(site: SiteLayout, land: Land): Generator<void, Print | null> {
     const recipe = CONTENT.structures[p.id];
     if (!recipe) continue;
     const f = farForm(p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe, p);
-    const z = Math.ceil((land.ground ?? land.rawGround).call(land, p.x + p.fx / 2, p.y + p.fy / 2) - 0.05);
+    // Its floor on the levelled place, without working out the water round it (a river in town runs between the buildings).
+    const mx = p.x + p.fx / 2, my = p.y + p.fy / 2;
+    const z = Math.ceil((land.levelled ? land.levelled(mx, my, land.rawGround(mx, my, 6), 'raw') : land.rawGround(mx, my, 6)) - 0.05);
     forms.set([p.x, p.y, p.fx, p.fy, Math.max(0, z), f.top, f.peak, f.roof, f.wall, f.roofMat, ...litOf(recipe)], n * FORM);
     if (++n % 256 === 0) yield;
   }
