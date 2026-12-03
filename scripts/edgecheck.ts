@@ -21,7 +21,9 @@ import { finish, runKnown, runTrials, type KnownDefect, type Trial } from './che
 
 /** A hashed entity stand-in, so the spatial hash can be exercised without a whole world. */
 function at(id: number, x: number, y: number, dead = false): Entity {
-  return { id, pos: { x, y, z: 0 }, dead } as unknown as Entity;
+  // `vel` and `z` are read by SpatialHash's lively() test, which upstream added: a body without them was
+  // never in scope for the grid before, and the fixture must stand for a whole body, not a stub.
+  return { id, pos: { x, y, z: 0 }, prev: { x, y, z: 0 }, vel: { x: 0, y: 0 }, vz: 0, z: 0, dead } as unknown as Entity;
 }
 
 /** A save from a world that has actually been played a tick. */

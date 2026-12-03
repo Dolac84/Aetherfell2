@@ -18,7 +18,9 @@ function walk(dir: string, out: string[] = []): string[] {
     if (name === 'node_modules' || name === '.git' || name === 'dist') continue;
     const p = join(dir, name).replace(/\\/g, '/');
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|tsx|mjs|js)$/.test(name) && p !== 'scripts/importcheck.ts') out.push(p);
+    // A `.d.ts` is a type declaration for something else (a bundler query module, a worker import); nothing
+    // imports it, so it is not part of the module graph to be reached.
+    else if (/\.(ts|tsx|mjs|js)$/.test(name) && !name.endsWith('.d.ts') && p !== 'scripts/importcheck.ts') out.push(p);
   }
   return out;
 }
@@ -43,7 +45,9 @@ function importsOf(text: string): string[] {
 
 /** Resolves a relative specifier against a file set, or null when nothing matches. */
 function resolve(from: string, spec: string, tree: Tree): string | null {
-  const base = normalize(join(dirname(from), spec)).replace(/\\/g, '/');
+  // A bundler query (`?worker&inline`, `?raw`, `?url`) is not part of the path: Vite reads the file and wraps it.
+  const bare = spec.split('?')[0] ?? spec;
+  const base = normalize(join(dirname(from), bare)).replace(/\\/g, '/');
   for (const t of [base, `${base}.ts`, `${base}.tsx`, `${base}.mjs`, `${base}.js`, `${base}/index.ts`, `${base}/index.mjs`]) {
     if (tree.has(t)) return t;
   }
