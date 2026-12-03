@@ -7,6 +7,9 @@ import { CONTENT, validateContent } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { CHUNK_SIZE } from '../src/types';
 import { BLOCK, TerrainLod } from '../src/render/raycaster/terrainLod';
+import { JobPool } from '../src/jobs/jobPool';
+
+const jobs = new JobPool(null);
 import type { LodBlock } from '../src/render/raycaster/terrainLod';
 import { FLORA_FADE, FLORA_RANGE, TileBillboards } from '../src/render/raycaster/tileBillboards';
 import { TILES } from '../src/content/tiles';
@@ -77,7 +80,7 @@ for (let y = -30000; y < 30000 && !forestChunk; y += 331) {
 if (!forestChunk) check('found a thick forest to burn', false);
 else {
   const { cx, cy } = forestChunk;
-  const lod = new TerrainLod(terrain, tiles);
+  const lod = new TerrainLod(terrain, tiles, jobs);
   const level = 1;
   const wx = cx * CHUNK_SIZE + 3;
   const wy = cy * CHUNK_SIZE + 3;
@@ -86,6 +89,7 @@ else {
     // Blocks are built a row at a time over frames: keep going until the asked level has landed, then n frames more.
     for (let i = 0, left = n; left > 0 && i < 400; i++) {
       lod.beginFrame(50, wx, wy);
+      jobs.pump(50);
       b = lod.get(level, wx, wy);
       if (b.level === level) left--;
     }
@@ -132,10 +136,11 @@ else {
   check('far terrain turns dark where the land burnt', after.green < before.green * 0.75, `green ${before.green.toFixed(0)} → ${after.green.toFixed(0)}`);
   check('far terrain glows where fire still burns', after.glow > 5 && before.glow === 0, `glow ${after.glow.toFixed(1)}`);
   // A block built after the fire (say, after walking away and back) shows it too.
-  const fresh = new TerrainLod(terrain, tiles);
+  const fresh = new TerrainLod(terrain, tiles, jobs);
   let fb: LodBlock | null = null;
   for (let i = 0, left = 8; left > 0 && i < 400; i++) {
     fresh.beginFrame(50, wx, wy);
+    jobs.pump(50);
     fb = fresh.get(3, wx, wy);
     if (fb.level === 3) left--;
   }

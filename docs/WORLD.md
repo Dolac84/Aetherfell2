@@ -28,7 +28,7 @@
   at every distance, so far rivers and lakes match near ones too.
 - Towns and cities from afar (`farPlaces.ts`): each village/city plan (the same seeded plan its buildings rise from) is
   baked once into `world.places.cell` m squares (built area + main far tile), one place a step (`warmPrints`, in
-  `prepare`), and far cells over 16 m up to `places.sight` add them up: colour blended and lifted by the share built
+  `prepare`; the far drawers ask them as background jobs, `src/jobs`), and far cells over 16 m up to `places.sight` add them up: colour blended and lifted by the share built
   (`WorldSample.cover`). Near cells (<= 16 m) still read the full plan. Checked in citySmoke.
 - Water: `water.ts` (rivers = one contour of a noise field, lakes = blobs; every water tile has its own height,
   `Chunk.level`, never saved). `decks.ts` + `crossings.ts` build bridges/piers/harbours as 3D cells; each way grade (and towns) lists bridge kinds (`DeckLook`: edge/newel/pier shapes, pier spacing, stone arches, lift, width), one picked per crossing by position; piers always meet a solid cross beam.

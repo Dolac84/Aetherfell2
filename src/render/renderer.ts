@@ -1,4 +1,5 @@
 // frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
+import type { JobPool } from '../jobs/jobPool';
 import type { Entity, ReadonlyTiles, SimEvent, SimState, VolumeFrame, WorldSampler } from '../types';
 import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
 import type { Env } from './lighting';
@@ -71,15 +72,17 @@ export class Renderer {
   /** Look options from the settings menu (main.ts keeps these up to date). */
   options: { shake: boolean; bob: boolean; tilt: boolean; fovDegrees: number; colourLevels: number; viewDistance: number; light: LightQuality; fx: PostFx; cloudSmooth: boolean } = { shake: true, bob: true, tilt: true, fovDegrees: 60, colourLevels: 24, viewDistance: 256, light: { ...LIGHT_DEFAULT }, fx: { ...POST_FX_DEFAULT }, cloudSmooth: true };
 
-  constructor(canvas: HTMLCanvasElement, sampler: WorldSampler, tiles: ReadonlyTiles) {
+  /** `jobs`: background work on other cores (the far land and towns), shared by every view of this page. */
+  constructor(canvas: HTMLCanvasElement, sampler: WorldSampler, tiles: ReadonlyTiles, private readonly jobs: JobPool) {
     this.viewport = new Viewport(canvas, 200);
-    this.lod = new TerrainLod(sampler, tiles);
+    this.lod = new TerrainLod(sampler, tiles, jobs);
     this.world = tiles;
     this.sampler = sampler;
   }
 
   /** Lets go of the graphics card canvas (a world swap makes a fresh Renderer; the old one must not stay on top, frozen). */
   dispose(): void {
+    this.jobs.forget();
     this.gpu?.dispose();
     this.gpu = null;
   }
@@ -174,7 +177,7 @@ export class Renderer {
     const { state, tiles } = f;
     if (this.gpuFailed) return false;
     try {
-      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles, this.options.light);
+      this.gpu ??= new GpuRenderer(this.viewport.canvas, this.lod, this.sampler, tiles, this.options.light, this.jobs);
       // Nothing is drawn while the shaders still build, so the menu shows at once instead of after them.
       if (!this.gpu.ready()) return false;
     } catch (e) {
@@ -183,6 +186,7 @@ export class Renderer {
       return false;
     }
     this.lod.beginFrame(4, cx, cy);
+    this.jobs.pump(4);
     // What a guest foresees itself (its own traveller, crafts and what is fixed aboard them) moves every tick, so it is drawn
     // by the time since that tick, like the view; the rest by the time since the host's last update. One on the host.
     const alphaOf = (e: Entity): number => (e.id === f.localId || e.craft || e.ride || (me?.actor?.holding ?? null) === e.id ? (f.selfAlpha ?? f.alpha) : f.alpha);

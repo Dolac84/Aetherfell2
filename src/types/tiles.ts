@@ -216,11 +216,14 @@ export interface WorldSampler {
    * (city plans and routed ways close by, far lines of the ways further out); true when all is ready. Call it until
    * true, within a budget, before reading new ground. */
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean;
-  /** Far shapes of the towns' buildings reaching into the box (sim/world/farPlaces.ts `FORM` floats each, only places
-   * already printed by `prepare` or `warmForms`), and a number that goes up whenever a new place is printed. */
-  farForms?(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number };
-  /** Prints one more piece of the towns reaching into the box (for `farForms`, whatever far ground is built); true when all are. */
-  warmForms?(x0: number, y0: number, x1: number, y1: number): boolean;
+  /** What the far ground is made from, so a background job (src/jobs) can make the same sampler on another core. */
+  source?(): SamplerSource | undefined;
+}
+
+/** A sampler as plain data: the world's seed and which ground it is (`land` overworld, `lattice` the underworld). */
+export interface SamplerSource {
+  seed: number;
+  ground: 'land' | 'lattice';
 }
 
 /** Packs integer tile/chunk coords into one safe number key. */

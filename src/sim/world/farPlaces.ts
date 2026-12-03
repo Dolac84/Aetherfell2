@@ -238,8 +238,13 @@ export function farBuiltAt(land: Land, x: number, y: number, detail: number): Fa
 
 /** The far shapes (`FORM` floats per building) of every printed place reaching into the box; only prints already made. */
 export function farFormsIn(land: Land, x0: number, y0: number, x1: number, y1: number): Float32Array[] {
+  return farPrintsIn(land, x0, y0, x1, y1).map((p) => p[1]);
+}
+
+/** The same, each with its place's key (its region), so a far drawer can keep every place once. */
+export function farPrintsIn(land: Land, x0: number, y0: number, x1: number, y1: number): [number, Float32Array][] {
   const m = printsOf(land.seed);
-  const out: Float32Array[] = [];
+  const out: [number, Float32Array][] = [];
   const seen = new Set<number>();
   for (let ry = Math.floor(y0 / REGION_SIZE) - 1; ry <= Math.floor(y1 / REGION_SIZE) + 1; ry++) {
     for (let rx = Math.floor(x0 / REGION_SIZE) - 1; rx <= Math.floor(x1 / REGION_SIZE) + 1; rx++) {
@@ -249,7 +254,7 @@ export function farFormsIn(land: Land, x0: number, y0: number, x1: number, y1: n
         if (!p || seen.has(k)) continue;
         seen.add(k);
         if (p.x0 > x1 || p.y0 > y1 || p.x0 + p.nx * CONTENT.world.places.cell < x0 || p.y0 + p.ny * CONTENT.world.places.cell < y0) continue;
-        if (p.forms.length > 0) out.push(p.forms);
+        if (p.forms.length > 0) out.push([k, p.forms]);
       }
     }
   }

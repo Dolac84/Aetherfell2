@@ -1,4 +1,4 @@
-import type { BiomeDef, BiomeId, TileKind, WorldSample, WorldSampler } from '../../types';
+import type { BiomeDef, BiomeId, SamplerSource, TileKind, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
 import { REGION_SIZE, greatAround, rawSiteInRegion, siteInRegion } from './sites';
@@ -214,11 +214,12 @@ export class Terrain implements WorldSampler {
     return Math.max(0, 1 - h.d / (h.half + spread + 0.001));
   }
 
+  /** Far shapes of the towns' buildings reaching into the box (only places already printed), and how many prints exist. */
   farForms(x0: number, y0: number, x1: number, y1: number): { forms: readonly Float32Array[]; version: number } {
     return { forms: farFormsIn(this, x0, y0, x1, y1), version: printsMade };
   }
-  warmForms(x0: number, y0: number, x1: number, y1: number): boolean {
-    return warmPrints(this, x0, y0, x1, y1);
+  source(): SamplerSource {
+    return { seed: this.seed, ground: 'land' };
   }
   prepare(x0: number, y0: number, x1: number, y1: number, detail: number): boolean {
     const r = CONTENT.world.roads;

@@ -16,6 +16,8 @@ import { SettingsStore } from './settings';
 import { SettingsLink } from './settingsLink';
 import type { BodyRegionId, CheatValue, Command, EntitySnapshot, ItemId, RuneId, SimEvent, ThrowAim } from './types';
 import { startTicker } from './clock';
+import { JobPool } from './jobs/jobPool';
+import JobWorker from './jobs/jobWorker?worker&inline';
 import { TICK_DT } from './types';
 
 const TICK_MS = TICK_DT * 1000;
@@ -32,7 +34,9 @@ const settings = new SettingsStore();
 
 /** The world we draw. Solo/host: the real sim. Guest: a replica updated from the host. */
 let sim = new Simulation(createState(Math.floor(Math.random() * 1e9)));
-let renderer = new Renderer(canvas, sim.sampler, sim.tiles);
+// The far land and towns are built on other CPU cores (src/jobs), the same pool for every world loaded.
+const jobs = new JobPool(() => new JobWorker());
+let renderer = new Renderer(canvas, sim.sampler, sim.tiles, jobs);
 let localPlayerId = 'local';
 let running = false;
 let guestSnapAt = 0;
@@ -84,7 +88,7 @@ function hasSave(): boolean {
 function replaceSim(next: Simulation): void {
   sim = next;
   renderer.dispose();
-  renderer = new Renderer(canvas as HTMLCanvasElement, sim.sampler, sim.tiles);
+  renderer = new Renderer(canvas as HTMLCanvasElement, sim.sampler, sim.tiles, jobs);
   settingsLink.apply();
 }
 

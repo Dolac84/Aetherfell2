@@ -3,6 +3,7 @@
  * view, one shared depth buffer, passes in this order: sky, terrain (LOD clipmap), air motes, post (dither, tints).
  * Read-only on sim state; the CPU renderer stays alongside until the last stage is verified (docs/GPU-RENDER.md).
  */
+import type { JobPool } from '../../jobs/jobPool';
 import { CONTENT } from '../../content';
 import type { AirDef, WorldSampler } from '../../types';
 import type { Env } from '../lighting';
@@ -112,7 +113,7 @@ export class GpuRenderer {
   /** GPU time of a frame in ms (0 when the browser cannot measure it). */
   gpuMs = 0;
 
-  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles, quality: LightQuality) {
+  constructor(private readonly host: HTMLCanvasElement, lod: TerrainLod, private readonly sampler: WorldSampler, tiles: ReadonlyTiles, quality: LightQuality, jobs: JobPool) {
     this.canvas.style.cssText = 'position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none';
     const gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
     if (!gl) throw new Error('WebGL2 not available');
@@ -127,7 +128,7 @@ export class GpuRenderer {
     this.casters = new GpuCasters(gl);
     this.farShade = new GpuFarShade(gl, this.terrain);
     this.structures = new GpuStructures(gl, surf);
-    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod);
+    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod, jobs);
     this.farLights = new GpuFarLights(gl, this.farBuildings);
     this.blocks = new GpuTileBlocks(gl, surf);
     this.sprites = new GpuSprites(gl);
