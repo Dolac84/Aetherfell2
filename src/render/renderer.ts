@@ -15,6 +15,7 @@ import { Particles } from './vfx/particles';
 import { Crumble } from './vfx/crumble';
 import { Breaks } from './vfx/breaks';
 import { GpuRenderer } from './gpu/gpuRenderer';
+import { Ripples } from './gpu/gpuWater';
 import { LIGHT_DEFAULT, type LightQuality } from './gpu/gpuLight';
 import { POST_FX_DEFAULT, type PostFx } from './gpu/gpuPost';
 
@@ -59,6 +60,7 @@ export class Renderer {
   private gpuFailed = false;
   private readonly sampler: WorldSampler;
   private time = 0;
+  private readonly ripples = new Ripples();
   private flash = 0;
   private hurt = 0;
   private shake = 0;
@@ -89,6 +91,7 @@ export class Renderer {
 
   onEvent(e: SimEvent, state: SimState, localId: number | null): void {
     this.particles.onEvent(e, state);
+    if (e.type === 'splash' || (e.type === 'footstep' && e.surface === 'water')) this.ripples.add(e.x, e.y, e.type === 'splash' ? 0.4 + e.size : 0.2, this.time);
     const cam = this.lastProjection?.cam;
     if (cam) this.breaks.onEvent(e, state, this.sprites, this.crumble, cam.x, cam.y, this.time, this.world, state.volume);
     this.viewModel.onEvent(e, state, localId);
@@ -200,7 +203,7 @@ export class Renderer {
     this.crumble.update(f.dt, wind, tiles, state.volume);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.options.fovDegrees,
-      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time,
+      env, weather: state.weather, volume: state.volume, frames: framesBetween(state, alphaOf), lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, crumbs: this.crumble, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind }) : null, realm: state.realm, time: this.time, ripples: this.ripples,
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : 0, levels: this.options.colourLevels, fx: this.options.fx }, cloudSmooth: this.options.cloudSmooth,
     });
     return true;

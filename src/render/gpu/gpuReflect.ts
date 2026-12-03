@@ -13,7 +13,7 @@ import { SPRITE_COLOUR } from './gpuSprites';
  * takes the colour where it goes behind a surface. Ray traced walks it through the same solid field the shadow rays use
  * (`rayHit`), so it knows what it really hits: seen on screen, that pixel's colour; hidden or off screen, dim unseen
  * stuff; nothing, the sky. Strength = shine x Fresnel (`base` looking straight down, rising to full at grazing angles).
- * Less shiny means rougher: the mirrored ray scatters by up to `rough` x (1 - shine) per surface texel and the grazing rise
+ * Less shiny means rougher: the mirrored ray bends by up to `rough` x (1 - shine) in a smooth wobble across the surface and the grazing rise
  * weakens, so wet dirt only darkens and blurs while polished stone or calm water mirror cleanly. The traced ray meets sprites too
  * (the shadow casters' cards): seen on screen, their pixel; hidden, their own picture lit by sky and sun. Two cheap extras
  * from the same ray: a mirrored ray that reaches open sky near the sun or moon makes a bright glint (`glint` sharpness,
@@ -46,7 +46,7 @@ void main(){
   vec2 nd = (vec2(px) + 0.5) / uSize * 2.0 - 1.0; vec3 r = uFwd + uRight * nd.x * uTan.x + uUp * nd.y * uTan.y;
   vec3 p = uEye + r * lin(px); vec3 v = normalize(r); vec3 R = reflect(v, n);
   float rough = (1.0 - nr.a) * ${GPU_REFLECT.rough.toFixed(2)};
-  vec3 jit = fract(sin(floor(p * 16.0) * vec3(12.9898, 78.233, 37.719) + dot(floor(p * 16.0), vec3(0.13, 0.71, 0.37))) * 43758.5453) * 2.0 - 1.0;
+  vec3 jit = sin(p * vec3(5.3, 4.7, 6.1) + 2.0 * sin(p.yzx * vec3(3.1, 3.7, 2.9))); // smooth: a rough mirror wobbles, it never speckles
   R = normalize(R + jit * rough); if (dot(R, n) < 0.02) R = normalize(R - n * (dot(R, n) - 0.02));
   float fres = pow(1.0 - max(0.0, dot(-v, n)), 5.0);
   float k = min(${GPU_REFLECT.max.toFixed(2)}, nr.a * (${GPU_REFLECT.base.toFixed(2)} + (1.0 - ${GPU_REFLECT.base.toFixed(2)}) * fres * (1.0 - rough)));

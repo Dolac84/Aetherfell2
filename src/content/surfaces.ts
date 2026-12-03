@@ -35,7 +35,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   water: {
     base: [34, 82, 112],
-    shine: 0.6,
+    shine: 0.85,
     layers: [{ kind: 'waves', freq: 0.39, warp: { salt: 5, cells: 2, amount: 10 }, amount: [18, 24, 26] }],
   },
   sedge: {

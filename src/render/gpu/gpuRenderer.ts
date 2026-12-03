@@ -37,6 +37,7 @@ import { GpuFarBuildings } from './gpuFarBuildings';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTileBlocks } from './gpuTileBlocks';
 import { camBasis, compileAhead, compilesDone, viewProj } from './glUtil';
+import type { Ripples } from './gpuWater';
 
 const NEAR = 0.3;
 const FAR = 60000;
@@ -72,6 +73,8 @@ export interface GpuFrame {
   paintHand: ((s: Surface) => void) | null;
   realm: string;
   time: number;
+  /** Rings on the water from things that fell or waded in. */
+  ripples: Ripples;
   post: PostParams;
   /** Video setting: clouds read smoothly between air cells (soft edges) or as whole cells (faster). */
   cloudSmooth: boolean;
@@ -200,7 +203,7 @@ export class GpuRenderer {
     this.post.begin(w, h);
     this.sky.draw(cam, f.eye, f.env, f.time);
     this.post.surfaces(true);
-    this.terrain.draw(vp, f.eye, f.env, f.time);
+    this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time);
     this.structures.scene = this.post.sceneTarget;
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames);
