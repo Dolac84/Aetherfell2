@@ -5,6 +5,7 @@ import type { SurfaceDef } from '../types';
 export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   // Red brick in stretcher bond, pale lime mortar.
   brick: {
+    soak: 0.4,
     base: [150, 72, 54],
     layers: [
       { kind: 'bricks', w: 8, h: 4, mortar: [176, 166, 148], salt: 60, vary: 30 },
@@ -23,6 +24,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Warm sandstone laid in long thin courses.
   sandstone: {
+    soak: 0.45,
     base: [196, 160, 110],
     layers: [
       { kind: 'bricks', w: 16, h: 4, mortar: [158, 124, 84], salt: 77, vary: 18 },
@@ -67,6 +69,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Wattle and daub: mud and straw over woven sticks, flaking off in places.
   daub: {
+    soak: 0.7,
     base: [176, 150, 112],
     layers: [
       { kind: 'noise', salt: 68, cells: 4, amount: [18, 16, 12] },
@@ -76,6 +79,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Coloured lime washes.
   plasterOchre: {
+    soak: 0.5,
     base: [208, 170, 102],
     spin: true,
     layers: [
@@ -85,6 +89,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   plasterRose: {
+    soak: 0.5,
     base: [206, 158, 142],
     spin: true,
     layers: [
@@ -122,6 +127,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Sods of turf on a roof: grass with earth showing through.
   turf: {
+    soak: 0.85,
     base: [72, 98, 48],
     spin: true,
     layers: [
@@ -140,6 +146,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Old dark oak boards.
   darkPlanks: {
+    soak: 0.35,
     base: [88, 60, 40],
     layers: [
       { kind: 'boards', dir: 'horizontal', size: 4, seam: [44, 30, 20], joint: { every: 16, stagger: 7 } },
@@ -148,6 +155,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Beaten earth strewn with rushes.
   rushes: {
+    soak: 0.85,
     base: [138, 116, 74],
     spin: true,
     layers: [
@@ -166,6 +174,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Loose grey gravel.
   gravel: {
+    soak: 0.45,
     base: [140, 134, 122],
     spin: true,
     layers: [
@@ -176,6 +185,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Trodden mud with puddles.
   mud: {
+    soak: 0.4,
     base: [88, 70, 50],
     spin: true,
     shine: 0.15,

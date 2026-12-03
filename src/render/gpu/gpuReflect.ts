@@ -12,12 +12,14 @@ import { SPRITE_COLOUR } from './gpuSprites';
  * Runs after the light pass on a copy of the lit scene. Screen space walks the mirrored ray across the depth buffer and
  * takes the colour where it goes behind a surface. Ray traced walks it through the same solid field the shadow rays use
  * (`rayHit`), so it knows what it really hits: seen on screen, that pixel's colour; hidden or off screen, dim unseen
- * stuff; nothing, the sky. Strength = shine x a Fresnel rise toward grazing angles. The traced ray meets sprites too
+ * stuff; nothing, the sky. Strength = shine x Fresnel (`base` looking straight down, rising to full at grazing angles).
+ * Less shiny means rougher: the mirrored ray scatters by up to `rough` x (1 - shine) per surface texel and the grazing rise
+ * weakens, so wet dirt only darkens and blurs while polished stone or calm water mirror cleanly. The traced ray meets sprites too
  * (the shadow casters' cards): seen on screen, their pixel; hidden, their own picture lit by sky and sun. Two cheap extras
  * from the same ray: a mirrored ray that reaches open sky near the sun or moon makes a bright glint (`glint` sharpness,
  * `glintGain`), and hits fade into the sky over the last `fade` share of the ray, so the end of its reach never pops.
  */
-export const GPU_REFLECT = { ssrSteps: 20, ssrStart: 0.3, ssrGrow: 1.28, rayLen: 48, raySteps: 48, max: 0.85, unseen: 0.45, edge: 0.08, glint: 900, glintGain: 3, fade: 0.35 } as const;
+export const GPU_REFLECT = { ssrSteps: 20, ssrStart: 0.3, ssrGrow: 1.28, rayLen: 48, raySteps: 48, max: 0.85, unseen: 0.45, edge: 0.08, glint: 900, glintGain: 3, fade: 0.35, base: 0.1, rough: 0.45 } as const;
 
 const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -43,7 +45,11 @@ void main(){
   vec3 n = normalize(nr.xyz * 2.0 - 1.0);
   vec2 nd = (vec2(px) + 0.5) / uSize * 2.0 - 1.0; vec3 r = uFwd + uRight * nd.x * uTan.x + uUp * nd.y * uTan.y;
   vec3 p = uEye + r * lin(px); vec3 v = normalize(r); vec3 R = reflect(v, n);
-  float k = min(${GPU_REFLECT.max.toFixed(2)}, nr.a * (0.2 + 0.8 * pow(1.0 - max(0.0, dot(-v, n)), 4.0)));
+  float rough = (1.0 - nr.a) * ${GPU_REFLECT.rough.toFixed(2)};
+  vec3 jit = fract(sin(floor(p * 16.0) * vec3(12.9898, 78.233, 37.719) + dot(floor(p * 16.0), vec3(0.13, 0.71, 0.37))) * 43758.5453) * 2.0 - 1.0;
+  R = normalize(R + jit * rough); if (dot(R, n) < 0.02) R = normalize(R - n * (dot(R, n) - 0.02));
+  float fres = pow(1.0 - max(0.0, dot(-v, n)), 5.0);
+  float k = min(${GPU_REFLECT.max.toFixed(2)}, nr.a * (${GPU_REFLECT.base.toFixed(2)} + (1.0 - ${GPU_REFLECT.base.toFixed(2)}) * fres * (1.0 - rough)));
   vec3 from = p + n * 0.08; vec3 col = skyCol(R); ivec2 sp; float w, edge;
   // Sun or moon glint: the mirrored ray points at it (open sky only). Screen space can't trace it, so it asks the lit
   // scene whether this pixel stands in the sun (its light over its albedo, past the ambient).

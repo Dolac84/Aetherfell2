@@ -45,6 +45,9 @@ export interface SurfaceDef {
   readonly spin?: boolean;
   /** How much it mirrors its surroundings, 0..1 (ice, polished stone, metal); reflections read it. */
   readonly shine?: number;
+  /** How much a wet, oily or frosted film soaks into it instead of lying on top, 0..1 (dirt, grass, thatch high; stone,
+   * metal, ice low; content/surfaces.ts SURFACE_SOAK when unset). A soaked film darkens it but hardly mirrors anything. */
+  readonly soak?: number;
 }
 
 /** When a biome applies: first matching biome (in registry order) wins. Bounds are exclusive. */

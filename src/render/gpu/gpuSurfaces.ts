@@ -1,7 +1,7 @@
 /** One shared texture atlas of every tile code's floor and wall surface (and the surfaces matter states cover things with), painted from material data (procedural textures from render/materials). */
 import type { TileInfo } from '../../types';
 import { TILES } from '../../content/tiles';
-import { SURFACE_DRIFT, SURFACES } from '../../content/surfaces';
+import { SURFACE_DRIFT, SURFACE_SOAK, SURFACES } from '../../content/surfaces';
 import { surfaceTexture, TEX } from '../materials';
 import { makeTexture } from './glUtil';
 import { STATE_SURFACES } from '../stateLooks';
@@ -20,6 +20,16 @@ export const STATE_SURFACE_BASE = 512;
 const SLOT_ROWS = (32 + Math.ceil(STATE_SURFACES.length / 16)) * TEX;
 const DRIFT_W = 16 * TEX;
 const SLOTS = STATE_SURFACE_BASE + STATE_SURFACES.length;
+/** Rows of drift texels; a second set of as many rows below holds each surface's gloss (1 - soak) in red. */
+const DRIFT_ROWS = Math.ceil(SLOTS / DRIFT_W);
+
+/** How shiny the shiniest liquid tile's surface is (far water, which knows no tile of its own). */
+export const LIQUID_SHINE = Math.min(1, Math.max(0, ...Object.values(TILES).filter((t) => t.liquid).map((t) => SURFACES[t.floor]?.shine ?? 0)));
+
+/** How much of a film's shine (wet, oil, frost) shows on a surface: what does not soak in. */
+export function surfaceGloss(id: string): number {
+  return 1 - Math.min(1, Math.max(0, SURFACES[id]?.soak ?? SURFACE_SOAK));
+}
 
 /** A surface's drift packed in one texel: hue (degrees * 4), sat, light (shares * 255); alpha = may spin per cell (128) + shine (0..127). */
 function driftTexel(id: string): number[] {
@@ -30,8 +40,9 @@ function driftTexel(id: string): number[] {
 export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
   // Height padded to whole slots: an odd height makes some GPUs (Windows) resample each halving, so slots bleed into the
   // rows above and below them at a distance and the ground shows a line along every tile edge.
-  const atlas = makeTexture(gl, gl.RGBA8, DRIFT_W, SLOT_ROWS + Math.ceil(SLOTS / DRIFT_W / TEX) * TEX, gl.RGBA, gl.UNSIGNED_BYTE);
-  const drift = new Uint8Array(Math.ceil(SLOTS / DRIFT_W) * DRIFT_W * 4);
+  const atlas = makeTexture(gl, gl.RGBA8, DRIFT_W, SLOT_ROWS + Math.ceil((2 * DRIFT_ROWS) / TEX) * TEX, gl.RGBA, gl.UNSIGNED_BYTE);
+  const drift = new Uint8Array(2 * DRIFT_ROWS * DRIFT_W * 4);
+  const gloss = (id: string, i: number): void => void (drift[(DRIFT_ROWS * DRIFT_W + i) * 4] = Math.round(surfaceGloss(id) * 255));
   const fallback = surfaceTexture('grass');
   for (let code = 0; code < 256; code++) {
     const info: TileInfo | undefined = TILES[code];
@@ -40,6 +51,7 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
       const tex = info ? surfaceTexture(id) : fallback;
       const i = code * 2 + wall;
       drift.set(driftTexel(id), i * 4);
+      gloss(id, i);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % 16) * TEX, Math.floor(i / 16) * TEX, TEX, TEX, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(tex.px.buffer, tex.px.byteOffset, tex.px.byteLength));
     }
   }
@@ -47,6 +59,7 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
     const tex = surfaceTexture(id);
     const i = STATE_SURFACE_BASE + k;
     drift.set(driftTexel(id), i * 4);
+    gloss(id, i);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % 16) * TEX, Math.floor(i / 16) * TEX, TEX, TEX, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(tex.px.buffer, tex.px.byteOffset, tex.px.byteLength));
   });
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, SLOT_ROWS, DRIFT_W, drift.length / 4 / DRIFT_W, gl.RGBA, gl.UNSIGNED_BYTE, drift);
@@ -76,6 +89,10 @@ uniform sampler2D uSurf;
 int surfLod = 0; float surfLodT = 0.0;
 // How shiny what this pixel shows is (the most of any surface or state blended into it); written beside its normal.
 float surfShine = 0.0;
+// How much of a film's shine (wet, oil, frost) shows on this pixel's own surface (SurfaceDef.soak): set by its first
+// surf() (neighbour blends after it keep it), or by the pass itself where it has no surface (far land); -1 = not known.
+float surfGloss = -1.0;
+float surfGlossOf(int mat, bool wall){ int idx = mat * 2 + (wall ? 1 : 0); return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).r; }
 void surfLodFrom(vec2 texelsPerPixel){
   float y = log2(max(max(texelsPerPixel.x, texelsPerPixel.y), 1.0)) + 0.2;
   surfLod = min(int(floor(y)), ${SURFACE_MIX.lods}); surfLodT = surfLod < ${SURFACE_MIX.lods} ? smoothstep(0.6, 1.0, fract(y)) : 0.0;
@@ -94,6 +111,7 @@ vec3 surf(int mat, bool wall, vec2 uv, ivec3 key){
   int idx = mat * 2 + (wall ? 1 : 0);
   vec4 d = texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + idx / ${DRIFT_W}), 0) * vec4(255.0 / 4.0, 1.0, 1.0, 1.0);
   ivec2 p = ivec2(floor(uv)) & ${TEX - 1};
+  if (surfGloss < 0.0) surfGloss = surfGlossOf(mat, wall);
   float sa = floor(d.a * 255.0 + 0.5); surfShine = max(surfShine, mod(sa, 128.0) / 127.0);
   if (sa >= 128.0) { uint b = surfPcg(uvec3(key + 7)).x; if ((b & 4u) != 0u) p.x = ${TEX - 1} - p.x; for (uint q = 0u; q < (b & 3u); q++) p = ivec2(${TEX - 1} - p.y, p.x); }
   vec4 t = surfMip(idx, p); float region = surfLod > 0 ? 0.0 : floor(surfAt(idx, p, 0).a * 255.0 + 0.5);

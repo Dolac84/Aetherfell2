@@ -8,11 +8,15 @@ import { UNDER_SURFACES } from './surfacesUnder';
  * A new look is a new entry here; a tile names it as its `floor` or `wall`. Salts just pick
  * different random patterns, so two surfaces with the same layers still look different.
  */
+/** How much a film (wet, oil, frost) soaks in where a surface does not say (SurfaceDef.soak): stone-like. */
+export const SURFACE_SOAK = 0.15;
+
 /** How far each component of a placed surface may drift in colour when the surface sets no `drift` of its own. */
 export const SURFACE_DRIFT = { hue: 6, sat: 0.12, light: 0.09 } as const;
 
 export const SURFACES: Record<string, SurfaceDef> = {
   grass: {
+    soak: 0.85,
     base: [58, 102, 40],
     spin: true,
     layers: [
@@ -21,6 +25,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   brush: {
+    soak: 0.85,
     base: [148, 128, 70],
     spin: true,
     layers: [
@@ -34,6 +39,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     layers: [{ kind: 'waves', freq: 0.39, warp: { salt: 5, cells: 2, amount: 10 }, amount: [18, 24, 26] }],
   },
   sedge: {
+    soak: 0.8,
     base: [70, 96, 52],
     layers: [
       { kind: 'grain', salt: 26, amount: [22, 30, 16] },
@@ -43,11 +49,13 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   sand: {
+    soak: 0.7,
     base: [196, 178, 128],
     spin: true,
     layers: [{ kind: 'grain', salt: 4, amount: [30, 26, 20] }],
   },
   trail: {
+    soak: 0.65,
     base: [112, 98, 64],
     spin: true,
     layers: [
@@ -64,6 +72,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   road: {
+    soak: 0.4,
     base: [124, 104, 74],
     layers: [
       { kind: 'noise', salt: 6, cells: 4, amount: [30, 26, 18] },
@@ -87,6 +96,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   wood: {
+    soak: 0.4,
     base: [116, 78, 46],
     layers: [
       { kind: 'boards', dir: 'vertical', size: 8, seam: [52, 34, 22] },
@@ -102,6 +112,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   planks: {
+    soak: 0.4,
     base: [134, 96, 60],
     layers: [
       { kind: 'boards', dir: 'horizontal', size: 4, seam: [58, 40, 26], joint: { every: 16, stagger: 5 } },
@@ -109,6 +120,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   rock: {
+    soak: 0.25,
     base: [58, 52, 58],
     spin: true,
     layers: [
@@ -126,6 +138,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   ash: {
+    soak: 0.9,
     base: [46, 42, 40],
     spin: true,
     layers: [
@@ -134,6 +147,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   snow: {
+    soak: 0.6,
     base: [222, 228, 238],
     spin: true,
     layers: [{ kind: 'grain', salt: 21, amount: [26, 22, 16] }],
@@ -157,6 +171,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // A woven fence of upright stakes with a rail.
   fence: {
+    soak: 0.5,
     base: [120, 86, 54],
     layers: [
       { kind: 'boards', dir: 'vertical', size: 4, seam: [40, 30, 20] },
@@ -166,6 +181,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Clipped hedge: dense leaves with darker hollows.
   hedge: {
+    soak: 0.9,
     base: [56, 92, 42],
     spin: true,
     layers: [
@@ -176,6 +192,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Stacked round logs, seen from the side (corner posts, log cabins).
   logs: {
+    soak: 0.5,
     base: [104, 72, 44],
     layers: [
       { kind: 'boards', dir: 'horizontal', size: 4, seam: [50, 34, 22] },
@@ -191,6 +208,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Bundled reed or straw, laid in rows.
   thatch: {
+    soak: 0.9,
     base: [168, 140, 78],
     layers: [
       { kind: 'lines', axis: 'y', period: 4, add: [-26, -24, -18] },
@@ -209,6 +227,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Sailcloth: pale canvas panels stitched together, weathered in patches.
   canvas: {
+    soak: 0.8,
     base: [214, 202, 172],
     layers: [
       { kind: 'lines', axis: 'x', period: 8, at: [0], add: [-34, -32, -28] },
@@ -218,6 +237,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Lime-washed plaster with stains and the odd chip.
   plaster: {
+    soak: 0.5,
     base: [200, 190, 162],
     spin: true,
     layers: [
@@ -236,6 +256,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   peat: {
+    soak: 0.85,
     base: [74, 56, 38],
     spin: true,
     layers: [
