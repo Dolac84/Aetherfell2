@@ -6,8 +6,8 @@
  * from a small tileable pattern made once from its seed.
  */
 import type { CloudLayerDef, SkyDef, WeatherState } from '../types';
-import { airMoisture, airWater } from './airWet';
-import { N, cloudPattern, mixed, sample } from './cloudPatterns';
+import { GROUND_MAX, airGround, airMoisture, airWater } from './airWet';
+import { N, cloudPattern, mixed } from './cloudPatterns';
 import { SKY } from './sky';
 
 /** How much a fully wet or dry spot moves a layer's cloud edge (pattern units), at `wet` 1. */
@@ -22,7 +22,7 @@ export function layerCover(layer: CloudLayerDef, w: WeatherState): number {
 /** Cloud thickness of one layer over a map spot, 0 (clear) .. 1 (thick). `cover` from layerCover. */
 export function layerDensity(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   if (cover <= 0) return 0;
-  return colDens(layer, w, edgeAt(layer, w, cover, x, y), x, y);
+  return colDens(layer, w, edgeAt(layer, cover, x, y), x, y);
 }
 
 /** Where a layer's cloud edge sits before the land shifts it (pattern units): set by the cover, so `cover` really is the share of sky. */
@@ -32,27 +32,27 @@ export function layerEdge(layer: CloudLayerDef, cover: number): number {
 }
 
 /** Where a layer's cloud edge sits over a spot: shifted by the land's moisture and open water close by (clouds swell over damp land as they drift across it). */
-function edgeAt(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
+function edgeAt(layer: CloudLayerDef, cover: number, x: number, y: number): number {
   const wet = layer.wet ?? 0;
   const water = layer.water ?? 0;
-  return layerEdge(layer, cover) - (layer.vary ? layer.vary.size * varyAt(layer, w, x, y, V_SIZE) : 0) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
+  return layerEdge(layer, cover) - (layer.land ? (layer.land.hills * airGround(x, y)) / 1000 : 0) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
 }
 
-/** Pattern offsets of the three ways one cloud differs from the next (gpuAirFill uses the same). */
-const V_RISE = 41.3;
-const V_DEPTH = 97.1;
-const V_SIZE = 153.7;
-/** How this spot's cloud differs from its neighbours (-1..1), read from the layer's pattern at twice a cloud's size. */
-function varyAt(layer: CloudLayerDef, w: WeatherState, x: number, y: number, off: number): number {
-  const u = ((x - (w.drift?.x ?? 0)) / (layer.scale * (layer.stretch ?? 1))) * (N / 8) + off;
-  const v = ((y - (w.drift?.y ?? 0)) / layer.scale) * (N / 8) + off * 0.61;
-  return Math.max(-1, Math.min(1, (sample(cloudPattern(layer), u, v) - 0.5) * 3));
-}
-
-/** Lowest base and highest top any cloud of a layer reaches (metres), its `vary` included. */
+/** Lowest base and highest top any cloud of a layer reaches (metres), the land's lift included. */
 export function layerSpan(L: CloudLayerDef): [number, number] {
-  const r = L.vary?.rise ?? 0;
-  return [L.height - r, L.height + r + ((L.thickness ?? 0) <= 0 ? FLAT : L.thickness ?? 0) * (1 + (L.vary?.depth ?? 0))];
+  const g = L.land;
+  const th = (L.thickness ?? 0) <= 0 ? FLAT : L.thickness ?? 0;
+  return g ? [L.height - g.dry, L.height + g.dry + g.ground * GROUND_MAX + th * (1 + g.grow)] : [L.height, L.height + th];
+}
+
+/** A layer's cloud over a spot, as the land sets it (`land`): its base height and its thickness (metres). gpuAirFill does the same. */
+function slab(L: CloudLayerDef, x: number, y: number): [number, number] {
+  const th = (L.thickness ?? 0) <= 0 ? FLAT : L.thickness ?? 0;
+  const g = L.land;
+  if (!g) return [L.height, th];
+  const mo = airMoisture(x, y);
+  const gr = airGround(x, y);
+  return [L.height + g.dry * (0.5 - mo) * 2 + g.ground * gr, th * (1 + g.grow * Math.max(-1, Math.min(1, (mo - 0.5) * 2 + gr / 600)))];
 }
 
 /** Column density for a known edge `t`. */
@@ -99,9 +99,10 @@ export function levelFor(layer: CloudLayerDef, q: number): number {
  */
 export function cloudDensity3(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number, hf: number): number {
   if (cover <= 0) return 0;
-  const t = edgeAt(layer, w, cover, x, y);
-  const th = layer.thickness ?? 0;
-  return th <= 0 ? colDens(layer, w, t, x, y) : shape(layer, w, t, x, y, hf);
+  const t = edgeAt(layer, cover, x, y);
+  if ((layer.thickness ?? 0) <= 0) return colDens(layer, w, t, x, y);
+  const [lo, th] = slab(layer, x, y);
+  return shape(layer, w, t, x, y, hf, lo + hf * th);
 }
 
 /**
@@ -127,10 +128,9 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
       for (let sx = 0; sx < sub; sx++) {
         const px = x + ((sx + 0.5) / sub - 0.5) * wide;
         const py = y + ((sy + 0.5) / sub - 0.5) * wide;
-        const t = edgeAt(L, w, cover, px, py);
-        // This cloud's own base and thickness (`vary`), so clouds of one layer sit above and below each other.
-        const lo = L.height + (L.vary ? L.vary.rise * varyAt(L, w, px, py, V_RISE) : 0);
-        const th = (flat ? FLAT : L.thickness ?? 0) * (1 + (L.vary ? L.vary.depth * varyAt(L, w, px, py, V_DEPTH) : 0));
+        const t = edgeAt(L, cover, px, py);
+        // This cloud's own base and thickness, as the land under it sets them (dry land lifts the base, hills raise it and feed it).
+        const [lo, th] = slab(L, px, py);
         const hi = lo + th;
         const k0 = Math.max(0, Math.floor((lo - z0) / cell));
         const k1 = Math.min(nz, Math.ceil((hi - z0) / cell));
@@ -143,7 +143,7 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
           const nh = flat ? 1 : Math.max(1, Math.min(4, Math.ceil((b - a) / (th * 0.12))));
           for (let h = 0; h < nh; h++) {
             const hf = (a + ((b - a) * (h + 0.5)) / nh - lo) / th;
-            const d = ((flat ? col : shape(L, w, t, px, py, hf)) * L.opacity * ((b - a) / cell)) / (sub * sub * nh);
+            const d = ((flat ? col : shape(L, w, t, px, py, hf, lo + hf * th)) * L.opacity * ((b - a) / cell)) / (sub * sub * nh);
             if (d <= 0) continue;
             dens[k] = (dens[k] ?? 0) + d;
             lite[k] = (lite[k] ?? 0) + d * bright * (1 - storm * (1 - hf));
@@ -175,23 +175,59 @@ const ONE_L = new Float32Array(1);
 /** A flat sheet (no thickness) is kept as a slab this tall (metres). */
 const FLAT = 30;
 
-function shape(layer: CloudLayerDef, w: WeatherState, t: number, x: number, y: number, hf: number): number {
-  // Tops lean a little with height, so heaps are not straight pillars.
-  const d = colDens(layer, w, t, x + hf * layer.scale * 0.05, y);
-  if (d <= 0) return 0;
-  const tower = layer.tower ?? 0;
+/** How far into a cloud's edge (pattern units, past the soft edge) its top reaches full height: heaps rise to a rounded middle. */
+const DOME = 0.25;
+
+/** A whole-number hash of a 3D lattice point to 0..1 (gpuAirFill hash3 is the same bit for bit). */
+function hash3(x: number, y: number, z: number, seed: number): number {
+  let h = Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(z, 0xcb1ab31f) ^ Math.imul(seed, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  h ^= h >>> 15;
+  return (h >>> 8) / 16777216;
+}
+/** Smooth 3D value noise (0..1), the same size every way. */
+function noise3(x: number, y: number, z: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  const s = (f: number): number => f * f * (3 - 2 * f);
+  const fx = s(x - ix);
+  const fy = s(y - iy);
+  const fz = s(z - iz);
+  const l = (a: number, b: number, f: number): number => a + (b - a) * f;
+  const at = (i: number, j: number, k: number): number => hash3(ix + i, iy + j, iz + k, seed);
+  return l(l(l(at(0, 0, 0), at(1, 0, 0), fx), l(at(0, 1, 0), at(1, 1, 0), fx), fy), l(l(at(0, 0, 1), at(1, 0, 1), fx), l(at(0, 1, 1), at(1, 1, 1), fx), fy), fz);
+}
+/**
+ * Round lumps in 3D (0..1): two sizes of 3D noise, a sixth and a fourteenth of the layer's shapes, the same size up as across
+ * (one 2D sheet slid with height made lumps far taller than wide: the streaks).
+ */
+function lumps(layer: CloudLayerDef, w: WeatherState, x: number, y: number, z: number): number {
+  const u = (x - (w.drift?.x ?? 0)) / (layer.scale * (layer.stretch ?? 1));
+  const v = (y - (w.drift?.y ?? 0)) / layer.scale;
+  const h = z / layer.scale;
+  return noise3(u * 6, v * 6, h * 6, layer.seed) * 0.65 + noise3(u * 14 + 17.5, v * 14 + 3.25, h * 14, layer.seed + 1) * 0.35;
+}
+
+/**
+ * A heap at height `z` (`hf` of the way up its slab): flat base, a rounded top that rises toward the cloud's thick middle
+ * (a dome: low at the edge, round on top), and round 3D lumps on its sides and top. Tops lean a little with height.
+ */
+function shape(layer: CloudLayerDef, w: WeatherState, t: number, x: number, y: number, hf: number, z: number): number {
   const p = cloudPattern(layer);
-  const s = layer.stretch ?? 1;
-  const u = ((x - (w.drift?.x ?? 0)) / (layer.scale * s)) * (N / 4) * 2.7 + hf * 31;
-  const v = ((y - (w.drift?.y ?? 0)) / layer.scale) * (N / 4) * 2.7 - hf * 17;
-  const bump = (sample(p, u, v) - 0.5) * (layer.billow ?? 0.6);
-  // The height this spot rises to: all the way where the cloud is thick, only a little at its edge.
-  const top = 1 - tower + tower * d;
-  const edge = (top - hf) / 0.22 + bump;
+  const sx = x + hf * layer.scale * 0.05;
+  const m = mixed(p, ((sx - (w.drift?.x ?? 0)) / (layer.scale * (layer.stretch ?? 1))) * (N / 4), ((y - (w.drift?.y ?? 0)) / layer.scale) * (N / 4));
+  const soft = Math.max(0.01, layer.softness);
+  const k = (m - t) / soft;
+  if (k <= 0) return 0;
+  const d = k >= 1 ? 1 : k * k * (3 - 2 * k);
+  const r = Math.min(1, (m - t) / (soft + DOME));
+  const tower = layer.tower ?? 0;
+  const top = 1 - tower + tower * r * (2 - r);
+  const edge = (top - hf) / 0.22 + (lumps(layer, w, x, y, z) - 0.5) * (layer.billow ?? 0.6);
   if (edge <= 0) return 0;
   const body = edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
-  const base = Math.min(1, hf / 0.05);
-  return Math.min(1, d * 1.15) * body * base;
+  return Math.min(1, d * 1.15) * body * Math.min(1, hf / 0.05);
 }
 
 /**
