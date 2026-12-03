@@ -159,7 +159,10 @@ export class GpuAirFill {
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     this.win = new Float32Array(nl * 4);
     this.spare = nl;
-    this.tex = this.array(gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR, gl.CLAMP_TO_EDGE); // LINEAR only for airSoft; airAt fetches whole cells
+    // Half floats where the GPU can draw into them: 8-bit density cut faint cloud into steps of 1/255, and the cloud's edge
+    // followed those steps (rings and terraces). LINEAR only for airSoft; airAt fetches whole cells.
+    const fine = gl.getExtension('EXT_color_buffer_float') !== null;
+    this.tex = this.array(fine ? gl.RGBA16F : gl.RGBA8, L.n, L.n * (nl + 1), L.tall, gl.RGBA, fine ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null, gl.LINEAR, gl.CLAMP_TO_EDGE);
     const N = 256;
     const pats = new Float32Array(N * N * layers.length);
     layers.forEach((l, i) => pats.set(cloudPattern(l), i * N * N));
