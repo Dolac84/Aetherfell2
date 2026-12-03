@@ -10,17 +10,17 @@ import type { SkyDef } from '../types';
 export const SKY: SkyDef = {
   layers: [
     // Wisps of ice far up, drawn out by the high wind.
-    { name: 'cirrus', height: 3400, thickness: 120, tower: 0, billow: 0.4, scale: 1400, stretch: 4, cover: { base: 0.12, perCloud: 0.18, perRain: -0.1 }, softness: 0.35, detail: 3, tint: [255, 252, 246], belly: 0, opacity: 0.4, shadow: 0, seed: 11 },
+    { name: 'cirrus', height: 3400, thickness: 120, tower: 0, billow: 0.4, scale: 1400, stretch: 4, cover: { base: 0.12, perCloud: 0.18, perRain: -0.1 }, softness: 0.35, detail: 3, tint: [255, 252, 246], belly: 0, opacity: 0.4, shadow: 0, vary: { rise: 600, depth: 0.5, size: 0.05 }, seed: 11 },
     // A mackerel sky of small flat puffs.
-    { name: 'altocumulus', height: 1500, thickness: 120, tower: 0.45, billow: 0.7, scale: 260, cover: { base: -0.1, perCloud: 0.36, perRain: 0.1 }, softness: 0.12, detail: 4, tint: [238, 236, 234], belly: 0.15, opacity: 0.8, shadow: 0.25, seed: 23 },
+    { name: 'altocumulus', height: 1500, thickness: 120, tower: 0.45, billow: 0.7, scale: 260, cover: { base: -0.1, perCloud: 0.36, perRain: 0.1 }, softness: 0.12, detail: 4, tint: [238, 236, 234], belly: 0.15, opacity: 0.8, shadow: 0.25, vary: { rise: 450, depth: 0.6, size: 0.06 }, seed: 23 },
     // Fair-weather heaps a few hundred metres across with sky between: bright tops, flat dark bases.
-    { name: 'cumulus', height: 300, thickness: 280, wet: 0.5, tower: 0.9, billow: 1, scale: 340, cover: { base: 0.03, perCloud: 0.36, perRain: 0.15 }, softness: 0.09, detail: 5, tint: [250, 250, 248], belly: 0.3, opacity: 1, shadow: 0.45, seed: 37 },
+    { name: 'cumulus', height: 300, thickness: 280, wet: 0.5, tower: 0.9, billow: 1, scale: 340, cover: { base: 0.03, perCloud: 0.36, perRain: 0.15 }, softness: 0.09, detail: 5, tint: [250, 250, 248], belly: 0.3, opacity: 1, shadow: 0.45, vary: { rise: 260, depth: 0.7, size: 0.08 }, seed: 37 },
     // Storm cells: dark-bellied towers, always somewhere about, thicker over damp land. Rain falls from their thick cores (`rain`).
-    { name: 'storm', height: 240, thickness: 1100, wet: 0.4, tower: 0.95, billow: 0.8, scale: 1100, cover: { base: -0.02, perCloud: 0.11, perRain: 0.14 }, softness: 0.18, detail: 4, tint: [214, 216, 224], belly: 0.62, opacity: 1, shadow: 0.7, rain: true, seed: 53 },
+    { name: 'storm', height: 240, thickness: 1100, wet: 0.4, tower: 0.95, billow: 0.8, scale: 1100, cover: { base: -0.02, perCloud: 0.11, perRain: 0.14 }, softness: 0.18, detail: 4, tint: [214, 216, 224], belly: 0.62, opacity: 1, shadow: 0.7, rain: true, vary: { rise: 140, depth: 0.35, size: 0.05 }, seed: 53 },
     // Low ragged cloud round the hills and upper slopes, so a high peak stands in it or above it: it gathers over wet land, so valleys and marshes go grey and dry steppe stays bright.
-    { name: 'stratus', height: 220, thickness: 300, tower: 0.3, billow: 0.6, scale: 520, cover: { base: -0.12, perCloud: 0.36, perRain: 0.3 }, softness: 0.2, detail: 4, tint: [226, 228, 232], belly: 0.35, opacity: 0.85, shadow: 0.3, wet: 1, seed: 71 },
+    { name: 'stratus', height: 220, thickness: 300, tower: 0.3, billow: 0.6, scale: 520, cover: { base: -0.12, perCloud: 0.36, perRain: 0.3 }, softness: 0.2, detail: 4, tint: [226, 228, 232], belly: 0.35, opacity: 0.85, shadow: 0.3, wet: 1, vary: { rise: 150, depth: 0.5, size: 0.06 }, seed: 71 },
     // Ground mist far off: a thin patchy sheet that thickens in wet weather (near the eye, fog over water and wet land is `fog`, breathed out and carried by the wind).
-    { name: 'mist', height: 4, thickness: 40, tower: 0.2, billow: 0.6, scale: 220, cover: { base: 0.02, perCloud: 0.22, perRain: 0.35 }, softness: 0.3, detail: 3, tint: [214, 218, 224], belly: 0.1, opacity: 0.5, shadow: 0, seed: 89 },
+    { name: 'mist', height: 4, thickness: 40, tower: 0.2, billow: 0.6, scale: 220, cover: { base: 0.02, perCloud: 0.22, perRain: 0.35 }, softness: 0.3, detail: 3, tint: [214, 218, 224], belly: 0.1, opacity: 0.5, shadow: 0, vary: { rise: 0, depth: 0.5, size: 0.05 }, seed: 89 },
   ],
   colours: {
     zenith: { night: [8, 10, 26], day: [62, 110, 196], dusk: [86, 60, 108] },

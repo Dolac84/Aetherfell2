@@ -68,14 +68,11 @@ void main(){
   vec3 fLo = uFW.xyz * uFCell; vec3 fHi = fLo + vec3(float(${fn}), float(${fn}), float(${ft})) * uFCell;
   float trans = 1.0; vec3 acc = vec3(0.0); float t = t0;
   bool inC = false; float cd = 0.0; vec3 col = vec3(0.0); float gap = 0.0;
+  float dPrev = 0.0; float tPrev = t0; // the last sample's density and distance, to find where a clump's surface really is
   for (int i = 0; i < ${MAXS}; i++){
     if (t >= t1) break;
     float tp = t + max(0.01, t * 2e-5);
     vec3 p = q0 + d * tp;
-    vec3 c; int k; float b, pr; vec4 a = airView(p, t, c, k, b, pr);
-    vec3 lo = floor(p / c) * c;
-    vec3 tt = exitT(lo, c, p, d);
-    float tc = min(tt.x, min(tt.y, tt.z));
     // Inside the smoke box the walk also stops at every smoke cell, so smoke is drawn cell by cell.
     float sm = 0.0; float ts = 1e9;
     if (uSW.w > 0.5 && all(greaterThanEqual(p, sLo)) && all(lessThan(p, sHi))){
@@ -86,7 +83,16 @@ void main(){
     // In the fog box the walk takes steps no longer than half a fog cell, so the fog reads smooth.
     float fg = 0.0;
     if (uFW.w > 0.5){ fg = fogAt(p); if (fg > 0.0 || all(greaterThanEqual(p, fLo)) && all(lessThan(p, fHi))) ts = min(ts, uFCell * 0.5); }
-    float tn = min(tp + min(tc, ts), t1);
+${smooth ? `    // Steps the size of the cells at this distance, but never lined up with them and read mid-step, so no cell face shows
+    // as a line, a grid or a hatch (stopping at every cell face drew the cells on the clouds).
+    float cw = max(uCell, tp / uLod);
+    float tn = min(tp + min(0.6 / max(max(abs(d.x), abs(d.y)) / cw, abs(d.z) / min(cw, uCapZ)), ts), t1);
+    float tm = 0.5 * (tp + tn); vec3 pa = q0 + d * tm;
+    vec3 c; int k; float b, pr; vec4 a = airView(pa, tm, c, k, b, pr);` : `    // Blocky: whole cells, walked cell face to cell face.
+    vec3 c; int k; float b, pr; vec4 a = airView(p, t, c, k, b, pr);
+    vec3 tt = exitT(floor(p / c) * c, c, p, d);
+    float tn = min(tp + min(min(tt.x, min(tt.y, tt.z)), ts), t1);
+    float tm = tp; vec3 pa = p;`}
     float seg = tn - t; t = tn;
     float fade = smoothstep(0.0, 2.0, t) * (1.0 - smoothstep(uRange * 0.7, uRange, t));
     float haze = 1.0 - exp(-t / uHazeDist);
@@ -101,6 +107,7 @@ void main(){
     // A clump is one solid shape: its look is fixed where the ray enters it from clear air and stays the same right
     // through it, so cells inside a clump never show as faces or seams. A sliver of clear air (a ray slipping along
     // the edge where two cells meet) does not end the clump.
+    float dLast = dPrev; float tLast = tPrev; dPrev = a.r; tPrev = tm;
     if (pr <= 0.0){
       gap += seg; if (gap > 0.5 * min(c.x, c.z)) inC = false;
       // Thin air (a rain veil, a fading wisp) is not a clump: it hides by its density with a plain sky-lit look.
@@ -111,6 +118,10 @@ void main(){
     gap = 0.0;
     if (!inC){
       inC = true; cd = clamp(a.r * 2.5, 0.3, 1.0);
+      // Where the surface really is between the last sample and this one: the clump starts there, so its edge is a smooth
+      // curve rather than a step of the walk, and its look is read on the surface itself.
+      float f = a.r > dLast ? clamp((CUT - dLast) / (a.r - dLast), 0.0, 1.0) : 0.0;
+      float te = mix(tLast, tm, f); vec3 p = q0 + d * te; seg = min(seg, max(0.0, tn - te));
       // Its look: lit top, dark base, sides by the sun, from which way the cloud's surface faces (the slope of the
       // density a cell either side, both levels blended in a blend band). Not from the face of the cell the ray came
       // in by: that changes with the cells' size, so every level switch drew a line across the clouds.

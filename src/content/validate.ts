@@ -30,6 +30,7 @@ export function validateContent(c: Content): string[] {
     if (!(l.height > 0 && l.scale > 0 && l.softness > 0)) out.push(`${w}: height, size, softness must be positive`);
     if (l.opacity < 0 || l.opacity > 1 || l.shadow < 0 || l.shadow > 1) out.push(`${w}: opacity and shadow are shares between 0 and 1`);
     if (!(l.detail >= 1 && l.detail <= 6)) out.push(`${w}: detail runs from 1 to 6`);
+    if (l.vary && !(l.vary.rise >= 0 && l.vary.rise < l.height + 1 && l.vary.depth >= 0 && l.vary.depth < 1 && l.vary.size >= 0)) out.push(`${w}: vary rise 0..height, depth 0..1, size >= 0`);
   }
   const ai = c.sky.air;
   if (!(ai.cell > 0 && ai.count >= 16 && ai.count % 8 === 0 && ai.tall >= 8 && ai.tall % 8 === 0 && ai.tall <= 64 && ai.ext > 0 && ai.self >= 0 && ai.perFrame >= 1 && ai.refresh > 0 && ai.lod >= 2 && ai.lod <= ai.count * 0.1875)) out.push('sky air: positive cell, ext and refresh, perFrame >= 1, count a multiple of 8 (>= 16), tall a multiple of 8 (8..64), lod 2..count × 0.1875 (twice lod must fit in a level that lags the eye)');

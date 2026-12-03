@@ -22,7 +22,7 @@ export function layerCover(layer: CloudLayerDef, w: WeatherState): number {
 /** Cloud thickness of one layer over a map spot, 0 (clear) .. 1 (thick). `cover` from layerCover. */
 export function layerDensity(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   if (cover <= 0) return 0;
-  return colDens(layer, w, edgeAt(layer, cover, x, y), x, y);
+  return colDens(layer, w, edgeAt(layer, w, cover, x, y), x, y);
 }
 
 /** Where a layer's cloud edge sits before the land shifts it (pattern units): set by the cover, so `cover` really is the share of sky. */
@@ -32,10 +32,27 @@ export function layerEdge(layer: CloudLayerDef, cover: number): number {
 }
 
 /** Where a layer's cloud edge sits over a spot: shifted by the land's moisture and open water close by (clouds swell over damp land as they drift across it). */
-function edgeAt(layer: CloudLayerDef, cover: number, x: number, y: number): number {
+function edgeAt(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number): number {
   const wet = layer.wet ?? 0;
   const water = layer.water ?? 0;
-  return layerEdge(layer, cover) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
+  return layerEdge(layer, cover) - (layer.vary ? layer.vary.size * varyAt(layer, w, x, y, V_SIZE) : 0) - (wet > 0 ? wet * (airMoisture(x, y) - 0.5) * MOIST_SHIFT : 0) - (water > 0 ? water * airWater(x, y) * SKY.damp.shift : 0);
+}
+
+/** Pattern offsets of the three ways one cloud differs from the next (gpuAirFill uses the same). */
+const V_RISE = 41.3;
+const V_DEPTH = 97.1;
+const V_SIZE = 153.7;
+/** How this spot's cloud differs from its neighbours (-1..1), read from the layer's pattern at twice a cloud's size. */
+function varyAt(layer: CloudLayerDef, w: WeatherState, x: number, y: number, off: number): number {
+  const u = ((x - (w.drift?.x ?? 0)) / (layer.scale * (layer.stretch ?? 1))) * (N / 8) + off;
+  const v = ((y - (w.drift?.y ?? 0)) / layer.scale) * (N / 8) + off * 0.61;
+  return Math.max(-1, Math.min(1, (sample(cloudPattern(layer), u, v) - 0.5) * 3));
+}
+
+/** Lowest base and highest top any cloud of a layer reaches (metres), its `vary` included. */
+export function layerSpan(L: CloudLayerDef): [number, number] {
+  const r = L.vary?.rise ?? 0;
+  return [L.height - r, L.height + r + ((L.thickness ?? 0) <= 0 ? FLAT : L.thickness ?? 0) * (1 + (L.vary?.depth ?? 0))];
 }
 
 /** Column density for a known edge `t`. */
@@ -82,7 +99,7 @@ export function levelFor(layer: CloudLayerDef, q: number): number {
  */
 export function cloudDensity3(layer: CloudLayerDef, w: WeatherState, cover: number, x: number, y: number, hf: number): number {
   if (cover <= 0) return 0;
-  const t = edgeAt(layer, cover, x, y);
+  const t = edgeAt(layer, w, cover, x, y);
   const th = layer.thickness ?? 0;
   return th <= 0 ? colDens(layer, w, t, x, y) : shape(layer, w, t, x, y, hf);
 }
@@ -101,20 +118,22 @@ export function airColumn(sky: SkyDef, w: WeatherState, covers: readonly number[
   sky.layers.forEach((L, li) => {
     const cover = covers[li] ?? 0;
     const flat = (L.thickness ?? 0) <= 0;
-    const th = flat ? FLAT : L.thickness ?? 0;
-    const lo = L.height;
-    const hi = lo + th;
-    if (cover <= 0 || hi <= z0 || (lo >= z1 && !(L.rain && w.rain > 0.01))) return;
+    const [lo0, hi0] = layerSpan(L);
+    if (cover <= 0 || hi0 <= z0 || (lo0 >= z1 && !(L.rain && w.rain > 0.01))) return;
     const sub = wide * 4 > L.scale ? 2 : 1;
-    const k0 = Math.max(0, Math.floor((lo - z0) / cell));
-    const k1 = Math.min(nz, Math.ceil((hi - z0) / cell));
     const bright = (L.tint[0] + L.tint[1] + L.tint[2]) / 765;
     const storm = L.belly * (0.55 + 0.45 * w.rain);
     for (let sy = 0; sy < sub; sy++) {
       for (let sx = 0; sx < sub; sx++) {
         const px = x + ((sx + 0.5) / sub - 0.5) * wide;
         const py = y + ((sy + 0.5) / sub - 0.5) * wide;
-        const t = edgeAt(L, cover, px, py);
+        const t = edgeAt(L, w, cover, px, py);
+        // This cloud's own base and thickness (`vary`), so clouds of one layer sit above and below each other.
+        const lo = L.height + (L.vary ? L.vary.rise * varyAt(L, w, px, py, V_RISE) : 0);
+        const th = (flat ? FLAT : L.thickness ?? 0) * (1 + (L.vary ? L.vary.depth * varyAt(L, w, px, py, V_DEPTH) : 0));
+        const hi = lo + th;
+        const k0 = Math.max(0, Math.floor((lo - z0) / cell));
+        const k1 = Math.min(nz, Math.ceil((hi - z0) / cell));
         const col = flat || L.rain ? colDens(L, w, t, px, py) : 0;
         for (let k = k0; k < k1; k++) {
           const a = Math.max(lo, z0 + k * cell);

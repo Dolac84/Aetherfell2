@@ -54,7 +54,7 @@ void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)
 const fs = (nl: number): string => `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
 uniform sampler2DArray uPat; uniform sampler2D uMoist, uWater;
-uniform vec4 uA[${nl}], uB[${nl}], uC[${nl}], uD[${nl}];
+uniform vec4 uA[${nl}], uB[${nl}], uC[${nl}], uD[${nl}], uV[${nl}];
 uniform vec3 uWin; uniform vec2 uCellSz, uDrift, uEye, uGrid; uniform float uZ, uRow, uWaterSpan;
 uniform vec4 uRainF; // rain: where a cloud starts to rain (this air's wetness), veil density, veil brightness, strength (0: dry air)
 out vec4 o;
@@ -64,6 +64,8 @@ float colDens(int l, float t, vec2 pd){
   vec4 A = uA[l]; float k = (mixed(pd.x / (A.z * A.w) * 64.0, pd.y / A.z * 64.0, l) - t) / uB[l].x;
   return k <= 0.0 ? 0.0 : k >= 1.0 ? 1.0 : k * k * (3.0 - 2.0 * k);
 }
+// How this spot's cloud differs from its neighbours (-1..1), at twice a cloud's size (skyField varyAt).
+float vary(int l, vec2 pd, float off){ vec4 A = uA[l]; return clamp((pat(pd.x / (A.z * A.w) * 32.0 + off, pd.y / A.z * 32.0 + off * 0.61, l) - 0.5) * 3.0, -1.0, 1.0); }
 // Heaps with flat bases, lumpy sides and tops that lean a little with height.
 float shape(int l, float t, vec2 pd, float hf){
   vec4 A = uA[l]; vec4 B = uB[l];
@@ -79,27 +81,31 @@ void main(){
   vec2 c = (g.xy + 0.5) * cell;
   float dens = 0.0, lite = 0.0, shad = 0.0;
   for (int l = 0; l < ${nl}; l++){
-    vec4 A = uA[l]; vec4 B = uB[l]; vec4 C = uC[l]; vec4 D = uD[l];
-    float lo = A.x, hi = A.x + A.y;
+    vec4 A = uA[l]; vec4 B = uB[l]; vec4 C = uC[l]; vec4 D = uD[l]; vec4 V = uV[l];
+    // The lowest base and highest top any cloud of the layer reaches (vary: rise, depth).
+    float LO = A.x - V.x, HI = A.x + V.x + A.y * (1.0 + V.y);
     // A rain layer also reaches the cells below its base (the rain falling from it).
-    bool rains = D.w > 0.5 && uRainF.w > 0.0 && z0 < lo;
-    if (C.x > 1e8 || hi <= z0 || (lo >= z1 && !rains)) continue;
-    float a = max(lo, z0), b = min(hi, z1); float share = max(0.0, b - a) / cz;
-    // A tall cell averages its height through the layer (up to 4 heights), so far levels' flat cells keep the heaps' shape on average.
-    int nh = b <= a ? 0 : D.z > 0.5 ? 1 : clamp(int(ceil((b - a) / (A.y * 0.12))), 1, 4); float fh = float(nh);
+    bool rains = D.w > 0.5 && uRainF.w > 0.0 && z0 < A.x + V.x;
+    if (C.x > 1e8 || HI <= z0 || (LO >= z1 && !rains)) continue;
     // A cell wider than a quarter of the shapes averages 2 x 2 spots, so far clouds thin out instead of flickering.
     int sub = cell * 4.0 > A.z ? 2 : 1; float fsub = float(sub);
     for (int sy = 0; sy < sub; sy++) for (int sx = 0; sx < sub; sx++){
       vec2 pd = c + ((vec2(float(sx), float(sy)) + 0.5) / fsub - 0.5) * cell; vec2 wp = pd + uDrift;
       float wat = C.z > 0.0 ? texture(uWater, wp / uWaterSpan).r * (1.0 - smoothstep(0.35, 0.45, length(wp - uEye) / uWaterSpan)) : 0.0;
       float t = C.x - C.y * (texture(uMoist, wp / uGrid.x).r - 0.5) - C.z * wat;
+      // This cloud's own base, thickness and size, so clouds of one layer sit above and below each other.
+      float lo = A.x, th = A.y;
+      if (V.w > 0.5){ lo += V.x * vary(l, pd, 41.3); th *= 1.0 + V.y * vary(l, pd, 97.1); t -= V.z * vary(l, pd, 153.7); }
+      float a = max(lo, z0), b = min(lo + th, z1); float share = max(0.0, b - a) / cz;
+      // A tall cell averages its height through the layer (up to 4 heights), so far levels' flat cells keep the heaps' shape on average.
+      int nh = b <= a ? 0 : D.z > 0.5 ? 1 : clamp(int(ceil((b - a) / (th * 0.12))), 1, 4); float fh = float(nh);
       for (int h = 0; h < nh; h++){
-        float hf = (a + (b - a) * (float(h) + 0.5) / fh - lo) / A.y;
+        float hf = (a + (b - a) * (float(h) + 0.5) / fh - lo) / th;
         float d = (D.z > 0.5 ? colDens(l, t, pd) : shape(l, t, pd, hf)) * B.w * share / (fsub * fsub * fh);
         dens += d; lite += d * C.w * (1.0 - D.x * (1.0 - hf)); shad += d * D.y;
       }
       // Rain from a cloud wet enough (skyField rainFrom): a grey veil from its base down, casting no shadow.
-      if (rains){
+      if (rains && z0 < lo){
         float r = clamp((colDens(l, t, pd) - uRainF.x) / (1.0 - uRainF.x), 0.0, 1.0) * uRainF.w;
         float v = uRainF.y * r * (min(lo, z1) - z0) / cz / (fsub * fsub);
         dens += v; lite += v * uRainF.z;
@@ -216,7 +222,7 @@ export class GpuAirFill {
       gl.uniform1i(loc(gl, p, nm), u);
     }
     gl.activeTexture(gl.TEXTURE0);
-    const A: number[] = [], B: number[] = [], C: number[] = [], D: number[] = [];
+    const A: number[] = [], B: number[] = [], C: number[] = [], D: number[] = [], V: number[] = [];
     for (const l of S.layers) {
       const cover = layerCover(l, w);
       const flat = (l.thickness ?? 0) <= 0;
@@ -224,11 +230,13 @@ export class GpuAirFill {
       B.push(Math.max(0.01, l.softness), l.tower ?? 0, l.billow ?? 0.6, l.opacity);
       C.push(cover > 0 ? layerEdge(l, cover) : 1e9, (l.wet ?? 0) * MOIST_SHIFT, (l.water ?? 0) * S.damp.shift, (l.tint[0] + l.tint[1] + l.tint[2]) / 765);
       D.push(l.belly * (0.55 + 0.45 * w.rain), l.shadow, flat ? 1 : 0, l.rain ? 1 : 0);
+      V.push(l.vary?.rise ?? 0, l.vary?.depth ?? 0, l.vary?.size ?? 0, l.vary ? 1 : 0);
     }
     gl.uniform4fv(loc(gl, p, 'uA'), A);
     gl.uniform4fv(loc(gl, p, 'uB'), B);
     gl.uniform4fv(loc(gl, p, 'uC'), C);
     gl.uniform4fv(loc(gl, p, 'uD'), D);
+    gl.uniform4fv(loc(gl, p, 'uV'), V);
     const wr = w.rain > 0.01 ? w.rain : 0;
     gl.uniform4f(loc(gl, p, 'uRainF'), S.rain.from * (1 - 0.4 * wr), S.rain.veil, S.rain.lite, wr > 0 ? 0.4 + 0.6 * wr : 0);
     gl.uniform2f(loc(gl, p, 'uEye'), ex, ey);

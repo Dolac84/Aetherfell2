@@ -35,6 +35,12 @@ export interface CloudLayerDef {
   tower?: number;
   /** 0..1: how lumpy the sides and top are. */
   billow?: number;
+  /**
+   * How much one cloud differs from its neighbours, so a layer is not one even band of sky: its base rises or sinks up to
+   * `rise` metres, it is up to `depth` × its thickness thicker or thinner, and its edge sits up to `size` (pattern units, like
+   * `softness`) further out or in (bigger or smaller clouds). Left out: every cloud of the layer alike.
+   */
+  vary?: { rise: number; depth: number; size: number };
   /** 0..1: how much the land's moisture matters to this layer: more cloud over wet land, less over dry (0 = none). */
   wet?: number;
   /** 0..1: how much open water close by (rivers, lakes: `SkyDef.damp`) thickens this layer (ground mist over a river). */

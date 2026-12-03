@@ -8,7 +8,7 @@
  * wind's drifting frame, so clouds drift without a rebuild and a rebuilt level matches its old self wherever both
  * reach: nothing pops. Render-side data only: the sim never sees it.
  */
-import { CONTENT } from '../content';
+import { CONTENT, layerSpan } from '../content';
 import type { SkyDef, WeatherState } from '../types';
 
 export interface AirLevel {
@@ -28,7 +28,8 @@ export interface AirLevel {
 
 /** Lowest and highest height any sky layer reaches (metres). */
 export function airBand(sky: SkyDef): [number, number] {
-  return [Math.min(...sky.layers.map((l) => l.height)), Math.max(...sky.layers.map((l) => l.height + Math.max(30, l.thickness ?? 0)))];
+  const spans = sky.layers.map(layerSpan);
+  return [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))];
 }
 
 /** The drifting frame: a world point minus this is where its air sits in the grid. */

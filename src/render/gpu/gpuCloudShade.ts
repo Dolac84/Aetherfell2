@@ -5,7 +5,7 @@
  * sun puts it, slants at dusk, drifts with its cloud and is soft at its edge. A ground point at height z reads the
  * texel it projects onto along the light. Two maps: `near` metres a texel round the eye, `far` beyond (SkyDef.shade).
  */
-import { CONTENT } from '../../content';
+import { CONTENT, layerSpan } from '../../content';
 import type { WeatherState } from '../../types';
 import type { Env } from '../lighting';
 import type { GpuAirFill } from './gpuAirFill';
@@ -97,7 +97,8 @@ export class GpuCloudShade {
     this.near = corner(S.near);
     this.far = corner(S.far);
     const shaders = CONTENT.sky.layers.filter((l) => l.shadow > 0);
-    const band = [Math.min(...shaders.map((l) => l.height)), Math.max(...shaders.map((l) => l.height + Math.max(30, l.thickness ?? 0)))];
+    const spans = shaders.map(layerSpan);
+    const band = [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))];
     const p = this.prog;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, this.size, this.size);
