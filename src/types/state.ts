@@ -55,6 +55,9 @@ export interface SimState {
   rng: number;
   nextEntityId: number;
   entities: Map<number, Entity>;
+  /** People and things of places far from everyone, by place id: out of the live world until someone comes near
+   * (sim/world/placeSleep.ts). Never saved or sent on its own: saves and realm changes put them back in `entities`. */
+  asleep: Map<number, Entity[]>;
   /** peer id → entity id */
   players: Record<string, number>;
   chunks: Map<number, Chunk>;

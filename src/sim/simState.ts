@@ -13,6 +13,7 @@ export function createState(seed: number): SimState {
     rng: seed ^ 0x9e3779b9,
     nextEntityId: 1,
     entities: new Map(),
+    asleep: new Map(),
     players: {},
     chunks: new Map(),
     realm: 'overworld',

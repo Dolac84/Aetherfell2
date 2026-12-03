@@ -260,4 +260,33 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
   }
 }
 
+// ---- Far places sleep, and wake as they were --------------------------------------------------
+{
+  const { sim, me } = world();
+  const v = find(sim, 'village');
+  if (v) {
+    visit(sim, me, v);
+    run(sim, 80);
+    const loc = sim.state.locations.find((l) => l.name === v.name);
+    const ground = (e: Entity): number => e.z - sim.tiles.ground(e.pos.x, e.pos.y);
+    const folk = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && e.actor);
+    const things = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && !e.actor).sort((p, q) => ground(q) - ground(p));
+    const who = folk[0];
+    const up = things[0];
+    if (who) who.hp -= 1;
+    const was = { hp: who?.hp, z: up?.z, x: up?.pos.x };
+    const before = sim.state.entities.size;
+    for (let d = 60; d <= 700; d += 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const away = [...sim.state.entities.values()].filter((e) => e.site === loc?.id).length;
+    check('a place nobody is near sleeps: its people and things leave the live world', !!who && !!up && away === 0 && sim.state.entities.size < before, `${before} -> ${sim.state.entities.size} things, ${away} of the place awake`);
+    for (let d = 700; d >= 0; d -= 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const back = who ? sim.state.entities.get(who.id) : undefined;
+    const thing = up ? sim.state.entities.get(up.id) : undefined;
+    check('coming back wakes them as they were (a wound stays)', !!back && back.hp === was.hp, `hp ${back?.hp} (was ${was.hp})`);
+    check('a thing up on a 3D floor wakes where it stood', !!thing && thing.z === was.z && thing.pos.x === was.x && !!up && ground(up) > 0.5, `z ${thing?.z} (was ${was.z}), ${up ? ground(up).toFixed(1) : '-'} m up`);
+  }
+}
+
 if (failures() > 0) throw new Error(`${failures()} settlement check(s) failed`);

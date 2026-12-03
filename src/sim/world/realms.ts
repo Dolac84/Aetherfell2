@@ -1,6 +1,7 @@
 import type { Entity, RealmId, RealmWorld, SimState, TileAccess } from '../../types';
 import { CONTENT, isFollower } from '../../content';
 import { VolumeStore } from './volume';
+import { wakeAll } from './placeSleep';
 
 /** Who goes along when the party changes realm: the travellers, whoever they hired, and what any of them carry. */
 function travelling(state: SimState, e: Entity): boolean {
@@ -47,6 +48,7 @@ export function swapRealm(state: SimState, to: RealmId): number {
     locations: state.locations,
     leftAt: state.tick,
   };
+  wakeAll(state);
   for (const [id, e] of state.entities) {
     if (travelling(state, e)) continue;
     left.entities.push(e);

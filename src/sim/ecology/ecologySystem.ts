@@ -42,13 +42,12 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
     .filter((e): e is Entity => !!e);
   if (!players.length) return;
 
-  // Things that wander off when nobody is around. What belongs to a place stays while anyone is near
-  // it (rules.sites.keep reaches further than the distance places are filled at).
+  // Things that wander off when nobody is around. What belongs to a place never does: it sleeps with its place
+  // (sim/world/placeSleep.ts) and is back when someone comes near.
   for (const e of state.entities.values()) {
     const own = thingDef(ctx.content, e.def).despawn;
-    if (own === undefined || e.heldBy !== null) continue;
-    const range = e.site !== undefined ? Math.max(own, ctx.content.rules.sites.keep) : own;
-    if (!players.some((p) => Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < range)) e.dead = true;
+    if (own === undefined || e.heldBy !== null || e.site !== undefined) continue;
+    if (!players.some((p) => Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < own)) e.dead = true;
   }
 
   for (const p of players) {

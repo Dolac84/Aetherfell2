@@ -4,6 +4,7 @@ import type { Terrain } from './terrain';
 import type { WorldTiles } from './worldTiles';
 import { populate, raise } from './worldPopulate';
 import { furnishHalls } from './underFurnish';
+import { sleepFarPlaces } from './placeSleep';
 import { type Budget, PATCH, PATCH_LOAD, loadAhead, loadArea, unloadFarChunks, warmWaysDown } from './worldLoad';
 export { unloadFarChunks } from './worldLoad';
 
@@ -140,6 +141,7 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): SimSyste
     }
 
     if (state.tick % 100 === 0) unloadFarChunks(state, players.map((p) => p.pos), tiles);
+    sleepFarPlaces(ctx, players);
   };
 }
 
