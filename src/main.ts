@@ -15,7 +15,7 @@ import { Renderer, GameUI } from './render';
 import type { MenuAction } from './render';
 import { SettingsStore } from './settings';
 import { SettingsLink } from './settingsLink';
-import type { BodyRegionId, CheatValue, Command, EntitySnapshot, ItemId, RuneId, SimEvent, ThrowAim } from './types';
+import type { BodyRegionId, CheatValue, Command, EntitySnapshot, ItemId, RuneId, SimEvent, SimState, ThrowAim } from './types';
 import { startTicker } from './clock';
 import { JobPool } from './jobs/jobPool';
 import JobWorker from './jobs/jobWorker?worker&inline';
@@ -93,6 +93,12 @@ function replaceSim(next: Simulation): void {
   settingsLink.apply();
 }
 
+/** Adopt a loaded world: swap the sim and put the players down in it. */
+function startInto(state: SimState): void {
+  replaceSim(new Simulation(state));
+  sim.parkPlayers();
+}
+
 const settingsLink = new SettingsLink(settings, audio, input, ui, () => renderer);
 settingsLink.apply();
 
@@ -147,12 +153,8 @@ function startGame(action: MenuAction, name: string, code: string): void {
   }
   if (action === 'continue') {
     const loaded = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
-    const started = startFromSave(loaded, (state) => {
-      replaceSim(new Simulation(state));
-      sim.parkPlayers();
-    }, (line) => ui.line(line));
-    // A save that will not open leaves the player on the menu, told why, rather than in a fresh world.
-    if (!started) return;
+    // A save that will not open leaves the player on the menu, told why, not in a fresh world.
+    if (!startFromSave(loaded, startInto, (line) => ui.line(line))) return;
   }
   localPlayerId = 'local';
   autosavedAt = performance.now();
@@ -189,8 +191,7 @@ function handleUi(actions: UiAction[]): void {
       }
       const loaded = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
       if (loaded.state) {
-        replaceSim(new Simulation(loaded.state));
-        sim.parkPlayers();
+        startInto(loaded.state);
         sim.enqueue({ type: 'join', playerId: localPlayerId, name: 'Wanderer' });
         ui.line('World loaded.');
       } else ui.line(loaded.failure ?? 'No save found.');
