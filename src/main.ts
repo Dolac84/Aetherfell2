@@ -7,7 +7,8 @@ import { CONTENT, itemDef, soakAt } from './content';
 import { applySharedLog } from './net/messages';
 import { GuestView } from './net/prediction';
 import type { UiAction } from './input';
-import { Simulation, createState, loadFromBrowser, resumeFrom, saveToBrowser } from './sim';
+import { Simulation, createState, loadFromBrowser, saveToBrowser } from './sim';
+import { startFromSave } from './menu';
 import { NetSession } from './net';
 import { GameAudio } from './audio';
 import { Renderer, GameUI } from './render';
@@ -145,11 +146,13 @@ function startGame(action: MenuAction, name: string, code: string): void {
     return;
   }
   if (action === 'continue') {
-    const resume = resumeFrom(loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume()));
-    // Say why and stay on the menu; never slip the player into a fresh world they did not ask for.
-    if (!resume.state) return ui.line(resume.message);
-    replaceSim(new Simulation(resume.state));
-    sim.parkPlayers();
+    const loaded = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
+    const started = startFromSave(loaded, (state) => {
+      replaceSim(new Simulation(state));
+      sim.parkPlayers();
+    }, (line) => ui.line(line));
+    // A save that will not open leaves the player on the menu, told why, rather than in a fresh world.
+    if (!started) return;
   }
   localPlayerId = 'local';
   autosavedAt = performance.now();

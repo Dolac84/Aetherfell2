@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate';
-import { createState, openSave, resumeFrom, Simulation } from '../src/sim';
+import { createState, openSave, Simulation } from '../src/sim';
+import { startFromSave } from '../src/menu';
 import { deserialize, serialize } from '../src/sim/persistence/persistence';
 import { SpatialHash } from '../src/sim/physics/spatialHash';
 import type { Entity, RealmId } from '../src/types';
@@ -76,15 +77,27 @@ function load(bytes: Uint8Array): { refused: boolean; threw: string; said: strin
 }
 
 // 3. Continue with nothing saved: no world starts, and the player is told there is nothing to load.
+// This drives startFromSave, the very function the Continue button calls in main.ts, so the check
+// exercises the menu's real decision rather than a copy of it.
 {
-  const nothing = resumeFrom(openSave(null, noRegen, makeVolume));
-  check('Continue with no save starts no world', nothing.state === null);
-  check('Continue with no save says there is no save', nothing.state === null && /no save/i.test(nothing.message), nothing.state !== null ? 'silently started a world' : String(nothing.message));
+  const attempt = (b64: string | null) => {
+    let started = false;
+    let said = '';
+    const began = startFromSave(openSave(b64, noRegen, makeVolume), () => (started = true), (line) => (said = line));
+    return { began, started, said };
+  };
+
+  const nothing = attempt(null);
+  check('Continue with no save starts no world', !nothing.started && !nothing.began);
+  check('Continue with no save says there is no save', !nothing.started && /no save/i.test(nothing.said), nothing.started ? 'silently started a world' : nothing.said || 'said nothing');
 
   // A save that is present but unreadable is told apart from "nothing saved".
-  const broken = resumeFrom(openSave('not-a-save-at-all', noRegen, makeVolume));
-  const brokenSays = broken.state === null ? broken.message : 'it loaded instead';
-  check('a present but unreadable save gets its own sentence', broken.state === null && /damaged|older version/i.test(brokenSays), brokenSays);
+  const broken = attempt('not-a-save-at-all');
+  check('a present but unreadable save gets its own sentence', !broken.started && /damaged|older version/i.test(broken.said), broken.said || 'said nothing');
+
+  // And a good save does start, so the refusals above are about the save and not about Continue never working.
+  const good = attempt(asStoredText(goodSave()));
+  check('Continue with a good save does start the world', good.started && good.said === '', good.started ? 'started' : good.said);
 }
 
 // 4. A radius is a distance: -r and r must answer the same.
