@@ -50,6 +50,7 @@ sim/        rules. Each sim/<system>/ imports types/ and content/ only; simLoop.
 render/     reads state + content, draws. Never writes sim state.
 audio/      reacts to events + state, reads content. Never writes sim state.
 net/        moves commands, events, snapshots. Knows nothing about rules.
+util/       small reusable pieces with no game knowledge (a retry budget, a silence measure, an object pool). Imports nothing.
 input/      raw devices → InputSnapshot.
 jobs/       background jobs on worker cores (JobPool; table JOBS in jobKinds.ts). Render imports only its types and lanes.ts.
 main.ts     the only place that connects all of the above (and starts the pool's worker, jobWorker.ts, inlined).
