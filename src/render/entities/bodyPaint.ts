@@ -1,149 +1,16 @@
-import type { PartShape, Surface } from '../../types';
+// Paints a body's solids into a sprite: per-pixel ray cast, surface shading and its outline.
+import type { ArtDef, Surface } from '../../types';
 import { SHADE_ONE } from '../palette';
 import type { Solid } from './artGrow';
 import type { Sprite } from './sprites';
 import { apply } from './bodyMath';
 import { pack, rhash } from '../color';
 import { type CardSource, outline, stampCards } from './paintFinish';
+import { intersect, toUnit, type Prepared } from './bodyHit';
 
+// The hit maths lives in bodyHit.ts; kept exported here so existing import paths still find it.
+export { intersect, toUnit, type Prepared } from './bodyHit';
 
-export interface Prepared {
-  s: Solid;
-  /** Bounding circle on the picture (metres): pixels outside it cannot hit this solid. */
-  bx: number;
-  by: number;
-  br2: number;
-  /** Ray origin in unit-shape space = o0 + sx·ox + sy·oy; direction d. */
-  o0: [number, number, number];
-  ox: [number, number, number];
-  oy: [number, number, number];
-  d: [number, number, number];
-}
-
-/** Into the solid's unit space: inverse scale × transpose rotation. */
-export function toUnit(s: Solid, x: number, y: number, z: number): [number, number, number] {
-  const a = s.a;
-  const ux = ((a[0] ?? 0) * x + (a[3] ?? 0) * y + (a[6] ?? 0) * z) / s.size[0];
-  const uy = ((a[1] ?? 0) * x + (a[4] ?? 0) * y + (a[7] ?? 0) * z) / s.size[1];
-  const uz = ((a[2] ?? 0) * x + (a[5] ?? 0) * y + (a[8] ?? 0) * z) / s.size[2];
-  return [ux, uy, uz];
-}
-
-/** Ray hit distance against a unit shape, or -1. Writes the unit-space normal into n. */
-export function intersect(shape: PartShape, o: [number, number, number], d: [number, number, number], n: number[]): number {
-  const [ox, oy, oz] = o;
-  const [dx, dy, dz] = d;
-  if (shape === 'ball') {
-    const a = dx * dx + dy * dy + dz * dz;
-    const b = 2 * (ox * dx + oy * dy + oz * dz);
-    const c = ox * ox + oy * oy + oz * oz - 1;
-    const disc = b * b - 4 * a * c;
-    if (disc < 0) return -1;
-    const t = (-b - Math.sqrt(disc)) / (2 * a);
-    if (t < 0) return -1;
-    n[0] = ox + dx * t;
-    n[1] = oy + dy * t;
-    n[2] = oz + dz * t;
-    return t;
-  }
-  if (shape === 'box') {
-    let t0 = -Infinity;
-    let t1 = Infinity;
-    let axis = 0;
-    for (let k = 0; k < 3; k++) {
-      const ok = k === 0 ? ox : k === 1 ? oy : oz;
-      const dk = k === 0 ? dx : k === 1 ? dy : dz;
-      if (Math.abs(dk) < 1e-9) {
-        if (ok < -1 || ok > 1) return -1;
-        continue;
-      }
-      let ta = (-1 - ok) / dk;
-      let tb = (1 - ok) / dk;
-      if (ta > tb) [ta, tb] = [tb, ta];
-      if (ta > t0) {
-        t0 = ta;
-        axis = k;
-      }
-      if (tb < t1) t1 = tb;
-      if (t0 > t1) return -1;
-    }
-    if (t0 < 0) return -1;
-    n[0] = 0;
-    n[1] = 0;
-    n[2] = 0;
-    const dk = axis === 0 ? dx : axis === 1 ? dy : dz;
-    n[axis] = dk > 0 ? -1 : 1;
-    return t0;
-  }
-  if (shape === 'drum') {
-    // Upright cylinder: radius 1 across forward/side, from y = -1 to 1, with flat ends.
-    let best = -1;
-    const A = dx * dx + dz * dz;
-    if (A > 1e-12) {
-      const B = 2 * (ox * dx + oz * dz);
-      const C = ox * ox + oz * oz - 1;
-      const disc = B * B - 4 * A * C;
-      if (disc < 0) return -1;
-      const t = (-B - Math.sqrt(disc)) / (2 * A);
-      const y = oy + dy * t;
-      if (t >= 0 && y >= -1 && y <= 1) {
-        best = t;
-        n[0] = ox + dx * t;
-        n[1] = 0;
-        n[2] = oz + dz * t;
-      }
-    } else if (ox * ox + oz * oz > 1) return -1;
-    if (Math.abs(dy) > 1e-9) {
-      for (const cap of [-1, 1]) {
-        const t = (cap - oy) / dy;
-        if (t < 0 || (best >= 0 && t >= best)) continue;
-        const x = ox + dx * t;
-        const z = oz + dz * t;
-        if (x * x + z * z > 1) continue;
-        best = t;
-        n[0] = 0;
-        n[1] = cap;
-        n[2] = 0;
-      }
-    }
-    return best;
-  }
-  // Cone: base disc at y=0 (radius 1), tip at y=1.
-  let best = -1;
-  const w = 1 - oy;
-  const A = dx * dx + dz * dz - dy * dy;
-  const B = 2 * (ox * dx + oz * dz + w * dy);
-  const C = ox * ox + oz * oz - w * w;
-  const tryT = (t: number): void => {
-    if (t < 0 || (best >= 0 && t >= best)) return;
-    const y = oy + dy * t;
-    if (y < 0 || y > 1) return;
-    best = t;
-    n[0] = ox + dx * t;
-    n[1] = 1 - y;
-    n[2] = oz + dz * t;
-  };
-  if (Math.abs(A) > 1e-9) {
-    const disc = B * B - 4 * A * C;
-    if (disc >= 0) {
-      const sq = Math.sqrt(disc);
-      tryT((-B - sq) / (2 * A));
-      tryT((-B + sq) / (2 * A));
-    }
-  } else if (Math.abs(B) > 1e-9) tryT(-C / B);
-  if (Math.abs(dy) > 1e-9) {
-    const t = -oy / dy;
-    const x = ox + dx * t;
-    const z = oz + dz * t;
-    if (t >= 0 && x * x + z * z <= 1 && (best < 0 || t < best)) {
-      best = t;
-      n[0] = 0;
-      n[1] = -1;
-      n[2] = 0;
-    }
-  }
-  return best;
-}
 
 export function surfaceK(surface: Surface, lit: number, ux: number, uy: number, uz: number, spec: number): number {
   const h = rhash(Math.floor(ux), Math.floor(uy) * 7 + Math.floor(uz) * 13, 5);
@@ -188,17 +55,66 @@ export function surfaceK(surface: Surface, lit: number, ux: number, uy: number, 
   }
 }
 
+/** How far a picture of a still, flat-topped thing is viewed from above (radians). */
+const LOW_VIEW_LEAN = 0.22;
+/** The narrowest top slab worth viewing from above (m²): a tabletop, not a spear butt or a roof finial. */
+const LOW_VIEW_AREA = 0.4;
+/** How high off the ground a flat top must sit before a level view hides it (m). */
+const LOW_VIEW_RISE = 0.4;
+
+/**
+ * How far to look down on a recipe when painting it, from its own shape: a still thing built around a
+ * wide horizontal slab (a table, bed, chest, altar) reads as a slab only if that slab's top face is in
+ * the picture, and a LEVEL view can never see a face whose normal points straight up. Creatures and
+ * anything upright keep 0, so they are painted exactly as before.
+ */
+export function lowViewLean(def: ArtDef, solids: readonly Solid[]): number {
+  if (def.gait) return 0;
+  let foot = Infinity;
+  for (const s of solids) foot = Math.min(foot, s.c[1] - Math.abs(s.a[4] ?? 0) * s.size[1]);
+  if (!Number.isFinite(foot)) return 0;
+  for (const s of solids) {
+    if (s.shape !== 'box') continue;
+    // Only a face that really is horizontal, and near the top of the thing: the two spans across its up axis.
+    const up = Math.abs(s.a[4] ?? 0);
+    if (up < 0.9) continue;
+    const across = Math.hypot((s.a[0] ?? 0) * s.size[0], (s.a[6] ?? 0) * s.size[2]);
+    const along = Math.hypot((s.a[2] ?? 0) * s.size[0], (s.a[8] ?? 0) * s.size[2]);
+    if (4 * across * along < LOW_VIEW_AREA) continue;
+    const topY = s.c[1] + up * s.size[1];
+    if (topY - foot < LOW_VIEW_RISE) continue;
+    return LOW_VIEW_LEAN;
+  }
+  return 0;
+}
+
 /**
  * Ray-casts solids into a sprite seen from view angle `psi` (radians around the body; 0 = side-on
  * with its head to the viewer's right). `hand` is +1 or -1 to match the world's screen handedness.
+ *
+ * `lean` (radians) turns the view slightly downward from level, and with it the picture's own up axis
+ * (so R, the picture's width axis, stays square to both — the projection stays rigid). It matters for
+ * anything built around a horizontal slab: a level ray can never strike a face whose normal points
+ * straight up, so a tabletop was painted as its one-texel front edge and nothing else, and a table read
+ * as a bare frame of legs. The sprite's world size, its anchor and its footprint are untouched: rows
+ * are still heights over the foot, and the height is still the thing's own.
  */
-export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, hand: number, radius: number, top: number, cards?: CardSource): Sprite {
+export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, hand: number, radius: number, top: number, cards?: CardSource, lean = 0): Sprite {
+  const ca = Math.cos(lean);
+  const sa = Math.sin(lean);
   // Always even, so the foot sits on the same pixel grid however far a held item reaches (the body never shifts).
+  // Rows are still heights over the foot and the height is still the thing's own, so the sprite's world
+  // size, its anchor and its footprint are all exactly what they were — only which faces the rays reach changes.
   const w = 2 * (Math.ceil(radius * ppm) + 1);
   const h = Math.max(2, Math.ceil(top * ppm) + 1);
-  // View axes in the creature's [forward, up, side] space.
+  // View axes in the creature's [forward, up, side] space: R across, F away from the viewer, U up.
   const R: [number, number, number] = [Math.cos(psi), 0, Math.sin(psi)];
   const F: [number, number, number] = [-Math.sin(psi) * hand, 0, Math.cos(psi) * hand];
+  // The leaning view's vertical axis: the old up axis swung back by `lean` toward the viewer, the way a
+  // view from slightly above turns a tabletop into a visible parallelogram. At lean 0 it is exactly (0,1,0).
+  const Uv: [number, number, number] = [F[0] * sa, ca, F[2] * sa];
+  // The ray runs away from the viewer, square to R, dipped by `lean` so it meets those top faces.
+  const D: [number, number, number] = [F[0] * ca, -sa, F[2] * ca];
   // Light from above, a little left of and in front of the viewer.
   const lx = -0.45;
   const ly = 0.75;
@@ -221,12 +137,12 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
     return {
       s,
       bx: mx * R[0] + my * R[1] + mz * R[2],
-      by: my,
+      by: mx * Uv[0] + my * Uv[1] + mz * Uv[2],
       br2: (br + 1 / ppm) * (br + 1 / ppm),
-      o0: toUnit(s, -F[0] * back - s.c[0], -F[1] * back - s.c[1], -F[2] * back - s.c[2]),
+      o0: toUnit(s, -D[0] * back - s.c[0], -D[1] * back - s.c[1], -D[2] * back - s.c[2]),
       ox: toUnit(s, R[0], R[1], R[2]),
-      oy: toUnit(s, 0, 1, 0),
-      d: toUnit(s, F[0], F[1], F[2]),
+      oy: toUnit(s, Uv[0], Uv[1], Uv[2]),
+      d: toUnit(s, D[0], D[1], D[2]),
     };
   });
   const px = new Uint32Array(w * h);
