@@ -10,17 +10,16 @@ import { Watchers } from './awake';
 import { Matter, Terrain, VolumeStore, WorldTiles, createWorldSystem, unloadFarChunks } from './world';
 import { SpatialHash, physicsSystem } from './physics';
 import { aiSystem } from './ai';
-import { applyCheat, cheatSystem } from './cheats';
+import { cheatSystem } from './cheats';
 import { buildStructure } from './structures';
-import { cheatDef } from '../content/cheats';
 import { deserialize, serialize } from './persistence';
 import { ecologySystem } from './ecology';
 import { effectsSystem } from './effects';
 import { generateChunk } from './world/chunkgen';
 import { interactionSystem } from './interaction';
 import { magicSystem } from './magic';
-import { dress, makeEntity, startKit } from './templates';
-import { makeRng, newPlayer } from './simState';
+import { dress, makeEntity } from './templates';
+import { makeRng } from './simState';
 import { meleeSystem } from './melee';
 import { swapRealm } from './world/realms';
 import { checkWipe, travel } from './travel';
@@ -30,8 +29,8 @@ import { craftSystem } from './craft';
 import { foresee } from './foresight';
 import { barkSystem, socialSystem } from './social';
 import { statusSystem } from './statuses';
-import { structuresIn } from './world/sites';
 import { weatherSystem } from './weather';
+import { applyCommand } from './simCommands';
 
 export { createState } from './simState';
 
@@ -53,7 +52,8 @@ export class Simulation {
   private commands: Command[] = [];
   private events: SimEvent[] = [];
   private systems: SimSystem[] = [];
-  private ctx: SimContext;
+  /** The world every system reads and writes (public so simCommands.ts applies commands). */
+  ctx: SimContext;
   private inputs = new InputQueues();
 
   constructor(state: SimState) {
@@ -205,77 +205,26 @@ export class Simulation {
     this.tiles.resetCache();
   }
 
+  /** Applies every command queued since the last tick (simCommands.ts). */
   private applyCommands(): void {
-    const { state } = this;
     const cmds = this.commands;
     this.commands = [];
-    for (const c of cmds) {
-      switch (c.type) {
-        case 'join': {
-          const existing = state.players[c.playerId];
-          if (existing !== undefined && state.entities.has(existing)) break;
-          const back = state.absent[c.playerId];
-          if (back?.player) {
-            // A traveller we know: they come back exactly as they left, at the same spot.
-            delete state.absent[c.playerId];
-            back.player.name = c.name || back.player.name;
-            back.prev = { x: back.pos.x, y: back.pos.y };
-            back.prevZ = back.z;
-            state.entities.set(back.id, back);
-            state.players[c.playerId] = back.id;
-            this.events.push({ type: 'playerJoined', playerId: c.playerId, name: back.player.name });
-            if (state.tick > 1) state.journal.push({ tick: state.tick, day: state.weather.day, text: `${back.player.name} rejoined the party.` });
-            break;
-          }
-          const spawn = this.findSpawn();
-          const z = this.tiles.ground(spawn.x, spawn.y);
-          const e = this.ctx.spawn('player', spawn.x, spawn.y, { z, prevZ: z, player: newPlayer(c.playerId, c.name, spawn) });
-          startKit(CONTENT, e);
-          state.players[c.playerId] = e.id;
-          this.events.push({ type: 'playerJoined', playerId: c.playerId, name: c.name });
-          if (state.tick > 1) state.journal.push({ tick: state.tick, day: state.weather.day, text: `${c.name} joined the party.` });
-          break;
-        }
-        case 'leave': {
-          const id = state.players[c.playerId];
-          if (id !== undefined) {
-            const e = state.entities.get(id);
-            if (e?.actor?.holding != null) {
-              const held = state.entities.get(e.actor.holding);
-              if (held) held.heldBy = null;
-            }
-            if (e) {
-              if (e.player) {
-                if (e.actor) e.actor.holding = null;
-                e.player.dialogue = null;
-                e.player.input = emptyInput(0, e.player.input.yaw);
-              }
-              state.absent[c.playerId] = e;
-            }
-            state.entities.delete(id);
-            delete state.players[c.playerId];
-            this.inputs.forget(c.playerId);
-            this.events.push({ type: 'playerLeft', playerId: c.playerId });
-          }
-          break;
-        }
-        case 'input': {
-          const id = state.players[c.playerId];
-          if (id === undefined) break;
-          const p = state.entities.get(id)?.player;
-          if (!p) break;
-          this.inputs.add(c.playerId, c.input, p.input);
-          break;
-        }
-        case 'cheat': {
-          const id = state.players[c.playerId];
-          const e = id !== undefined ? state.entities.get(id) : undefined;
-          const def = cheatDef(c.cheat);
-          if (e?.player && def) applyCheat(this.ctx, e, def, c.value);
-          break;
-        }
-      }
-    }
+    for (const c of cmds) applyCommand(this, c);
+  }
+
+  /** An event for the players, from a command handler (simCommands.ts). */
+  event(e: SimEvent): void {
+    this.events.push(e);
+  }
+
+  /** An input waiting for floor control, from a command handler. */
+  addInput(playerId: string, input: InputSnapshot, current: InputSnapshot): void {
+    this.inputs.add(playerId, input, current);
+  }
+
+  /** A left player's waiting inputs go with them. */
+  forgetInputs(playerId: string): void {
+    this.inputs.forget(playerId);
   }
 
   /** Each player plays one waiting input per tick (see InputQueues.play). */
@@ -320,42 +269,5 @@ export class Simulation {
   /** A guest's copy of the world: forget untouched land far from us (the host does this in its world system). */
   trimAround(x: number, y: number): void {
     unloadFarChunks(this.state, [{ x, y }], this.tiles);
-  }
-
-  /** New players start next to a friend, or on a road near the origin. */
-  private findSpawn(): { x: number; y: number } {
-    // Beside a friend, on a clear spot (a body standing half in a tree or bush cannot move at all).
-    const clear = (x: number, y: number): boolean => {
-      for (const [dx, dy] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) {
-        if (this.tiles.blocked(x + dx, y + dy) || this.tiles.info(x + dx, y + dy).liquid) return false;
-      }
-      return true;
-    };
-    for (const id of Object.values(this.state.players)) {
-      const e = this.state.entities.get(id);
-      if (!e) continue;
-      const fx = Math.floor(e.pos.x) + 0.5;
-      const fy = Math.floor(e.pos.y) + 0.5;
-      for (let r = 1; r <= 4; r++) {
-        for (let a = 0; a < 8; a++) {
-          const x = fx + Math.round(Math.cos((a * Math.PI) / 4) * r);
-          const y = fy + Math.round(Math.sin((a * Math.PI) / 4) * r);
-          if (clear(x, y)) return { x, y };
-        }
-      }
-      return { x: e.pos.x, y: e.pos.y };
-    }
-    for (let r = 0; r < 2000; r += 7) {
-      for (let a = 0; a < 6.28; a += 0.4) {
-        const x = Math.floor(Math.cos(a) * r) + 0.5;
-        const y = Math.floor(Math.sin(a) * r) + 0.5;
-        const g = this.terrain.ground(x, y, 4);
-        if (g < 3 || g > 60) continue;
-        // Not where a house is planned: it is raised only once someone comes near, so the ground looks free.
-        if (this.terrain.sitesNear(x, y).some((site) => structuresIn(site, x - 2, y - 2, x + 2, y + 2).length > 0)) continue;
-        if (this.terrain.roadAt(x, y, g) > 0.3 && !this.tiles.blocked(x, y)) return { x, y };
-      }
-    }
-    return { x: 0.5, y: 0.5 };
   }
 }

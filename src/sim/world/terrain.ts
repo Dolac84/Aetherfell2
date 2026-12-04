@@ -1,3 +1,5 @@
+// The shape of the land: continents, rolling hills, ridged mountains, a moisture field for biomes,
+// winding old roads, and flattened plateaus where settlements sit. Pure function of the seed.
 import type { BiomeDef, BiomeId, SamplerSource, TileKind, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
@@ -11,9 +13,9 @@ import { warmLand } from './landWarm';
 import { farBuiltAt, farFormsIn, printsMade, warmPrints } from './farPlaces';
 import { landsBySeed } from './wayParts';
 import type { WayHit } from './roads';
-import { carve, waterSpot } from './water';
+import { carve } from './water';
 import { shapesNear, terraceLift } from './siteShape';
-import type { WaterSpot } from './water';
+import { streamLevelAt, waterLevelAt, waterNear, waterSpotAt } from './terrainWater';
 
 /** Metres beyond a place's radius over which its plateau blends into the land. */
 const PLATEAU_EDGE = 80;
@@ -31,10 +33,6 @@ function octavesFor(detail: number): number {
   return 2;
 }
 
-/**
- * The shape of the land: continents, rolling hills, ridged mountains, a moisture field for biomes,
- * winding old roads, and flattened plateaus where settlements sit. Pure function of the seed.
- */
 export class Terrain implements WorldSampler {
   constructor(readonly seed: number) {
     landsBySeed.set(seed, this);
@@ -88,7 +86,7 @@ export class Terrain implements WorldSampler {
     let g = this.rawGround(x, y, octaves);
     // A lake cuts its bed first (it keeps out of places, see waterSpotAt), then the places level what is left, so no bed is
     // left hanging beside a plateau. A river is cut after: it runs on through a place, just under its levelled ground.
-    const ws = this.waterSpotAt(x, y, spread);
+    const ws = waterSpotAt(this, x, y, spread);
     if (ws && !ws.flows) g = carve(g, ws);
     g = this.levelled(x, y, g, mounds);
     if (ws && ws.flows) g = carve(g, ws);
@@ -118,49 +116,24 @@ export class Terrain implements WorldSampler {
     return Math.max(2, Math.round(this.rawGround(s.cx, s.cy, 3)));
   }
 
-  /** The water at or beside a point (sim/world/water.ts), or null. */
-  waterSpotAt(x: number, y: number, spread = 0): WaterSpot | null {
-    const s = waterSpot(this, x, y, spread);
-    if (!s) return null;
-    // Never over the sea: where the land lies under it the sea is the water, and near the shore a river sinks to meet it.
-    const raw = this.rawGround(x, y, 6);
-    if (raw < 0) return null;
-    if (s.flows && raw < 3) s.level = Math.min(s.level, -0.3 + (s.level + 0.3) * smoothstep(0, 3, raw));
-    const T = CONTENT.world.water.town;
-    let k = 1;
-    // Places bend the water by their shape alone (cheap and cached), so far ground sees the same water as near.
-    for (const p of shapesNear(this.seed, x, y, (px, py) => this.rawGround(px, py, 3))) {
-      const near = 1 - smoothstep(p.radius, p.radius + PLATEAU_EDGE, Math.hypot(x - p.cx, y - p.cy));
-      if (near <= 0) continue;
-      if (s.flows) {
-        // A river runs on through, its surface settling just under the levelled ground between low banks.
-        s.level += (this.flatOf(p) - T.sink - s.level) * near;
-        s.bank += (T.bank - s.bank) * near;
-      } else k = Math.min(k, 1 - Math.min(1, near / 0.125));
-    }
-    // A lake keeps out of a place and its levelled margin, shrinking away so no bed ends in a cliff beside the plateau.
-    if (k <= 0) return null;
-    if (k < 1) s.edge = s.bank + 1 + (s.edge - s.bank - 1) * k;
-    return s;
+  /** The water at or beside a point (terrainWater.ts), or null. */
+  waterSpotAt(x: number, y: number, spread = 0) {
+    return waterSpotAt(this, x, y, spread);
   }
 
   /** False when no river or lake lies within `r` m (water.ts edges are distances), so ways skip dry stretches. */
   waterNear(x: number, y: number, r: number): boolean {
-    const s = waterSpot(this, x, y, r);
-    return s !== null && s.edge < 0;
+    return waterNear(this, x, y, r);
   }
 
   /** Height of the river or lake water over this point, NaN where dry (ways plan their bridges with it). */
   streamLevelAt(x: number, y: number): number {
-    const s = this.waterSpotAt(x, y);
-    return s !== null && s.edge < 0 ? s.level : Number.NaN;
+    return streamLevelAt(this, x, y);
   }
 
   /** Height of the river, lake or sea water over this point, NaN where dry (ports plan their quays and piers with it). */
   waterLevelAt(x: number, y: number): number {
-    const r = this.streamLevelAt(x, y);
-    if (!Number.isNaN(r)) return r;
-    return this.ground(x, y) < 0 ? 0 : Number.NaN;
+    return waterLevelAt(this, x, y);
   }
 
   /** Moisture 0..1 at a point: wet land grows forests and marshes, dry land steppe. */
