@@ -45,6 +45,7 @@ ground generator only for a new kind of ground) and portals/habitats that name i
 
 ```
 types/      shapes only. Imports nothing.
+util/       small generic helpers that know nothing of the game (Pool<T>: acquire/release, fixed ceiling).
 content/    definitions (pure data) + registry/validation. Imports types/.
 sim/        rules. Each sim/<system>/ imports types/ and content/ only; simLoop.ts wires them.
 render/     reads state + content, draws. Never writes sim state.
