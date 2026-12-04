@@ -179,8 +179,9 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
         const nl = Math.hypot(wn[0], wn[1], wn[2]) || 1;
         const dot = (wn[0] * L[0] + wn[1] * L[1] + wn[2] * L[2]) / nl;
         const lit = 0.5 + 0.62 * Math.max(0, dot);
-        // Highlight: light reflected toward the viewer.
-        const towardViewer = -(wn[0] * F[0] + wn[1] * F[1] + wn[2] * F[2]) / nl;
+        // Highlight: light reflected toward the viewer. Measure against D, not F: the rays are cast
+        // along D, so with a lean the picture is viewed along the dipped direction. At lean 0 they are equal.
+        const towardViewer = -(wn[0] * D[0] + wn[1] * D[1] + wn[2] * D[2]) / nl;
         // Foliage: the edges that turn away from the viewer are full of gaps you see through.
         if (s.surface === 'leaves') {
           const edge = 1 - Math.abs(towardViewer);
