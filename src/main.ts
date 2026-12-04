@@ -7,7 +7,7 @@ import { CONTENT, itemDef, soakAt } from './content';
 import { applySharedLog } from './net/messages';
 import { GuestView } from './net/prediction';
 import type { UiAction } from './input';
-import { Simulation, createState, loadFromBrowser, saveToBrowser } from './sim';
+import { Simulation, createState, loadFromBrowser, resumeFrom, saveToBrowser } from './sim';
 import { NetSession } from './net';
 import { GameAudio } from './audio';
 import { Renderer, GameUI } from './render';
@@ -145,11 +145,11 @@ function startGame(action: MenuAction, name: string, code: string): void {
     return;
   }
   if (action === 'continue') {
-    const s = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
-    if (s) {
-      replaceSim(new Simulation(s));
-      sim.parkPlayers();
-    }
+    const resume = resumeFrom(loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume()));
+    // Say why and stay on the menu; never slip the player into a fresh world they did not ask for.
+    if (!resume.state) return ui.line(resume.message);
+    replaceSim(new Simulation(resume.state));
+    sim.parkPlayers();
   }
   localPlayerId = 'local';
   autosavedAt = performance.now();
@@ -184,13 +184,13 @@ function handleUi(actions: UiAction[]): void {
         ui.line('Loading is only possible in solo play.');
         continue;
       }
-      const s = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
-      if (s) {
-        replaceSim(new Simulation(s));
+      const loaded = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
+      if (loaded.state) {
+        replaceSim(new Simulation(loaded.state));
         sim.parkPlayers();
         sim.enqueue({ type: 'join', playerId: localPlayerId, name: 'Wanderer' });
         ui.line('World loaded.');
-      } else ui.line('No save found.');
+      } else ui.line(loaded.failure ?? 'No save found.');
     } else if (a === 'host') {
       // reserved
     } else if (a === 'debug') {

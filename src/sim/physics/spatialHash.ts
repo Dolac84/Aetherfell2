@@ -38,11 +38,13 @@ export class SpatialHash implements SpatialQuery {
 
   near(x: number, y: number, r: number): Entity[] {
     const out: Entity[] = [];
-    const x0 = Math.floor((x - r) / CELL);
-    const x1 = Math.floor((x + r) / CELL);
-    const y0 = Math.floor((y - r) / CELL);
-    const y1 = Math.floor((y + r) / CELL);
-    const r2 = r * r;
+    // A radius is a distance: -6 asks for what is within 6, not for what is within -6 (which is nothing).
+    const reach = Math.abs(r);
+    const x0 = Math.floor((x - reach) / CELL);
+    const x1 = Math.floor((x + reach) / CELL);
+    const y0 = Math.floor((y - reach) / CELL);
+    const y1 = Math.floor((y + reach) / CELL);
+    const r2 = reach * reach;
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
         const list = this.cells.get(key(cx, cy));
