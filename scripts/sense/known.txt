@@ -79,8 +79,4 @@
 ~ sound spellCast lightning: clicks
 ~ drip: too small on screen
 ~ bogToad: jumps
-sound owl: a bare beep
 sweepPort: blends into mud
-voice finch hurt: sounds like caveRat
-voice fox hurt: sounds like deer
-voice seal hurt: sounds like deer

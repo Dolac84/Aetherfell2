@@ -229,17 +229,24 @@ for (const raised of [false, true]) {
   check('there an alchemist cuts flowers with a sickle and pockets the herbs', cut >= 2 && countItem(al.actor?.inventory ?? [], 'herb') >= 2, `${cut} cut, ${JSON.stringify(al.actor?.inventory)}, mode ${al.ai?.mode}`);
 }
 
-// A workshop has the tools of whoever works in it.
+// A workshop has the tools of whoever works in it, however small it is and wherever its stairs go; so has a smithy.
 {
   const { sim, me } = world();
   const def = CONTENT.structures.workshop;
   const roles = def?.staff?.roles ?? [];
   const wrong: string[] = [];
-  if (def) for (let seed = 40; seed < 56; seed++) {
+  if (def) for (let seed = 40; seed < 140; seed++) {
     const r = ctxOf(sim).build(def, { x: Math.floor(me.pos.x) + 20, y: Math.floor(me.pos.y), rot: 0, z: 60 }, seed);
     const brews = ['alchemist', 'healer'].includes(roles[seed % roles.length] ?? '');
     if (r.furnishings.some((f) => f.thing === 'cauldron') !== brews) wrong.push(`${seed}`);
   }
+  const smithy = CONTENT.structures.smithy;
+  const cold: number[] = [];
+  if (smithy) for (let seed = 40; seed < 100; seed++) {
+    const has = new Set(ctxOf(sim).build(smithy, { x: Math.floor(me.pos.x) + 20, y: Math.floor(me.pos.y), rot: 0, z: 60 }, seed).furnishings.map((f) => f.thing));
+    if (!has.has('forge') || !has.has('anvil')) cold.push(seed);
+  }
+  check('every smithy has its forge and anvil', !!smithy && !cold.length, cold.join());
   check('alchemists and healers have a cauldron in their workshop, tailors and carpenters none', !!def && !wrong.length, wrong.join());
 }
 

@@ -292,8 +292,8 @@ function keepGraves(ctx: SimContext, place: number, b: PlaceBook): void {
     if (!dueFlowers(ctx, g)) continue;
     const kin = ctx.query.near(loc.pos.x, loc.pos.y, loc.radius + 20).filter((e) => !!e.npc && familyName(e.npc.name) === familyName(g.name));
     if (kin.some((e) => e.ai?.tend?.job === 'flowers')) return;
-    // (Not on an empty belly, nor dead on their feet.)
-    const e = kin.find((o) => isFree(ctx, o, place) && !Object.values(o.actor?.sheet.needs ?? {}).some((n) => n > 0.6));
+    // (Not on an empty belly, nor dead on their feet, nor halfway through their work.)
+    const e = kin.find((o) => isFree(ctx, o, place) && !o.ai?.chore && !Object.values(o.actor?.sheet.needs ?? {}).some((n) => n > 0.6));
     const at = e && bloomNear(ctx, g.x, g.y, R.pick);
     if (!e?.ai || !at) continue;
     e.ai.tend = { job: 'flowers', place, name: g.name, x: at.x, y: at.y, z: GROUND_Z, gx: g.x, gy: g.y, until: state.tick + 20 * 200 };

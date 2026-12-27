@@ -9,7 +9,7 @@ import { heatAt } from '../src/sim/world/climate';
 import { YEAR } from '../src/content/year';
 import { seasonWarmth } from '../src/content/yearClock';
 import { airChill } from '../src/content/skyWeather';
-import type { Entity, SimContext, SimEvent } from '../src/types';
+import { type Entity, type SimContext, type SimEvent, splitWear } from '../src/types';
 
 const { sim, me } = world(99);
 const s = sim.state;
@@ -111,7 +111,7 @@ if (who?.npc && who.ai && who.actor) {
     who.pos = { ...who.npc.home };
     let axe = false;
     for (let i = 0; i < 20 * 300 && woodIn(ctx, stack) === 0; i++) { sim.step(); s.weather.time = 0.45; if (who.actor.sheet.needs) Object.assign(who.actor.sheet.needs, { hunger: 0, rest: 0, company: 0, coin: 0, roam: 0 }); axe ||= who.actor.weapon === CONTENT.rules.firewood.axe; }
-    check('short of wood, they take the axe to a tree and stack the logs', !!tree && axe && woodIn(ctx, stack) > 0 && stack.stored.some((i) => i.id === CONTENT.rules.firewood.axe), `${woodIn(ctx, stack)} logs, ${who.ai.chore?.job ?? ''} ${JSON.stringify(stack.stored)}`);
+    check('short of wood, they take the axe to a tree, stack the logs and put the axe back, worn as it is', !!tree && axe && woodIn(ctx, stack) > 0 && stack.stored.some((i) => splitWear(i.id).base === CONTENT.rules.firewood.axe), `${woodIn(ctx, stack)} logs, ${who.ai.chore?.job ?? ''} ${JSON.stringify(stack.stored)}`);
   }
 } else check('a household with a hearth and a pile', false, `${homes.length}`);
 

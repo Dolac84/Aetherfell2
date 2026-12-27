@@ -1,6 +1,6 @@
 // A household's firewood by hand: logs from the stack laid on the hearth, and trees near home felled with the axe left in it to fill it up again
 import type { Creature, Entity, SimContext } from '../../types';
-import { addItem, countItem, removeItem } from '../../types';
+import { addItem, countItem, removeItem, splitWear } from '../../types';
 import { itemDef, seasonWarmth, spotYield, thingDef } from '../../content';
 import { feedsOn, lay, showStore, woodDue, woodIn, woodOf } from '../hearthwood';
 import { emptyHand, takeInHand } from './chores';
@@ -113,7 +113,10 @@ export function chop(s: Senses, c: Chore, fell: (s: Senses, c: Chore) => boolean
   const n = unload(ctx, me, W.log);
   if (n > 0) addItem(stack.stored, W.log, n);
   emptyHand(ctx, me);
-  if (c.item && unload(ctx, me, c.item) > 0) addItem(stack.stored, c.item, 1);
+  // Chopping wears it, and a worn axe goes by another id.
+  const kind = c.item && splitWear(c.item).base;
+  const axe = kind && [me.actor.weapon, ...me.actor.inventory.map((q) => q.id)].find((id) => id && splitWear(id).base === kind);
+  if (axe) addItem(stack.stored, axe, unload(ctx, me, axe));
   showStore(ctx, stack);
   return false;
 }

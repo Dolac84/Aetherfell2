@@ -193,15 +193,17 @@ function yelp(e: AudioEngine, out: AudioNode, t: number, v: VoiceProfile, p: num
   const { bend, waver } = v.manner;
   // A croaker answers in croaks, drawn out and stuttering.
   const croaks = v.pulse > 0;
-  const cries = croaks ? 2 : v.manner.cries;
+  // A barker lets out one long scream that breaks up in its throat, slower in a big one; a bleat holds its note.
+  const breaks = v.gesture === 'bark';
+  const cries = croaks ? 2 : breaks ? 1 : v.manner.cries;
   let tt = t;
   for (let i = 0; i < cries; i++) {
     const f = jit(p * 1.37, 0.04) * (1 - i * 0.06);
-    const dur = (jit(clamp(v.length * 1.1, 0.16, 0.42), 0.1) / Math.sqrt(cries)) * (i ? 0.85 : 1.1) * (croaks ? 1.7 : 1);
-    const k = lv * 0.075 * 0.75 ** i;
-    e.tone(out, v.wave, f, tt, dur, k, { from: f * (bend > 1 ? 0.8 : 1.2), glide: dur * 0.15, to: f * bend, vibrato: 0.02 + v.tremble * 0.08, vibratoRate: waver, tremolo: v.pulse > 0 ? 0.85 : 0.15 + rough * 0.6, tremoloRate: v.pulse > 0 ? v.pulse * 1.4 : waver * 4, band: { freq: v.mouth * 1.15, q: 2, to: v.mouth * (bend > 1 ? 1.4 : 0.75) }, attack: 0.012 });
-    e.burst(out, tt, dur, k * (0.4 + v.breath * 1.4), 'bandpass', v.mouth * 1.5, { q: 1.3, to: v.mouth * bend, attack: 0.015 });
-    tt += dur + jit(0.05, 0.3);
+    const dur = (jit(clamp(v.length * 1.1, 0.16, 0.42), 0.05) / Math.sqrt(cries)) * (i ? 0.85 : 1.1) * (croaks ? 1.7 : breaks ? 2.4 : 1);
+    const k = lv * (breaks ? 0.025 : 0.075) * 0.75 ** i;
+    e.tone(out, v.wave, f, tt, dur, k, { from: f * (bend > 1 ? 0.8 : 1.2), glide: dur * 0.15, to: f * bend, vibrato: 0.02 + v.tremble * 0.08, vibratoRate: waver, tremolo: croaks ? 0.85 : breaks ? 0.7 : 0.15 + rough * 0.6, tremoloRate: croaks ? v.pulse * 1.4 : breaks ? clamp(v.pitch / 45, 7, 16) : waver * 4, band: { freq: v.mouth * 1.15, q: 2, to: v.mouth * (bend > 1 ? 1.4 : 0.75) }, attack: 0.012, ...(breaks ? { hold: 0.7 } : {}) });
+    e.burst(out, tt, dur, k * (0.4 + v.breath * 1.4) * (breaks ? 2 : 1), 'bandpass', v.mouth * (breaks ? 2.2 : 1.5), { q: 1.3, to: v.mouth * bend, attack: 0.015, ...(breaks ? { hold: 0.7 } : {}) });
+    tt += dur + jit(0.05, 0.12);
   }
 }
 

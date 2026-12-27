@@ -28,6 +28,7 @@ export function furnishSpots(list: readonly Furnish[], p: Placer, info: Info, rn
     for (let i = 0; i < n; i++) {
       const k = ks.length > 0 ? ks[rng.int(ks.length)] ?? 0 : 0;
       // Candidate cells with the direction (local) the thing faces.
+      const spare: { lx: number; ly: number; fx: number; fy: number }[] = [];
       const cand: { lx: number; ly: number; fx: number; fy: number }[] = [];
       for (let lx = 1; lx <= W - 2; lx++) {
         for (let ly = 1; ly <= D - 2; ly++) {
@@ -36,13 +37,16 @@ export function furnishSpots(list: readonly Furnish[], p: Placer, info: Info, rn
           const nearY = ly === 1 || ly === D - 2;
           const fy = ly === 1 ? 1 : ly === D - 2 ? -1 : 0;
           const fx = lx === 1 ? 1 : lx === W - 2 ? -1 : 0;
+          spare.push({ lx, ly, fx: nearY ? 0 : fx, fy: nearY || !nearX ? fy || 1 : 0 });
           if (f.at === 'corner' && nearX && nearY) cand.push({ lx, ly, fx: 0, fy });
           else if (f.at === 'wall' && (nearX || nearY) && !(nearX && nearY)) cand.push({ lx, ly, fx: nearY ? 0 : fx, fy: nearY ? fy : 0 });
           else if (f.at === 'back' && ly === D - 2 && !nearX) cand.push({ lx, ly, fx: 0, fy: -1 });
           else if (f.at === 'middle' && !nearX && !nearY) cand.push({ lx, ly, fx: 0, fy: 1 });
         }
       }
-      const c = cand.length > 0 ? cand[rng.int(cand.length)] : undefined;
+      // A small house with stairs may have no such place left: the first of what it can't do without stands wherever there is room.
+      const from = cand.length > 0 || i > 0 || f.chance !== undefined ? cand : spare;
+      const c = from.length > 0 ? from[rng.int(from.length)] : undefined;
       if (!c) continue;
       used.add(key(c.lx, c.ly, k));
       // Keep a neighbour or two free, so there is room to walk between things.

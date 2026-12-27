@@ -37,8 +37,13 @@ function chirp(e: AudioEngine, out: Out, t: number, v: VoiceProfile, what: Utter
     return;
   }
   // Alarm: hard 'tsik' ticks, quick and repeated.
-  for (let i = 0; i < v.manner.cries + 1; i++) {
-    const tt = t + i * jit(0.6 / v.manner.waver, 0.12);
+  // Then the scold: a dry buzz it keeps up as long as its kind does.
+  const ticks = v.manner.cries + 1;
+  const gap = 0.6 / v.manner.waver;
+  const scold = 0.12 + 0.05 * v.manner.cries;
+  e.tone(out, 'sine', p * 1.05, t + ticks * gap, scold, lv * 0.012, { to: p * 0.92, tremolo: 0.9, tremoloRate: v.manner.waver * 4, attack: 0.01, hold: 0.7 });
+  for (let i = 0; i < ticks; i++) {
+    const tt = t + i * jit(gap, 0.06);
     e.tone(out, 'sine', p * 1.3, tt, 0.02, lv * 0.05, { from: p * 1.9, glide: 0.012, attack: 0.002 });
     e.burst(out, tt, 0.012, lv * 0.02, 'highpass', 5000, { q: 1 });
   }
