@@ -1,7 +1,7 @@
 // Shaders of the sun rays (gpuGodRays.ts): the screen-space fan toward the sun, light shafts marched through the air, and adding both to the scene.
 import { CASTER_SHADER } from './gpuCasters';
 import { FAR_SHADE_SHADER } from './gpuFarShade';
-import { SOLID_SHADER, SOLID_UNIFORMS } from './gpuSolid';
+import { GPU_SOLID, SOLID_SHADER, SOLID_UNIFORMS } from './gpuSolid';
 
 export const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -36,17 +36,49 @@ void main(){
   float d = length(off);
   o = vec4(r * r * here * (0.75 * exp(-d * 2.2) + 0.25 * exp(-d * 0.8)) * (0.3 + 0.7 * smoothstep(0.0, 0.35, d)), 0.0, 0.0, 1.0);
 }`;
-// Light shafts: each pixel walks its view ray through the air up to `uReach` metres and adds the stretches the sun reaches
-// (the same shadow rays as surfaces: walls, roofs, leaves, cloud), so beams show from the side through windows and gaps.
+/** The sun map: `n` texels a side over `half` m each way round the eye, facing the sun; heights toward the sun packed in two bytes over `span` m from `low`. */
+export const SUN_MAP = { n: 192, half: 33.6, low: -64, span: 192, steps: 170 } as const;
+const f1 = (v: number): string => v.toFixed(4);
+// Light shafts, first half: the sun's own view of the air round the eye. Each texel sends one ray down along the light (the
+// same rays as surfaces' shadows: walls, roofs, leaves, ships) and keeps how high toward the sun it is first stopped.
+export const SUN_MAP_FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
+uniform vec3 uEye, uMid, uA, uB, uSunDir;
+${SOLID_UNIFORMS}
+${CASTER_SHADER}
+${SOLID_SHADER}
+out vec4 o;
+void main(){
+  vec2 g = (gl_FragCoord.xy / ${SUN_MAP.n}.0 * 2.0 - 1.0) * ${f1(SUN_MAP.half)};
+  vec3 b = uMid + uA * g.x + uB * g.y;
+  // From where the line comes into the field (or down from the top of the skylights, under rock) to where it leaves it.
+  vec3 inv = 1.0 / mix(uSunDir, vec3(1e-5), lessThan(abs(uSunDir), vec3(1e-5)));
+  vec3 lo = (vec3(uSolid0) - b) * inv, hi = (vec3(uSolid0) + vec3(${GPU_SOLID.size}.0, ${GPU_SOLID.size}.0, ${GPU_SOLID.height}.0) - b) * inv;
+  vec3 t0 = min(lo, hi), t1 = max(lo, hi);
+  float from = min(min(t1.x, t1.y), t1.z) - 0.01, to = max(max(max(t0.x, t0.y), t0.z), ${f1(-SUN_MAP.half - 6)});
+  if (uSkyZ > -1e8) from = min(from, (uSkyZ - b.z) / max(uSunDir.z, 1e-4));
+  o = vec4(0.0); if (from <= to) return;
+  float hit = rayHit(b + uSunDir * from, -uSunDir, from - to, ${SUN_MAP.steps}, true, -1);
+  if (hit < 0.0) return;
+  if (hit == 0.0) hit = gFrameT; // a moving frame: told apart by its own distance
+  float v = floor(clamp((from - hit - ${f1(SUN_MAP.low)}) / ${f1(SUN_MAP.span)}, 0.0, 1.0) * 65534.0) + 1.0;
+  o = vec4(floor(v / 256.0) / 255.0, mod(v, 256.0) / 255.0, 0.0, 1.0);
+}`;
+// Second half: each pixel walks its view ray through the air up to `uReach` metres and adds the stretches the sun reaches by
+// that map (one read a step), so beams show from the side through windows and gaps.
 export const SHAFT_FS = (n: number, steps: number): string => `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 uniform sampler2D uDepth; uniform vec3 uEye, uFwd, uRight, uUp, uSunDir; uniform vec2 uTan, uSize, uHalf;
 uniform float uNear, uFar, uReach, uDens, uOpen, uFwdK, uCloudK;
-${SOLID_UNIFORMS}
-${CASTER_SHADER}
-${SOLID_SHADER}
+uniform highp sampler2D uSunMap; uniform vec3 uFromMid, uA, uB; uniform float uSkyZ;
+uniform ivec3 uSolid0;
 ${FAR_SHADE_SHADER}
 out vec4 o;
+float sunAt(vec3 q){
+  vec2 v = texelFetch(uSunMap, clamp(ivec2((vec2(dot(q, uA), dot(q, uB)) / ${f1(SUN_MAP.half)} * 0.5 + 0.5) * ${SUN_MAP.n}.0), ivec2(0), ivec2(${SUN_MAP.n - 1})), 0).rg * 255.0;
+  float h = v.r * 256.0 + v.g;
+  return h < 0.5 || dot(q, uSunDir) > (h - 1.0) / 65534.0 * ${f1(SUN_MAP.span)} + ${f1(SUN_MAP.low)} ? 1.0 : 0.0;
+}
 void main(){
   vec2 uv = gl_FragCoord.xy / uHalf; ivec2 px = min(ivec2(uv * uSize), ivec2(uSize) - 1);
   vec2 nd = uv * 2.0 - 1.0; vec3 r = uFwd + uRight * nd.x * uTan.x + uUp * nd.y * uTan.y;
@@ -56,10 +88,14 @@ void main(){
   vec3 dir = normalize(r);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float dt = len / ${n}.0, lit = 0.0, seen = 0.0;
+  // Cloud shade changes over far more than this walk: read at its ends. Under rock a climb too long for the shaft is dark (skyReach).
+  float c0 = uCloudK > 0.5 ? cloudShade(uEye) : 1.0, c1 = uCloudK > 0.5 ? cloudShade(uEye + dir * len) : 1.0;
+  float climb = uSkyZ < -1e8 ? 1e9 : ${(steps - 2).toFixed(1)} / (abs(uSunDir.x) + abs(uSunDir.y) + abs(uSunDir.z)) * max(uSunDir.z, 1e-4);
   for (int i = 0; i < ${n}; i++){
-    float t = (float(i) + j) * dt; vec3 p = uEye + dir * t;
+    float t = (float(i) + j) * dt;
     float w = exp(-1.5 * t / uReach); // far air fades out, so the end of the walk never shows as an edge
-    lit += skyRay(p, uSunDir, 64.0, ${steps}, true, -1) * mix(1.0, cloudShade(p), uCloudK) * w * dt; seen += w * dt;
+    if (uSkyZ - uEye.z - dir.z * t <= climb) lit += sunAt(uFromMid + dir * t) * mix(c0, c1, t / len) * w * dt;
+    seen += w * dt;
   }
   // Air that is all sunlit (an open field) only hazes a little: beams are for light cut into shafts by shade around them.
   float frac = lit / max(seen, 1e-3);

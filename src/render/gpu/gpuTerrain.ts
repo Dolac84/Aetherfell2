@@ -13,7 +13,8 @@ import type { ReadonlyTiles } from '../../types';
 import { refreshGroundState, type StateLevel } from './gpuTerrainState';
 import { CANOPY_FULL, FLORA_FADE } from '../raycaster/tileBillboards';
 import { GPU_STRUCT } from './gpuStructures';
-import { FarTrees } from './gpuCanopy';
+import { FarTrees, GPU_CANOPY, treeKeep } from './gpuCanopy';
+import { TILE, tileBounds, tiledIndices, tilesSeen, treeCells, viewSides } from './gpuTerrainTiles';
 import type { Ripples } from './gpuWater';
 import type { GpuTracks } from './gpuTracks';
 import type { GpuSurfaceFog } from './gpuSurfaceFog';
@@ -27,6 +28,9 @@ import type { GpuYear } from './gpuYear';
 export const GPU_TERRAIN = { cells: 128, snapCells: 16, levels: LEVEL_CELL.length, refillEvery: 10, recolourEvery: 15, texLevels: 2, texFade: [30, 90], sink: 0.03, farSoak: 0.75, settle: 3, hold: 32 } as const;
 const N = GPU_TERRAIN.cells;
 const V = N + 1;
+const SQ = N / TILE;
+/** Indices a square takes. */
+const PER = TILE * TILE * 6;
 
 interface Level {
   cs: number;
@@ -35,6 +39,11 @@ interface Level {
   hTex: WebGLTexture;
   cTex: WebGLTexture;
   h: Float32Array;
+  /** Lowest and highest point of each square of the grid. */
+  lo: Float32Array;
+  hi: Float32Array;
+  /** The far trees on it: their cells, and where each square's begin. */
+  trees: { buf: WebGLBuffer; cells: Uint16Array; starts: Uint16Array } | null;
   c: Uint8Array;
   /** The same colours, a cell at a time. */
   rgba: Uint32Array;
@@ -58,7 +67,10 @@ const NO_HEARTS = new Float32Array(HEARTS_DRAWN * 3);
 export class GpuTerrain {
   private readonly prog: WebGLProgram;
   private readonly trees: FarTrees;
-  private readonly indexCount: number;
+  /** The view's sides and the runs of squares drawn this level (gpuTerrainTiles.ts). */
+  private readonly sides = new Float32Array(16);
+  private readonly runs: number[] = [];
+  private readonly hole = new Float32Array(4);
   private readonly vao: WebGLVertexArrayObject;
   private readonly levels: Level[] = [];
   private frame = 0;
@@ -71,14 +83,7 @@ export class GpuTerrain {
     const sh = terrainShaders(V);
     this.prog = compile(gl, sh.vs, sh.fs);
     this.trees = new FarTrees(gl, N, year);
-    const idx = new Uint32Array(N * N * 6);
-    let k = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const a = j * V + i;
-      idx.set([a, a + 1, a + V, a + 1, a + V + 1, a + V], k);
-      k += 6;
-    }
-    this.indexCount = idx.length;
+    const idx = tiledIndices(N);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
     const ib = gl.createBuffer();
@@ -90,6 +95,8 @@ export class GpuTerrain {
         cs: LEVEL_CELL[L] ?? 1, ox: NaN, oy: NaN, frame: 0, built: -1, coarse: true, valid: false, recolour: false,
         hTex: makeTexture(gl, gl.RGBA32F, V, V, gl.RGBA, gl.FLOAT),
         cTex: makeTexture(gl, gl.RGBA8, V, V, gl.RGBA, gl.UNSIGNED_BYTE),
+        lo: new Float32Array(SQ * SQ), hi: new Float32Array(SQ * SQ),
+        trees: (GPU_CANOPY.levels as readonly number[]).includes(L) ? { buf: gl.createBuffer() as WebGLBuffer, cells: new Uint16Array(N * N), starts: new Uint16Array(SQ * SQ + 1) } : null,
         h: new Float32Array(V * V * 4), c, rgba: new Uint32Array(c.buffer), code: new Uint8Array(V * V).fill(255), st: new Uint8Array(V * V * 4 * STATE_LAYERS), stDirty: true,
         stTex: makeTextureArray(gl, gl.RGBA8, V, V, STATE_LAYERS, gl.RGBA, gl.UNSIGNED_BYTE),
         codeTex: makeTexture(gl, gl.R8UI, V, V, gl.RED_INTEGER, gl.UNSIGNED_BYTE),
@@ -170,6 +177,12 @@ export class GpuTerrain {
         }
       }
     }
+    tileBounds(h, N, l.lo, l.hi);
+    if (l.trees) {
+      const n = treeCells(h, N, ox, oy, l.cs, treeKeep(l.cs), GPU_CANOPY.fullAt, l.trees.cells, l.trees.starts);
+      gl.bindBuffer(gl.ARRAY_BUFFER, l.trees.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, l.trees.cells.subarray(0, n), gl.DYNAMIC_DRAW);
+    }
     gl.bindTexture(gl.TEXTURE_2D, l.hTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, V, V, gl.RGBA, gl.FLOAT, l.h);
     gl.bindTexture(gl.TEXTURE_2D, l.cTex);
@@ -218,15 +231,23 @@ export class GpuTerrain {
     moss.bind(gl, p, time);
     // Far land has no surface per spot: its films shine like `farSoak` ground, its water like the liquid tiles' surfaces.
     gl.uniform2f(loc(gl, p, 'uFarFilm'), 1 - GPU_TERRAIN.farSoak, LIQUID_SHINE);
+    viewSides(vp, this.sides);
     for (let L = 0; L < this.levels.length; L++) {
       const l = this.levels[L];
       if (L > this.lod.reach) break;
       if (!l || !l.valid) continue;
       const inner = this.levels[L - 1];
+      const hole = this.hole.fill(0);
       if (inner && inner.valid) {
         const m = 2 * inner.cs;
-        gl.uniform4f(loc(gl, p, 'uHole'), inner.ox + m, inner.oy + m, inner.ox + N * inner.cs - m, inner.oy + N * inner.cs - m);
-      } else gl.uniform4f(loc(gl, p, 'uHole'), 0, 0, 0, 0);
+        hole[0] = inner.ox + m;
+        hole[1] = inner.oy + m;
+        hole[2] = inner.ox + N * inner.cs - m;
+        hole[3] = inner.oy + N * inner.cs - m;
+      }
+      const runs = tilesSeen(l, N, this.sides, hole, this.runs);
+      if (runs.length === 0) continue;
+      gl.uniform4fv(loc(gl, p, 'uHole'), hole);
       gl.uniform2f(loc(gl, p, 'uOrigin'), l.ox, l.oy);
       gl.uniform1f(loc(gl, p, 'uCell'), l.cs);
       // Coarser levels sit a little lower so they never fight the finer ones where they overlap.
@@ -235,8 +256,8 @@ export class GpuTerrain {
       gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, l.stTex);
       gl.uniform1f(loc(gl, p, 'uTexOn'), L < GPU_TERRAIN.texLevels ? 1 : 0);
-      gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
+      for (let r = 0; r < runs.length; r += 2) gl.drawElements(gl.TRIANGLES, (runs[r + 1] as number) * PER, gl.UNSIGNED_INT, (runs[r] as number) * PER * 4);
     }
-    this.trees.draw(vp, eye, env, this.levels, this.lod.reach);
+    this.trees.draw(vp, eye, env, this.levels, this.lod.reach, this.sides);
   }
 }

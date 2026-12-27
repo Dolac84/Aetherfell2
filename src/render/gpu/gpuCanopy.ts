@@ -1,13 +1,14 @@
 // Far forests: past the near tree pictures, the terrain's own forest cover grows small GPU-placed trees and darkens the canopy under them
 /**
  * Near the eye trees are pictures (tileBillboards); past them the terrain's canopy rises (gpuTerrain). Here every cell
- * of the terrain levels (2..8 m) may hold one far tree: the vertex shader reads that level's own height/canopy texture,
- * keeps the cell by its cover (a seeded hash), and stands a lumpy crown on a trunk there, half sunk in the risen canopy
- * so forests get bumpy edges. Nothing is built on the CPU: the land already knows where its woods are. Trees dither in
+ * of the terrain levels (2..8 m) may hold one far tree: the cells that do (by their cover and a seeded hash) are listed once
+ * when the level is filled (gpuTerrainTiles.ts), the vertex shader reads that level's own height/canopy texture and stands a lumpy crown on a trunk there, half sunk in the risen canopy
+ * so forests get bumpy edges. The land already knows where its woods are. Trees dither in
  * over the same band the near pictures dither out, and out again before the canopy alone carries the horizon.
  * Written as albedo + normal like the ground, so the one light pass lights and shades them.
  */
 import { attrib, compile, loc } from './glUtil';
+import { tilesSeen } from './gpuTerrainTiles';
 import { SURFACE_OUT } from './gpuSurfaces';
 import type { Env } from '../lighting';
 import { type GpuYear, YEAR_SHADER } from './gpuYear';
@@ -29,6 +30,9 @@ export const GPU_CANOPY = {
   minTall: 5,
 } as const;
 
+/** The share of cells `cs` m wide that hold a tree at full cover. */
+export const treeKeep = (cs: number): number => Math.min(1, (cs * cs) / (GPU_CANOPY.spacing * GPU_CANOPY.spacing));
+
 const f = (v: number): string => v.toFixed(3);
 
 const HASH = `
@@ -44,13 +48,13 @@ vec3 canopyShade(vec3 ground, vec3 col, float cover){ return mix(ground * (1.0 -
 const VS = `#version 300 es
 uniform mat4 uVP; uniform sampler2D uH; uniform sampler2D uC; uniform vec3 uEye; uniform vec2 uOrigin; uniform float uCell;
 uniform vec4 uHole; uniform vec2 uIn; uniform vec2 uOut; uniform float uKeep; uniform int uN;
-in vec2 aQ;
+in vec2 aQ; in uint aCell;
 ${YEAR_SHADER}
 ${HASH}
 flat out float vKeep; flat out float vLie;
 out vec2 vUV; out vec3 vPos; flat out vec3 vCol; flat out float vFade; flat out float vSeed; flat out vec2 vSide;
 void main(){
-  ivec2 c = ivec2(gl_InstanceID % uN, gl_InstanceID / uN);
+  ivec2 c = ivec2(int(aCell) % uN, int(aCell) / uN);
   ivec2 w = ivec2(floor(uOrigin / uCell + 0.5)) + c;
   vec4 hc = texelFetch(uH, c, 0);
   float cover = clamp(hc.g / ${f(GPU_CANOPY.fullAt)}, 0.0, 1.0);
@@ -110,11 +114,16 @@ export interface CanopyLevel {
   readonly hTex: WebGLTexture;
   readonly cTex: WebGLTexture;
   readonly valid: boolean;
+  readonly lo: Float32Array;
+  readonly hi: Float32Array;
+  readonly trees: { readonly buf: WebGLBuffer; readonly starts: Uint16Array } | null;
 }
 
 export class FarTrees {
   private readonly prog: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
+  private readonly cell: number;
+  private readonly runs: number[] = [];
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly n: number, private readonly year: GpuYear) {
     this.prog = compile(gl, VS, FS);
@@ -122,14 +131,17 @@ export class FarTrees {
     gl.bindVertexArray(this.vao);
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]), gl.STATIC_DRAW);
     const a = attrib(this.prog, 'aQ');
     gl.enableVertexAttribArray(a);
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    this.cell = attrib(this.prog, 'aCell');
+    gl.enableVertexAttribArray(this.cell);
+    gl.vertexAttribDivisor(this.cell, 1);
     gl.bindVertexArray(null);
   }
 
-  draw(vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env, levels: readonly (CanopyLevel | undefined)[], reach: number): void {
+  draw(vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env, levels: readonly (CanopyLevel | undefined)[], reach: number, sides: Float32Array): void {
     const gl = this.gl;
     const p = this.prog;
     gl.useProgram(p);
@@ -146,19 +158,28 @@ export class FarTrees {
     gl.uniform2f(loc(gl, p, 'uOut'), GPU_CANOPY.fadeOut[0], GPU_CANOPY.fadeOut[1]);
     for (const L of GPU_CANOPY.levels) {
       const l = levels[L];
-      if (L > reach || !l || !l.valid) continue;
+      if (L > reach || !l || !l.valid || !l.trees) continue;
       // Each level grows only outside the finer one (as the terrain itself draws), so no spot gets trees twice.
       const inner = levels[L - 1];
-      if (inner && inner.valid) gl.uniform4f(loc(gl, p, 'uHole'), inner.ox, inner.oy, inner.ox + this.n * inner.cs, inner.oy + this.n * inner.cs);
-      else gl.uniform4f(loc(gl, p, 'uHole'), 0, 0, 0, 0);
+      const hole = inner && inner.valid ? [inner.ox, inner.oy, inner.ox + this.n * inner.cs, inner.oy + this.n * inner.cs] : [0, 0, 0, 0];
+      const runs = tilesSeen(l, this.n, sides, hole, this.runs, eye, FLORA_FADE, GPU_CANOPY.fadeOut[1]);
+      if (runs.length === 0) continue;
+      gl.uniform4fv(loc(gl, p, 'uHole'), hole);
       gl.uniform2f(loc(gl, p, 'uOrigin'), l.ox, l.oy);
       gl.uniform1f(loc(gl, p, 'uCell'), l.cs);
-      gl.uniform1f(loc(gl, p, 'uKeep'), Math.min(1, (l.cs * l.cs) / (GPU_CANOPY.spacing * GPU_CANOPY.spacing)));
+      gl.uniform1f(loc(gl, p, 'uKeep'), treeKeep(l.cs));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, l.hTex);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, l.cTex);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.n * this.n);
+      gl.bindBuffer(gl.ARRAY_BUFFER, l.trees.buf);
+      for (let r = 0; r < runs.length; r += 2) {
+        const at = l.trees.starts[runs[r] as number] as number;
+        const n = (l.trees.starts[(runs[r] as number) + (runs[r + 1] as number)] as number) - at;
+        if (n <= 0) continue;
+        gl.vertexAttribIPointer(this.cell, 1, gl.UNSIGNED_SHORT, 0, at * 2);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      }
     }
     gl.activeTexture(gl.TEXTURE0);
   }

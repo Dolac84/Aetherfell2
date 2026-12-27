@@ -56,9 +56,10 @@ float rainOf(float d, float wet){
   return clamp((d - from) / (1.0 - from), 0.0, 1.0) * (0.4 + 0.6 * wet);
 }
 // All the cloud at pd (drifting frame): density, brightness (tint, storm bellies), height through it, and falling rain.
-float cloudAt(vec3 pd, out float lite, out float hfo, out float rain){
+float cloudAt(uint m, vec3 pd, out float lite, out float hfo, out float rain){
   float dens = 0.0; lite = 0.0; hfo = 0.0; rain = 0.0;
   for (int l = 0; l < ${nl}; l++){
+    if ((m >> l & 1u) == 0u) continue;
     vec4 A = uLA[l]; vec4 C = uLC[l];
     if (pd.z > A.x + A.y || (pd.z < A.x && C.w < 0.5)) continue;
     Col c = colOf(l, mapAt(l, pd.xy));
@@ -72,15 +73,31 @@ float cloudAt(vec3 pd, out float lite, out float hfo, out float rain){
   if (dens > 0.0){ lite /= dens; hfo /= dens; } else lite = 1.0;
   return dens;
 }
+// The cloud alone at pd, for the walk toward the sun.
+float thickAt(vec3 pd){
+  float left, gate, dens = 0.0, hf; uint m = 0u; uvec4 more, b = blockAt(pd.xy, vec2(0.0), left, more);
+  liveIn(b, pd.z, 0.0, m, gate); if (more != uvec4(0u)) liveIn(more, pd.z, 0.0, m, gate);
+  for (int l = 0; m != 0u; l++, m >>= 1){
+    vec4 A = uLA[l];
+    if ((m & 1u) != 0u && pd.z >= A.x && pd.z <= A.x + A.y) dens += shapeAt(l, colOf(l, mapAt(l, pd.xy)), pd, hf) * uLB[l].w;
+  }
+  return dens;
+}
+// Where a ray passes a box (x: in, y: out; out before in when it misses).
+vec2 boxT(vec3 q, vec3 d, vec3 lo, vec3 hi){
+  vec3 v = 1.0 / mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+  vec3 a = (lo - q) * v, b = (hi - q) * v; vec3 n = min(a, b), x = max(a, b);
+  return vec2(max(0.0, max(n.x, max(n.y, n.z))), min(x.x, min(x.y, x.z)));
+}
 float hg(float g, float c){ return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
 // Fine detail that frays cloud edges into wisps: two sizes of the lump noise, curled by a coarser one and drifting.
 // fw = the width one pixel covers there: detail finer than a pixel fades to its mean (it would only sparkle and swim).
 float fray(vec3 pd, float fw){
+  float f = fw / uFine; if (f >= 0.6) return 0.5;
   vec3 q = pd / uFine + vec3(0.0, 0.0, uSec * 0.012);
   vec3 w = vec3(lumpN(q * 0.23 + 11.0), lumpN(q * 0.23 + 29.0), lumpN(q * 0.23 + 47.0)) - 0.5;
   q += w * 2.5;
-  float f = fw / uFine;
-  return 0.5 + (lumpN(q) - 0.5) * 0.62 * (1.0 - smoothstep(0.2, 0.6, f)) + (lumpN(q * 2.6 + 5.3) - 0.5) * 0.38 * (1.0 - smoothstep(0.08, 0.25, f));
+  return 0.5 + (lumpN(q) - 0.5) * 0.62 * (1.0 - smoothstep(0.2, 0.6, f)) + (f >= 0.25 ? 0.0 : (lumpN(q * 2.6 + 5.3) - 0.5) * 0.38 * (1.0 - smoothstep(0.08, 0.25, f)));
 }
 void main(){
   vec2 fc = gl_FragCoord.xy;
@@ -121,6 +138,8 @@ void main(){
   float jit = fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))) + uJit);
   // Step ends sit on planes fixed in the drifting frame, never at distances from the eye: moving does not shift them.
   float s0 = dot(q0, d);
+  vec2 bs = uSW.w > 0.5 ? boxT(q0, d, uSW.xyz * uSCell, (uSW.xyz + vec3(SN, SN, ST)) * uSCell) : vec2(1e9, -1.0);
+  vec2 bf = uFW.w > 0.5 ? boxT(q0, d, uFW.xyz * uFCell, (uFW.xyz + vec3(${fn}, ${fn}, ${ft})) * uFCell) : vec2(1e9, -1.0);
   if (t1 > t0){
     float t = t0;
     for (int i = 0; i < ${MAXS}; i++){
@@ -131,8 +150,8 @@ void main(){
       // Smoke and fog live in the drifting frame too; inside them steps are at most half a cell.
       vec3 pb = q0 + d * t;
       float fg = 0.0, sm = 0.0;
-      if (uSW.w > 0.5){ sm = smokeAt(pb); if (sm > 0.0) dr = min(dr, 0.5 * uSCell); }
-      if (uFW.w > 0.5){ fg = fogAt(pb); if (fg > 0.0) dr = min(dr, 0.5 * uFCell); }
+      if (t >= bs.x && t <= bs.y){ sm = smokeAt(pb); if (sm > 0.004) dr = min(dr, 0.5 * uSCell); }
+      if (t >= bf.x && t <= bf.y){ fg = fogAt(pb); if (fg > 0.004) dr = min(dr, 0.5 * uFCell); }
       // Thin layers far off: inside a layer's heights a step climbs at most a quarter of its thickness, and a step
       // outside stops where the ray enters the next layer, so a sheet is never a lucky hit or miss (rings, grain).
       float lim = 1e9, gate = 1e9;
@@ -150,7 +169,19 @@ void main(){
       float seg = nx - t;
       float ts = t + seg * jit;
       vec3 p = q0 + d * ts;
-      float lite, hf, rain; float dens = cloudAt(p, lite, hf, rain);
+      float left, lift = 1e9; uint live = 0u; uvec4 more, blk = blockAt(p.xy, d.xy, left, more);
+      liveIn(blk, p.z, d.z, live, lift); if (more != uvec4(0u)) liveIn(more, p.z, d.z, live, lift);
+      if (live == 0u){
+        // No cloud of this block at this height: on to its far side, the height of its next cloud or the next smoke or fog, whichever comes first, back on the planes.
+        float to = ts + min(left, lift);
+        if (t <= bs.y) to = min(to, bs.x);
+        if (t <= bf.y) to = min(to, bf.x);
+        if (to > nx){
+          float d2 = exp2(floor(log2(max(3.0, to * min(0.06, 0.024 * (1.0 + to / 2500.0))) * 1.41)));
+          nx = min(t1, max(nx, floor((s0 + to) / d2) * d2 - s0));
+        }
+      }
+      float lite = 1.0, hf = 0.0, rain = 0.0; float dens = live == 0u ? 0.0 : cloudAt(live, p, lite, hf, rain);
       for (int k = 0; k < ${STRIKES}; k++) if (tb[k] >= t && tb[k] < nx) tr[k] = trans;
       t = nx;
       float fade = smoothstep(0.0, 2.0, ts) * (1.0 - smoothstep(uRange * 0.7, uRange, ts));
@@ -176,8 +207,8 @@ void main(){
       // ever weaker, ever further-reaching octaves), so sunlit sides glow white and the shade inside stays soft.
       float od = 0.0, sj = 0.0;
       for (int j = 0; j < 4; j++){
-        float dj = j == 0 ? 8.0 : j == 1 ? 30.0 : j == 2 ? 100.0 : 300.0; float l2, h2, r2;
-        od += cloudAt(p + sd * dj, l2, h2, r2) * (dj - sj); sj = dj;
+        float dj = j == 0 ? 8.0 : j == 1 ? 30.0 : j == 2 ? 100.0 : 300.0;
+        od += thickAt(p + sd * dj) * (dj - sj); sj = dj;
       }
       od *= uExt * uSelf;
       float sunT = sd.z > -0.1 ? exp(-od) + 0.45 * exp(-od * 0.22) + 0.2 * exp(-od * 0.05) : 0.0;

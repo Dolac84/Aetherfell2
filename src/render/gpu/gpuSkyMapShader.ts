@@ -99,8 +99,13 @@ float shapeAt(int l, Col c, vec3 pd, out float hf){
   float r = min(1.0, c.e / (B.x + 0.25));
   float top = 1.0 - B.y + B.y * r * (2.0 - r);
   vec3 q = vec3(pd.x / (A.w * E.w), pd.y / A.w, pd.z / A.w);
-  float lu = lumpN(q * 6.0 + E.xyz) * 0.65 + lumpN(q * 14.0 + E.yzx) * 0.35;
-  float edge = (top - hf) / 0.22 + (lu - 0.5) * B.z; if (edge <= 0.0) return 0.0;
+  float edge = (top - hf) / 0.22;
+  if (edge <= -0.5 * B.z) return 0.0;
+  // Deep inside, no lump reaches: they are only read near the skin.
+  if (edge < 1.0 + 0.5 * B.z){
+    edge += (lumpN(q * 6.0 + E.xyz) * 0.65 + lumpN(q * 14.0 + E.yzx) * 0.35 - 0.5) * B.z;
+    if (edge <= 0.0) return 0.0;
+  }
   float body = edge >= 1.0 ? 1.0 : edge * edge * (3.0 - 2.0 * edge);
   return min(1.0, d * 1.15) * body * min(1.0, hf / 0.05);
 }

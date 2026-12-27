@@ -156,18 +156,34 @@ void main(){ ivec2 c = ivec2(gl_FragCoord.xy); vec2 m = texelFetch(uVel, c, 0).x
   float div = 0.5 * ((v(c + ivec2(1, 0), m).x - v(c - ivec2(1, 0), m).x) + (v(c + ivec2(0, 1), m).y - v(c - ivec2(0, 1), m).y));
   float src = sourceAt(gl_FragCoord.xy); o = vec4(div - src * CELL, src, 0.0, 1.0); }`;
 
-export const SOLVE_FS = `${HEAD}
+// The pressure solve runs many times a frame, so its fields are packed: one texel holds a square of 2 x 2 cells (x y below, z w above).
+export const PACK_FS = `${HEAD}
+uniform sampler2D uDiv;
+void main(){ ivec2 c = ivec2(gl_FragCoord.xy) * 2;
+  o = vec4(texelFetch(uDiv, c, 0).r, texelFetch(uDiv, c + ivec2(1, 0), 0).r, texelFetch(uDiv, c + ivec2(0, 1), 0).r, texelFetch(uDiv, c + 1, 0).r); }`;
+// Which neighbours of each of the four cells are walls: right 1, left 2, up 4, down 8.
+export const SIDES_FS = `${HEAD}
 ${NEAR}
-uniform sampler2D uP, uDiv;
-float p(ivec2 c, float own){ if (outAt(c)) return 0.0; if (wallAt(c)) return own; return texelFetch(uP, c, 0).r; }
-void main(){ ivec2 c = ivec2(gl_FragCoord.xy); float m = texelFetch(uP, c, 0).r;
-  o = vec4(0.25 * (p(c + ivec2(1, 0), m) + p(c - ivec2(1, 0), m) + p(c + ivec2(0, 1), m) + p(c - ivec2(0, 1), m) - texelFetch(uDiv, c, 0).r), 0.0, 0.0, 1.0); }`;
+float w(ivec2 c){ return !outAt(c) && wallAt(c) ? 1.0 : 0.0; }
+float sides(ivec2 c){ return (w(c + ivec2(1, 0)) + 2.0 * w(c - ivec2(1, 0)) + 4.0 * w(c + ivec2(0, 1)) + 8.0 * w(c - ivec2(0, 1))) / 15.0; }
+void main(){ ivec2 c = ivec2(gl_FragCoord.xy) * 2; o = vec4(sides(c), sides(c + ivec2(1, 0)), sides(c + ivec2(0, 1)), sides(c + 1)); }`;
+export const SOLVE_FS = `${HEAD}
+uniform sampler2D uP, uDiv, uSides;
+void main(){ ivec2 c = ivec2(gl_FragCoord.xy), top = ivec2(int(N) / 2 - 1); vec4 m = texelFetch(uP, c, 0);
+  // Beyond the field there is no pressure; a wall gives back the cell's own.
+  vec4 R = c.x < top.x ? texelFetch(uP, c + ivec2(1, 0), 0) : vec4(0.0), L = c.x > 0 ? texelFetch(uP, c - ivec2(1, 0), 0) : vec4(0.0);
+  vec4 U = c.y < top.y ? texelFetch(uP, c + ivec2(0, 1), 0) : vec4(0.0), D = c.y > 0 ? texelFetch(uP, c - ivec2(0, 1), 0) : vec4(0.0);
+  ivec4 s = ivec4(texelFetch(uSides, c, 0) * 15.0 + 0.5);
+  vec4 r = mix(vec4(m.y, R.x, m.w, R.z), m, notEqual(s & 1, ivec4(0))), l = mix(vec4(L.y, m.x, L.w, m.z), m, notEqual(s & 2, ivec4(0)));
+  vec4 u = mix(vec4(m.zw, U.xy), m, notEqual(s & 4, ivec4(0))), d = mix(vec4(D.zw, m.xy), m, notEqual(s & 8, ivec4(0)));
+  o = 0.25 * (r + l + u + d - texelFetch(uDiv, c, 0)); }`;
 
 export const GRAD_FS = `${HEAD}
 ${NEAR}
 uniform sampler2D uP;
-float p(ivec2 c, float own){ if (outAt(c)) return 0.0; if (wallAt(c)) return own; return texelFetch(uP, c, 0).r; }
-void main(){ ivec2 c = ivec2(gl_FragCoord.xy); if (wallAt(c)) { o = vec4(0.0); return; } float m = texelFetch(uP, c, 0).r;
+float at(ivec2 c){ return texelFetch(uP, c >> 1, 0)[(c.x & 1) + (c.y & 1) * 2]; }
+float p(ivec2 c, float own){ if (outAt(c)) return 0.0; if (wallAt(c)) return own; return at(c); }
+void main(){ ivec2 c = ivec2(gl_FragCoord.xy); if (wallAt(c)) { o = vec4(0.0); return; } float m = at(c);
   o = vec4(texelFetch(uVel, c, 0).xy - 0.5 * vec2(p(c + ivec2(1, 0), m) - p(c - ivec2(1, 0), m), p(c + ivec2(0, 1), m) - p(c - ivec2(0, 1), m)), 0.0, 1.0); }`;
 
 /** Fog carried by the air plus its own shove, traced back (first half of MacCormack). */

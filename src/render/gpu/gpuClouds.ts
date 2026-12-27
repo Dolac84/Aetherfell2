@@ -59,7 +59,7 @@ export class GpuClouds {
     this.smokeAir = new GpuLiveAir(gl, CONTENT.sky.smoke, false);
     this.fogAir = new GpuLiveAir(gl, CONTENT.sky.fog, true);
     this.float = gl.getExtension('EXT_color_buffer_float') !== null;
-    this.prog = compile(gl, CLOUD_VS, cloudFs(this.map.glsl, this.map.nl, this.smoke.n, this.smoke.tall, this.fog.n, this.fog.tall));
+    this.prog = compile(gl, CLOUD_VS, cloudFs(this.map.glsl + this.map.blockGlsl, this.map.nl, this.smoke.n, this.smoke.tall, this.fog.n, this.fog.tall));
     this.resolve = compile(gl, CLOUD_VS, RESOLVE_FS);
     this.comp = compile(gl, CLOUD_VS, CLOUD_COMP_FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
@@ -160,6 +160,7 @@ export class GpuClouds {
     gl.bindTexture(gl.TEXTURE_2D, depth);
     gl.uniform1i(loc(gl, p, 'uDepth'), 1);
     this.map.bind(p, 2);
+    this.map.bindBlocks(p, 6);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_3D, this.smokeAir.tex);
     gl.uniform1i(loc(gl, p, 'uSmokeTex'), 4);

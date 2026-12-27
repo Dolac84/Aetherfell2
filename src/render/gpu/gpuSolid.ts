@@ -18,6 +18,10 @@ import { fillWater } from './gpuSolidWater';
 export const GPU_SOLID = { size: 96, height: 48, step: 8, rebuildEvery: 12, waterEvery: 8 } as const;
 const S = GPU_SOLID.size;
 const H = GPU_SOLID.height;
+/** Blocks of 4 cells a side with anything in them (cells or ground), kept in the field's own texture above its top layer: rays cross empty ones in one step. */
+const B = 4;
+const BS = S / B;
+const BH = H / B;
 const SLABS = shapeId('slabs');
 
 const shapeTextures = new WeakMap<WebGL2RenderingContext, [pieces: WebGLTexture, idx: WebGLTexture]>();
@@ -109,7 +113,7 @@ float groundAt(vec2 p){
 float rayHit(vec3 o, vec3 d, float len, int steps, bool sprites, int self){
   gCastK = -1;
   if (uFrameN > 0 && frameBlocks(o, d, len)) return 0.0; // a moving frame (an airship) in the way
-  ivec3 cell = ivec3(floor(o)); vec3 st = sign(d); vec3 ad = max(abs(d), vec3(1e-5));
+  ivec3 held = ivec3(-9); ivec3 cell = ivec3(floor(o)); vec3 st = sign(d); vec3 ad = max(abs(d), vec3(1e-5));
   vec3 tMax = (st * (vec3(cell) + 0.5 - o) + 0.5) / ad; vec3 tDelta = 1.0 / ad; float t = 0.0; vec3 e = o + d * len;
   bool newCol = true;
   // Reach a fixed distance, not a fixed count of cells: a ray beside a cell seam crosses one more cell edge than its
@@ -119,6 +123,20 @@ float rayHit(vec3 o, vec3 d, float len, int steps, bool sprites, int self){
     if (t >= lim) return -1.0;
     ivec3 q = cell - uSolid0;
     if (q.x < 0 || q.y < 0 || q.x >= ${S} || q.y >= ${S} || (q.z >= ${H} && d.z >= 0.0)) return -1.0; // left the field: the far land takes over
+    // Nothing in the whole ${B} m block (no cell, ground or sprite where the ray passes): on to its far side at once.
+    ivec3 blk = q >> 2;
+    if (blk != held && q.z >= 0 && q.z < ${H}){
+      ivec3 k = q & 3; k = ivec3(st.x > 0.0 ? 3 - k.x : k.x, st.y > 0.0 ? 3 - k.y : k.y, st.z > 0.0 ? 3 - k.z : k.z);
+      vec3 tb = tMax + vec3(k) * tDelta; float te = min(min(tb.x, tb.y), tb.z);
+      bool empty = texelFetch(uSolid, ivec3(blk.xy, ${H} + blk.z), 0).r == 0.0;
+      if (empty && sprites){ float za = o.z + d.z * t, zb = o.z + d.z * min(te, len); empty = !castersIn(blk.xy, min(za, zb), max(za, zb)); }
+      if (empty){
+        ivec3 n = clamp(ivec3(floor((vec3(te) - tMax) / tDelta)) + 1, ivec3(0), k);
+        if (tb.x == te) n.x = k.x + 1; else if (tb.y == te) n.y = k.y + 1; else n.z = k.z + 1;
+        cell += ivec3(st) * n; tMax += vec3(n) * tDelta; t = te; newCol = true; continue;
+      }
+      held = blk;
+    }
     float tn = min(min(tMax.x, tMax.y), tMax.z);
     vec3 m = o + d * min((t + tn) * 0.5, len);
     if (t > 0.5 && m.z < groundAt(m.xy) - 0.3) return t; // the drawn land is a mesh over the same heights: allow it a little slack
@@ -150,6 +168,9 @@ export class GpuSolid {
   private readonly ground: WebGLTexture;
   private readonly shapes: [WebGLTexture, WebGLTexture];
   private readonly cells = new Uint8Array(S * S * H);
+  /** The same cells four at a time: a row across one block. */
+  private readonly fours = new Uint32Array(this.cells.buffer);
+  private readonly blocks = new Uint8Array(BS * BS * BH);
   /** Per corner: ground, nearest water's surface, nearness to it (gpuSolidWater.ts), unused; all but nearness less `oz`. */
   private readonly heights = new Float32Array((S + 1) * (S + 1) * 4);
   private readonly scratch = [new Float32Array((S + 1) * (S + 1)), new Float32Array((S + 1) * (S + 1))] as const;
@@ -167,7 +188,7 @@ export class GpuSolid {
     gl.bindTexture(gl.TEXTURE_3D, this.solid);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, S, S, H, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, S, S, H + BH, 0, gl.RED, gl.UNSIGNED_BYTE, null);
     this.ground = gl.createTexture() as WebGLTexture;
     gl.bindTexture(gl.TEXTURE_2D, this.ground);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -197,8 +218,28 @@ export class GpuSolid {
     gl.bindTexture(gl.TEXTURE_3D, this.solid);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, S, S, H, gl.RED, gl.UNSIGNED_BYTE, this.cells);
+    this.fillBlocks();
+    gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, H, BS, BS, BH, gl.RED, gl.UNSIGNED_BYTE, this.blocks);
     gl.bindTexture(gl.TEXTURE_2D, this.ground);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S + 1, S + 1, gl.RGBA, gl.FLOAT, this.heights);
+  }
+
+  private fillBlocks(): void {
+    const { fours, blocks, heights } = this;
+    blocks.fill(0);
+    for (let z = 0, w = 0; z < H; z++) {
+      for (let y = 0; y < S; y++) {
+        const at = ((z >> 2) * BS + (y >> 2)) * BS;
+        for (let x = 0; x < BS; x++, w++) if (fours[w] !== 0) blocks[at + x] = 255;
+      }
+    }
+    for (let y = 0; y < BS; y++) {
+      for (let x = 0; x < BS; x++) {
+        let top = -Infinity;
+        for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) top = Math.max(top, heights[((y * B + j) * (S + 1) + x * B + i) * 4] as number);
+        for (let z = 0; z < BH && z * B < top; z++) blocks[(z * BS + y) * BS + x] = 255;
+      }
+    }
   }
 
   private build(tiles: ReadonlyTiles, vol: ReadonlyVolume, doors: DoorSwings, water: boolean): void {

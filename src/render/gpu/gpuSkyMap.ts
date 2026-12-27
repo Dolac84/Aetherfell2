@@ -14,6 +14,7 @@ import { WrapGrid } from '../airGrids';
 import type { JobPool } from '../../jobs/jobPool';
 import { laneOf } from '../../jobs/lanes';
 import { compile, loc } from './glUtil';
+import { GpuSkyBlocks, blocksGlsl } from './gpuSkyBlocks';
 import { LUMP_N, MAP_FS, MAP_VS, SKY_READ } from './gpuSkyMapShader';
 
 /** Cells of the coarse moisture grid along a side (600 m each: wider than the cloud range). */
@@ -32,6 +33,7 @@ export class GpuSkyMap {
   private readonly prog: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
   private readonly fbo: WebGLFramebuffer;
+  private readonly blocks: GpuSkyBlocks;
   private eye = { x: 0, y: 0 };
   private readonly moist = new WrapGrid(MOIST_N, MOIST_CELL, moistCell);
   private readonly ground = new WrapGrid(MOIST_N, MOIST_CELL, groundCell);
@@ -54,6 +56,7 @@ export class GpuSkyMap {
     this.prog = compile(gl, MAP_VS, MAP_FS(this.nl));
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
+    this.blocks = new GpuSkyBlocks(gl, n, this.nl, this.nr);
     // Half floats where the GPU can draw into them (8-bit edges terrace faint cloud).
     const fine = gl.getExtension('EXT_color_buffer_float') !== null;
     this.tex = this.array(fine ? gl.RGBA16F : gl.RGBA8, n, n, this.nr * this.nl, gl.RGBA, fine ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null, gl.REPEAT);
@@ -122,6 +125,15 @@ export class GpuSkyMap {
     return SKY_READ(this.nl, this.nr);
   }
 
+  /** The GLSL that tells clear air from cloudy a block at a time (after `glsl`). */
+  get blockGlsl(): string {
+    return blocksGlsl(this.nl, this.nr, this.n);
+  }
+
+  bindBlocks(p: WebGLProgram, unit: number): void {
+    this.blocks.bind(p, unit);
+  }
+
   /** Fills the grids on the worker cores from now on (the world's seed names the land; null: keep filling here). */
   useJobs(pool: JobPool, seed: () => number | null): void {
     const grids: [WrapGrid, AirGrid][] = [[this.moist, 'moist'], [this.ground, 'ground'], [this.water, 'water']];
@@ -179,10 +191,11 @@ export class GpuSkyMap {
     gl.uniform1f(loc(gl, p, 'uMoistSpan'), MOIST_N * MOIST_CELL);
     gl.uniform1f(loc(gl, p, 'uWaterSpan'), S.damp.count * S.damp.cell);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.viewport(0, 0, this.n, this.n);
     gl.enable(gl.SCISSOR_TEST);
     const n = this.n;
     const rows = S.look.rows;
+    const redrawn: [number, number, number, number][][] = [];
+    gl.viewport(0, 0, n, n);
     this.rings.forEach((R, r) => {
       const ox = Math.floor((eye.x - dx) / R.cell) - n / 2;
       const oy = Math.floor((eye.y - dy) / R.cell) - n / 2;
@@ -194,6 +207,7 @@ export class GpuSkyMap {
         if (oy !== R.oy) this.span(oy > R.oy ? R.oy + n : oy, oy > R.oy ? oy + n : R.oy, (a, len) => rects.push([0, a, n, len]));
         rects.push([0, this.row, n, Math.min(rows, n - this.row)]);
       }
+      redrawn.push(rects);
       R.ox = ox;
       R.oy = oy;
       R.built = true;
@@ -216,6 +230,7 @@ export class GpuSkyMap {
         }
       });
     });
+    redrawn.forEach((rects, r) => this.blocks.update(this.tex, this.LA, r, rects));
     this.row = (this.row + rows) % n;
     gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.DEPTH_TEST);

@@ -11,6 +11,8 @@ import { GPU_SOLID } from './gpuSolid';
 export const GPU_CASTERS = { max: 4096, perColumn: 2 } as const;
 const S = GPU_SOLID.size;
 const ROW = 64;
+/** Blocks of 4 columns a side with the height band of all casters on them, kept in rows under the grid itself. */
+const BS = S / 4;
 
 /**
  * GLSL (needs `uSolid0` from SOLID_UNIFORMS and the eye `uEye`): `castersAt(column, from, dir, length, end, self)` is true when a sprite
@@ -39,6 +41,8 @@ bool castBlocks(int k, vec3 o, vec3 d, float len, vec3 e){
   if (c.w < 1.0 && castDither(tx) >= c.w) return false;
   gCastK = k; gCastTx = tx; return true;
 }
+// Is any caster on this block of 4 x 4 columns within this band of heights?
+bool castersIn(ivec2 blk, float zLo, float zHi){ vec4 s = texelFetch(uCastGrid, ivec2(blk.x, ${S} + blk.y), 0); return s.x > 0.5 && zHi >= s.z && zLo <= s.w; }
 int castPal(int k){ return int(castT(k, 2).z); }
 bool castersAt(ivec2 col, vec3 o, vec3 d, float len, vec3 e, int self, float zLo, float zHi){
   ivec2 q = col - uSolid0.xy; if (q.x < 0 || q.y < 0 || q.x >= ${S} || q.y >= ${S}) return false;
@@ -59,13 +63,13 @@ export interface CasterList {
 export class GpuCasters {
   private readonly grid: WebGLTexture;
   private readonly casters: WebGLTexture;
-  private readonly g = new Float32Array(S * S * 4);
+  private readonly g = new Float32Array(S * (S + BS) * 4);
   private readonly c = new Float32Array(ROW * 3 * (GPU_CASTERS.max / ROW) * 4);
   private atlas: WebGLTexture | null = null;
   private pal: WebGLTexture | null = null;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
-    this.grid = makeTexture(gl, gl.RGBA32F, S, S, gl.RGBA, gl.FLOAT);
+    this.grid = makeTexture(gl, gl.RGBA32F, S, S + BS, gl.RGBA, gl.FLOAT);
     this.casters = makeTexture(gl, gl.RGBA32F, ROW * 3, GPU_CASTERS.max / ROW, gl.RGBA, gl.FLOAT);
   }
 
@@ -101,6 +105,14 @@ export class GpuCasters {
       const i1 = Math.min(S - 1, Math.floor(x + hw) - ox);
       const j0 = Math.max(0, Math.floor(y - hw) - oy);
       const j1 = Math.min(S - 1, Math.floor(y + hw) - oy);
+      for (let j = j0 >> 2; j <= j1 >> 2; j++) {
+        for (let k = i0 >> 2; k <= i1 >> 2; k++) {
+          const at = ((S + j) * S + k) * 4;
+          g[at + 2] = g[at] ? Math.min(g[at + 2] as number, z) : z;
+          g[at + 3] = g[at] ? Math.max(g[at + 3] as number, z + h) : z + h;
+          g[at] = 1;
+        }
+      }
       for (let j = j0; j <= j1; j++) {
         for (let k = i0; k <= i1; k++) {
           const at = (j * S + k) * 4;
@@ -114,7 +126,7 @@ export class GpuCasters {
     }
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.grid);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S, S, gl.RGBA, gl.FLOAT, g);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, S, S + BS, gl.RGBA, gl.FLOAT, g);
     gl.bindTexture(gl.TEXTURE_2D, this.casters);
     const rows = Math.max(1, Math.ceil(n / ROW));
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW * 3, rows, gl.RGBA, gl.FLOAT, c.subarray(0, rows * ROW * 3 * 4));

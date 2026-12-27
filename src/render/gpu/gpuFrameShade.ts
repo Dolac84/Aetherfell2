@@ -18,6 +18,7 @@ const F = N * 2; // fine cells a side
 export const FRAME_SHADER = `
 uniform highp sampler3D uFrameCells; uniform int uFrameN;
 uniform vec4 uFrameA[${GPU_FRAMES.max}]; uniform vec4 uFrameB[${GPU_FRAMES.max}];
+float gFrameT = 0.0; // how far off the frame's cell was that blocked the last ray
 bool frameBlocks(vec3 o, vec3 d, float len){
   for (int f = 0; f < ${GPU_FRAMES.max}; f++){
     if (f >= uFrameN) break;
@@ -42,9 +43,9 @@ bool frameBlocks(vec3 o, vec3 d, float len){
         int sh = int(v.r * 255.0 + 0.5);
         if (sh != 0){
           // A whole cell blocks unless the ray starts inside it (the surface it leaves); a shaped one only where the ray really crosses it.
-          if ((sh & 63) == ${SHAPE_CUBE}){ if (i > 0 || a > 0.0) return true; }
-          else if (v.g > 0.5){ vec3 cc = floor(vec3(cell) * 0.5); if (shapeBlocks(sh, lo * 0.5 - cc, ld, min(tn2, b) * 0.5)) return true; }
-          else if (shapeBlocks(sh, lo - vec3(cell), ld, min(tn2, b))) return true;
+          if ((sh & 63) == ${SHAPE_CUBE}){ if (i > 0 || a > 0.0) { gFrameT = t * 0.5; return true; } }
+          else if (v.g > 0.5){ vec3 cc = floor(vec3(cell) * 0.5); if (shapeBlocks(sh, lo * 0.5 - cc, ld, min(tn2, b) * 0.5)) { gFrameT = t * 0.5; return true; } }
+          else if (shapeBlocks(sh, lo - vec3(cell), ld, min(tn2, b))) { gFrameT = t * 0.5; return true; }
         }
       }
       if (tMax.x == tn2){ cell.x += int(st.x); tMax.x += tDelta.x; } else if (tMax.y == tn2){ cell.y += int(st.y); tMax.y += tDelta.y; } else { cell.z += int(st.z); tMax.z += tDelta.z; }

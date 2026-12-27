@@ -45,7 +45,7 @@ export function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Web
     shelf.byProgram.set(prog, b);
     // Inputs get their places here: asking a program where the driver put them waits until it is built.
     const places = new Map<string, number>();
-    for (const m of vs.matchAll(/(layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?\bin\s+(?:float|vec[234])\s+(\w+)\s*;/g)) places.set(m[3] ?? '', m[1] ? Number(m[2]) : places.size);
+    for (const m of vs.matchAll(/(layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?\bin\s+(?:float|u?int|[iu]?vec[234])\s+(\w+)\s*;/g)) places.set(m[3] ?? '', m[1] ? Number(m[2]) : places.size);
     ATTRIBS.set(prog, places);
     if (shelf.gather) shelf.queue.push(b);
     else {

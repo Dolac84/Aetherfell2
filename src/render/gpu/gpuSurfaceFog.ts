@@ -9,7 +9,7 @@ import { fogAtGlsl } from './gpuCloudsShader';
 import type { GpuLight } from './gpuLight';
 import type { Ripples } from './gpuWater';
 import type { GpuSolid } from './gpuSolid';
-import { ADV_FS, CURL_FS, DENS_FS, DIV_FS, FOG_N, FOG_VS, GRAD_FS, SHEET_STEP, SOLVE_FS, VEL_FS, WALLS_FS } from './gpuSurfaceFogShader';
+import { ADV_FS, CURL_FS, DENS_FS, DIV_FS, FOG_N, FOG_VS, GRAD_FS, PACK_FS, SHEET_STEP, SIDES_FS, SOLVE_FS, VEL_FS, WALLS_FS } from './gpuSurfaceFogShader';
 import { SHEET_FS, SHEET_VS } from './gpuSurfaceFogSheet';
 import { compile, loc, makeTexture } from './glUtil';
 
@@ -37,6 +37,9 @@ export class GpuSurfaceFog {
   private readonly vel: [Tex, Tex];
   private readonly den: [Tex, Tex];
   private readonly pr: [Tex, Tex];
+  /** The solve's sources and walls, four cells a texel. */
+  private readonly packed: Tex;
+  private readonly sides: Tex;
   private readonly aux: Tex;
   private readonly fwd: Tex;
   private readonly amountTex: Tex;
@@ -48,7 +51,7 @@ export class GpuSurfaceFog {
   private readonly vao: WebGLVertexArrayObject;
   private readonly sheet: WebGLVertexArrayObject;
   private readonly sheetCount: number;
-  private readonly progs: Record<'walls' | 'curl' | 'vel' | 'div' | 'solve' | 'grad' | 'adv' | 'dens' | 'draw', WebGLProgram>;
+  private readonly progs: Record<'walls' | 'curl' | 'vel' | 'div' | 'pack' | 'sides' | 'solve' | 'grad' | 'adv' | 'dens' | 'draw', WebGLProgram>;
   private readonly water = waterNear(SPAN);
   private readonly stirsLocal = new Float32Array(MAX_STIRS * 8);
   private ox = NaN;
@@ -75,7 +78,10 @@ export class GpuSurfaceFog {
     this.walls = makeTexture(gl, gl.RGBA8, FOG_N, FOG_N, gl.RGBA, gl.UNSIGNED_BYTE);
     this.vel = [mk(gl.RG16F, gl.RG, true), mk(gl.RG16F, gl.RG, true)];
     this.den = [mk(gl.RG16F, gl.RG, true), mk(gl.RG16F, gl.RG, true)];
-    this.pr = [mk(gl.R16F, gl.RED, false), mk(gl.R16F, gl.RED, false)];
+    const four = FOG_N / 2;
+    this.pr = [mk(gl.RGBA16F, gl.RGBA, false, four), mk(gl.RGBA16F, gl.RGBA, false, four)];
+    this.packed = mk(gl.RGBA16F, gl.RGBA, false, four);
+    this.sides = makeTexture(gl, gl.RGBA8, four, four, gl.RGBA, gl.UNSIGNED_BYTE);
     this.aux = mk(gl.RG16F, gl.RG, true);
     this.fwd = mk(gl.RG16F, gl.RG, true);
     this.amountTex = mk(gl.R8, gl.RED, true, AN);
@@ -88,6 +94,8 @@ export class GpuSurfaceFog {
       curl: compile(gl, FOG_VS, CURL_FS),
       vel: compile(gl, FOG_VS, VEL_FS),
       div: compile(gl, FOG_VS, DIV_FS),
+      pack: compile(gl, FOG_VS, PACK_FS),
+      sides: compile(gl, FOG_VS, SIDES_FS),
       solve: compile(gl, FOG_VS, SOLVE_FS),
       grad: compile(gl, FOG_VS, GRAD_FS),
       adv: compile(gl, FOG_VS, ADV_FS),
@@ -233,15 +241,19 @@ export class GpuSurfaceFog {
       gl.uniform1f(loc(gl, p, 'uTime'), time % 1000);
     });
     run('div', this.aux, [['uVel', this.vel[1]], ['uWalls', this.walls]], stir);
+    gl.viewport(0, 0, FOG_N / 2, FOG_N / 2);
+    run('pack', this.packed, [['uDiv', this.aux]]);
+    run('sides', this.sides, [['uWalls', this.walls]]);
     if (moved) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.pr[0], 0);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
     for (let i = 0; i < F.solve; i++) {
-      run('solve', this.pr[1], [['uP', this.pr[0]], ['uDiv', this.aux], ['uWalls', this.walls]]);
+      run('solve', this.pr[1], [['uP', this.pr[0]], ['uDiv', this.packed], ['uSides', this.sides]]);
       this.pr.reverse();
     }
+    gl.viewport(0, 0, FOG_N, FOG_N);
     run('grad', this.vel[0], [['uVel', this.vel[1]], ['uP', this.pr[0]], ['uWalls', this.walls]]);
     run('adv', this.fwd, [['uDen', this.den[0]], ['uVel', this.vel[0]], ['uWalls', this.walls]], stir);
     run('dens', this.den[1], [['uDen', this.den[0]], ['uVel', this.vel[0]], ['uWalls', this.walls], ['uFwd', this.fwd], ['uSrc', this.aux]], (p) => {
