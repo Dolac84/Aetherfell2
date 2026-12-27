@@ -90,17 +90,30 @@ const fires: number[] = [];
 const SINGE = 1.05;
 /** What a step beside one costs, in cells walked: gone round where there is another way, dared where there is none (a fire in a narrow passage). */
 const DARE = 200;
+/** Cells (their low 6 bits each way) a fire may be near enough to singe: only there is each fire asked. */
+const warm = new Uint8Array(4096);
+
+function markFires(on: number): void {
+  for (let i = 0; i < fires.length; i += 3) {
+    const x = Math.floor(fires[i] ?? 0);
+    const y = Math.floor(fires[i + 1] ?? 0);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) warm[(((y + dy) & 63) << 6) | ((x + dx) & 63)] = on;
+  }
+}
 
 function seeFires(ctx: SimContext, a: Vec2, b: Vec2): void {
+  markFires(0);
   fires.length = 0;
   for (const o of ctx.query.reacting()) {
     if (o.dead || Math.abs(o.pos.x - (a.x + b.x) / 2) > SIDE / 2 || Math.abs(o.pos.y - (a.y + b.y) / 2) > SIDE / 2) continue;
     const d = thingDef(ctx.content, o.def);
     if (d.contact && d.light) fires.push(o.pos.x, o.pos.y, o.z);
   }
+  markFires(1);
 }
 
 function burns(x: number, y: number, h: number): boolean {
+  if (warm[((y & 63) << 6) | (x & 63)] === 0) return false;
   for (let i = 0; i < fires.length; i += 3) {
     if (Math.hypot((fires[i] ?? 0) - x - 0.5, (fires[i + 1] ?? 0) - y - 0.5) < SINGE && Math.abs((fires[i + 2] ?? 0) - h) < OTHER_FLOOR) return true;
   }

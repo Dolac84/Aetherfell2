@@ -11,10 +11,14 @@ export interface RawVolume {
 
 /** World point -> the frame's store point, or null when it is outside the frame's box (seen from above). */
 export function intoFrame(f: VolumeFrame, x: number, y: number): { x: number; y: number } | null {
-  const c = Math.cos(f.yaw);
-  const s = Math.sin(f.yaw);
   const dx = x - f.wx;
   const dy = y - f.wy;
+  // Further off than its furthest corner, whichever way it is turned (most questions): no turning needed.
+  const rx = Math.max(f.px - f.x0, f.x1 - f.px);
+  const ry = Math.max(f.py - f.y0, f.y1 - f.py);
+  if (dx * dx + dy * dy > (rx * rx + ry * ry) * 1.001 + 0.01) return null;
+  const c = Math.cos(f.yaw);
+  const s = Math.sin(f.yaw);
   const sx = f.px + dx * c + dy * s;
   const sy = f.py - dx * s + dy * c;
   return sx >= f.x0 && sx < f.x1 && sy >= f.y0 && sy < f.y1 ? { x: sx, y: sy } : null;
