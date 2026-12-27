@@ -3,7 +3,7 @@ import { TICK_RATE, type DamageKind, type Entity, type SimEvent, type SimState, 
 import { TILES } from '../content/tiles';
 import { handTaken } from '../content/picking';
 import { CONTENT, itemDef, rainAt, thingDef, spellFor } from '../content';
-import { burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, personVoice, pluck, rustle, rint, rnd, runeMotif, speak, speciesVoice, step, strike, swing, twang } from './sfx';
+import { burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, nockArrow, personVoice, pluck, rustle, rint, rnd, runeMotif, speak, speciesVoice, step, strike, swing, twang } from './sfx';
 
 import type { Struck, SwingOpts } from './sfx';
 import { clink } from './poseSounds';
@@ -63,6 +63,13 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
     case 'loose': {
       const out = a.at(ev.x, ev.y, 40, ev.z);
       if (out) twang(e, out, t, ev.power, ev.ammo, ev.entity === localId ? 0.09 : 0.07);
+      // The next one is heard as the hands do it, while there is one to set.
+      const who = state.entities.get(ev.entity)?.actor;
+      const kind = who?.weapon ? itemDef(CONTENT, who.weapon)?.weapon?.shoots?.ammo : undefined;
+      if (out && who?.swing && kind && who.inventory.some((st) => st.count > 0 && itemDef(CONTENT, st.id)?.ammo === kind)) {
+        const [span, beats] = [who.swing.recover / TICK_RATE, CONTENT.viewmodel.shoot.beats];
+        nockArrow(e, out, t, span * beats.reach, span * beats.set, ev.entity === localId ? 0.035 : 0.02);
+      }
       break;
     }
     case 'tune': {

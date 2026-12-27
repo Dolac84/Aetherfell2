@@ -253,6 +253,13 @@ export function twang(e: AudioEngine, out: AudioNode, t: number, power: number, 
   if (flew) e.burst(out, t + 0.02, 0.16, level * (0.25 + power * 0.35), 'bandpass', jit(2600, 0.15), { q: 3, to: 1300, attack: 0.03 });
 }
 
+/** The next arrow set to the string: feathers whispering out of the quiver at `reach`, the nock's small dry click home at `set` (s from now). */
+export function nockArrow(e: AudioEngine, out: AudioNode, t: number, reach: number, set: number, level: number): void {
+  for (let i = 0; i < 3; i++) e.burst(out, t + reach + i * jit(0.045, 0.3), jit(0.05, 0.3), level * rnd(0.35, 0.7), 'bandpass', rnd(2400, 3800), { q: 1.1, to: rnd(1600, 2200), attack: 0.015 });
+  e.burst(out, t + set, 0.018, level, 'bandpass', jit(2100, 0.1), { q: 3.5, to: 1300, attack: 0.001 });
+  e.tone(out, 'triangle', jit(430, 0.1), t + set, 0.045, level * 0.5, { to: 260, attack: 0.001 });
+}
+
 /** A shaft gone in and left standing: the bite of its point (as `strike` gives it), then the shaft quivering. */
 export function quiver(e: AudioEngine, out: AudioNode, t: number, level: number): void {
   e.tone(out, 'triangle', jit(68, 0.2), t + 0.01, jit(0.32, 0.2), level, { tremolo: 0.85, tremoloRate: rnd(17, 26), attack: 0.004 });

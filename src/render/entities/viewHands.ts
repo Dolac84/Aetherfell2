@@ -25,6 +25,8 @@ export interface HandsFrame {
   eyeZ: number;
   /** The runebook is up in the other hand (render/entities/viewRunes.ts draws it and that hand). */
   book: boolean;
+  /** The left hand has a bow in it: the right does the other hand's work. */
+  swapped?: boolean;
   /** A spell being gathered (the caster's sheet). */
   channel: { spell: SpellId; t: number } | null;
   /** The walk's bob, the turn's drag and the item's weight on the main hand (m), shared by the other. */
@@ -47,6 +49,11 @@ export interface HandsFrame {
 export class ViewHands {
   private off: Point | null = null;
   private lift = 0;
+  /** True while the other hand is eating, taking or casting. */
+  get busy(): boolean {
+    return this.eat.busy || this.freed !== null || this.fizzled > 0;
+  }
+
   /** How far into holding a chain (0..1), and metres climbed (for the hand-over-hand). */
   climb = 0;
   private climbed = 0;
@@ -100,7 +107,7 @@ export class ViewHands {
       const sc = (focal * H) / Math.max(0.15, p.z);
       return { x: W / 2 + p.x * sc, y: H / 2 - p.y * sc, s: def.size * sc, p };
     };
-    const paint = (h: { x: number; y: number; s: number; p: Point }, side: number, how: Pick<HandHold, 'grip' | 'gesture' | 'shape'>): void => drawHand(vp, { at: h.p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, ...how });
+    const paint = (h: { x: number; y: number; s: number; p: Point }, side: number, how: Pick<HandHold, 'grip' | 'gesture' | 'shape' | 'fade'>): void => drawHand(vp, { at: h.p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, ...how });
     // The other hand's gesture: open and reaching for a spell (curling as it gathers), flung open to let it go, clenched on a fizzle.
     const gest = def.gestures;
     const g = cast ? gest.cast : this.freed ? gest.release : this.fizzled > 0 ? gest.fizzle : f.guard ? gest.guard : f.work > 0.5 ? gest.work : gest.rest;
@@ -116,9 +123,10 @@ export class ViewHands {
     // A gathering spell trembles the hand a little as it nears its full strength.
     const shiver = cast ? cast.frac * def.shiver : 0;
     const shake = shiver + judder;
-    const left = at({ x: off.x + f.moved.x + rel.push.x * out + Math.sin(f.time * 47) * shake, y: off.y + f.moved.y + rel.push.y * out + Math.cos(f.time * 39) * shake, z: off.z + f.moved.z + rel.push.z * out });
+    const m = f.swapped ? -1 : 1;
+    const left = at({ x: off.x * m + f.moved.x + rel.push.x * m * out + Math.sin(f.time * 47) * shake, y: off.y + f.moved.y + rel.push.y * out + Math.cos(f.time * 39) * shake, z: off.z + f.moved.z + rel.push.z * out });
     if (left.y - left.s < H) {
-      paint(left, -1, { gesture: this.offWay, shape: this.offShape });
+      paint(left, -m, { gesture: this.offWay, shape: this.offShape });
       if (this.freed) {
         const fade = 1 - this.freed.t / rel.time;
         const c = this.freed.look.core;
@@ -147,12 +155,12 @@ export class ViewHands {
         if (h.y - h.s < H) paint(h, side, { grip: { axis: UP, def: def.grips.default }, shape: def.shapes.grip });
       }
     }
-    this.lift += ((f.main && f.still ? 1 : 0) - this.lift) * k;
+    const l = def.rest;
+    this.lift += ((f.main ? (f.still ? 1 : l.move) : 0) - this.lift) * k;
     if (f.main) {
-      const l = def.rest;
       const right = at({ x: f.main.x + l.x * this.lift, y: f.main.y + l.y * this.lift, z: f.main.z + l.z * this.lift });
-      if (right.y - right.s < H) paint(right, 1, { gesture: def.gestures.punch, shape: def.shapes.fist });
+      if (right.y - right.s < H) paint(right, 1, { gesture: def.gestures.punch, shape: def.shapes.fist, fade: def.arm.held });
     }
-    this.eat.draw(vp, f.dt, def, focal, f.r, f.g, f.b, f.moved, f.look);
+    this.eat.draw(vp, f.dt, def, focal, f.r, f.g, f.b, f.moved, f.look, m);
   }
 }

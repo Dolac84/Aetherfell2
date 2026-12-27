@@ -248,7 +248,7 @@ export const ITEM_WEAPON_ART: Record<ArtId, ArtDef> = {
   // Bows stand from the lower tip (up 0) to the upper (up 1), the stave ahead and the string behind (-forward).
   'item.bowStave': weapon([...ribbon(0.58, 0.03), ...BOW_GRIP, ...limb(1), ...limb(-1)]),
   'item.bowStave.recurve': weapon([...ribbon(0.58, 0.03), ...BOW_GRIP, ...limb(1, true), ...limb(-1, true)]),
-  'item.bowString': weapon([part('drum', 'string', [-0.104, 0.5, 0], [0.007, 0.465, 0.007], { surface: 'cloth' })]),
+  'item.bowString': { ...weapon([part('drum', 'string', [-0.104, 0.5, 0], [0.007, 0.465, 0.007], { surface: 'cloth', feature: '!unstrung' })]), features: { unstrung: 0 } },
   // Arrows stand from the nock (up 0) to the point; a picture 1 m across, so a 0.75 m shaft reads at its true length.
   'item.shaft': weapon([part('drum', 'haft', [0, 0.37, 0], [0.011, 0.36, 0.011]), part('drum', 'dark', [0, 0.012, 0], [0.012, 0.012, 0.012])]),
   'item.fletching': weapon([0, 120, 240].map((yaw): ArtPart => part('box', 'feather', [0, 0.1, 0], [0.028, 0.065, 0.003], { yaw, surface: 'cloth' }))),

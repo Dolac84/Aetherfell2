@@ -145,19 +145,20 @@ export function itemRecipe(def: ItemDef): { art: ArtDef; dress: DressDef; colour
 /**
  * Builds and paints one item `n` pixels square: posed, its colours baked in, centred and fitted to the
  * picture. `bare` leaves off its 'lit' parts (a torch's fire, drawn live in first person) but keeps the
- * fit, so the rest sits exactly where it does with them.
+ * fit, so the rest sits exactly where it does with them. `upright` (features to add): stood on its foot, unedged, to be read row by row (stripPic.ts).
  */
-export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false): Uint32Array {
+export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false, upright?: readonly string[]): Uint32Array {
   const out = new Uint32Array(n * n);
   const L = def ? resolveLook(def) : null;
   const r = def ? itemRecipe(def) : null;
-  const art: ArtDef = r ? r.art : (CONTENT.art['item.lump'] as ArtDef);
+  const art0: ArtDef = r ? r.art : (CONTENT.art['item.lump'] as ArtDef);
+  const art: ArtDef = upright ? { ...art0, tilt: 0 } : art0;
   const dress: DressDef = r ? r.dress : { colors: { fill: ['#ff00ff'] } };
   const seed = def ? seedOf(def) : 1;
   const colours = r ? r.colours : artColours(art, seed, dress);
   const posed = (d: DressDef): ReturnType<typeof poseSolids> => poseSolids({ ...buildArt(art, seed, d), def: art }, 'idle', 0);
   const whole = posed(dress);
-  const solids = bare ? posed({ ...dress, without: [...(dress.without ?? []), 'lit'] }) : whole;
+  const solids = bare ? posed({ ...dress, without: [...(dress.without ?? []), 'lit'], features: [...(dress.features ?? []), ...(upright ?? [])] }) : whole;
   const worn = def ? wornShare(def) : 0;
   wearSolids(solids, art, worn, seed);
   for (const s of solids) {
@@ -186,7 +187,7 @@ export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false):
   const pic = paintSolids(solids, n, turn, -1, 0.45, 0.95);
   scarPicture(pic, art, worn, seed, n / ITEM_ART);
   for (let y = 0; y < Math.min(n, pic.h); y++) for (let x = 0; x < Math.min(n, pic.w); x++) out[y * n + x] = pic.px[y * pic.w + x] ?? 0;
-  ring(out, n);
+  if (!upright) ring(out, n);
   return out;
 }
 

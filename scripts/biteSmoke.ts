@@ -1,7 +1,7 @@
 // SWING BITE: a swing keeps the edge in line with the hand (no wrist roll), a blow bites by what it met (blood, dust, sparks), and the trail drags its smear
-import { CONTENT, thingDef } from '../src/content';
-import { arcFor, lockBlade, lockTo, type BladeLock } from '../src/render/entities/viewArc';
-import { arcAt } from '../src/render/entities/viewPose';
+import { CONTENT, dirAngle, thingDef } from '../src/content';
+import { arcAt, arcFor, edgeAt } from '../src/render/entities/viewCut';
+import { ViewGrip } from '../src/render/entities/viewGrip';
 import { ViewBite } from '../src/render/entities/viewBite';
 import { ViewSwingFx } from '../src/render/entities/viewSwingFx';
 import type { Surface } from '../src/render/vfx/glow';
@@ -13,24 +13,39 @@ const deg = (a: readonly number[], b: readonly number[]): number => {
   return (Math.acos(Math.max(-1, Math.min(1, d))) * 180) / Math.PI;
 };
 
-// From the end of the wind-up to the end of every swing the blade keeps its angle to the forearm the hand holds: hand and blade turn as one.
-let worst = 0;
-for (let k = 0; k < 8; k++) {
-  const arc = arcFor(vm, (k / 8) * Math.PI * 2);
-  if (!arc) continue;
-  const lock: BladeLock = { k: 0, n: [0, 1, 0], sweep: 0, p: [0, 0, 0], roll: 0, d: [0, 0, 1], f: [0, 0, -1], c: 0 };
-  lockTo(vm, arc, lock, 1, 1e9, 1);
-  const w = { x: 0, y: 0, z: 0, k: 0 };
-  let at0 = -1;
-  for (let s = 0; s <= 2.001; s += 0.1) {
+// Through every cut the true edge leads the way the blade is moving, the hand never rolls round the grip, and the tip crosses the middle the way it was asked.
+const ways = ['right', 'downRight', 'overhead', 'downLeft', 'left', 'upLeft', 'upRight'] as const;
+let lag = 0;
+let rolled = 0;
+let off = 0;
+for (const w of ways) {
+  const arc = arcFor(vm, dirAngle(w));
+  const grip = new ViewGrip();
+  let last: { x: number; y: number; z: number } | null = null;
+  for (let s = 0; s <= 1.6; s += 0.02) {
     const p = arcAt(arc, s);
-    lockBlade(vm, p, lock, w);
-    const a = deg([p.dx, p.dy, p.dz], [w.x, w.y, w.z]);
-    if (at0 < 0) at0 = a;
-    worst = Math.max(worst, Math.abs(a - at0));
+    const q = arcAt(arc, s + 0.01);
+    const d = { x: p.dx, y: p.dy, z: p.dz };
+    const e = edgeAt(vm, arc, s);
+    grip.turn(d, e, vm, 1 / 60);
+    const g = grip.facing(d);
+    lag = Math.max(lag, deg([g.x, g.y, g.z], [q.dx - p.dx, q.dy - p.dy, q.dz - p.dz]));
+    // Its own roll: what the edge turned beyond being carried round with the blade.
+    if (last) {
+      const k = last.x * d.x + last.y * d.y + last.z * d.z;
+      rolled = Math.max(rolled, deg([g.x, g.y, g.z], [last.x - d.x * k, last.y - d.y * k, last.z - d.z * k]));
+    }
+    last = g;
+    grip.wrist(grip.frame(d, { x: 0.3, y: -0.6, z: -0.7 }, 1), { x: 0.3, y: -0.6, z: -0.7 }, 0.35, vm, 1 / 60);
   }
+  const seen = (s: number): [number, number] => { const p = arcAt(arc, s); const L = 0.48; return [(p.x + p.dx * L) / (p.z + p.dz * L), -(p.y + p.dy * L) / (p.z + p.dz * L)]; };
+  const [a, b] = [seen(0.7), seen(1.3)];
+  const t = Math.atan2(b[1] - a[1], b[0] - a[0]) - dirAngle(w);
+  off = Math.max(off, Math.abs(Math.atan2(Math.sin(t), Math.cos(t))));
 }
-check('through the whole swing the blade keeps its angle to the forearm (no wrist roll or bend)', worst < 4, `${worst.toFixed(1)} deg`);
+check('through every cut the true edge leads the way the blade moves', lag < 12, `${lag.toFixed(1)} deg`);
+check('the hand never rolls round the grip in a cut', rolled < 3, `${rolled.toFixed(1)} deg a step`);
+check('the tip crosses the middle of the view the way the cut was asked for', off < 0.6, `${off.toFixed(2)} rad`);
 
 // What a blow meets decides how it bites: blood off what bleeds, dust off soft things, sparks and a harder ring off stone.
 const { sim, me } = world();

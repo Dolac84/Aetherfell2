@@ -19,6 +19,7 @@
   blends into its ground, hardly moves, frames repeat, a piece floats free, cut off, looks/sounds like another, too small/faint/short,
   no sound, no effect, no animation, drowned by the world, clicks, bare beep, starts late, hits the limiter.
   - `npm run judge wolf` or `npm run judge strike material=metal footstep surface=snow` gives the numbers of just those (options: `scripts/sense/stage.ts`). Measure before and after a change.
+  - `npm run judge view sword left sheet=/tmp/x` films first-person moves through the real input and sim (`viewFilm.ts`), measures picture and motion against `VIEW_MARKS` (`measureView.ts`) and draws a sheet of frames with the tip's and hand's paths; `tap` films a quick tap.
   - Lines in `known.txt` are the to-do list; `~` marks one looked at and right as it is. Fixed some: `npm run judge learn` rewrites it. Never `learn` a new failure away: fix it, or add its `~` line with a reason in the PR.
   - The pass marks (`MARKS`, `SOUND_MARKS`) are proved by `judgeSmoke`: good pieces pass, spoiled copies fail.
   - Not measured: the lighting, water and cells the GPU draws, music, and crumbling bodies.

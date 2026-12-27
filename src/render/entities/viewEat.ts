@@ -36,7 +36,7 @@ export class ViewEat {
     return this.item !== null;
   }
 
-  draw(vp: Surface, dt: number, def: ViewmodelDef['hands'], focal: number, r: number, g: number, b: number, moved: Point, look: ArmLook): void {
+  draw(vp: Surface, dt: number, def: ViewmodelDef['hands'], focal: number, r: number, g: number, b: number, moved: Point, look: ArmLook, hand = 1): void {
     const id = this.item;
     if (id === null) return;
     const e = def[this.how];
@@ -49,14 +49,15 @@ export class ViewEat {
     const u = this.t;
     const up = u < e.rise ? smooth(u / e.rise) : u > 1 - e.fall ? 1 - smooth((u - (1 - e.fall)) / e.fall) : 1;
     const tip = u < e.rise ? 0 : Math.min(1, (u - e.rise) / Math.max(0.05, 1 - e.rise - e.fall));
-    const p = { x: e.from.x + (e.to.x - e.from.x) * up + moved.x, y: e.from.y + (e.to.y - e.from.y) * up + moved.y, z: e.from.z + (e.to.z - e.from.z) * up + moved.z };
+    const p = { x: (e.from.x + (e.to.x - e.from.x) * up) * hand + moved.x, y: e.from.y + (e.to.y - e.from.y) * up + moved.y, z: e.from.z + (e.to.z - e.from.z) * up + moved.z };
     const H = vp.height;
     const sc = (focal * H) / Math.max(0.15, p.z);
     const x = vp.width / 2 + p.x * sc;
     const y = H / 2 - p.y * sc;
+    const a = (e.lean + tip * e.tip) * hand;
     const def0 = itemDef(CONTENT, id);
     if (y - e.size * sc > H) return;
-    blitWarped(vp, heldSprite(id, def0), { x, y, side: e.size * sc, angle: e.lean + tip * e.tip, along: 1, across: 1, shear: 0, taper: 0, r, g, b, flare: 0 }, this.pts, heldCover);
+    blitWarped(vp, heldSprite(id, def0), { x, y, side: e.size * sc, angle: a, along: 1, across: 1, shear: 0, taper: 0, r, g, b, flare: 0 }, this.pts, heldCover);
     // The thing stands upright through the hand at its depth: fingers nearer close over it, the palm lies behind.
     heldCover.z0 = Math.max(CONTENT.viewmodel.hands.arm.near, p.z);
     heldCover.zx = 0;
@@ -66,9 +67,8 @@ export class ViewEat {
     const m = this.pts.mid;
     const hx = m.x * 0.6 + x * 0.4;
     const hy = m.y * 0.6 + y * 0.4 + def.size * sc * 0.3;
-    const a = e.lean + tip * e.tip;
     const shape = this.how === 'take' ? (mixShape(this.shape, def.shapes.open, def.shapes.cup, smooth(Math.min(1, u / e.rise))), this.shape) : def.shapes.grip;
-    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -1, look, r, g, b, grip: { axis: { x: Math.sin(a), y: Math.cos(a), z: 0 }, def: def.grips.default }, shape, scale: 0.85, cover: heldCover });
+    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -hand, look, r, g, b, grip: { axis: { x: Math.sin(a), y: Math.cos(a), z: 0 }, def: def.grips.default }, shape, scale: 0.85, cover: heldCover });
     heldCover.on = false;
   }
 }

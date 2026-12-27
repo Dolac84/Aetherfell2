@@ -73,6 +73,11 @@ export class ViewRunes {
   private readonly pts: WarpPoints = { tip: { x: 0, y: 0 }, mid: { x: 0, y: 0 } };
   private readonly shape = { curl: [0.9, 0.93, 0.95, 0.97], spread: 0, thumb: 0.9 };
 
+  /** How far up the book is (0..1). */
+  get up01(): number {
+    return this.up > 0.02 ? this.up : 0;
+  }
+
   /** True while the book is in the other hand (that hand does nothing else). */
   get busy(): boolean {
     return this.up > 0.02;

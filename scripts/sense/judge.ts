@@ -4,6 +4,8 @@ import { AMBIENT_SOUNDS } from '../../src/audio/ambientSounds';
 import { type Clip, clipsOf, isBody, names } from './clips';
 import { judge, unlike } from './measureArt';
 import { type Heard, judgeSound, measure, unlikeSound } from './measureSound';
+import { judgeView } from './measureView';
+import { VIEW_MOVES, filmView, sheetOf } from './viewFilm';
 import { type Ask, asksOf, near } from './stage';
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; cwd(): string; exit(n: number): never };
@@ -11,10 +13,30 @@ declare const Buffer: { from(s: string, e: 'base64'): { buffer: ArrayBuffer; byt
 interface Page { goto(u: string): Promise<void>; addScriptTag(o: { path: string }): Promise<void>; evaluate(f: string): Promise<string> }
 interface Browser { newPage(): Promise<Page>; close(): Promise<void> }
 const [modName, cpName, fsName] = ['node:module', 'node:child_process', 'node:fs'];
-const fs = (await import(/* @vite-ignore */ fsName)) as { writeFileSync(p: string, d: string): void; readFileSync(p: string, e: 'utf8'): string };
+const fs = (await import(/* @vite-ignore */ fsName)) as { writeFileSync(p: string, d: string | Uint8Array): void; readFileSync(p: string, e: 'utf8'): string };
 const { createRequire } = (await import(/* @vite-ignore */ modName)) as { createRequire(u: string): { (id: string): { chromium: { launch(o: object): Promise<Browser> } }; resolve(id: string, o: { paths: string[] }): string } };
 const { execSync } = (await import(/* @vite-ignore */ cpName)) as { execSync(c: string): { toString(): string } };
+/** Held things whose moves are judged, each its own way of handling. */
+const VIEW_FORMS = ['sword', 'dagger', 'axe', 'hammer', 'spear', 'halberd', 'staff', 'torch', 'bow'];
+const viewAsks = (forms: readonly string[], moves: readonly string[]): [string, string][] => forms.flatMap((f) => (f === 'bow' ? ['shoot'] : [...VIEW_MOVES]).filter((m) => !moves.length || moves.includes(m) || f === 'bow').map((m): [string, string] => [f, m]));
 const KNOWN = 'scripts/sense/known.txt';
+
+// `view [form..] [move..] [tap] [sheet=dir]`: held things in first person, filmed and measured (wound up full, or a quick `tap`).
+if (process.argv[2] === 'view') {
+  const all = process.argv.slice(3);
+  const dir = all.find((w) => w.startsWith('sheet='))?.slice(6);
+  const ask = all.filter((w) => !w.includes('='));
+  const moves = [...VIEW_MOVES, 'rest', 'shoot'].filter((v) => ask.includes(v));
+  const forms = ask.filter((w) => w !== 'tap' && !(moves as string[]).includes(w));
+  const wanted = viewAsks(forms.length ? forms : VIEW_FORMS, moves);
+  for (const [form, move] of wanted) {
+    const film = filmView(form, move, { pictures: !!dir, tap: ask.includes('tap') });
+    const v = judgeView(film);
+    console.log(`${v.bad.length ? 'FAIL' : 'ok  '} view ${form} ${move}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
+    if (dir) fs.writeFileSync(`${dir}/${form}_${move}.png`, sheetOf(film, 5));
+  }
+  process.exit(0);
+}
 
 const events = (process.env.EVENTS ?? '').split(',');
 const words = process.argv.slice(2);
@@ -154,6 +176,12 @@ if (sounds.length) {
     // Magic sings; only real things may not beep.
     say(s.label, a.bad.filter((x) => x !== 'a bare beep' || !/^sound (spell|rune)/.test(s.label)), a.numbers);
   });
+}
+
+// Every way with a sword; the others, which share its paths, by a cut, a chop and a stab.
+if (whole) for (const [form, move] of [...viewAsks(['sword', 'bow'], []), ...viewAsks(VIEW_FORMS.filter((f) => f !== 'sword' && f !== 'bow'), ['left', 'overhead', 'thrust'])]) {
+  const v = judgeView(filmView(form, move));
+  say(`view ${form} ${move}`, v.bad, v.numbers);
 }
 
 if (whole) {

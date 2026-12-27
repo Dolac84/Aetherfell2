@@ -3,7 +3,7 @@ export type { VoiceProfile, Utterance, Gesture } from './voices';
 export { castSpell, burstSpell, runeMotif, statusOn, elementsOf, effectBurst, runSpell } from './spells';
 export type { Element } from './spells';
 export { lutePhrase } from './lute';
-export { strike, step, swing, creak, twang, quiver } from './materials';
+export { strike, step, swing, creak, nockArrow, twang, quiver } from './materials';
 export type { StepOpts, Struck, SwingOpts } from './materials';
 export { chew, gulp, gush, heldFast, jingle, leather, pluck, rustle, whir } from './foley';
 export { wings } from './wildCalls';

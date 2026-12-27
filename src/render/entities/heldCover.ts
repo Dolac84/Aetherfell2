@@ -10,6 +10,16 @@ export interface HeldCover {
   z0: number;
   zx: number;
   zy: number;
+  /** Set when the item is not one flat plane (a bow bent in depth, viewCells.ts): its depth cell by cell, used instead of the box and plane. */
+  grid?: DepthGrid | null;
+}
+
+/** Depths (m) over the whole view in cells `g` px square, `w` x `h` of them. */
+export interface DepthGrid {
+  g: number;
+  w: number;
+  h: number;
+  z: Float32Array;
 }
 
 export const heldCover: HeldCover = { on: false, x0: 0, y0: 0, w: 0, h: 0, mask: new Uint8Array(0), z0: 0, zx: 0, zy: 0 };

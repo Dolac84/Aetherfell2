@@ -80,6 +80,21 @@ export function toView(vp: Surface, g: number, bx: number, by: number, bw: numbe
     const sy = yy * g;
     const ey = Math.min(VH, sy + g);
     const top = sy * VW;
+    const dg = cv?.grid;
+    if (dg) {
+      for (let x = 0; x < bw; x++) {
+        const c = row[x] as number;
+        if (!c) continue;
+        const cz = rowZ[x] as number;
+        const x0 = (bx + x) * g;
+        const x1 = Math.min(VW, x0 + g);
+        for (let yr = sy; yr < ey; yr++) {
+          const gy = Math.floor(yr / dg.g) * dg.w;
+          for (let xx = x0; xx < x1; xx++) if ((dg.z[gy + Math.floor(xx / dg.g)] as number) >= cz) px[yr * VW + xx] = c;
+        }
+      }
+      continue;
+    }
     if (cv && ey > cv.y0 && sy < cv.y0 + cv.h) {
       // Over the item: pixel by pixel, each against the item's depth there.
       for (let x = 0; x < bw; x++) {

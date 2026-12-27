@@ -18,22 +18,25 @@ export interface HandPose {
   reach: number;
 }
 
-/** One moment of a swing: where the hand is (m from the eye, x right, y up, z forward), where the blade points (need not be unit length), and the twist of its flat. */
+type Way3 = readonly [number, number, number];
+
+/** One moment of a swing: where the hand is (m from the eye, x right, y up, z forward) and where the blade points (need not be unit length). */
 export interface ArcKey {
-  at: readonly [number, number, number];
-  d: readonly [number, number, number];
-  roll: number;
+  at: Way3;
+  d: Way3;
 }
 
-/**
- * A swing as a path: the hand curves about `pivot` (m from the eye) while the blade turns from `from`
- * (drawn back) through `hit` (the moment it lands) to `to` (end of the follow-through), always the short way round.
- */
+/** A swing as a path: hand and blade curve smoothly from `from` (drawn back) through `hit` (the moment it lands) to `to` (end of the follow-through). */
 export interface SwingArcDef {
-  pivot: readonly [number, number, number];
   from: ArcKey;
   hit: ArcKey;
   to: ArcKey;
+}
+
+/** How a pose is moved to: a spring turning `rate` rad/s, `bounce` 1 = arrives without passing it, less = swings past and settles. */
+export interface PoseSpring {
+  rate: number;
+  bounce: number;
 }
 
 /** The first-person held item (content/viewmodel.ts): poses for every swing, and how it moves and reacts. */
@@ -44,7 +47,7 @@ export interface HandShape {
   spread: number;
   thumb: number;
 }
-export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup';
+export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup' | 'hook';
 /** A free hand's way of being held: `fingers` the way the knuckles point from the wrist, `back` the way the back of the hand faces (the right hand's, mirrored for the left), and its shape. */
 export interface HandGestureDef {
   fingers: { x: number; y: number; z: number };
@@ -70,6 +73,17 @@ export interface BringDef {
   tip: number;
 }
 
+/** Where a bow is held: its grip (m right, up, ahead of the eye), where the shot points (`toX`/`toY` over 1 ahead), its top leaned right `cant` rad and tipped on ahead `tip` rad. */
+export interface BowPose {
+  x: number;
+  y: number;
+  z: number;
+  toX: number;
+  toY: number;
+  cant: number;
+  tip: number;
+}
+
 export interface ViewmodelDef {
   /** Focal length in screen heights (smaller = the item looks farther off and flatter). */
   focal: number;
@@ -77,52 +91,41 @@ export interface ViewmodelDef {
    * How the flat picture is warped: its width in metres, the narrowest its flat gets when twisted edge-on, how much a twist
    * slants it, and how much its far end shrinks. `long`: a picture spanning more than a metre (a halberd) is drawn larger by its metres to this power. One picture width is `side` x metres^`long` m, for its width and its length alike.
    */
-  warp: { side: number; flat: number; shear: number; taper: number; long: number };
+  warp: { side: number; flat: number; taper: number; long: number };
   rest: HandPose;
   /** At rest with something that hangs from the hand by its top (ItemLook.hangs). */
   hangs: HandPose;
   guard: HandPose;
   /** A guard held toward a side moves the hand that way (x per unit right, y per unit up) and rolls the blade across it. */
   guardSide: { x: number; y: number; roll: number };
-  /** The thrust's path (render/entities/viewPose.ts): the neutral blow, and the wind-up held while the view is still. */
+  /** The way the true edge faces (view space) at rest, on guard and in a thrust; in a cut it faces the way the blade moves. */
+  edge: { rest: Way3; guard: Way3; thrust: Way3 };
+  /** The thrust's path: the neutral blow, and the wind-up held while the view is still. */
   thrust: SwingArcDef;
   /**
-   * Every cut is made from this, at any analog angle, by the way the blade moves on screen (render/entities/viewArc.ts):
-   * hand, blade and forearm swing as one stiff piece round `pivot` (the body's turn), the hand at `hit` in front, the
-   * blade `lead` rad ahead of straight out from it (0: hilt toward you, point away), the forearm trailing it; `sweep` = rad drawn back before the hit and carried on after it (each
-   * under PI). Its flat is twisted `roll.side` by sideways motion and `roll.down` by up/down motion. Angles near up blend into the thrust.
+   * Every cut is made from this at any analog angle (render/entities/viewCut.ts), by the way it moves on screen. The hand goes from
+   * `from.hand` m back against that way, through `at`, to `to.hand` m on along it (`lift` m up and `near` m nearer the eye at each end).
+   * The blade points `[along the way, up, ahead]` at each end and along `aim` at the hit, foreshortened at the crosshair;
+   * Of an end that lies below, only the share `low` is gone, so an upward cut starts and a chop ends in front of you, not under the view; a cut to the right ends turned only `to.far` as wide.
+   * `tilt` leans its up aside so nothing stands square to the frame. Angles near up blend into the thrust.
    */
   cut: {
-    /** The pivot: `side` m toward where the cut goes, `back` m ahead of the eye, `drop` m off the eye's plane toward the shoulder. */
-    side: number;
-    back: number;
-    drop: number;
-    /** Hand to pivot (m). */
-    reach: number;
-    sweep: { from: number; to: number };
-    /** Share (0..1) of the way from the blade's line round to the shoulder the forearm runs, at least `wrist` rad off the line. */
-    low: number;
-    wrist: number;
-    /** Rad a thrust's forearm runs above the blade's line (nearly on it, as a real arm stabs). */
-    stab: number;
-    /** The most (0..1) the forearm points back toward the eye. */
-    face: number;
-    lead: number;
-    roll: { side: number; down: number };
+    at: Way3;
+    aim: Way3;
+    tilt: number;
+    from: { hand: number; lift: number; near: number; blade: Way3; low: number };
+    to: { hand: number; lift: number; near: number; blade: Way3; low: number; far: number };
   };
   /**
-   * How it moves between poses: `aim` and `home` are how fast (1/s) it settles on the wound-up pose while you
-   * turn the mouse, and back to rest after a blow; `snap` = how late the blow gathers speed (power of its ease from the wind-up into the hit); `ready` = where on the arc (0 = drawn back off the view, 1 = the hit) the hand waits, in view, while you aim; `draw` = how much further back (share of the arc) a full
-   * charge draws it; `windReach` = how far (radians) past the thrust's radius the view must turn from where the blow began to
-   * wind fully into a cut; `hold` = how far (m) at most the hand reaches back toward where the blow began; `lag` = how far the tip trails the hand into the blow and whips past it after;
-   * `whip` = how far the tip runs ahead of the hand after the hit; `edge` (0..1) = how much of the blade's turn after the hit the
-   * arm carries (the wrist holding its angle, the edge in line with the cut), reached `settle` of the way into the follow-through; `turn` = how many times the arm's own turn round the pivot the blade turns
-   * through it (shoulder and elbow together sweep it further than the hand's path alone);
-   * `through` = share of the recovery spent following through; `tapWind` = share of a quick tap spent drawing back;
-   * `lead` = rad the knuckles may turn off the leading edge in a locked blow; `cock` = rad the wrist cocks the tip back in a cut's wind-up (`rest` of it before any charge, all at full charge), let go late into the hit, and flung `past` rad on after it;
-   * `ease` = seconds over which the way home after the follow-through picks up speed (so the blade never jerks back from a standstill); a cut, ended out of view, comes home up from below (`stow.pose`) instead of back along its path.
+   * How it moves: `aim` winds up, `home` comes back after a blow (each heavier thing slower, by its handling), `rest` everything else.
+   * Into the hit the hand gathers speed by power `hand` and the blade by `blade`, later, so it whips through; after it both run on at the
+   * speed they struck with and slow down, the last `drift` of the way creeping on to the end (nothing ever stops dead).
+   * `run` = the quickest it may slow, shares of the way left a tick; `settle` = s the pose held when a blow begins takes to give way at the least; `tap` = where on the path a quick tap draws back to (0 = fully); `tapWind` = share of it spent drawing back; `draw` = share further back a full charge goes;
+   * `through` = share of the recovery spent following through; `windReach` = how far (rad) past the thrust's radius the view must turn to wind fully into a cut;
+   * `under` = m the way home dips below the view's edge at its middle, (`bare` of it for a fist, which pulls straight back) over `homeward` of the time a spring turn takes;
+   * `turn` = rad/s the hand may roll round the grip; `wrist` = how fast (1/s) the forearm follows; `tremble` = m the hand shakes holding a full charge.
    */
-  motion: { aim: number; home: number; ready: number; snap: number; draw: number; lag: number; whip: number; edge: number; settle: number; turn: number; through: number; tapWind: number; windReach: number; hold: number; ease: number; square: number; lead: number; cock: { back: number; rest: number; past: number } };
+  motion: { aim: PoseSpring; home: PoseSpring; rest: PoseSpring; hand: number; blade: number; drift: number; run: number; settle: number; tap: number; tapWind: number; draw: number; through: number; windReach: number; under: number; bare: number; homeward: number; turn: number; wrist: number; tremble: number };
   /** The hand dips when carrying something in the other. */
   carry: { y: number };
   /**
@@ -141,7 +144,7 @@ export interface ViewmodelDef {
    * hand stays `away` below the view unless it has something to do: at `work` holding the piece you work, at `cast` while you gather a spell (glowing `glow` of its
    * size, more as it readies, trembling `shiver` m when nearly ready);
    * it moves there at `follow`/s. Places are like a HandPose's: m right, up and ahead of the eye. The bare right fist
-   * rises by `rest` while no swing, guard or charge is under way, so it sits in view rather than at the bottom edge.
+   * rises by `rest` (`move` of it while it swings, guards or winds up), so it sits in view rather than at the bottom edge.
    * Holding a chain, what is held goes down and both fists grip it at `climb` (each `x` m either side), reaching
    * `reach` m up and down in turn, one hand's pull every `grip` m climbed. Letting a spell go shoves the hand out by
    * `release.push` (out in `snap` of `time` s, then back) with its glow flared `flare` times; a fizzle judders it `judder` m.
@@ -151,16 +154,16 @@ export interface ViewmodelDef {
     /**
      * Your arm behind each hand (render/entities/viewArm.ts): from the right `shoulder` (m right, up, ahead of the eye; the
      * left mirrored) the `upper` arm and the `fore`arm (m), the elbow bending toward `bend`, `wrist`/`elbow` m thick at each
-     * end of the forearm (whose line starts `inHand` of its length inside the hand), cut where nearer the eye than `near` m. The wrist tips the hand at most `ulnar` rad toward the little finger and `radial` toward the thumb; the forearm thins away from `fade.from` to `fade.to` of its length. Only hand and forearm show:
-     * past the elbow the forearm runs straight on `past` m, out of view; swung round to spare the wrist (lockBlade), the elbow keeps `clear` m from the eye. The hand is gloved: a plain `glove` (colour 0xRRGGBB, texture) whose cuff covers `cuff` of the forearm
+     * end of the forearm (whose line starts `inHand` of its length inside the hand), cut where nearer the eye than `near` m; a hand holding something runs its forearm back toward `elbowAt` instead. The wrist tips the hand at most `ulnar` rad toward the little finger and `radial` toward the thumb; the forearm thins away from `fade.from` to `fade.to` of its length (`held` with something in it, the wrist then bent less, so it never looks broken, and the forearm coming from at least `level` below level: never down across the view). Only hand and forearm show:
+     * past the elbow the forearm runs straight on `past` m, out of view. The hand is gloved: a plain `glove` (colour 0xRRGGBB, texture) whose cuff covers `cuff` of the forearm
      * below your `sleeve` colour slot, all painted on a grid `texels` cells from the hand's middle to its knuckles in flat bands of brightness `tones`; what you wear on `region` covers
      * arm and hand instead, its own parts (bands, plates, studs) laid on as on your body.
      */
-    arm: { shoulder: { x: number; y: number; z: number }; upper: number; fore: number; past: number; clear: number; bend: { x: number; y: number; z: number }; wrist: number; elbow: number; inHand: number; near: number; ulnar: number; radial: number; fade: { from: number; to: number }; sleeve: string; glove: { rgb: number; surface: Surface }; cuff: number; texels: number; tones: readonly number[]; region: string };
+    arm: { shoulder: { x: number; y: number; z: number }; upper: number; fore: number; elbowAt: { x: number; y: number; z: number }; past: number; bend: { x: number; y: number; z: number }; wrist: number; elbow: number; inHand: number; near: number; ulnar: number; radial: number; fade: { from: number; to: number }; held: { from: number; to: number; ulnar: number; radial: number; level: number }; sleeve: string; glove: { rgb: number; surface: Surface }; cuff: number; texels: number; tones: readonly number[]; region: string };
     work: { x: number; y: number; z: number };
     cast: { x: number; y: number; z: number };
     away: { x: number; y: number; z: number };
-    rest: { x: number; y: number; z: number };
+    rest: { x: number; y: number; z: number; move: number };
     climb: { x: number; y: number; z: number; reach: number; grip: number };
     /**
      * The hand itself (render/entities/handRig.ts), jointed in 3D: shapes it can close into, eased between at `shapeRate`/s; how it closes round a thing held, by the
@@ -207,11 +210,39 @@ export interface ViewmodelDef {
   /** Sheathing and drawing (R): seconds for the whole move, and the pose at the hip the item dips to between. */
   stow: { time: number; pose: HandPose };
   /**
-   * A launcher in hand (a bow): held at `rest`, raised and drawn toward `drawn` as the blow is wound up (it trembles once
-   * full, `strain`), and `kick`ed when let go. The nocked shaft lies from `cheek` (m from the eye) to the grip, its point
-   * `ahead` m past the grip undrawn, none at full draw, drawn `thin` of its picture's width.
+   * A launcher in hand (render/entities/viewBow.ts): its places, `size` of true drawn (an `arrow` that much again, the limbs `thick` times theirs so they carry in the hand), on a grid `cells` tall.
+   * The string comes back `pull` m, from `lead` of the draw on, slowing by `stack` toward full, `follow`/s behind the draw itself.
+   * Before it rises the bow gathers (`gather`); held full it sways (`strain` m); let go it is thrown (`jump`, m/s and rad/s), its limbs
+   * ring (`ring`: `decay`/s at `hz`) and the string hums `wide` m either side. It moves between places on springs. Setting the next arrow runs
+   * through `beats` (shares of the time): hand `back` past the cheek, at the quiver by `reach`, nock on the string at `set`, `press`ed home; `quick` s with no shot before it.
+   * The arrow lies on the `shelf` over the bow hand (m up and to its left). `hand`: the string hand's places (m from the eye), the `hook` of its
+   * fingers (hand sizes), the way its `back` faces (bow's right, up, ahead), its forearm's way (straight behind the arrow, `drop` of the way to `fore`), how far it is flung open by the shot (`flick`), how fast it `come`s and `go`es; `fade` = where the bow arm thins away.
    */
-  shoot: { rest: HandPose; drawn: HandPose; strain: number; kick: number; cheek: { x: number; y: number; z: number }; ahead: number; thin: number };
+  shoot: {
+    size: number;
+    arrow: number;
+    cells: number;
+    thick: number;
+    string: number;
+    rest: BowPose;
+    drawn: BowPose;
+    nock: BowPose;
+    guard: BowPose;
+    lower: { x: number; y: number; cant: number };
+    pull: number;
+    lead: number;
+    stack: number;
+    follow: number;
+    gather: { y: number; z: number; cant: number };
+    strain: number;
+    jump: BowPose;
+    spring: Readonly<Record<'raise' | 'jump' | 'home', { stiff: number; damp: number }>>;
+    ring: { decay: number; hz: number; wide: number; hum: number; fade: number };
+    beats: { back: number; reach: number; set: number; press: number };
+    quick: number;
+    shelf: { up: number; side: number };
+    hand: Readonly<Record<'recoil' | 'over' | 'up' | 'quiver' | 'carry' | 'back' | 'fore', { x: number; y: number; z: number }>> & { hook: { y: number; z: number }; fade: { from: number; to: number }; flick: number; drop: number; come: number; go: number };
+  };
   /** Throwing what is held (G): it is shown flung out by (`x`, `y`, `z`) m, tipped `pitch` rad, over `time` s, then gone. */
   fling: { x: number; y: number; z: number; pitch: number; time: number };
   /** Afloat, what is held hangs `low` of the way to the hip (eased at `ease`/s), out of the strokes, coming up at `up`/s when you swing, guard or wind up. */

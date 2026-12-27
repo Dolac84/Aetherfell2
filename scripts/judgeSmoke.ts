@@ -3,6 +3,8 @@ import { check, failures } from './smokeKit';
 import { type Clip, clipsOf } from './sense/clips';
 import { judge, outlineOn, unlike } from './sense/measureArt';
 import { type Heard, judgeSound, measure, unlikeSound } from './sense/measureSound';
+import { type P2, type ViewMove, type ViewShot, filmView } from './sense/viewFilm';
+import { judgeView } from './sense/measureView';
 import { surfaceTexture } from '../src/render/materials';
 
 const fails = (c: Clip, why: string): boolean => judge(c).bad.some((b) => b.startsWith(why));
@@ -44,4 +46,36 @@ check('  ... with one sample out of place it clicks', hears(make((t) => (Math.ab
 check('  ... played 0.3 s late it starts late', hears(make((t) => knock(t - 0.3)), 'starts late'));
 check('a held sine is a bare beep', hears(make((t) => 0.1 * Math.min(1, t * 200) * Math.sin(t * 5500)), 'a bare beep'));
 check('two knocks are nearer each other than a knock and a beep', unlikeSound(good, make((t) => knock(t))) < unlikeSound(good, make((t) => 0.1 * Math.sin(t * 5500))) * 0.5);
+// First person: a good swing and a good shot pass, and each loses its marks for exactly the way it is spoiled.
+const cut = filmView('sword', 'left');
+const shot = filmView('bow', 'shoot');
+const says = (m: ViewMove, why: string): boolean => judgeView(m).bad.some((b) => b.startsWith(why));
+const but = (m: ViewMove, f: (s: ViewShot, i: number, all: readonly ViewShot[]) => Partial<ViewShot>): ViewMove => ({ ...m, shots: m.shots.map((s, i, all) => ({ ...s, ...f(s, i, all) })) });
+check('a good first-person cut and bow shot pass', !judgeView(cut).bad.length && !judgeView(shot).bad.length, [...judgeView(cut).bad, ...judgeView(shot).bad].join());
+const inBlow = (s: ViewShot): boolean => s.phase === 'strike' || s.phase === 'through';
+const hitAt = cut.shots.findIndex((s) => s.phase === 'through');
+const landed = cut.shots[hitAt - 1] as ViewShot;
+const rested = cut.shots.find((s) => s.phase === 'rest') as ViewShot;
+const between = (a: P2, b: P2, k: number): P2 => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+const blows = cut.shots.filter(inBlow);
+const [b0, b1] = [blows[0] as ViewShot, blows.at(-1) as ViewShot];
+const share = (s: ViewShot): number => blows.findIndex((b) => b.t === s.t) / (blows.length - 1);
+check('  ... with the hand turned over in one frame it snaps the wrist', says(but(cut, (_, i) => (i === hitAt ? { handTurn: 1.5 } : {})), 'snaps the wrist'));
+check('  ... with only the forearm jumping it snaps the wrist too', says(but(cut, (_, i) => (i === hitAt ? { foreTurn: 1.5 } : {})), 'snaps the wrist'));
+check('  ... with the wrist bent square it breaks it', says(but(cut, (s) => (s.phase === 'home' ? { bent: 1.4 } : {})), 'breaks the wrist'));
+check('  ... never drawn back it has no wind-up', says(but(cut, (s) => (s.phase === 'wind' || s.phase === 'hold' || s.phase === 'strike' ? { tip: rested.tip, hand: rested.hand } : {})), 'no wind-up'));
+check('  ... held where it hits it has no follow-through', says(but(cut, (s) => (s.phase === 'through' ? { tip: landed.tip, hand: landed.hand } : {})), 'no follow-through'));
+check('  ... stopped short in full flight it stops dead', says(but(cut, (s, i, all) => (s.phase === 'through' && i > hitAt + 1 ? { tip: (all[hitAt + 1] as ViewShot).tip } : {})), 'stops dead'));
+check('  ... at an even pace it moves at one speed', says(but(cut, (s) => (inBlow(s) ? { tip: between(b0.tip, b1.tip, share(s)) } : {})), 'moves at one speed'));
+check('  ... the tip on a ruled line it cuts straight', says(but(cut, (s) => (inBlow(s) ? { tip: between(b0.tip, b1.tip, share(s)) } : {})), 'cuts in a straight line'));
+check('  ... thrown up against the look it cuts the wrong way', says(but(cut, (s) => (inBlow(s) ? { tip: { x: -s.tip.y, y: s.tip.x } } : {})), 'cuts the wrong way'));
+check('  ... with half the way home left out it jumps', says(but(cut, (s, i, all) => (s.phase === 'home' && all[i + 8]?.phase === 'home' && all[i - 5]?.phase === 'home' ? { tip: { x: rested.tip.x - 0.4, y: rested.tip.y }, hand: rested.hand } : {})), 'jumps'));
+check('  ... going home the way it came it bounces back', says(but(cut, (s, i, all) => { const n = i - all.findIndex((q) => q.phase === 'home'); const b = blows[blows.length - 1 - n * 2]; return s.phase === 'home' && b ? { hand: b.hand, tip: b.tip } : {}; }), 'bounces back'));
+check('  ... gone from sight after the hit it leaves the view empty', says(but(cut, (s) => (s.phase === 'through' ? { area: 0 } : {})), 'leaves the view empty'));
+check('  ... trembling hard it shakes about', says(but(cut, (s, i) => (s.phase === 'wind' ? { hand: { x: s.hand.x + (i % 2 ? 0.02 : -0.02), y: s.hand.y } } : {})), 'shakes about'));
+check('  ... stood straight up at rest it is square to the frame', says(but(cut, (s) => (s.phase === 'rest' ? { tip: { x: s.hand.x, y: s.hand.y - 0.6 } } : {})), 'rests square'));
+check('a bow over the mark while you aim covers the crosshair', says(but(shot, (s) => (s.phase === 'hold' ? { mark: 0.3 } : {})), 'covers the crosshair'));
+check('  ... its arrow turned aside points off the mark', says(but(shot, (s) => ({ line: [s.line[0], { x: s.line[1].x + 0.2, y: s.line[1].y }] })), 'the arrow points off'));
+check('  ... the string hardly back, the draw hardly shows', says(but(shot, (s) => ({ line: [between(s.hand, s.line[0], 0.3), s.line[1]] })), 'the draw hardly shows'));
+
 if (failures()) throw new Error(`${failures()} judge check(s) failed`);
