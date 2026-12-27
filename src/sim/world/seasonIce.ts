@@ -17,6 +17,8 @@ export interface BareWater extends Pick<ReadonlyTiles, 'waterLevel' | 'ground' |
 
 export class SeasonIce {
   private readonly known = new WeakMap<Chunk, Float32Array>();
+  /** How far the bank is from each tile corner of a chunk: four tiles share one. */
+  private readonly banks = new WeakMap<Chunk, Float32Array>();
 
   constructor(
     private readonly water: BareWater,
@@ -33,7 +35,10 @@ export class SeasonIce {
     this.whole = true;
     const tx = Math.floor(x);
     const ty = Math.floor(y);
-    const bank = (this.corner(tx, ty) + this.corner(tx + 1, ty) + this.corner(tx, ty + 1) + this.corner(tx + 1, ty + 1)) / 4;
+    let banks = this.banks.get(c);
+    if (!banks) this.banks.set(c, (banks = new Float32Array((CS + 1) ** 2).fill(Number.NaN)));
+    const [ox, oy] = [c.cx * CS, c.cy * CS];
+    const bank = (this.bank(banks, tx, ty, ox, oy) + this.bank(banks, tx + 1, ty, ox, oy) + this.bank(banks, tx, ty + 1, ox, oy) + this.bank(banks, tx + 1, ty + 1, ox, oy)) / 4;
     waterCurrent(this.water, CONTENT.rules.current, tx + 0.5, ty + 0.5, cur);
     const v = iceFrom(tx + 0.5, ty + 0.5, bank, Math.hypot(cur.x, cur.y) / CONTENT.rules.current.speed) - this.landHeat(tx + 0.5, ty + 0.5, c.level[i] ?? 0);
     // Beside ground not made yet it is only a guess: asked again until that is there.
@@ -47,11 +52,24 @@ export class SeasonIce {
     const cy = Math.floor(y / CS);
     for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
       const c = this.chunkAt(cx + k, cy + j);
-      if (c) this.known.delete(c);
+      if (c) this.known.delete(c), this.banks.delete(c);
     }
   }
 
   private whole = true;
+
+  /** The same corner() once worked out; one beside ground not made yet is not kept. */
+  private bank(banks: Float32Array, x: number, y: number, ox: number, oy: number): number {
+    const i = (y - oy) * (CS + 1) + x - ox;
+    const had = banks[i] ?? Number.NaN;
+    if (!Number.isNaN(had)) return had;
+    const before = this.whole;
+    this.whole = true;
+    const v = this.corner(x, y);
+    if (this.whole) banks[i] = v;
+    this.whole = before && this.whole;
+    return v;
+  }
 
   private dry(x: number, y: number): boolean {
     const o = this.water.open(x, y);

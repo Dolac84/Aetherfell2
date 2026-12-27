@@ -1,5 +1,6 @@
 // What holds a craft up and what brings it down: how much of its envelope is left, storms shoving and pressing on it, and crashing into the ground
-import type { CraftDef, Entity, SimContext } from '../../types';
+import type { CraftDef, Entity, SimContext, VolumeBrick } from '../../types';
+import { brickKey } from '../../types';
 import { TICK_RATE } from '../../types';
 import { tileCode } from '../../content/tiles';
 import { rainAt } from '../../content/skyWeather';
@@ -7,6 +8,28 @@ import { planCells } from '../hulls';
 
 /** Ticks between counts of what is left of its envelope. */
 const LOOK = 2 * TICK_RATE;
+
+/** What a hull was last counted from: while every brick it stands in is as it was then, so is the count. */
+interface Look {
+  cd: CraftDef;
+  at: readonly [number, number, number];
+  bricks: (VolumeBrick | undefined)[];
+  revs: number[];
+  lift: number;
+  whole: number;
+}
+const looks = new WeakMap<Entity, Look>();
+
+/** The bricks the hull's box reaches into. */
+function bricksOf(ctx: SimContext, cd: CraftDef, at: Look['at']): (VolumeBrick | undefined)[] {
+  const out: (VolumeBrick | undefined)[] = [];
+  const [lx, ly] = cd.low ?? [0, 0];
+  const [x, y, z] = at;
+  for (let bz = z >> 4; bz <= (z + cd.size[2]) >> 4; bz++)
+    for (let by = (y + ly) >> 4; by <= (y + cd.size[1]) >> 4; by++)
+      for (let bx = (x + lx) >> 4; bx <= (x + cd.size[0]) >> 4; bx++) out.push(ctx.state.volume.bricks.get(brickKey(bx, by, bz)));
+  return out;
+}
 
 /** Counts (now and then) the share of what holds it up (its envelope, or a boat's planks under the waterline) and of all its cells still there: burnt, cut or battered ones are gone. */
 function count(ctx: SimContext, e: Entity, cd: CraftDef): void {
@@ -17,6 +40,10 @@ function count(ctx: SimContext, e: Entity, cd: CraftDef): void {
   c.looked = ctx.state.tick;
   const vol = ctx.state.volume;
   const a = c.anchor;
+  const at = [a.x, a.y, a.z] as const;
+  const bricks = bricksOf(ctx, cd, at);
+  const was = looks.get(e);
+  if (was && was.cd === cd && at.every((v, i) => v === was.at[i]) && c.lift === was.lift && c.whole === was.whole && bricks.every((b, i) => b === was.bricks[i] && (b?.rev ?? 0) === was.revs[i])) return;
   let kept = 0;
   let up = 0;
   for (const p of planCells(cd, vol)) {
@@ -27,6 +54,7 @@ function count(ctx: SimContext, e: Entity, cd: CraftDef): void {
   const [all, under] = (c.made ??= [kept, up]);
   c.lift = under ? Math.min(1, up / under) : 1;
   c.whole = all ? Math.min(1, kept / all) : 1;
+  looks.set(e, { cd, at, bricks, revs: bricks.map((b) => b?.rev ?? 0), lift: c.lift, whole: c.whole });
 }
 
 /** How many of a boat's planks under the waterline are gone, as last counted. */
