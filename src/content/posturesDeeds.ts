@@ -340,6 +340,17 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     roles: { arm: CLAP, fore: CLAP_FORE, off: left(CLAP), offFore: left(CLAP_FORE), torso: [[-3, 0, 0], [6, 0, 0], [2, 0, 0]], head: [[-10, 0, 0], [2, 0, 0], [-4, 0, 0]] },
     beat: { at: 0.33, sound: { hit: 'flesh', strength: 0.22, mass: 1.5 } },
   }),
+  // Talking with someone: a hand turning the words over, palm up and out on what matters, the head going with it. The free hand does it, whatever the other holds.
+  talk: deed('talk', {
+    frames: 6,
+    pace: 2.6,
+    roles: {
+      off: [[-6, 0, -6], [-20, -4, -10], [-28, -12, -16], [-16, 4, -4], [-26, 8, 2], [-10, 0, -6]],
+      offFore: [[-34, 0, 14], [-62, 0, 22], [-40, 0, -6], [-74, 0, 26], [-46, 0, 4], [-52, 0, 18]],
+      torso: [[0, 0, 0], [2, -3, 0], [5, -4, 0], [2, 0, 0], [4, 3, 0], [1, 0, 0]],
+      head: [[0, 0, 0], [5, -3, 2], [-3, 0, -2], [6, 3, 0], [-2, 4, 3], [2, 0, 0]],
+    },
+  }),
   // Shouting across water or a street: a cupped hand at the mouth, the other arm thrown up and beating the words out.
   shout: deed('shout', {
     frames: 3,

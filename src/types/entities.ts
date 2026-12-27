@@ -272,8 +272,9 @@ export interface AiData {
   bark?: { at: number; doing: string; place: string; follower: boolean; loot: number; greet: number; alarm?: number; /** How each traveller looked when last met. */ looks?: Record<number, { at: number; shows: string[] }> };
   /** Deeds this person saw or was told about, oldest first (sim/social/news.ts). */
   news?: News[];
-  /** A conversation with another person (sim/social/chat.ts): who, whether this one leads it, which line is next and when, the topics. */
+  /** A conversation with another person (sim/social/chat.ts): who, whether this one leads it, what is said next and when, the topics; and whom they last talked with, when. */
   chat?: Chat;
+  chatted?: { with: number; at: number };
 }
 
 /**

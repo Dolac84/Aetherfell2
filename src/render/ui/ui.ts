@@ -269,12 +269,15 @@ export class GameUI {
         this.line(`${e.name} joined.`);
         break;
       case 'say': {
-        if (state.entities.has(e.speaker)) this.says.add(e.speaker, e.text, this.spokenBy(e.speaker));
+        const sp = state.entities.get(e.speaker);
+        if (sp) this.says.add(sp, e.text, this.spokenBy(e.speaker));
         break;
       }
-      case 'voiceThrown':
-        this.says.add(e.source, e.text, null, { x: e.x, y: e.y, z: e.z });
+      case 'voiceThrown': {
+        const sp = state.entities.get(e.source);
+        if (sp) this.says.add(sp, e.text, null, { x: e.x, y: e.y, z: e.z });
         break;
+      }
       default:
         break;
     }

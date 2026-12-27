@@ -5,17 +5,27 @@ import type { CountryId } from './worldgen';
 import type { FactionId, ItemId, RealmId, RoleId } from './defs';
 
 
+/** Where a talk has got to: `then` is the word back when the asker's reply asked something or made an offer. */
+export type ChatPart = 'hello' | 'helloBack' | 'ask' | 'answer' | 'react' | 'then' | 'bye' | 'byeBack' | 'over';
+
 export interface Chat {
   with: number;
   lead: boolean;
-  step: number;
+  part: ChatPart;
+  /** Tick the next line is due: the last one has been said by then. */
   next: number;
+  /** Topics asked so far; the last is the one being talked of. */
   topics: string[];
-  /** Whom an 'opinion' topic asks about; the doer of the news just told (for the reaction). */
+  /** Who asked it, and who spoke last. */
+  asks?: number;
+  last?: number;
+  /** What the last line called for (`|cue` in its words). */
+  cue?: string;
+  /** Whom an 'opinion' topic asks about; the news just told, and by whom it was. */
   about?: number;
-  heard?: number;
-  /** How the last answer went and the goods asked for in a 'trade' turn. */
-  kind?: string;
+  told?: News;
+  /** How the last answer went, best word for it first, and the goods spoken of in a sale. */
+  kinds?: string[];
   /** An answer in it went badly. */
   sour?: true;
   deal?: { id: string; price: number };
@@ -33,6 +43,8 @@ export interface News {
   whomSide: FactionId;
   place: string;
   day: number;
+  /** Who told them of it; missing if they saw it (or did it) themselves. */
+  from?: string;
 }
 
 /** A role id from content/roles.ts. */

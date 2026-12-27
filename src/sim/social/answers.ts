@@ -1,10 +1,10 @@
 // What anyone answers in conversation, asked by a traveller or by another person: one set of topics, tone and charisma for both
 import { fellowWarmth } from '../guilds';
 import { countriesRound } from '../world/countries';
-import type { DialogueOption, Entity, News, SimContext } from '../../types';
+import type { DialogueOption, Entity, News, PlaceEventDef, SimContext } from '../../types';
 import { standingOf } from '../../types';
 import { feelingOf, fillText, lookFeel, knowsOf, pressing, siteBaseName, thingDef } from '../../content';
-import { dice, lineFor, nameOf, traitsOf, landOf } from './barks';
+import { dice, lineFor, nameOf, traitsOf, landOf, sentences } from './barks';
 import { gossip, hear } from './news';
 import { answer, direction, distanceWords } from './topics';
 import { groupRumour } from './groupTalk';
@@ -18,8 +18,8 @@ import { familyWords } from './familyTalk';
 export interface Said {
   text: string;
   news?: News;
-  /** How it went, for the asker's reaction (`react.<topic>.<kind>`): no, none, good, bad, fair, need, content, again, news, place. */
-  kind?: string;
+  /** How it went, for the asker's reaction (`react.<topic>><kind>`), best word for it first: no, none, good, bad, fair, content, a need's id, a place event's id, foe, trade, far... */
+  kinds?: string[];
 }
 
 /** Each person's own reserve, fixed from their id within their kind's `mind.reserve`. */
@@ -38,6 +38,11 @@ export function regard(ctx: SimContext, npc: Entity, asker: Entity): number {
   return feelingOf(ctx.state.factions, npc, asker) + name + (lvl - 1) * C.perLevel + fellowWarmth(ctx, npc, asker) + (asker.player ? lookFeel(ctx.content, npc, asker) : 0) - reserveOf(ctx, npc);
 }
 
+/** Too cool towards the asker to speak of themselves. */
+export function isCold(ctx: SimContext, r: number): boolean {
+  return r < ctx.content.talk.charm.cold;
+}
+
 /** The word for how someone takes you ('guarded', 'friendly'...). */
 export function moodWord(ctx: SimContext, r: number): string {
   const rows = ctx.content.talk.moods;
@@ -49,15 +54,15 @@ export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: Dialogue
   const { state, content } = ctx;
   const T = content.talk;
   const r = regard(ctx, npc, asker);
-  const cold = r < T.charm.cold;
+  const cold = isCold(ctx, r);
   const warm = r > T.charm.warm;
   const pick = (l: readonly string[], k = 0): string => l[Math.floor(((roll + k * 0.618) % 1) * l.length)] ?? '';
-  const toned = (t: string): string => (cold ? pick(T.tone.cold, 1) : warm ? pick(T.tone.warm, 1) : '') + t;
+  const toned = (t: string): string => (cold ? pick(T.tone.cold, 1) : warm && asker.player ? pick(T.tone.warm, 1) : '') + t;
   const grow = (xp: number): void => {
     if (asker.actor) asker.actor.sheet.skills.charisma.xp += xp;
   };
   const personal = cold && opt.action !== 'rumour' && opt.action !== 'place' && opt.action !== 'person';
-  if (personal) return { text: pick(T.tone.no), kind: 'no' };
+  if (personal) return { text: pick(T.tone.no), kinds: ['no'] };
   switch (opt.action) {
     case 'self': {
       const role = npc.npc?.role ?? thingDef(content, npc.def).name;
@@ -69,12 +74,12 @@ export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: Dialogue
     case 'need': {
       const need = pressing(npc.actor?.sheet.needs, content.barkRules.pressing)[0]?.[0];
       grow(1);
-      return { text: toned(pick(need ? (T.needs[need] ?? T.content) : T.content)), kind: need ? 'need' : 'content' };
+      return { text: toned(pick(need ? (T.needs[need] ?? T.content) : T.content)), kinds: [need ?? 'content'] };
     }
     case 'me':
     case 'opinion': {
       const who = opt.action === 'me' ? asker : state.entities.get(Number(opt.arg));
-      if (!who) return { text: pick(T.noNews), kind: 'none' };
+      if (!who) return { text: pick(T.noNews), kinds: ['none'] };
       const f = feelingOf(state.factions, npc, who);
       const L = opt.action === 'me' ? T.ofYou : T.opinion;
       const kind = f > 0.3 ? 'good' : f < -0.1 ? 'bad' : 'fair';
@@ -82,7 +87,7 @@ export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: Dialogue
       const known = [...(npc.ai?.news ?? [])].reverse().find((n) => n.doer === who.id);
       if (known && (opt.action === 'opinion' || !cold)) text += ` ${opt.action === 'me' ? pick(T.ofYou.known, 2) : ''} ${tell(ctx, npc, asker, known, roll)}`;
       grow(1);
-      return { text: text.replace(/\s+/g, ' ').trim(), kind };
+      return { text: text.replace(/\s+/g, ' ').trim(), kinds: known ? ['known'] : [kind] };
     }
     case 'rumour':
       return rumour(ctx, npc, asker, roll, toned);
@@ -95,12 +100,19 @@ export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: Dialogue
   }
 }
 
-/** A deed told aloud: the speaker's own words for it (bark moment `tell.<deed>`), else the plain gossip line. */
+/** Whether what happened to a place was to its good or not, by what it did to its record. */
+function eventMood(d: PlaceEventDef | undefined): string {
+  const by = Math.sign(d?.safety ?? 0) || Math.sign(d?.standing ?? 0) || Math.sign(d?.coin ?? 0);
+  return by > 0 ? 'good' : by < 0 ? 'bad' : 'news';
+}
+
+/** A deed told aloud: the speaker's own words for it (bark moment `tell.<deed>`, `>me` when it was done to them), else the plain gossip line. */
 function tell(ctx: SimContext, npc: Entity, asker: Entity, n: News, roll: number): string {
   const doer = ctx.state.entities.get(n.doer);
   const g = ctx.content.talk.gossip;
   const when = g.when[Math.min(2, Math.max(0, ctx.state.weather.day - n.day))] ?? '';
-  return lineFor(ctx, npc, `tell.${n.did}`, doer ?? asker, { doer: n.doerName, whom: n.whomName, place: n.place, when }) ?? gossip(ctx, n, roll, npc);
+  const words = { doer: n.doerName, whom: n.whomName, place: n.place, when };
+  return (n.whom === npc.id ? lineFor(ctx, npc, `tell.${n.did}>me`, doer ?? asker, words) : null) ?? lineFor(ctx, npc, `tell.${n.did}`, doer ?? asker, words) ?? gossip(ctx, n, roll, npc);
 }
 
 /** What someone says of the nearest far country they are not in now (the old ones know of them all), if the asker has neither seen nor heard of it. */
@@ -120,7 +132,7 @@ function farTalk(ctx: SimContext, npc: Entity, asker: Entity, told: readonly str
   const dist = distanceWords(ctx, far.d);
   const tell = def.tell[Math.floor(((roll * 29) % 1) * def.tell.length)] ?? '';
   const line = content.talk.lands[Math.floor(((roll * 31) % 1) * content.talk.lands.length)] ?? '';
-  return { id: far.id, text: fillText(line, { tell, dir, dist }), note: `${def.name.charAt(0).toUpperCase()}${def.name.slice(1)} lies ${dir}, ${dist}. ${tell}` };
+  return { id: far.id, text: sentences(fillText(line, { tell, dir, dist })), note: `${def.name.charAt(0).toUpperCase()}${def.name.slice(1)} lies ${dir}, ${dist}. ${tell}` };
 }
 
 /** News the asker lacks (another person keeps it; a traveller writes it down), else, for a traveller, a place they have not found. */
@@ -150,18 +162,18 @@ function rumour(ctx: SimContext, npc: Entity, asker: Entity, roll: number, toned
   if (n && (!l || roll < 0.5)) {
     const text = tell(ctx, npc, asker, n, roll);
     if (asker.player) state.journal.push({ tick: state.tick, day: state.weather.day, text: `Heard from ${who}: ${text}` });
-    else hear(ctx, asker, n);
+    else hear(ctx, asker, { ...n, from: who });
     tell1(newsKey(n));
     xp(2);
-    return { text, news: n, kind: 'news' };
+    return { text, news: n };
   }
   // Talk of a far country: what it is known for and which way it lies, once to each traveller.
-  const c = !l || (roll * 17) % 1 < T.together.far ? farTalk(ctx, npc, asker, told, roll, K.keep > 1) : undefined;
+  const c = (asker.player && !l) || (roll * 17) % 1 < T.together.far ? farTalk(ctx, npc, asker, told, roll, K.keep > 1) : undefined;
   if (c) {
     if (asker.player) state.journal.push({ tick: state.tick, day: state.weather.day, text: `Rumour from ${who}: ${c.note}` });
     tell1(`c:${c.id}`);
     xp(3);
-    return { text: toned(c.text), kind: 'place' };
+    return { text: toned(c.text), kinds: ['far'] };
   }
   // What happened here lately, when there is no fresh deed to tell (or half the time, if there is no far place to tell of either).
   const home0 = n ? null : placeNews(ctx, npc, (roll * 5) % 1, asker, told);
@@ -171,7 +183,7 @@ function rumour(ctx: SimContext, npc: Entity, asker: Entity, roll: number, toned
     if (asker.player && home0) tookIn(ctx, npc, asker, home0);
     tell1(`h:${home}`);
     xp(2);
-    return { text: toned(home), kind: 'news' };
+    return { text: toned(home), kinds: home0 ? [home0.of.what, eventMood(content.places[home0.of.what])] : [] };
   }
   // Talk of the travelling groups about (who flies or goes where), as often as of a place, when there is no fresh news.
   const r2 = (roll * 13) % 1;
@@ -182,14 +194,14 @@ function rumour(ctx: SimContext, npc: Entity, asker: Entity, roll: number, toned
     if (asker.player) learn(ctx, asker, sky0?.who, sky);
     tell1(`s:${sky}`);
     xp(2);
-    return { text: toned(sky), kind: 'place' };
+    return { text: toned(sky), kinds: sky0 ? [sky0.mood] : [] };
   }
-  if (!l) return { text: toned(asker.player ? (told.length ? `I have told you all I know. ${K.keep > 1 ? 'Ask me again when something has happened.' : 'Ask the old folk, they forget nothing.'}` : 'Nothing new. You seem to know these parts better than me.') : T.noNews[Math.floor(roll * T.noNews.length)] ?? ''), kind: 'none' };
+  if (!l) return { text: toned(asker.player ? (told.length ? `I have told you all I know. ${K.keep > 1 ? 'Ask me again when something has happened.' : 'Ask the old folk, they forget nothing.'}` : 'Nothing new. You seem to know these parts better than me.') : T.noNews[Math.floor(roll * T.noNews.length)] ?? ''), kinds: ['none'] };
   const d = Math.hypot(l.pos.x - npc.pos.x, l.pos.y - npc.pos.y);
   const what = fillText(content.sites[l.kind]?.rumour ?? 'a place called {name}', { name: l.name, base: siteBaseName(content, l.kind, l.name) });
   const dist = distanceWords(ctx, d);
   state.journal.push({ tick: state.tick, day: state.weather.day, text: `Rumour from ${who}: ${what} lies ${direction(npc.pos, l.pos)}.` });
   tell1(`p:${l.id}`);
   xp(3);
-  return { text: toned(`They say there's ${what} to the ${direction(npc.pos, l.pos)}. ${dist.charAt(0).toUpperCase()}${dist.slice(1)}.`), kind: 'place' };
+  return { text: toned(`They say there's ${what} to the ${direction(npc.pos, l.pos)}. ${dist.charAt(0).toUpperCase()}${dist.slice(1)}.`) };
 }

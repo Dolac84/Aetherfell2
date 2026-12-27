@@ -1,7 +1,8 @@
 // Speaking voices: one synth that reads a VoiceDef (pitch, pace, lilt, breath, rasp, throat) and sings words or cries
-import type { VoiceDef, VoiceSpan, VoicedBeat } from '../../types';
+import type { VoiceDef, VoicedBeat } from '../../types';
 import type { AudioEngine } from '../engine';
-import { clamp, jit, pick, rnd, stable } from './vary';
+import { consonantTime, lineBeats, beatMarks, ownValue as at, paceOf, type SpokenMarks } from '../../content/speechPace';
+import { clamp, jit, pick, rnd } from './vary';
 import type { VoiceProfile } from './voices';
 
 /**
@@ -24,11 +25,9 @@ export interface PersonVoice {
 
 export type Cry = 'hurt' | 'death' | 'growl' | 'call' | VoicedBeat;
 
-const at = (s: VoiceSpan | undefined, id: number, slot: number): number => (s ? s[0] + (s[1] - s[0]) * (stable(id * 7919 + 13, slot) * 0.5 + 0.5) : 0);
-
 /** This person's own voice: one fixed value from each range, by their id. */
 export function personVoice(v: VoiceDef, id: number): PersonVoice {
-  return { pitch: at(v.pitch, id, 1), pace: at(v.pace, id, 2), lilt: at(v.lilt, id, 3), breath: at(v.breath, id, 4), rasp: at(v.rasp, id, 5), throat: at(v.throat, id, 6), nasal: at(v.nasal, id, 7) };
+  return { pitch: at(v.pitch, id, 1), pace: paceOf(v, id), lilt: at(v.lilt, id, 3), breath: at(v.breath, id, 4), rasp: at(v.rasp, id, 5), throat: at(v.throat, id, 6), nasal: at(v.nasal, id, 7) };
 }
 
 /** Mouth resonances (F1, F2) of each vowel letter for an average throat. */
@@ -36,74 +35,30 @@ const VOWELS: Readonly<Record<string, readonly [number, number]>> = { a: [730, 1
 const PLOSIVE = 'ptkcqbdg';
 const VOICED = 'bdgzvjmnlrw';
 
-interface Syllable {
-  onset: string;
-  vowel: string;
-  stress: boolean;
-  /** A pause after it (between words, longer at a comma). */
-  gap: number;
-  /** Characters of the text said once it is sung (its whole word, punctuation too, on a word's last syllable). */
-  end: number;
-}
+export type { SpokenMarks };
 
-/** When each part of a spoken line is heard: seconds from its start and the characters said by then. */
-export type SpokenMarks = { at: number; chars: number }[];
-
-/** A line of text as syllables: each run of vowels is one, the consonants before it its onset. */
-function syllables(text: string, max: number): Syllable[] {
-  const out: Syllable[] = [];
-  for (const m of text.toLowerCase().matchAll(/\S+/g)) {
-    const raw = m[0];
-    const base = m.index ?? 0;
-    let onset = '';
-    let first = true;
-    for (let i = 0; i < raw.length && out.length < max; i++) {
-      const ch = raw[i] ?? '';
-      if (ch < 'a' || ch > 'z') continue;
-      if (!(ch in VOWELS)) {
-        onset += ch;
-        continue;
-      }
-      let vowel = ch;
-      while (i + 1 < raw.length && (raw[i + 1] ?? '') in VOWELS) vowel += raw[++i] ?? '';
-      out.push({ onset: onset.slice(-2), vowel, stress: first, gap: 0, end: base + i + 1 });
-      onset = '';
-      first = false;
-    }
-    const last = out[out.length - 1];
-    if (last && last.end > base) {
-      last.gap = /[,;:]$/.test(raw) ? 0.14 : 0.03;
-      last.end = base + raw.length;
-    }
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
-/** One consonant at time t (seconds it takes come back), shaped by the mouth of the vowel after it. */
-function consonant(e: AudioEngine, out: AudioNode, t: number, c: string, f: number, f2: number, level: number, pv: PersonVoice): number {
+/** One consonant at time t, shaped by the mouth of the vowel after it. */
+function consonant(e: AudioEngine, out: AudioNode, t: number, c: string, f: number, f2: number, level: number, pv: PersonVoice): void {
   if (PLOSIVE.includes(c)) {
     const fq = c === 'p' || c === 'b' ? 900 : c === 't' || c === 'd' ? 4200 : 2100;
     e.burst(out, t, 0.025, level * (VOICED.includes(c) ? 0.35 : 0.6), 'bandpass', fq / pv.throat, { q: 1.2 });
-    return 0.035;
+    return;
   }
   if (c === 's' || c === 'z' || c === 'x' || c === 'j') {
     e.burst(out, t, 0.06, level * 0.32, 'highpass', 5200 / pv.throat, { q: 0.8 });
-    return 0.06;
+    return;
   }
   if (c === 'f' || c === 'v') {
     e.burst(out, t, 0.05, level * 0.2, 'bandpass', 3200, { q: 0.6 });
-    return 0.05;
+    return;
   }
   if (c === 'h') {
     e.burst(out, t, 0.05, level * 0.3, 'bandpass', f2, { q: 1.5 });
-    return 0.045;
+    return;
   }
   if (c === 'm' || c === 'n') {
     e.tone(out, 'triangle', f, t, 0.06, level * 0.6, { band: { freq: 280 / pv.throat, q: 3 }, attack: 0.01 });
-    return 0.05;
   }
-  return 0;
 }
 
 /** One vowel: a buzzing throat through two mouth resonances, gliding from `fromMouth` if a liquid (l, r, w) led in. */
@@ -119,37 +74,46 @@ function vowel(e: AudioEngine, out: AudioNode, t: number, dur: number, f: number
   if (pv.breath > 0.08) e.burst(out, t, dur, level * pv.breath * 0.7, 'bandpass', a[1] * k, { q: 1.6, attack: 0.02 });
 }
 
-/** Speaks a line of text in this voice. */
+/** A line under way: when its words are heard, and `sing`, which voices whatever falls before `until` (so a long line is never all scheduled at once). */
+export interface SpokenLine {
+  marks: SpokenMarks;
+  end: number;
+  sing(until: number): void;
+}
+
+/** Speaks a line of text in this voice, from `t` on, as far as `sing` is called for. */
+export function speech(e: AudioEngine, out: AudioNode, t: number, pv: PersonVoice, text: string, level: number): SpokenLine {
+  const beats = lineBeats(pv.pace, text, () => rnd(0.9, 1.1));
+  const marks = beatMarks(beats, text);
+  let next = 0;
+  const sing = (until: number): void => {
+    for (let b = beats[next]; b && t + b.at < until; b = beats[++next]) {
+      const { s } = b;
+      const [ask, shout] = [s.close === '?', s.close === '!'];
+      const lv = level * 0.09 * (shout ? 1.35 : 1);
+      const base = pv.pitch * (shout ? 1.18 : 1);
+      // Each sentence falls as it goes; stressed syllables lift by the voice's lilt; the end rises at a question.
+      let f = base * (1.08 - s.along * 0.16) * (s.stress ? 1 + pv.lilt * rnd(0.06, 0.16) : 1 - pv.lilt * rnd(0, 0.06));
+      let fTo = f * rnd(0.97, 1.02);
+      if (s.along === 1) fTo = f * (ask ? 1.3 : shout ? 0.92 : 0.8);
+      f = jit(f, 0.02);
+      const a = VOWELS[s.vowel[0] ?? 'a'] ?? [600, 1400];
+      let tt = t + b.at;
+      for (const c of s.onset) {
+        consonant(e, out, tt, c, f, a[1] / pv.throat, lv, pv);
+        tt += consonantTime(c);
+      }
+      vowel(e, out, tt, b.dur, f, fTo, s.vowel, lv, pv, s.onset.slice(-1));
+    }
+  };
+  return { marks, end: t + (marks[marks.length - 1]?.at ?? 0), sing };
+}
+
+/** Speaks a whole line at once. */
 export function talk(e: AudioEngine, out: AudioNode, t: number, pv: PersonVoice, text: string, level: number): SpokenMarks {
-  const syl = syllables(text, 12);
-  const marks: SpokenMarks = [];
-  if (syl.length === 0) return marks;
-  const end = text.trimEnd();
-  const ask = end.endsWith('?');
-  const shout = end.endsWith('!');
-  const lv = level * 0.09 * (shout ? 1.35 : 1);
-  const base = pv.pitch * (shout ? 1.18 : 1);
-  const step = 1 / pv.pace;
-  let tt = t;
-  syl.forEach((s, i) => {
-    const prog = i / Math.max(1, syl.length - 1);
-    const last = i === syl.length - 1;
-    // The sentence falls as it goes; stressed syllables lift by the voice's lilt; the end rises at a question.
-    let f = base * (1.08 - prog * 0.16) * (s.stress ? 1 + pv.lilt * rnd(0.06, 0.16) : 1 - pv.lilt * rnd(0, 0.06));
-    let fTo = f * rnd(0.97, 1.02);
-    if (last) fTo = f * (ask ? 1.3 : shout ? 0.92 : 0.8);
-    f = jit(f, 0.02);
-    const a = VOWELS[s.vowel[0] ?? 'a'] ?? [600, 1400];
-    for (const c of s.onset) tt += consonant(e, out, tt, c, f, a[1] / pv.throat, lv, pv);
-    const dur = step * (s.stress ? 0.72 : 0.55) * (last ? 1.5 : 1) * rnd(0.9, 1.1);
-    vowel(e, out, tt, dur, f, fTo, s.vowel, lv, pv, s.onset.slice(-1));
-    tt += dur + s.gap + step * 0.1;
-    marks.push({ at: tt - t, chars: s.end });
-  });
-  // Past the syllables it sings, the rest of the line keeps the same pace.
-  const done = marks[marks.length - 1];
-  if (done && done.chars < text.length) marks.push({ at: done.at * (text.length / done.chars), chars: text.length });
-  return marks;
+  const l = speech(e, out, t, pv, text, level);
+  l.sing(Infinity);
+  return l.marks;
 }
 
 /** A cry in this voice: the grunt of a blow, a cry of pain, a death scream, a battle cry, a shout to get attention. */

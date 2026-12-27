@@ -138,12 +138,13 @@
   or another person alike. How kindly = `regard`: their feeling + asker's **charisma** skill (`talk.charm.perLevel`)
   - their own reserve (`mind.reserve`, fixed per person); cold answers are curt and turn personal questions away
   (`talk.tone`), warm ones glad. The window shows their trade, a mood word (`talk.moods`) and the last lines said.
-  People talk to each other (`chat.ts`, run by newsSystem): free talkers beside each other take turns asking
-  (`ask.<topic>` bark lines, topics in `talk.together`), answering with `reply`, and reacting (`heard`/`react.<topic>`),
-  aloud near a traveller; news only spreads this way, and a traveller close by gets overheard news in the journal.
-  A talk is hello (`chat.hello`/`helloBack`), turns, goodbye (`chat.bye`/`byeBack`); reactions follow how the answer
-  went (`react.<topic>.<kind>`, `Said.kind`); talk of the `larder` (`talk.larder`) goes by the store's real fullness; a `trade` turn buys what
-  eases a pressing need at the seller's price (`folkDeal`/`folkBuy` in trade.ts, words `talk.trade.folk`).
+  People talk to each other (`chat.ts`, run by newsSystem; words `content/barksChat.ts`): hello, exchanges, goodbye, aloud near a
+  traveller. Only topics with something true to say are asked (`chatTopics.ts` `askable`: news, need, work, family, likes, someone known,
+  larder, a sale, the sky); the asker replies to the very answer (`react.<topic>><kind>`, `Said.kinds`; a deed: `heard><cue>`).
+  A line may end in `|cue`: what it calls for, answered by `<moment>><cue>` lines (a reply that asks: `then>cue`; `source` = who
+  told them, `News.from`, or that they saw it). A plain line must fit after anything. The next line waits until the last is said
+  (`lineSeconds`, `content/speechPace.ts`: one timing for voice, bubbles and turns) + `gap`. Speakers use the `talk` posture.
+  Someone hungry (any pressing need) may be offered what eases it (`folkDeal`/`folkBuy`). News only spreads this way; a traveller close by gets overheard news in the journal.
   Trade (`trade.ts`, words and numbers `talk.trade`): every person has "Let us trade.", a trade box (`DialogueView.trade`)
   of their goods (rack `npc.stock` + bag, coin too) and your bag; input `barter` {give, take}. They ask value x (1 + ask
   - regard - their want of coin), pay value x (pay + regard + `RoleDef.trade.favours` + need it eases, via `sate` effects).

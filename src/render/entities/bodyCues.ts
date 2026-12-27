@@ -26,7 +26,11 @@ const AT_FITTING = 1.8;
 function manning(e: Entity, world: CueWorld | undefined): string | undefined {
   if (e.actor?.playing && Math.hypot(e.vel.x, e.vel.y) < 0.3) return 'play';
   const act = e.actor?.act;
-  if (act) return act.stance;
+  // Hands at work stay on the work while they talk.
+  if (act) return act.stance === 'talk' ? (atFitting(e, world) ?? act.stance) : act.stance;
+  return atFitting(e, world);
+}
+function atFitting(e: Entity, world: CueWorld | undefined): string | undefined {
   const id = e.player?.station ?? e.crew?.fit;
   const fit = id != null ? world?.things?.get(id) : undefined;
   if (!fit || Math.hypot(e.vel.x, e.vel.y) > 0.3) return undefined;

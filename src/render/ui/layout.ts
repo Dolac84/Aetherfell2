@@ -211,5 +211,8 @@ export const LAYOUT_CSS = `
 #ui .downed { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 28px var(--serif); color: var(--warn); }
 #ui .says { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #ui .say { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); font-size: 12px; white-space: nowrap; will-change: transform; }
+#ui .say .pane { overflow: hidden; }
+#ui .say .strip { display: inline-block; white-space: pre; }
+#ui .say.rolled .pane { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
 #ui .say .unsaid { visibility: hidden; }
 `;

@@ -116,7 +116,10 @@ function reap(s: Senses, c: NonNullable<Chore>): boolean {
   // The swing bites the ground 1.2 m ahead: anywhere it lands in the crop's square will do.
   if (Math.abs(d - 1.2) > 0.4) return goVia(s, 'goto', { x: to.x + (dx / d) * 1.2, y: to.y + (dy / d) * 1.2 });
   takeInHand(ctx, me, own);
-  me.angle = Math.atan2(to.y - me.pos.y, to.x - me.pos.x);
+  const toward = Math.atan2(to.y - me.pos.y, to.x - me.pos.x);
+  // The body turns at its own pace: a stroke begun before it has come round lands on whatever is there.
+  const facing = Math.cos(me.angle - toward) > 0.95;
+  me.angle = toward;
   const a = me.actor;
   // Never with someone in the way of the blade.
   const clear = !s.seen.some((o) => o.d < 2.4 && Math.cos(Math.atan2(o.e.pos.y - me.pos.y, o.e.pos.x - me.pos.x) - me.angle) > 0.3);
@@ -125,7 +128,7 @@ function reap(s: Senses, c: NonNullable<Chore>): boolean {
     const round = Math.atan2(dy, dx) + 0.9;
     return goVia(s, 'goto', { x: to.x + Math.cos(round) * 1.2, y: to.y + Math.sin(round) * 1.2 });
   }
-  if (clear && !a.swing && !a.charge && a.wantSwing === null) {
+  if (clear && facing && !a.swing && !a.charge && a.wantSwing === null) {
     a.wantSwing = dirAngle('right');
     a.wantCharge = 0;
   }

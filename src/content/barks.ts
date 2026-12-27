@@ -1,5 +1,6 @@
 // Bark lines of townsfolk (and the folk hired into the party), by moment (see BarkSet in types/defs/speech.ts)
 import type { BarkSet } from '../types';
+import { FOLK_CHAT } from './barksChat';
 import { FAR_TALK } from './barksFar';
 import { FOE_BARKS } from './barksFoes';
 import { FOLK_TALK } from './barksTalk';
@@ -73,10 +74,7 @@ const FOLK: BarkSet = {
   'deathNear.foe': ['Good riddance.', 'Well struck, {by}!', 'One less to worry about.', 'Nobody will miss {who}.'],
   'fire.bold': ['Grab buckets, all of you!', 'Form a line! Water, now!'],
   'tell.killed': ['Did you hear? They found {whom} dead near {place}. {doer} did it, they say.', 'Have you heard about {whom}? Killed near {place}. By {doer}!', 'Keep your voice down... {doer} killed {whom} out by {place}.'],
-  'tell.hurt': ['I saw {doer} set upon {whom} near {place}.', 'Did you hear? {whom} was attacked by {doer} near {place}.', 'Mind yourself, {doer} went for {whom} by {place}.'],
-  heard: ['Is that so?', 'Strange times.', 'You do not say.', 'Gods keep us.'],
-  'heard.foe': ['I will keep clear of {who}, then.', 'I always said {who} was trouble.', 'I will bar my door against {who}.'],
-  'heard.friend': ['Good on {who}.', '{who} did right, I say.', 'Then I owe {who} a drink.'],
+  'tell.hurt': ['{doer} set upon {whom} near {place}.', 'Did you hear? {whom} was attacked by {doer} near {place}.', 'Mind yourself, {doer} went for {whom} by {place}.'],
   'greet.friend': ['Ah, {who}! Good to see you.', 'Well met, friend.', 'There is {who}! Welcome back.'],
   'greet.foe': ['You. Keep walking.', 'I know what you did.', 'Stay away from me.', 'Not you again.'],
   greet: ['Hello there.', 'Morning.', 'Good day to you.', 'Travellers! Welcome.', 'Mind how you go.', 'Need something?', 'You are not from around here.', 'Greetings, {who}.', 'Well met.', 'Watch your purse around here.', 'Fine day for it.'],
@@ -97,4 +95,4 @@ const FOLK: BarkSet = {
 };
 
 /** Every bark set, by the name a thing's `speech.barks` gives. */
-export const BARKS: Readonly<Record<string, BarkSet>> = { folk: { ...FOLK, ...FOLK_TALK, ...FAMILY_TALK, ...FAR_TALK }, child: CHILD_TALK, ...FOE_BARKS };
+export const BARKS: Readonly<Record<string, BarkSet>> = { folk: { ...FOLK, ...FOLK_TALK, ...FOLK_CHAT, ...FAMILY_TALK, ...FAR_TALK }, child: CHILD_TALK, ...FOE_BARKS };

@@ -115,7 +115,7 @@ export interface TalkDef {
   noNews: readonly string[];
   /** People talking to each other (sim/social/chat.ts): see ChatRules. */
   /** What someone says of their own family when asked about themselves: {who} their other half, {list} names. */
-  family: Record<'wed' | 'court' | 'sweet' | 'due' | 'children' | 'child' | 'raised' | 'of' | 'orphan' | 'was', string> & { /** By a dead one's kin, of what they were to them. */ bereft: Record<Bereft[number], string> };
+  family: Record<'wed' | 'court' | 'sweet' | 'due' | 'children' | 'child' | 'raised' | 'of' | 'orphan' | 'was', string> & { /** The same told to a neighbour who asks how things are at home, one thing at a time. */ chat: Readonly<Record<string, readonly string[]>>; /** By a dead one's kin, of what they were to them. */ bereft: Record<Bereft[number], string> };
   together: ChatRules;
   /** Said when a menu of topics opens. */
   prompt: string;
@@ -211,7 +211,7 @@ export interface TradeRules {
   fund: { label: string; go: readonly string[]; nurse: readonly string[]; arm: readonly string[] };
 }
 
-/** When people strike up talk with each other and what about; asks and reactions are bark moments `ask.<topic>` / `react.<topic>` / `heard`. */
+/** When people strike up talk with each other and what about; the lines are bark moments (content/barksChat.ts). */
 export interface ChatRules {
   /** Feeling gained for each other over a talk that went well, lost over one that did not; and how full (0..1) a larder must be to be spoken well of. */
   gain: number;
@@ -223,15 +223,24 @@ export interface ChatRules {
   chance: number;
   company: number;
   reach: number;
-  /** Seconds between lines; a traveller within `overhear` metres writes overheard news in the journal. */
+  /** Seconds between one's last word and the other's first; a traveller within `overhear` metres writes overheard news in the journal. */
   gap: number;
   overhear: number;
-  /** Exchanges per conversation (they take turns asking), and how often each topic is asked. */
+  /** Exchanges per conversation (they take turns asking), `close` more between friends and family, and how often each topic is asked, when it is there to ask about. */
   turns: number;
+  close: number;
+  /** Seconds before the same two strike up again. */
+  again: number;
+  /** Chances: the other asks the same back (`back.<topic>`), a new topic is led in with a `chat.bridge` line, a greeting goes by the hour (`chat.hello.<day part>`). */
+  back: number;
+  bridge: number;
+  hour: number;
   topics: Readonly<Record<string, number>>;
   /** What they may be busy with and still stop to talk ('' = nothing), and how they must be moving (never mid-walk). */
   while: readonly string[];
   modes: readonly AiMode[];
+  /** What takes one of them away with a word (`chat.leave`); anything else breaks it off mid-breath. */
+  leave: readonly string[];
 }
 
 export interface FactionDef {

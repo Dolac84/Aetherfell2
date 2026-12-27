@@ -1,7 +1,7 @@
 // Barks and news: talkers bark when hurt or their plan changes, keep quiet after, remark on rain only under open sky, pick lines by feeling, and pass on news (ground and 3D cell)
 import { CUBE, STONE, check, failures, flatten, gz, run, world } from './matterKit';
 import { spawner } from './smokeKit';
-import { CONTENT } from '../src/content';
+import { CONTENT, lineSeconds } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { barkSystem, newsSystem } from '../src/sim/social';
 import { lineFor } from '../src/sim/social/barks';
@@ -12,6 +12,7 @@ const { sim, me } = world();
 const s = sim.state;
 const ctx = (sim as unknown as { ctx: SimContext }).ctx;
 const { spawn } = spawner(sim);
+const together = { ...CONTENT.talk.together };
 const X = 7600;
 const Y = 6200; // open ground (a megacity now spreads near 7600,7600)
 flatten(sim, X, Y, 20, tileCode('grass'));
@@ -70,7 +71,7 @@ said = barks([blow(victim)]);
 check('a neighbour seeing a friend hurt speaks up for them', said.some((l) => lines('sawHurt.friend').some((t) => l.text === t.replace('{who}', 'Tess'))), JSON.stringify(said));
 
 // ---- News: a witness remembers a killing and tells it, asked in conversation, to someone it meets, who then likes the killer less. ----
-Object.assign(CONTENT.talk.together, { chance: 1, topics: { rumour: 1 }, turns: 2 });
+Object.assign(CONTENT.talk.together, { chance: 1, topics: { rumour: 1 }, turns: 2, close: 0, again: 0 });
 const told: { speaker: number; text: string }[] = [];
 const news = (): void => newsSystem({ ...ctx, heard: [], emit: (e: SimEvent) => (e.type === 'say' ? told.push(e) : undefined) } as SimContext);
 const gossipAt = (where: string, x: number, y: number, z: number): void => {
@@ -124,8 +125,8 @@ const tradeAt = (where: string, x: number, y: number, z: number): void => {
   me.pos.x = x + 3;
   me.pos.y = y;
   run(sim, 1);
-  if (buyer.ai) buyer.ai.chat = { with: seller.id, lead: true, step: 0, next: s.tick, topics: ['trade'] };
-  if (seller.ai) seller.ai.chat = { with: buyer.id, lead: false, step: 0, next: s.tick, topics: ['trade'] };
+  if (buyer.ai) buyer.ai.chat = { with: seller.id, lead: true, part: 'hello', next: s.tick, topics: [] };
+  if (seller.ai) seller.ai.chat = { with: buyer.id, lead: false, part: 'hello', next: s.tick, topics: [] };
   told.length = 0;
   for (let k = 0; k < 800 && buyer.ai!.chat; k++) {
     s.tick++;
@@ -135,11 +136,68 @@ const tradeAt = (where: string, x: number, y: number, z: number): void => {
   const ours = told.filter((l) => l.speaker === buyer.id || l.speaker === seller.id);
   const said = ours.map((l) => l.text);
   check(`${where}: folk buy what they need from each other`, has(buyer, 'bread') === 1 && has(seller, 'coin') > 0 && has(buyer, 'coin') < 40, JSON.stringify(said));
-  check(`${where}: the talk opens with hello and closes with goodbye`, ours[0]?.speaker === buyer.id && ours[1]?.speaker === seller.id && said.length >= 7 && ours[said.length - 1]?.speaker === seller.id, JSON.stringify(said));
-  check(`${where}: the seller answers the ask with a price, and the buyer pays`, CONTENT.talk.trade.folk.price.some((t) => said[3]?.startsWith(t.split('{')[0] ?? '')) && ours[3]?.speaker === seller.id && lines('react.trade.price').concat(lines('react.trade.hunger')).includes(said[4] ?? ''), JSON.stringify(said));
+  check(`${where}: the talk opens with hello and closes with goodbye`, ours[0]?.speaker === buyer.id && ours[1]?.speaker === seller.id && said.length >= 7 && ours[said.length - 1]?.speaker !== ours[said.length - 2]?.speaker, JSON.stringify(said));
+  check(`${where}: the seller answers the ask with a price, and the buyer pays`, CONTENT.talk.trade.folk.price.some((t) => said[3]?.startsWith(t.split('{')[0] ?? '')) && ours[3]?.speaker === seller.id && lines('react.trade>price').includes(said[4] ?? ''), JSON.stringify(said));
 };
 tradeAt('ground', X + 10, Y + 14, gz(sim, X + 10, Y + 14));
 tradeAt('3D cell roof', X + 10, Y - 20, roofZ + 1);
+
+// ---- Taking turns: nobody speaks before the other has finished, whatever the length of the line; and words answer the words before them. ----
+Object.assign(CONTENT.talk.together, together, { turns: 4 });
+const talkAt = (where: string, x: number, y: number, z: number): void => {
+  me.pos.x = x + 3;
+  me.pos.y = y;
+  let cut = 0;
+  let longest = 0;
+  let astray = '';
+  let hands = 0;
+  let lines = 0;
+  for (let k = 0; k < 40; k++) {
+    const [a, b] = [folk(x, y), folk(x + 1, y)];
+    a.npc!.name = 'Bram';
+    b.npc!.role = 'smith';
+    for (const e of [a, b]) e.z = z;
+    a.actor!.sheet.needs = { hunger: k % 3 === 0 ? 0.9 : 0, rest: k % 3 === 1 ? 0.9 : 0 };
+    s.tick += 2000;
+    run(sim, 1);
+    delete a.actor!.act;
+    a.ai!.chat = { with: b.id, lead: true, part: 'hello', next: s.tick, topics: [] };
+    b.ai!.chat = { with: a.id, lead: false, part: 'hello', next: s.tick, topics: [] };
+    let done = 0;
+    let wants: string | undefined;
+    for (let t = 0; t < 3000 && a.ai!.chat; t++) {
+      s.tick++;
+      a.ai!.doing = b.ai!.doing = 'wander';
+      told.length = 0;
+      news();
+      const l = told.find((q) => q.speaker === a.id || q.speaker === b.id);
+      if (!l) continue;
+      const by = l.speaker === a.id ? a : b;
+      lines++;
+      if (s.tick < done) cut++;
+      if (by.actor!.act?.stance === 'talk') hands++;
+      // What the last line called for is what comes back.
+      const answers = wants ? Object.entries(CONTENT.barks.folk ?? {}).filter(([m]) => m.split('.').some((p) => p.endsWith(`>${wants}`))).flatMap(([, v]) => v) : [];
+      if (answers.length && !answers.some((r) => new RegExp(`^${r.split('|')[0]!.replace(/[.?!]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`).test(l.text))) astray ||= `${wants}: ${l.text}`;
+      wants = a.ai!.chat?.part === 'over' ? undefined : a.ai!.chat?.cue;
+      if (wants === 'source') wants = undefined;
+      const secs = lineSeconds(CONTENT.things[by.def]?.speech?.voice, by.id, l.text);
+      longest = Math.max(longest, secs);
+      done = s.tick + secs * 20;
+    }
+    for (const e of [a, b]) s.entities.delete(e.id);
+  }
+  check(`${where}: each waits for the other to finish speaking`, cut === 0 && lines > 200 && longest > 3, `${cut} of ${lines} cut in, longest ${longest.toFixed(1)} s`);
+  check(`${where}: a line that calls for an answer gets that answer`, astray === '', astray);
+  check(`${where}: whoever speaks talks with their hands`, hands > lines * 0.95, `${hands} of ${lines}`);
+};
+talkAt('ground', X + 10, Y + 14, gz(sim, X + 10, Y + 14));
+talkAt('3D cell roof', X + 10, Y - 20, roofZ + 1);
+for (const [set, all] of Object.entries(CONTENT.barks)) {
+  const cues = Object.values(all).flat().flatMap((l) => l.split('|').slice(1)).filter((c) => c !== 'source');
+  const deaf = cues.filter((c) => !Object.keys(all).some((m) => m.includes(`>${c}`)));
+  check(`${set}: every line that calls for an answer has one`, deaf.length === 0, deaf.join(', '));
+}
 
 // ---- A crowd takes turns: many talkers close together voice a few lines at a time and do not echo each other. ----
 const crowd = (where: string, x: number, y: number, z: number): void => {

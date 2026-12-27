@@ -8,5 +8,5 @@ export type { StepOpts, Struck, SwingOpts } from './materials';
 export { chew, gulp, gush, heldFast, jingle, leather, pluck, rustle, whir } from './foley';
 export { wings } from './wildCalls';
 export { Recent, crowded, fatigue, hashString, jit, rnd, rint, clamp, stable } from './vary';
-export { personVoice, talk, cry, murmur } from './speech';
-export type { PersonVoice, Cry, SpokenMarks } from './speech';
+export { personVoice, speech, talk, cry, murmur } from './speech';
+export type { PersonVoice, Cry, SpokenLine, SpokenMarks } from './speech';

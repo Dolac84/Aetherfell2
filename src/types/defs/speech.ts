@@ -36,6 +36,7 @@ export interface SpeechDef {
  * routine sends them somewhere (go.home, go.square, go.tavern, go.work for any other) or 'status.<id>' when a status
  * takes hold. A moment may have variants: `<moment>.friend` / `.foe` by how the speaker feels about {who}, else
  * `.bold` / `.timid` by its temper (timid = it likes to panic); missing variants fall back to the moment's own lines.
+ * In conversation (content/barksChat.ts) a line may end in `|cue`, and `<moment>><cue>` lines answer it.
  * News moments: `tell.<deed>` (with {doer}, {whom}, {place}) and `heard` (with {who} = the doer). Lines may say {name} (their own), {foe} (what they fight), {place} (where they go) and {who} (the one they react to).
  */
 export type BarkSet = Readonly<Record<string, readonly string[]>>;

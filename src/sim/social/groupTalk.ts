@@ -12,7 +12,7 @@ function whereNow(ctx: SimContext, g: Group): Vec2 {
 }
 
 /** A rumour of one group within its way's `talk` of `npc` (`roll` picks which), or null when none is about. */
-export function groupRumour(ctx: SimContext, npc: Entity, roll: number): { text: string; who?: number } | null {
+export function groupRumour(ctx: SimContext, npc: Entity, roll: number): { text: string; who?: number; mood: string } | null {
   const { state, content } = ctx;
   const near: { g: Group; at: Vec2 }[] = [];
   for (const g of state.groups?.list ?? []) {
@@ -29,5 +29,7 @@ export function groupRumour(ctx: SimContext, npc: Entity, roll: number): { text:
   const prey = j.to === 'prey' ? state.groups?.list.find((o) => o.id === g.target)?.name : undefined;
   const lone = content.groups[g.kind]?.lone ? personOf(state, g) : undefined;
   const text = fillText(j.told, { who: (lone && topScore(ctx, lone)?.with) ?? 'someone', name: g.name, place: place ?? `somewhere ${direction(npc.pos, g.to)}`, prey: prey ?? 'traders', dir: direction(npc.pos, at), dist: distanceWords(ctx, Math.hypot(at.x - npc.pos.x, at.y - npc.pos.y)) });
-  return { text: text.charAt(0).toUpperCase() + text.slice(1), ...(lone ? { who: lone.id } : {}) };
+  // What it means to those who hear it, by what the journey does.
+  const mood = j.robs || j.raid || j.to === 'quarry' ? 'foe' : j.wards ? 'guard' : j.cargo ? 'trade' : j.show ? 'show' : 'road';
+  return { text: text.charAt(0).toUpperCase() + text.slice(1), mood, ...(lone ? { who: lone.id } : {}) };
 }

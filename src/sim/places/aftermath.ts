@@ -82,11 +82,11 @@ function heard(ctx: SimContext, bookOf: (place: number) => PlaceBook | undefined
       // Rung with nothing wrong: someone comes to see why.
       if (!turnOut(ctx, l, ev)) raise('look', Math.floor(ev.x), Math.floor(ev.y), ev.z);
     } else if (ev.type === 'tileBroken') {
-      // A crop cut where it will not grow back by itself (reaped wheat) is sown again; anything else broken is looked into.
+      // A crop cut where it will not grow back by itself (reaped wheat) is sown again; ground dug stays ground; anything else broken is looked into.
       const was = content.tiles[ev.tile];
       if (was?.sown !== undefined) {
         if (was.breaksInto !== undefined && !content.tiles[was.breaksInto]?.later) burnt(ctx, bookOf, ev.x, ev.y, ev.z ?? GROUND_Z, 0, ev.tile, null);
-      } else if (!handTaken(was)) {
+      } else if (!handTaken(was) && was?.breaksInto !== ev.tile) {
         raise('look', ev.x, ev.y, ev.z ?? GROUND_Z);
         // What a traveller laid is theirs to mend.
         if (ownerOf(ctx, ev.x, ev.y, ev.z ?? GROUND_Z, ev.tile) >= 0) {
@@ -302,7 +302,7 @@ function keepGraves(ctx: SimContext, place: number, b: PlaceBook): void {
   }
 }
 
-/** The nearest thing in flower to (x, y) that can be picked by hand. */
+/** The nearest thing in flower to (x, y) that can be picked by hand (well in bloom: a fading one mostly gives nothing, and the walk is made again and again). */
 function bloomNear(ctx: SimContext, x: number, y: number, r: number): { x: number; y: number } | undefined {
   const { tiles, content, state } = ctx;
   const F = content.rules.graves.flowers;
@@ -313,7 +313,7 @@ function bloomNear(ctx: SimContext, x: number, y: number, r: number): { x: numbe
     if (d >= bd || !tiles.loaded(x + i, y + j)) continue;
     const inf = tiles.info(x + i, y + j);
     if (!handTaken(inf) || !inf.yield || !content.loot[inf.yield.loot]?.entries.some((l) => l.item === F)) continue;
-    if (bearing(inf.yield.turn, state.weather, tiles.heat(x + i, y + j) - seasonWarmth(state.weather), yearIn(content.realms, state.realm)) > 0.1) [best, bd] = [{ x: x + i, y: y + j }, d];
+    if (bearing(inf.yield.turn, state.weather, tiles.heat(x + i, y + j) - seasonWarmth(state.weather), yearIn(content.realms, state.realm)) > 0.6) [best, bd] = [{ x: x + i, y: y + j }, d];
   }
   return best;
 }

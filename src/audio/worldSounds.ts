@@ -1,7 +1,7 @@
 // Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech, thunder (split from gameAudio.ts)
 import type { SimEvent, SimState } from '../types';
 import { CONTENT, itemDef, thingDef, spellFor } from '../content';
-import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, talk, rint, rnd, runeMotif, stable, statusOn, step, strike, swing } from './sfx';
+import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, rint, rnd, runeMotif, stable, statusOn, step, strike, swing } from './sfx';
 
 import { clink } from './poseSounds';
 import { asGround, asItem, treadOn } from './struck';
@@ -323,17 +323,17 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
     case 'say': {
       const sp = state.entities.get(ev.speaker);
       if (!sp) break;
-      const out = a.at(sp.pos.x, sp.pos.y, 25, sp.z, 1.5);
+      const out = a.at(sp.pos.x, sp.pos.y, 25, sp.z, 1.5, sp);
       const pv = a.personOf(sp);
       const v = pv ? null : a.voiceOf(sp);
-      if (out && pv) a.spoken.set(sp.id, { start: performance.now() + (t - e.now) * 1000, marks: talk(e, out, t, pv, ev.text, 1) });
+      if (out && pv) a.spoken.set(sp.id, { start: performance.now() + (t - e.now) * 1000, marks: a.speakLine(`${sp.id}`, out, t, pv, ev.text) });
       else if (out && v) murmur(e, out, t, v, ev.text, 1);
       break;
     }
     case 'voiceThrown': {
       const pv = a.personOf(state.entities.get(ev.source));
       const out = a.at(ev.x, ev.y, CONTENT.rules.senses.loud.voiceThrown, ev.z, 1.5);
-      if (out && pv) talk(e, out, t, pv, ev.text, 1);
+      if (out && pv) a.speakLine(`${ev.source}:thrown`, out, t, pv, ev.text);
       break;
     }
     case 'thunder': {

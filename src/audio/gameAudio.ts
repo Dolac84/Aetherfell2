@@ -11,11 +11,11 @@ import type { Spot } from './emitters';
 import { hear } from './soundPaths';
 import { MusicEngine, STYLE_IDS } from './music';
 import type { MusicStatus, StyleId } from './music';
-import { Recent, cry, fatigue, individual, personVoice, rnd, speak, speciesVoice } from './sfx';
+import { Recent, cry, fatigue, individual, personVoice, rnd, speak, speciesVoice, speech } from './sfx';
 import type { PersonVoice, Struck } from './sfx';
 import { asThing, asWall } from './struck';
 import { GROUND_Z } from '../types/matter';
-import type { SpokenMarks, Utterance, VoiceProfile } from './sfx';
+import type { SpokenLine, SpokenMarks, Utterance, VoiceProfile } from './sfx';
 import { bodySounds } from './bodySounds';
 import { worldSounds } from './worldSounds';
 import { WingSounds } from './wingSounds';
@@ -39,6 +39,9 @@ const MUSIC_TRIM = 0.4;
 /** Under heavy snow a sound `far` metres off is shut away by `most`. */
 const HUSH = { most: 0.65, far: 45 };
 
+/** Seconds of a spoken line put into the engine ahead of the ear: enough to ride out a slow frame. */
+const SING_AHEAD = 0.5;
+
 /**
  * Sound for the whole game. Reacts to sim events (steps, swings, spells, doors, fire) with sounds
  * placed in stereo by where they happened, keeps an ambient bed that follows the surroundings
@@ -61,6 +64,8 @@ export class GameAudio {
   recent = new Recent();
   /** The last line each speaker voiced: when it began (page clock, ms) and when each part was heard. */
   spoken = new Map<number, { start: number; marks: SpokenMarks }>();
+  /** Lines being spoken now, by who (`mouth`): voiced a little ahead at a time. */
+  private lines = new Map<string, { out: AudioNode; line: SpokenLine }>();
   foot = new Map<number, 0 | 1>();
   private sampleTimer = 0;
   private crafts = new CraftSounds();
@@ -261,6 +266,19 @@ export class GameAudio {
     return e.spatial(w.right, w.up, w.ahead, this.carry(w.d), prio, () => [this.where(x, y, z), null]);
   }
 
+  /** Speaks a line through `out`; whatever this mouth was still saying breaks off. */
+  speakLine(mouth: string, out: AudioNode, t: number, pv: PersonVoice, text: string): SpokenMarks {
+    const e = this.e;
+    if (!e) return [];
+    const was = this.lines.get(mouth);
+    if (was && was.line.end > t && was.out instanceof GainNode) was.out.gain.setTargetAtTime(0, t, 0.02);
+    const line = speech(e, out, t, pv, text, 1);
+    e.emitters.hold(out, line.end);
+    line.sing(e.now + SING_AHEAD);
+    this.lines.set(mouth, { out, line });
+    return line.marks;
+  }
+
   /** Takes the timing of the line this speaker just voiced, so its words can be shown as they are heard. */
   takeSpoken(id: number): { start: number; marks: SpokenMarks } | null {
     const s = this.spoken.get(id) ?? null;
@@ -355,6 +373,10 @@ export class GameAudio {
         console.warn('[music] stopped after an error; sound effects carry on.', err);
         this.music = null;
       }
+    }
+    for (const [mouth, l] of this.lines) {
+      l.line.sing(e.now + SING_AHEAD);
+      if (l.line.end < e.now) this.lines.delete(mouth);
     }
     if (!me) return;
     this.listener = { x: me.pos.x, y: me.pos.y, angle: me.angle, z: me.z };

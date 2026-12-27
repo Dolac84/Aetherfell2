@@ -86,6 +86,7 @@ export { aName, composeName, fillText, pickWeighted, pluralName, siteBaseName, t
 export { craftProblem, freeCraft, enchantPlan, misfireChance, type EnchantPlan, fits, gather, gatherStrike, noMoreThanItTook, hasTool, haveFor, heldTool, spotYield, keeperIn, madeCount, madeItem, shortOf, takeInputs, wouldTake, halfKnown, workplaceIn, recipeAt, takeName, towSpeed, workTicks, workedOf, workMaterials, madeMaterial, craftName, ablaze, fireIn, learnRecipe, teachersOf } from './crafting';
 export { craftAid, gradeOf, graded, meanGrade, paceTime, qualityWord, rankOdds, rollRank, type CraftAid } from './craftGrade';
 export { validateContent } from './validate';
+export { consonantTime, lineBeats, lineSeconds, beatMarks, ownValue, paceOf, seeded, spokenMarks, stable, type SpokenMarks } from './speechPace';
 export { guildRank } from './guilds';
 export { biomeShare, biomeTop } from './biomes';
 
