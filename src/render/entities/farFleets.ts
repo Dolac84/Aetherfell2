@@ -47,7 +47,11 @@ export class FarFleets {
       }
       const at = groupAt(f, state.tick - 1 + alphaOf(s.e));
       const d = Math.hypot(at.x - cx, at.y - cy);
-      if (Math.abs(at.x - s.gx) + Math.abs(at.y - s.gy) > REGROUND) {
+      // The land there may take a city's plan to know: worked out a piece a frame, the ship keeps its height (or stays unseen) till then.
+      const moved = Math.abs(at.x - s.gx) + Math.abs(at.y - s.gy) > REGROUND;
+      const known = !moved || !this.sampler || this.sampler.prepare(at.x, at.y, at.x, at.y, REGROUND);
+      if (!known && s.gx === Infinity) continue;
+      if (moved && known) {
         s.ground = Math.max(0, this.sampler?.sample(at.x, at.y, REGROUND).ground ?? 0);
         s.gx = at.x;
         s.gy = at.y;

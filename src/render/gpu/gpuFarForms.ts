@@ -81,14 +81,14 @@ export function run(r: number[], at: number, n: number): void {
   else r.push(at, n);
 }
 
-/** The per-building inputs of a program over the shared building layout: [location, size, byte offset]. */
-export function formAttrs(gl: WebGL2RenderingContext, p: WebGLProgram, list: readonly (readonly [string, number, number])[]): FormAttr[] {
+/** The per-building inputs of a program over the shared building layout: [location, size, byte offset]; `each`: 0 when a building is one point. */
+export function formAttrs(gl: WebGL2RenderingContext, p: WebGLProgram, list: readonly (readonly [string, number, number])[], each: 0 | 1 = 1): FormAttr[] {
   const out: FormAttr[] = [];
   for (const [name, size, off] of list) {
     const a = attrib(p, name);
     if (a < 0) continue;
     gl.enableVertexAttribArray(a);
-    gl.vertexAttribDivisor(a, 1);
+    gl.vertexAttribDivisor(a, each);
     out.push([a, size, off]);
   }
   return out;

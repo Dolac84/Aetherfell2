@@ -22,6 +22,7 @@ export function fillWater(out: Float32Array, tiles: ReadonlyTiles, ox: number, o
   const T = n + 2;
   const tile = scratchTiles(T * T);
   tile.fill(Number.NaN);
+  let any = false;
   const x0 = ox - 1;
   const y0 = oy - 1;
   for (let cy = Math.floor(y0 / CHUNK_SIZE); cy * CHUNK_SIZE < y0 + T; cy++) {
@@ -33,9 +34,13 @@ export function fillWater(out: Float32Array, tiles: ReadonlyTiles, ox: number, o
         if (!info?.liquid || !info.level) continue;
         const i = cx * CHUNK_SIZE + (k % CHUNK_SIZE) - x0;
         const j = cy * CHUNK_SIZE + Math.floor(k / CHUNK_SIZE) - y0;
-        if (i >= 0 && j >= 0 && i < T && j < T) tile[j * T + i] = ch.level[k] ?? 0;
+        if (i >= 0 && j >= 0 && i < T && j < T) (any = true), (tile[j * T + i] = ch.level[k] ?? 0);
       }
     }
+  }
+  if (!any) {
+    for (let k = 0; k < W * W * 4; k += 4) (out[k + 1] = out[k] ?? 0), (out[k + 2] = 0);
+    return;
   }
   for (let j = 0; j < W; j++) {
     for (let i = 0; i < W; i++) {

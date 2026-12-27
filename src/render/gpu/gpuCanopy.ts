@@ -48,12 +48,13 @@ vec3 canopyShade(vec3 ground, vec3 col, float cover){ return mix(ground * (1.0 -
 const VS = `#version 300 es
 uniform mat4 uVP; uniform sampler2D uH; uniform sampler2D uC; uniform vec3 uEye; uniform vec2 uOrigin; uniform float uCell;
 uniform vec4 uHole; uniform vec2 uIn; uniform vec2 uOut; uniform float uKeep; uniform int uN;
-in vec2 aQ; in uint aCell;
+in uint aCell; // four corners a tree, told apart by their place in the list
 ${YEAR_SHADER}
 ${HASH}
 flat out float vKeep; flat out float vLie;
 out vec2 vUV; out vec3 vPos; flat out vec3 vCol; flat out float vFade; flat out float vSeed; flat out vec2 vSide;
 void main(){
+  vec2 aQ = vec2(float(gl_VertexID & 1) - 0.5, float((gl_VertexID >> 1) & 1));
   ivec2 c = ivec2(int(aCell) % uN, int(aCell) / uN);
   ivec2 w = ivec2(floor(uOrigin / uCell + 0.5)) + c;
   vec4 hc = texelFetch(uH, c, 0);
@@ -129,15 +130,12 @@ export class FarTrees {
     this.prog = compile(gl, VS, FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
-    const b = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, b);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]), gl.STATIC_DRAW);
-    const a = attrib(this.prog, 'aQ');
-    gl.enableVertexAttribArray(a);
-    gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    const idx = new Uint32Array(n * n * 6);
+    for (let t = 0; t < n * n; t++) [0, 1, 2, 2, 1, 3].forEach((v, k) => { idx[t * 6 + k] = t * 4 + v; });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     this.cell = attrib(this.prog, 'aCell');
     gl.enableVertexAttribArray(this.cell);
-    gl.vertexAttribDivisor(this.cell, 1);
     gl.bindVertexArray(null);
   }
 
@@ -173,12 +171,12 @@ export class FarTrees {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, l.cTex);
       gl.bindBuffer(gl.ARRAY_BUFFER, l.trees.buf);
+      gl.vertexAttribIPointer(this.cell, 1, gl.UNSIGNED_SHORT, 0, 0);
       for (let r = 0; r < runs.length; r += 2) {
         const at = l.trees.starts[runs[r] as number] as number;
         const n = (l.trees.starts[(runs[r] as number) + (runs[r + 1] as number)] as number) - at;
         if (n <= 0) continue;
-        gl.vertexAttribIPointer(this.cell, 1, gl.UNSIGNED_SHORT, 0, at * 2);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, at * 24);
       }
     }
     gl.activeTexture(gl.TEXTURE0);

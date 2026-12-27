@@ -104,14 +104,12 @@ export class GpuMotes {
         if (a < 0) continue;
         gl.enableVertexAttribArray(a);
         gl.vertexAttribPointer(a, 4, gl.FLOAT, false, MOTE_STRIDE * 4, i * 16);
-        gl.vertexAttribDivisor(a, 1);
       }
       const av = attrib(pg, 'aVel');
       if (av >= 0) {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.velBuf);
         gl.enableVertexAttribArray(av);
         gl.vertexAttribPointer(av, 3, gl.FLOAT, false, 12, 0);
-        gl.vertexAttribDivisor(av, 1);
       }
       this.vaos.push(vao);
     }
@@ -127,7 +125,7 @@ export class GpuMotes {
     gl.bufferData(gl.ARRAY_BUFFER, m.vel.subarray(0, m.count * 3), gl.DYNAMIC_DRAW);
     this.use(this.lit, 0, vp, cam, env, height);
     gl.uniform3f(loc(gl, this.lit, 'uFog'), env.fog[0] / 255, env.fog[1] / 255, env.fog[2] / 255);
-    gl.drawArraysInstanced(gl.POINTS, 0, 1, m.count);
+    gl.drawArrays(gl.POINTS, 0, m.count);
   }
 
   /** Drawn over the lit scene: shining particles (flames, sparks, glowing spell motes) add their light, depth-tested. */
@@ -138,7 +136,7 @@ export class GpuMotes {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.depthMask(false);
-    gl.drawArraysInstanced(gl.POINTS, 0, 1, m.count);
+    gl.drawArrays(gl.POINTS, 0, m.count);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

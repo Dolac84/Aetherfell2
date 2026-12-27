@@ -86,9 +86,8 @@ export class GpuWonderShade {
     this.all = [];
   }
 
-  /** Takes in a printed place (towns are passed over). */
-  add(forms: Float32Array, spent: boolean): void {
-    const o = outlineOf(forms, spent);
+  /** Takes in a printed place's outline (towns have none). */
+  add(o: Outline | null): void {
     if (o) this.all.push(o);
   }
 

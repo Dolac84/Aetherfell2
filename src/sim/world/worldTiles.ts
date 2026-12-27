@@ -258,7 +258,8 @@ export class WorldTiles implements TileAccess {
   }
 
   sheltered(x: number, y: number): boolean {
-    return !this.state.volume.openSky(x, y, this.ground(x, y));
+    const top = this.state.volume.topAt(x, y);
+    return top > -Infinity && top > this.ground(x, y) + 0.01;
   }
   roofs(): number {
     return this.state.volume.version;

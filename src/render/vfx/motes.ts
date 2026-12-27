@@ -243,7 +243,7 @@ export class Motes {
         vz = -vz * k.wall;
       }
       if (moved) this.place(n, x, y, oz + 0.05, volume);
-      const fl = Math.max(this.floor[n] ?? -Infinity, tiles.ground(x, y));
+      const fl = Math.max(this.floor[n] ?? -Infinity, landAt(tiles, x, y));
       this.ground[n] = 0;
       if (z <= fl) {
         z = fl;
@@ -292,7 +292,12 @@ export class Motes {
   }
 }
 
+/** The land here; none yet where it is not made (a speck over far land must not have it made in the middle of a frame). */
+function landAt(tiles: ReadonlyTiles, x: number, y: number): number {
+  return tiles.loaded(x, y) ? tiles.ground(x, y) : -Infinity;
+}
+
 /** Whether a particle at (x, y, z) is inside a wall tile or a solid 3D cell. */
 function solidAt(tiles: ReadonlyTiles, volume: ReadonlyVolume, x: number, y: number, z: number): boolean {
-  return tiles.blocked(Math.floor(x), Math.floor(y)) || volume.solidBetween(x, y, z, z + 0.05);
+  return (tiles.loaded(x, y) && tiles.blocked(Math.floor(x), Math.floor(y))) || volume.solidBetween(x, y, z, z + 0.05);
 }

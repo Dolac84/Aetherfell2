@@ -160,17 +160,19 @@ export class GpuSprites {
     }
     const at = s.h > GPU_SPRITES.band || s.w > GPU_SPRITES.atlas ? null : this.place(s.w, s.h);
     if (!at) return null;
-    const px = new Uint32Array(s.px);
-    if (coded && s.regions) {
+    let px = s.px;
+    const { regions, shade } = s;
+    if (coded && regions) {
+      px = new Uint32Array(s.px);
       for (let i = 0; i < px.length; i++) {
-        const reg = s.regions[i] ?? 0;
-        if (reg) px[i] = ((REGION_A << 24) | ((s.shade?.[i] ?? SHADE_ONE) << 8) | Math.min(reg, GPU_SPRITES.palW - 1)) >>> 0;
+        const reg = regions[i] ?? 0;
+        if (reg) px[i] = ((REGION_A << 24) | ((shade?.[i] ?? SHADE_ONE) << 8) | Math.min(reg, GPU_SPRITES.palW - 1)) >>> 0;
       }
     }
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.atlas);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, at.x, at.y, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer));
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, at.x, at.y, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
     gl.bindTexture(gl.TEXTURE_2D, this.shape);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, at.x, at.y, s.w, s.h, gl.RGBA, gl.UNSIGNED_BYTE, s.shape ?? flatShape(s.w * s.h));
     const slot: Slot = { ...at, w: s.w, h: s.h, used: this.frame };

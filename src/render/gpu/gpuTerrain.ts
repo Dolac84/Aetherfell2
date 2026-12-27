@@ -43,7 +43,7 @@ interface Level {
   lo: Float32Array;
   hi: Float32Array;
   /** The far trees on it: their cells, and where each square's begin. */
-  trees: { buf: WebGLBuffer; cells: Uint16Array; starts: Uint16Array } | null;
+  trees: { buf: WebGLBuffer; cells: Uint16Array; quads: Uint16Array; starts: Uint16Array } | null;
   c: Uint8Array;
   /** The same colours, a cell at a time. */
   rgba: Uint32Array;
@@ -96,7 +96,7 @@ export class GpuTerrain {
         hTex: makeTexture(gl, gl.RGBA32F, V, V, gl.RGBA, gl.FLOAT),
         cTex: makeTexture(gl, gl.RGBA8, V, V, gl.RGBA, gl.UNSIGNED_BYTE),
         lo: new Float32Array(SQ * SQ), hi: new Float32Array(SQ * SQ),
-        trees: (GPU_CANOPY.levels as readonly number[]).includes(L) ? { buf: gl.createBuffer() as WebGLBuffer, cells: new Uint16Array(N * N), starts: new Uint16Array(SQ * SQ + 1) } : null,
+        trees: (GPU_CANOPY.levels as readonly number[]).includes(L) ? { buf: gl.createBuffer() as WebGLBuffer, cells: new Uint16Array(N * N), quads: new Uint16Array(N * N * 4), starts: new Uint16Array(SQ * SQ + 1) } : null,
         h: new Float32Array(V * V * 4), c, rgba: new Uint32Array(c.buffer), code: new Uint8Array(V * V).fill(255), st: new Uint8Array(V * V * 4 * STATE_LAYERS), stDirty: true,
         stTex: makeTextureArray(gl, gl.RGBA8, V, V, STATE_LAYERS, gl.RGBA, gl.UNSIGNED_BYTE),
         codeTex: makeTexture(gl, gl.R8UI, V, V, gl.RED_INTEGER, gl.UNSIGNED_BYTE),
@@ -181,7 +181,9 @@ export class GpuTerrain {
     if (l.trees) {
       const n = treeCells(h, N, ox, oy, l.cs, treeKeep(l.cs), GPU_CANOPY.fullAt, l.trees.cells, l.trees.starts);
       gl.bindBuffer(gl.ARRAY_BUFFER, l.trees.buf);
-      gl.bufferData(gl.ARRAY_BUFFER, l.trees.cells.subarray(0, n), gl.DYNAMIC_DRAW);
+      const { cells, quads } = l.trees;
+      for (let k = 0; k < n; k++) quads.fill(cells[k] as number, k * 4, k * 4 + 4);
+      gl.bufferData(gl.ARRAY_BUFFER, quads.subarray(0, n * 4), gl.DYNAMIC_DRAW);
     }
     gl.bindTexture(gl.TEXTURE_2D, l.hTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, V, V, gl.RGBA, gl.FLOAT, l.h);

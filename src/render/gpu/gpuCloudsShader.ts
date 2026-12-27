@@ -206,7 +206,7 @@ void main(){
       // Sun: the cloud toward the sun 8, 30, 100 and 300 m out; light also scatters on through thick cloud (three
       // ever weaker, ever further-reaching octaves), so sunlit sides glow white and the shade inside stays soft.
       float od = 0.0, sj = 0.0;
-      for (int j = 0; j < 4; j++){
+      if (sd.z > -0.1) for (int j = 0; j < 4; j++){
         float dj = j == 0 ? 8.0 : j == 1 ? 30.0 : j == 2 ? 100.0 : 300.0;
         od += thickAt(p + sd * dj) * (dj - sj); sj = dj;
       }

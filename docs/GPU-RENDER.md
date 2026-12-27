@@ -62,4 +62,8 @@ Measure with `scripts/passBench.mjs <picture folder> <scenes>` (`OUT=<build>`): 
 - Light shafts (`gpuGodRays.ts`): one small map of how far the sun reaches is drawn round the eye, and the shaft steps read it instead of each tracing its own ray.
 - Clouds (`gpuSkyBlocks.ts`): each 16-texel block of the cloud maps keeps every layer's lowest and highest cloud (2 bytes a layer, all layers in one texel), so the march jumps clear air; noise is read only where it can change the result.
 - Surface fog: the pressure solve holds four cells a texel, so `FOG_N` must be even.
+- Far lights, motes and far shapes (`gpuFarLights.ts`, `gpuMotes.ts`, `gpuFarForms.ts`) are plain lists of points, never one stamped shape per item: a card draws tiny stamped shapes slowly.
+- Far towns (`gpuFarBuildings.ts` `townOf`): a town's cells and outline are sorted once per print and kept, so a rebuild only packs them.
+- `gpuSolid.ts` and `gpuSolidWater.ts` send the ground round the eye again only when a chunk, brick or door in reach has changed.
+- Never ask the page for its size in a frame (a `ResizeObserver` tells it), and never make land for an effect: read only `tiles.loaded` ground.
 - A shader input needs its type in the pattern in `gpuPrograms.ts` `compile`, or `attrib` gives -1 and the draw is silently dropped.

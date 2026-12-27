@@ -83,13 +83,13 @@ export class GpuFarLights {
   constructor(private readonly gl: WebGL2RenderingContext, private readonly forms: GpuFarBuildings) {
     this.lightProg = compile(gl, VS_LIGHT, FS);
     this.formProg = compile(gl, VS_FORM, FS);
-    // Every glow is one instanced point.
+    // Every glow is one point of a plain list (an instance each made the card start over for every light).
     this.buf = gl.createBuffer() as WebGLBuffer;
     const S = FAR_LIGHT.stride * 4;
     this.lightVao = this.vao(this.lightProg, this.buf, S, [['aA', 4, 0], ['aB', 4, 16]]);
     this.formVao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.formVao);
-    this.formAttrs = formAttrs(gl, this.formProg, [['aA', 4, 0], ['aB', 4, 16], ['aG', 3, 40]]);
+    this.formAttrs = formAttrs(gl, this.formProg, [['aA', 4, 0], ['aB', 4, 16], ['aG', 3, 40]], 0);
     gl.bindVertexArray(null);
   }
 
@@ -103,7 +103,6 @@ export class GpuFarLights {
       if (a < 0) continue;
       gl.enableVertexAttribArray(a);
       gl.vertexAttribPointer(a, size, gl.FLOAT, false, stride, off);
-      gl.vertexAttribDivisor(a, 1);
     }
     gl.bindVertexArray(null);
     return v;
@@ -134,7 +133,7 @@ export class GpuFarLights {
       gl.bindVertexArray(this.lightVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
       gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, n * FAR_LIGHT.stride), gl.DYNAMIC_DRAW);
-      gl.drawArraysInstanced(gl.POINTS, 0, 1, n);
+      gl.drawArrays(gl.POINTS, 0, n);
     };
     points(lights, count, GPU_FAR_LIGHTS.haze);
     // A wonder's heart carried off is seen from as far as it was in its tower.
@@ -152,7 +151,7 @@ export class GpuFarLights {
       gl.bindVertexArray(this.formVao);
       this.forms.each(true, (buf, at, n) => {
         pointForms(gl, buf, this.formAttrs, at);
-        gl.drawArraysInstanced(gl.POINTS, 0, 1, n);
+        gl.drawArrays(gl.POINTS, 0, n);
       });
     }
     gl.depthMask(true);

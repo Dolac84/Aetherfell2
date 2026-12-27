@@ -94,6 +94,8 @@ export function artPaintNear(d: number): void {
 }
 /** A picture another core has not brought after this long (ms) is painted here. */
 const LATE = 250;
+/** With something to show meanwhile it may take this long (ms): painting it here would stop the frame. */
+const LATEST = 1500;
 let banksMade = 0;
 /** Stands for a picture still being painted, of a thing never drawn before: draw nothing yet. */
 export const NOT_YET: Sprite = { w: 1, h: 1, px: new Uint32Array(1), worldW: 0, worldH: 0 };
@@ -185,9 +187,10 @@ export class ArtBank {
       const args = this.paintArgs(pose, f, a, d, lean, twist);
       cores?.ask('paint', `paint${this.id}|${key}`, args, nearness, 0, (made) => this.keep(key, side, pose, made));
     }
-    if (spent || (away && now - (this.asked.get(key) ?? now) < LATE)) {
+    const waited = away ? now - (this.asked.get(key) ?? now) : Infinity;
+    if (spent || waited < LATEST) {
       this.stoodIn = true;
-      const s = this.standIn(pose, a, f, d, lean, tk, nf, side) ?? (away ? this.nearestSide(side) ?? NOT_YET : undefined);
+      const s = this.standIn(pose, a, f, d, lean, tk, nf, side) ?? (away && (spent || waited < LATE) ? this.nearestSide(side) ?? NOT_YET : undefined);
       if (s) return s;
     }
     this.stoodIn = false;

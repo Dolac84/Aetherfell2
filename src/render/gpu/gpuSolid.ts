@@ -177,6 +177,10 @@ export class GpuSolid {
   private ox = NaN;
   private oy = NaN;
   private oz = NaN;
+  /** What the field was last built from (chunks and bricks reaching it, with their versions), and whether its water has not caught up. */
+  private readonly from: (object | undefined)[] = [];
+  private readonly fromAt: number[] = [];
+  private waterOld = true;
   private version = -1;
   private doorRev = 0;
   private frame = 0;
@@ -213,7 +217,11 @@ export class GpuSolid {
     this.oy = oy;
     this.oz = oz;
     this.version = vol.version;
-    this.build(tiles, vol, doors, moved || this.frame % (GPU_SOLID.rebuildEvery * GPU_SOLID.waterEvery) === 1);
+    const water = moved || this.frame % (GPU_SOLID.rebuildEvery * GPU_SOLID.waterEvery) === 1;
+    // The look now and then costs a list of versions; the field is built and sent again only when something in it is new.
+    if (!this.changed(tiles, vol, doors) && !moved && !(water && this.waterOld)) return;
+    this.waterOld = !water;
+    this.build(tiles, vol, doors, water);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_3D, this.solid);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -242,10 +250,54 @@ export class GpuSolid {
     }
   }
 
+  /** Has any chunk or brick the field reaches, or a door, changed since the last look? */
+  private changed(tiles: ReadonlyTiles, vol: ReadonlyVolume, doors: DoorSwings): boolean {
+    const { ox, oy, from, fromAt } = this;
+    let n = 0;
+    let fresh = false;
+    const see = (o: object | undefined, v: number): void => {
+      if (from[n] !== o || fromAt[n] !== v) (fresh = true), (from[n] = o), (fromAt[n] = v);
+      n++;
+    };
+    see(tiles, doors.rev);
+    see(vol, 0);
+    for (let cy = Math.floor((oy - 1) / CHUNK_SIZE); cy * CHUNK_SIZE <= oy + S + 1; cy++) {
+      for (let cx = Math.floor((ox - 1) / CHUNK_SIZE); cx * CHUNK_SIZE <= ox + S + 1; cx++) {
+        const ch = tiles.peekChunk(cx, cy);
+        see(ch, ch?.version ?? -1);
+      }
+    }
+    for (const b of vol.bricks.values()) if (this.reaches(b)) see(b, b.rev);
+    if (from.length !== n) (fresh = true), (from.length = fromAt.length = n);
+    return fresh;
+  }
+
+  private reaches(b: { bx: number; by: number; bz: number }): boolean {
+    const bx = b.bx * BRICK_SIZE - this.ox;
+    const by = b.by * BRICK_SIZE - this.oy;
+    const bz = b.bz * BRICK_SIZE - this.oz;
+    return bx < S && by < S && bz < H && bx + BRICK_SIZE > 0 && by + BRICK_SIZE > 0 && bz + BRICK_SIZE > 0;
+  }
+
+  /** The ground at every corner of the field, kept from its floor: a chunk's own corners, a row at a time. */
+  private lay(tiles: ReadonlyTiles): void {
+    const { ox, oy, oz, heights } = this;
+    for (let cy = Math.floor(oy / CHUNK_SIZE); cy * CHUNK_SIZE <= oy + S; cy++) {
+      for (let cx = Math.floor(ox / CHUNK_SIZE); cx * CHUNK_SIZE <= ox + S; cx++) {
+        const h = tiles.chunk(cx, cy).height;
+        const x0 = cx * CHUNK_SIZE - ox;
+        const y0 = cy * CHUNK_SIZE - oy;
+        const i1 = Math.min(S, x0 + CHUNK_SIZE - 1);
+        const j1 = Math.min(S, y0 + CHUNK_SIZE - 1);
+        for (let j = Math.max(0, y0); j <= j1; j++) for (let i = Math.max(0, x0); i <= i1; i++) heights[(j * (S + 1) + i) * 4] = (h[(j - y0) * (CHUNK_SIZE + 1) + i - x0] ?? 0) - oz;
+      }
+    }
+  }
+
   private build(tiles: ReadonlyTiles, vol: ReadonlyVolume, doors: DoorSwings, water: boolean): void {
     const { ox, oy, oz, cells, heights } = this;
     cells.fill(0);
-    for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) heights[(j * (S + 1) + i) * 4] = tiles.ground(ox + i, oy + j) - oz;
+    this.lay(tiles);
     if (water) fillWater(heights, tiles, ox, oy, oz, S, this.scratch[0], this.scratch[1]); // water moves seldom: on a move, else now and then
     // Tile walls and doors, the same boxes the tile-block pass draws.
     for (let cy = Math.floor(oy / CHUNK_SIZE); cy * CHUNK_SIZE < oy + S; cy++) {
@@ -276,11 +328,10 @@ export class GpuSolid {
     }
     // Every filled cell of the 3D layer.
     for (const b of vol.bricks.values()) {
-      if (b.count === 0) continue;
+      if (b.count === 0 || !this.reaches(b)) continue;
       const bx = b.bx * BRICK_SIZE - ox;
       const by = b.by * BRICK_SIZE - oy;
       const bz = b.bz * BRICK_SIZE - oz;
-      if (bx >= S || by >= S || bz >= H || bx + BRICK_SIZE <= 0 || by + BRICK_SIZE <= 0 || bz + BRICK_SIZE <= 0) continue;
       b.cells.each((c, byte) => {
         const i = bx + (c & 15);
         const j = by + ((c >> 4) & 15);

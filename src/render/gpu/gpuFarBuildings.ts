@@ -15,7 +15,7 @@ import type { GpuYear } from './gpuYear';
 import type { Env } from '../lighting';
 import { attrib, compile, loc, type CamBasis } from './glUtil';
 import { FAR_FORM_STRIDE, FS, MESH, VS, cellKey, formAttrs, isLive, isTall, pointForms, raisedAt, run, type FarCell, type FormAttr } from './gpuFarForms';
-import { GpuWonderShade } from './gpuWonderShade';
+import { GpuWonderShade, outlineOf, type Outline } from './gpuWonderShade';
 import { inView } from './gpuOccluder';
 import { LEVEL_CELL, type TerrainLod } from '../raycaster/terrainLod';
 import { GPU_STRUCT } from './gpuStructures';
@@ -32,6 +32,22 @@ export { FAR_FORM_STRIDE };
 const STRIDE = FAR_FORM_STRIDE;
 /** Added to the key of a square's wonder pieces, so they are listed (and dropped far off) apart from its houses. */
 const TALL = 2 ** 33;
+
+/** One town's buildings in one cell, laid end to end as the GPU list wants them, and how low and high they reach. */
+interface FarPart {
+  key: number;
+  n: number;
+  rows: Float32Array;
+  z0: number;
+  z1: number;
+}
+
+/** A printed town in its parts, and the shadow outline if it is a wonder. */
+interface FarTown {
+  spent: boolean;
+  parts: FarPart[];
+  shade: Outline | null;
+}
 
 export class GpuFarBuildings {
   private readonly prog: WebGLProgram;
@@ -63,6 +79,7 @@ export class GpuFarBuildings {
   private tiles = new Map<string, FarPrints | null>();
   /** ...and every printed town once, by its place's key; `version` goes up when one comes in. */
   private prints = new Map<number, Float32Array>();
+  private readonly towns = new WeakMap<Float32Array, FarTown>();
   /** Wonders whose heart was taken (by place key): their living parts and lights are left out. */
   private spent: ReadonlySet<number> = new Set();
   private spentAt = 0;
@@ -172,25 +189,51 @@ export class GpuFarBuildings {
     this.append();
   }
 
+  /** A printed town's buildings grouped by cell, worked out once: starting over only puts the groups together again. */
+  private townOf(forms: Float32Array, spent: boolean): FarTown {
+    const had = this.towns.get(forms);
+    if (had && had.spent === spent) return had;
+    const C = GPU_FAR_BUILDINGS.cell;
+    const rows = new Map<number, number[]>();
+    for (let i = 0; i + STRIDE <= forms.length; i += STRIDE) {
+      const kind = forms[i + 7] ?? 0;
+      if (spent && isLive(kind)) continue;
+      const key = (isTall(kind) ? TALL : 0) + cellKey(Math.floor(((forms[i] ?? 0) + (forms[i + 2] ?? 0) / 2) / C), Math.floor(((forms[i + 1] ?? 0) + (forms[i + 3] ?? 0) / 2) / C));
+      const l = rows.get(key);
+      if (l) l.push(i);
+      else rows.set(key, [i]);
+    }
+    const parts: FarPart[] = [];
+    for (const [key, l] of rows) {
+      const part = { key, n: l.length, rows: new Float32Array(l.length * STRIDE), z0: Infinity, z1: -Infinity };
+      l.forEach((i, k) => {
+        for (let j = 0; j < STRIDE; j++) part.rows[k * STRIDE + j] = forms[i + j] ?? 0;
+        part.z0 = Math.min(part.z0, forms[i + 4] ?? 0);
+        part.z1 = Math.max(part.z1, (forms[i + 4] ?? 0) + (forms[i + 6] ?? 0));
+      });
+      parts.push(part);
+    }
+    const town = { spent, parts, shade: outlineOf(forms, spent) };
+    this.towns.set(forms, town);
+    return town;
+  }
+
   /** Adds the towns printed since, grouped by cell, sending only their part of the buffer: each frame only picks runs of cells. */
   private append(): void {
     const C = GPU_FAR_BUILDINGS.cell;
-    const byCell = new Map<number, number[]>();
+    const byCell = new Map<number, FarPart[]>();
     let n = 0;
     for (const pk of this.fresh) {
       const forms = this.prints.get(pk);
       if (!forms || this.placed.has(pk)) continue;
       this.placed.add(pk);
-      const spent = this.spent.has(pk);
-      this.wonders.add(forms, spent);
-      for (let i = 0; i + STRIDE <= forms.length; i += STRIDE) {
-        const kind = forms[i + 7] ?? 0;
-        if (spent && isLive(kind)) continue;
-        const key = (isTall(kind) ? TALL : 0) + cellKey(Math.floor(((forms[i] ?? 0) + (forms[i + 2] ?? 0) / 2) / C), Math.floor(((forms[i + 1] ?? 0) + (forms[i + 3] ?? 0) / 2) / C));
-        let l = byCell.get(key);
-        if (!l) byCell.set(key, (l = []));
-        l.push(pk, i);
-        n++;
+      const town = this.townOf(forms, this.spent.has(pk));
+      this.wonders.add(town.shade);
+      for (const part of town.parts) {
+        const l = byCell.get(part.key);
+        if (l) l.push(part);
+        else byCell.set(part.key, [part]);
+        n += part.n;
       }
     }
     this.fresh = [];
@@ -205,18 +248,16 @@ export class GpuFarBuildings {
     let at = from;
     // Squares in key order (column by column), so neighbours in view join into one draw.
     for (const key of [...byCell.keys()].sort((a, b) => a - b)) {
-      const l = byCell.get(key) as number[];
       this.squares.add(key);
       const tall = key >= TALL;
       const q = tall ? key - TALL : key;
-      const cell: FarCell = { x: (Math.floor(q / 65536) - 32768) * C, y: ((q % 65536) - 32768) * C, at, n: l.length / 2, z0: Infinity, z1: -Infinity, tall };
-      for (let k = 0; k < l.length; k += 2) {
-        const forms = this.prints.get(l[k] ?? 0) as Float32Array;
-        const i = l[k + 1] ?? 0;
-        this.all.set(forms.subarray(i, i + STRIDE), at * STRIDE);
-        cell.z0 = Math.min(cell.z0, forms[i + 4] ?? 0);
-        cell.z1 = Math.max(cell.z1, (forms[i + 4] ?? 0) + (forms[i + 6] ?? 0));
-        at++;
+      const cell: FarCell = { x: (Math.floor(q / 65536) - 32768) * C, y: ((q % 65536) - 32768) * C, at, n: 0, z0: Infinity, z1: -Infinity, tall };
+      for (const part of byCell.get(key) as FarPart[]) {
+        this.all.set(part.rows, at * STRIDE);
+        cell.z0 = Math.min(cell.z0, part.z0);
+        cell.z1 = Math.max(cell.z1, part.z1);
+        cell.n += part.n;
+        at += part.n;
       }
       this.cells.push(cell);
     }

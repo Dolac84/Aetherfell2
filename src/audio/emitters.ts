@@ -26,6 +26,8 @@ const POOL = {
   size: 48,
   /** Seconds a channel stays taken even if no note was scheduled into it. */
   minHold: 0.4,
+  /** Channels built with the engine, before play: building one in the middle of a step can be felt. */
+  ready: 16,
   /** Seconds an outplayed sound takes to fade when its channel is taken by a more important one. */
   steal: 0.03,
   /** Loudness falls as 1 / (1 + d / falloff). */
@@ -75,7 +77,9 @@ export class Emitters {
     private readonly ctx: AudioContext,
     private readonly out: AudioNode,
     private readonly echoOut: AudioNode,
-  ) {}
+  ) {
+    while (this.slots.length < POOL.ready) this.make();
+  }
 
   /** A channel for one sound, or null when every channel holds something that matters more. */
   take(p: Placement): AudioNode | null {
