@@ -26,6 +26,8 @@ export const GATHERED: Record<ItemId, ItemDef> = {
   fibre: raw('Plant fibre', 0.1, 1, 0x7a8a48, { tags: ['fibre'], material: 'grass', look: { form: 'sheaf' } }),
   // What healers and alchemists work with, picked wild.
   herb: raw('Healing herbs', 0.05, 2, 0x7aa048, { tags: ['herb'], material: 'grass', look: { form: 'herb', glow: 0xe8d040 } }),
+  posy: raw('Wild flowers', 0.05, 1, 0x5a8a3e, { tags: ['flower'], material: 'grass', look: { form: 'herb', glow: 0xd87a9a } }),
+  woodenHorse: { name: 'Wooden horse', category: 'tool', weight: 0.3, value: 6, tint: 0xa8743e, material: 'wood', tags: ['toy'], look: { form: 'woodenHorse' } },
   nightshadeSprig: raw('Nightshade sprig', 0.05, 4, 0x4a6a3a, { tags: ['herb'], material: 'grass', look: { form: 'herb', glow: 0x5a3080 } }),
   ironBar: bar('Iron bar', 18, 0x8a9098),
   bronzeBar: bar('Bronze bar', 20, 0xb88a4a),

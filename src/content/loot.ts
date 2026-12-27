@@ -28,6 +28,8 @@ export const LOOT: Record<LootId, LootDef> = {
   'yield.fern': { entries: [{ item: 'fibre', min: 1, max: 2, chance: 1 }] },
   'yield.reeds': { entries: [{ item: 'fibre', min: 3, max: 5, chance: 1 }] },
   'yield.berries': { entries: [{ item: 'berries', min: 2, max: 4, chance: 1 }] },
+  'yield.grave': { entries: [{ item: 'roughStone', min: 1, max: 1, chance: 0.4 }] },
+  'yield.flowers': { entries: [{ item: 'posy', min: 1, max: 1, chance: 1 }, { item: 'herb', min: 1, max: 2, chance: 1 }] },
   'yield.herbs': { entries: [{ item: 'herb', min: 1, max: 2, chance: 1 }] },
   'yield.nightshade': { entries: [{ item: 'nightshadeSprig', min: 1, max: 2, chance: 1 }] },
   'yield.deadwood': { entries: [{ item: 'log', min: 1, max: 2, chance: 1 }, { item: 'caveCaps', min: 1, max: 2, chance: 0.2 }] },

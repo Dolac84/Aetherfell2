@@ -1,4 +1,5 @@
 // The character sheet every actor has (stats, skills, stamina, aether, runes) and what only a player at the keys has
+import type { Grave } from './places';
 import type { RivalNote } from './scores';
 import type { DamageKind } from './effects';
 import type { Vec2 } from './math';
@@ -61,7 +62,7 @@ export interface Sheet {
 export interface DialogueOption {
   label: string;
   /** What the option does — resolved by the social system. */
-  action: 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinions' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'cover' | 'passage' | 'keepsake' | 'thank';
+  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinions' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'cover' | 'passage' | 'keepsake' | 'thank';
   /** Which place (a landmark key) or person (an entity id) a 'place'/'person'/'opinion' topic asks about. */
   arg?: string;
 }
@@ -146,6 +147,9 @@ export interface PlayerData {
   leftOn?: { craft: number; x: number; y: number; z: number };
   /** Where their fallen bag lies (realm and spot) until it is emptied: the compass marks it. */
   fell?: { realm: string; x: number; y: number };
+  /** The markers where they have fallen (sim/graves.ts), and what last struck them down. */
+  falls?: Grave[];
+  struck?: string;
   /** Hands told to wait, and where (the compass marks them). */
   waiting?: { id: number; name: string; realm: string; x: number; y: number }[];
   /** Who last got them up (sim/rescue.ts), when (tick) and in which place; no `name`: brought in, and still to be told by whom. `paid`: thanked, or given up on. */

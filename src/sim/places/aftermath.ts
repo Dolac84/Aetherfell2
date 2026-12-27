@@ -3,14 +3,16 @@ import type { Content, Entity, ItemId, Location, PlaceBook, SimContext, SimState
 import { act } from '../acting';
 import { rouse } from '../rest';
 import { GROUND_Z, bagOf, removeItem, plainest, ungraded } from '../../types';
-import { handTaken, itemDef, dayPart, taleOf, ticksPerHour } from '../../content';
+import { bearing, handTaken, itemDef, dayPart, seasonWarmth, taleOf, ticksPerHour, yearIn } from '../../content';
+import { dueFlowers, handOf, oldGraves } from '../graves';
+import { familyName } from '../kin';
 import { makeRng } from '../rng';
 import { storeNear } from '../stores';
 import { ripeOf } from '../hearts';
 import { atDaybreak, bellOf, turnOut } from './bells';
 import { ownerOf, placeAt } from '../whose';
 import { booksHere, laidBy } from '../homes';
-import { freeFolk } from '../gathering';
+import { freeFolk, isFree } from '../gathering';
 import { gaveWood } from '../hearthwood';
 import { seenBy } from '../witness';
 import { lockup } from './lockup';
@@ -46,6 +48,7 @@ export function aftermath(ctx: SimContext, bookOf: (place: number) => PlaceBook 
   for (const l of atDaybreak(ctx)) toll(ctx, l);
   for (const [id, b] of booksHere(state, content)) {
     if (b.dead?.length) bury(ctx, id, b);
+    keepGraves(ctx, id, b);
     gather(ctx, id, b);
     if (b.inHand) takeBack(ctx, b);
     if (b.burnt?.length && (b.mendAt ?? 0) <= state.tick) mend(ctx, id, b);
@@ -113,7 +116,8 @@ function heard(ctx: SimContext, bookOf: (place: number) => PlaceBook | undefined
       if (!b) continue;
       const dead = (b.dead ??= []);
       if (dead.length >= A.bury.most) dead.shift();
-      dead.push({ name: v.npc.name, ...at });
+      const killer = handOf(ctx, k.killer);
+      dead.push({ name: v.npc.name, ...at, role: v.npc.role, day: state.weather.day, how: k.burnt || (!v.actor?.lastAttacker && (v.status.burning ?? 0) > 0) ? 'burnt' : 'killed', ...(killer ? { killer } : {}) });
     } else raise('look', at.x, at.y, at.z);
   }
 }
@@ -160,8 +164,8 @@ function gather(ctx: SimContext, place: number, b: PlaceBook): void {
   const old = dayPart(content.rules.day, state.weather) === 'evening' ? content.rules.after.litter * ticksPerHour(content) : Infinity;
   if (!b.missing && (old === Infinity || state.tick % (content.rules.after.every * 2) !== 0)) return;
   for (const o of ctx.query.near(loc.pos.x, loc.pos.y, loc.radius + content.rules.after.answer)) {
-    // (What was laid by a grave for its owner stays there.)
-    if (!o.item || o.dead || o.heldBy !== null || taleOf(state.ledger?.tales, o.item.id)?.laid) continue;
+    // (What was laid by a grave stays there.)
+    if (!o.item || o.dead || o.heldBy !== null || (o.item.id === content.rules.graves.flowers && byGrave(ctx, o)) || taleOf(state.ledger?.tales, o.item.id)?.laid) continue;
     if (!b.missing?.[o.item.id] && (laidBy(state, o) || o.age < old || Math.hypot(o.pos.x - loc.pos.x, o.pos.y - loc.pos.y) > loc.radius)) continue;
     const near = ctx.query.near(o.pos.x, o.pos.y, content.rules.after.answer);
     if (near.some((e) => e.ai?.tend?.from === o.id || e.ai?.raid)) continue;
@@ -276,8 +280,52 @@ function bury(ctx: SimContext, place: number, b: PlaceBook): void {
   }
 }
 
+/** Its old graves are there from the first; by day the kin of someone lying there go and pick flowers for them, where any are in bloom. */
+function keepGraves(ctx: SimContext, place: number, b: PlaceBook): void {
+  const { state, content } = ctx;
+  const loc = state.locations[place];
+  if (!loc || !ctx.tiles.loaded(loc.pos.x, loc.pos.y)) return;
+  if (!b.plots) return void oldGraves(ctx, loc, (k) => graveSpot(ctx, loc, k));
+  if (state.tick % (content.rules.after.every * 15) !== 0 || dayPart(content.rules.day, state.weather) === 'night') return;
+  const R = content.rules.graves;
+  for (const g of b.plots) {
+    if (!dueFlowers(ctx, g)) continue;
+    const kin = ctx.query.near(loc.pos.x, loc.pos.y, loc.radius + 20).filter((e) => !!e.npc && familyName(e.npc.name) === familyName(g.name));
+    if (kin.some((e) => e.ai?.tend?.job === 'flowers')) return;
+    // (Not on an empty belly, nor dead on their feet.)
+    const e = kin.find((o) => isFree(ctx, o, place) && !Object.values(o.actor?.sheet.needs ?? {}).some((n) => n > 0.6));
+    const at = e && bloomNear(ctx, g.x, g.y, R.pick);
+    if (!e?.ai || !at) continue;
+    e.ai.tend = { job: 'flowers', place, name: g.name, x: at.x, y: at.y, z: GROUND_Z, gx: g.x, gy: g.y, until: state.tick + 20 * 200 };
+    e.ai.think = 0;
+    return;
+  }
+}
+
+/** The nearest thing in flower to (x, y) that can be picked by hand. */
+function bloomNear(ctx: SimContext, x: number, y: number, r: number): { x: number; y: number } | undefined {
+  const { tiles, content, state } = ctx;
+  const F = content.rules.graves.flowers;
+  let best: { x: number; y: number } | undefined;
+  let bd = r * r;
+  for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    const d = i * i + j * j;
+    if (d >= bd || !tiles.loaded(x + i, y + j)) continue;
+    const inf = tiles.info(x + i, y + j);
+    if (!handTaken(inf) || !inf.yield || !content.loot[inf.yield.loot]?.entries.some((l) => l.item === F)) continue;
+    if (bearing(inf.yield.turn, state.weather, tiles.heat(x + i, y + j) - seasonWarmth(state.weather), yearIn(content.realms, state.realm)) > 0.1) [best, bd] = [{ x: x + i, y: y + j }, d];
+  }
+  return best;
+}
+
+/** Laid by a grave: nobody tidies it away. */
+const byGrave = (ctx: SimContext, o: Entity): boolean => {
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (ctx.tiles.info(o.pos.x + i, o.pos.y + j).epitaph) return true;
+  return false;
+};
+
 /** Where a place's next grave goes: rows past its edge, the way its seed picks, on open ground (`bury.on`). */
-function graveSpot(ctx: SimContext, loc: Location, from: number): { x: number; y: number; k: number } | undefined {
+export function graveSpot(ctx: SimContext, loc: Location, from: number): { x: number; y: number; k: number } | undefined {
   const { tiles, content, state } = ctx;
   const B = content.rules.after.bury;
   const ang = makeRng({ rng: (state.seed ^ Math.imul(loc.id + 1, 0x3a8f05c5)) | 0 }).range(0, Math.PI * 2);

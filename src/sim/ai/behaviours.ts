@@ -4,6 +4,8 @@ import { TICK_RATE } from '../../types';
 import { hauntNow, isFollower, isMute, isPanicking, looksDangerous, spellFor, spellKey, thingDef } from '../../content';
 import { type Senses, busy, clearShot, go, goVia, isEnemy, leadOf, runAlong, runFrom } from './senses';
 import { charge } from './charging';
+import { atBay, heldOff } from './firelight';
+import { keepWatch } from './nightWatch';
 import { grab, shootAt, throwAt } from './handling';
 import { heaveAt, liftUp, smash } from './carrying';
 import { engage } from './tactics';
@@ -109,6 +111,8 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const sw = thingDef(ctx.content, me.def).actor?.swim;
     const reach = (o: Entity): boolean => (sw && !sw.shore ? bites(ctx, sw, o) : !o.actor?.aloft || !!me.actor.aloft);
     const prey = s.seen.find((o) => isEnemy(s, o) && reach(o.e) && (o.provoked || ((ai.fed === undefined || (!!o.e.player && !b.spares)) && (b.upTo === undefined || thingDef(ctx.content, o.e.def).body.mass <= mass * b.upTo) && (b.within === undefined || o.d < s.range * b.within))));
+    const held = prey && b.shy ? heldOff(s, b.shy, prey.e) : undefined;
+    if (held !== undefined) return held;
     if (prey) return (b.pack && ringed(s, b.pack, prey.e, prey.d)) || engage(s, prey.e, b.style);
     const trail = b.blood && sw && ai.fed === undefined ? scent(s, sw, b.blood) : undefined;
     if (!trail) return false;
@@ -145,11 +149,13 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     if ((!by && !post) || me.ai.tend?.job === 'rescue') return false;
     const ld = by ? Math.hypot(by.pos.x - me.pos.x, by.pos.y - me.pos.y) : 0;
     const heart = post ?? (by as Entity).pos;
+    if (by?.player && !post && (by.player.rest || me.ai.vigil) && isFollower(ctx.content, me) && keepWatch(s, by)) return true;
     // Whatever their side hates, or anything going for one of their own, near the one they follow.
     const foe = me.npc && !isFollower(ctx.content, me) ? undefined : s.seen.find((o) => {
       const aim = o.e.ai?.target;
       const theirs = aim !== null && aim !== undefined && ctx.state.entities.get(aim)?.faction === me.faction;
-      return (isEnemy(s, o) || theirs) && Math.hypot(o.e.pos.x - heart.x, o.e.pos.y - heart.y) < b.guard;
+      // What the light keeps off is left to go round out there.
+      return !atBay(ctx, o.e) && (isEnemy(s, o) || theirs) && Math.hypot(o.e.pos.x - heart.x, o.e.pos.y - heart.y) < b.guard;
     });
     if (foe) return engage(s, foe.e, b.style);
     // Down low with them, or where told to hide.

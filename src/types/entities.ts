@@ -191,6 +191,8 @@ export interface AiData {
   finds?: ItemId[];
   /** What travellers have warmed them by with gifts and good prices on day `day`, by who. */
   given?: { day: number; by: Record<number, number> };
+  /** The day they last shared their own food with a hungry traveller. */
+  treated?: number;
   /** The need they are out to ease (ai/needsWays.ts): kept to until it is half gone. */
   easing?: string;
   /** Work done by hand (sim/ai/chores.ts): reaping a crop at `x`,`y`, hauling `item` to the store `store`, fetching `n` of it from there back to the rack, or a portion of it to eat (feed). */
@@ -204,9 +206,15 @@ export interface AiData {
    * something to go and look at, a body to bury (`name`; its grave at `gx, gy`) or a burnt spot to mend (`shape`, `tile`).
    * `at` is when it got there (work timed from it); dropped at tick `until` whatever came of it.
    */
-  tend?: { job: 'douse' | 'look' | 'shelter' | 'seize' | 'bury' | 'mend' | 'sow' | 'gather' | 'ring' | 'perform' | 'watch' | 'mourn' | 'meet' | 'rescue'; /** Whom it is to meet (meet) or get up off the ground (rescue, sim/rescue.ts), an entity's id. */ who?: number; /** How it stands at the job once there (a posture row's `stance`), and what it says there (a key of talk.after), if not the job's own. */ stance?: string; words?: 'wedding' | 'mourn'; place: number; x: number; y: number; z: number; until: number; at?: number; dug?: number; name?: string; gx?: number; gy?: number; shape?: number; tile?: number; said?: true; /** Mend/sow: what it takes, fetched by hand from the store `from` first (`got` once in hand). Gather: `n` of it lying about at `from`, for the store at `x, y`. Ring: `n` strokes left on the bell `from`; `hour`: it only tells the hour. */ item?: ItemId; n?: number; from?: number; got?: true; hour?: true };
+  tend?: { job: 'douse' | 'look' | 'shelter' | 'seize' | 'bury' | 'mend' | 'sow' | 'gather' | 'ring' | 'perform' | 'watch' | 'mourn' | 'flowers' | 'meet' | 'rescue'; /** Whom it is to meet (meet) or get up off the ground (rescue, sim/rescue.ts), an entity's id. */ who?: number; /** How it stands at the job once there (a posture row's `stance`), and what it says there (a key of talk.after), if not the job's own. */ stance?: string; words?: 'wedding' | 'mourn'; place: number; x: number; y: number; z: number; until: number; at?: number; dug?: number; name?: string; gx?: number; gy?: number; shape?: number; tile?: number; said?: true; /** Mend/sow: what it takes, fetched by hand from the store `from` first (`got` once in hand). Gather: `n` of it lying about at `from`, for the store at `x, y`. Ring: `n` strokes left on the bell `from`; `hour`: it only tells the hour. */ item?: ItemId; n?: number; from?: number; got?: true; hour?: true };
   /** A pack hunter's prey and the tick it found it (`hunt.pack`): until the ring is closed, or the wait is over. */
   ringing?: { on: number; at: number };
+  /** Kept off its prey by a flame's light (`hunt.shy`) since `at`, last at tick `last`: drawn off till `gone`, or `bold` enough to come in. */
+  shied?: { at: number; last: number; gone?: number; bold?: true };
+  /** Sitting up while their lead sleeps (sim/ai/nightWatch.ts): since when, whom they have woken the camp for, and what they have remarked on. */
+  vigil?: { since: number; told: number[]; eyes?: true; bare?: true; fed?: number };
+  /** The day it last went to see whose fire that was (sim/nightFires.ts). */
+  lit?: number;
   /** Tick until which a hunter that made a kill goes for no new prey (`hunt.sated`). */
   fed?: number;
   /** It gave up the fight (behaviour `yield`) at tick `at` to `to`: down on its knees, its weapon thrown down. `last`: when a foe was last near. */

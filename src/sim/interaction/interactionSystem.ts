@@ -8,6 +8,7 @@ import { settleFilms } from './films';
 import { usePortal, walkWays } from './portal';
 import { openWater, splash } from '../splash';
 import { act } from '../acting';
+import { atGrave } from '../graves';
 import { raiseUp } from '../rescue';
 import { feedsOn, lay } from '../hearthwood';
 import { lieDown } from '../rest';
@@ -284,6 +285,10 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     const open = ctx.matter.doorOpen(u.tileX, u.tileY, uz);
     if (open === null) {
       const inf = pl?.actor ? ctx.matter.info(u.tileX, u.tileY, uz) : null;
+      if (pl?.player && inf?.epitaph) {
+        atGrave(ctx, pl, u.tileX, u.tileY);
+        continue;
+      }
       if (!pl || !inf || !handTaken(inf)) continue;
       const land = tiles.heat(u.tileX, u.tileY) - seasonWarmth(state.weather);
       if (bearing(inf.yield?.turn, state.weather, land, yearIn(content.realms, state.realm)) < 0.1) {

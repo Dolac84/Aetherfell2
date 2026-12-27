@@ -321,6 +321,12 @@
   (`senses.ts catchUp`). Check: `aftermathSmoke.ts`.
   Walls and doors broken by blows are mended too (`tileBroken.gone`; not what a traveller laid), with what fell off them if the store has none. What raiders carry off is kept in `PlaceBook.missing`: dropped nearby it is carried back by hand (`gather`), put back in the store by you (`returned`) it earns standing. A hired hand's death is a `handLost` note at home, and their kin's feelings.
 
+## Fires at night, graves, giving
+- **Edge of the light** (`sim/ai/firelight.ts`, data `hunt.shy` on a brain): shy hunters circle a flame's light at night, eyes shining (`eyes` on the thing), and come in when it goes out, one of them is bold, or winter hunger beats nerve. A torch in hand holds them only a few seconds. Fires burn down through `feeds.as` (campfire, lowCampfire, deadCampfire; `sim/hearthwood.ts`); rain or a soaking puts them out.
+- **The watch** (`sim/ai/nightWatch.ts`, `rules.camp`): while a traveller sleeps, their hands sit up by turns, feed the fire and shake them awake. A sleeper alone only starts up with a foe within `rules.rest.wake`. `sim/nightFires.ts`: raiders with a clear line come to a traveller's fire.
+- **Graves** (`sim/graves.ts`): `PlaceBook.plots` holds whose each is and `talk.graves.how` the words; a traveller's falls are on `PlayerData.falls`. Kin pick flowers and lay them (`tend` job `flowers`); breaking a grave is the crime `dugUp` and gives up its `goods`. Tile trait `epitaph`.
+- **Giving** (`sim/social/giving.ts`, rows `rules.gifts`): the first row that fits both thing and person decides what they do with it. New gift kind = a row and its lines in `talk.gifts`.
+
 ## Written things
 Item trait `writes` (WritesDef): the id's `#n` mark names a record (`of: 'band'`: a group id); used, `sim/rpg/reading.ts`
 fills its words from the live record, writes them to the journal once, finds places (`finds`) and puts a band's camp

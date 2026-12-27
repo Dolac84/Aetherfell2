@@ -1,4 +1,5 @@
 // The charge of a heavy beast (behaviour `charge`): it warns whoever comes near, runs them down in a straight line if they will not go, overshoots, and gets its breath back
+import { flameOver } from './firelight';
 import type { BehaviourDef, Creature, Effect, Entity, SimContext } from '../../types';
 import { TICK_RATE } from '../../types';
 import { thingDef } from '../../content';
@@ -44,6 +45,7 @@ export function charge(s: Senses, b: Way): boolean {
     delete ai.rush;
     return false;
   }
+  if (!foe.provoked && s.night && flameOver(ctx, foe.e.pos, foe.e.z, 0.4)) return false;
   const bodies = thingDef(ctx.content, me.def).body.radius + thingDef(ctx.content, foe.e.def).body.radius;
   // Too close to get up any speed: teeth and claws (the behaviours after this one).
   if (foe.d < b.least + bodies) return false;

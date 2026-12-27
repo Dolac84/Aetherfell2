@@ -78,7 +78,9 @@ export interface PlaceBook {
   /** Tick the next burnt spot may be mended. */
   mendAt?: number;
   /** Its dead still to bury, where they fell; `by` is whoever went to see to them. */
-  dead?: { name: string; x: number; y: number; z: number; /** Which of the place's graves is meant for them. */ plot?: number; by?: number }[];
+  dead?: { name: string; x: number; y: number; z: number; /** For the stone: their trade, the day, how they went and by whose hand; and what goes in the ground with them. */ role?: string; day?: number; how?: string; killer?: string; goods?: ItemStack[]; /** Which of the place's graves is meant for them. */ plot?: number; by?: number }[];
+  /** Its graves and whose they are (sim/graves.ts). */
+  plots?: Grave[];
   /** Graves laid by the place so far (the next one goes in the row after them). */
   graves?: number;
   /** Tick each traveller was last seen here by its folk, by name (what they can tell whoever asks). */
@@ -91,6 +93,21 @@ export interface PlaceBook {
   fallen?: { who: string[]; body: string; goods: ItemStack[]; tick: number }[];
   /** Notes for a place below while the party is out of its realm (the land's wait on the ledger). */
   waiting?: PlaceNote[];
+}
+
+/** A grave and what is cut on it: `how` picks the words (`talk.graves.how`), `by` whose hand it was; `laid`: the day flowers were last put on it. */
+export interface Grave {
+  x: number;
+  y: number;
+  /** A traveller's: the world it stands in. */
+  realm?: string;
+  name: string;
+  role?: string;
+  day: number;
+  how: string;
+  by?: string;
+  laid?: number;
+  goods?: ItemStack[];
 }
 
 /** Every place's record, by location id. */
@@ -246,7 +263,7 @@ export interface GoodsRules {
  * - looked at every `every` ticks.
  */
 /** What the law hears (sim/social/law.ts): one of its folk killed, a place's thing taken, its property broken or set alight, a thing that makes its home used. */
-export type LawSignal = 'kill' | 'hurt' | 'take' | 'break' | 'burn' | 'use' | 'free';
+export type LawSignal = 'kill' | 'hurt' | 'take' | 'break' | 'burn' | 'use' | 'free' | 'dig';
 
 /** A deed a place judges: what it is heard as (`on`), the row of content/places.ts it is noted as, and what is owed: `fine`, or `worth` times what was taken's value (at least `least`). */
 export interface CrimeDef {

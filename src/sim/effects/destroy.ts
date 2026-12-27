@@ -1,4 +1,5 @@
 // What happens when something's health runs out: a traveller is downed; anything else dies, bursts and spills what it carried.
+import { handOf } from '../graves';
 import type { Effect, Entity, LooseStack, SimContext } from '../../types';
 import { gather, itemDef, rollLoot, thingDef } from '../../content';
 import { alight } from '../heldReact';
@@ -12,6 +13,9 @@ export function destroy(ctx: SimContext, e: Entity, src: Entity | null): void {
   if (e.player) {
     e.hp = 0;
     e.player.downed = DOWNED_TICKS;
+    const by = (e.status.burning ?? 0) > 0 && !src ? 'fire' : handOf(ctx, src?.thrownBy ?? src?.id ?? e.actor?.lastAttacker);
+    if (by) e.player.struck = by;
+    else delete e.player.struck;
     e.player.gliding = false;
     if (e.actor && e.actor.holding !== null) {
       const held = state.entities.get(e.actor.holding);

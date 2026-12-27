@@ -6,6 +6,9 @@ import { stable } from './sfx/vary';
 import type { GameAudio } from './gameAudio';
 import { asStuff } from './struck';
 
+/** Acts heard as chewing. */
+export const MEALS: ReadonlySet<string> = new Set(['eat', 'supper']);
+
 const FAR = 34;
 
 export class BeatSounds {
@@ -20,7 +23,7 @@ export class BeatSounds {
       if (!o.actor || o.dead || Math.abs(o.pos.x - me.pos.x) > FAR || Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y) > FAR) continue;
       const on = beatRow(CONTENT, o);
       const b = on?.row.beat;
-      if (!on || !b || (!b.sound && !b.voice && on.id !== 'eat')) continue;
+      if (!on || !b || (!b.sound && !b.voice && !MEALS.has(on.id))) continue;
       const n = beatsBy(on.row, on.since, state.tick);
       const mark = `${on.id}:${on.since}:${n}`;
       seen.set(o.id, mark);
@@ -29,7 +32,7 @@ export class BeatSounds {
       if (was === mark || n < 1 || (was === undefined && n > 1) || n % (b.every ?? 1) !== 0) continue;
       if (b.share !== undefined && stable(o.id * 131 + 7, 3) * 0.5 + 0.5 > b.share) continue;
       if (b.voice) a.say(o, b.voice, 0.8, FAR);
-      const eats = on.id === 'eat';
+      const eats = MEALS.has(on.id);
       if (!b.sound && !eats) continue;
       const out = a.at(o.pos.x, o.pos.y, FAR, o.z + 0.8, 0.7);
       if (!out) continue;

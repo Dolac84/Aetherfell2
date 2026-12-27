@@ -65,7 +65,8 @@ export function promptText(state: SimState, e: Entity): string {
       const cy = Math.floor(y / CHUNK_SIZE);
       return state.chunks.get(packKey(cx, cy))?.kind[(y - cy * CHUNK_SIZE) * CHUNK_SIZE + x - cx * CHUNK_SIZE] ?? 0;
     }, e.pos, e.angle);
-    if (at && handTaken(at)) text = `<kbd>E</kbd> ${at.yield?.tool === 'cut' ? 'Pick the' : 'Search the'} ${esc(at.name)}`;
+    if (at?.epitaph) text = `<kbd>E</kbd> ${e.actor?.weapon === CONTENT.rules.graves.flowers ? 'Lay the flowers on' : 'Read'} the ${esc(at.name)}`;
+    else if (at && handTaken(at)) text = `<kbd>E</kbd> ${at.yield?.tool === 'cut' ? 'Pick the' : 'Search the'} ${esc(at.name)}`;
   }
   return text;
 }

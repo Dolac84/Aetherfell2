@@ -60,6 +60,8 @@ export type BehaviourDef =
       growl: number;
       /** Hunts with its own kind: finding prey it calls all within `call` metres, and they ring it at `ring` before any goes in, waiting at most `wait` seconds. */
       pack?: { call: number; ring: number; wait: number };
+      /** Fears flame after dark: where a fire's light ends (`edge` of its reach) it stops and walks round it for `nerve` seconds (`hand`: a flame held in a hand), then draws off for `off` seconds, or comes in if the season is hungry (sim/ai/firelight.ts). */
+      shy?: { edge: number; nerve: number; hand: number; off: number };
       style?: FightStyle;
       /** Only goes for prey at most this many times its own weight (a fox takes hares, not deer); whoever hurt it always. */
       upTo?: number;

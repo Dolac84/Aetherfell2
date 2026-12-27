@@ -43,7 +43,7 @@ export type { CountryDef, CountryFolk } from './defs/countries';
 export type { MassDef, MassPart, MassPoint, MassSpot, RoundPoint, Copies } from './defs/mass';
 export type { SiteLayoutDef, CompassSide, DistrictDef, DistrictRiver, Landmark, GroundDef, CityLayout, WardDef, NameStyle, SiteDef, StreetStyle, VillageStyle } from './defs/sites';
 export type { QuestDef, QuestGoal, GuildDef } from './defs/quests';
-export type { TradeDef, RoleDef, FactionDef, DayPart, Routine, TalkDef } from './defs/social';
+export type { TradeDef, RoleDef, FactionDef, DayPart, Routine, GiftDef, TalkDef } from './defs/social';
 export type { VoiceSpan, VoiceDef, SpeechDef, BarkSet, BarkRules } from './defs/speech';
 export type { SwingFeel, Handling, HandlingDef, HandlingTune } from './defs/handling';
 export type { LinkedDoorDef, ScatterDef, UnderRoomDef, UnderBiomeDef } from './defs/under';

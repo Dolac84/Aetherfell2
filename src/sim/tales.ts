@@ -174,13 +174,14 @@ export function foundOne(ctx: SimContext, id: ItemId): void {
   if (!ctx.state.journal.some((j) => j.text === text)) journal(ctx, text);
 }
 
-/** The town whose graves something lies by, if it does. */
-export function graveBy(ctx: SimContext, o: Entity, loc: Location): Vec2 | undefined {
+/** The grave something lies by: the stone of whoever is `dead`, or any of the town's if they never got one there. */
+export function graveBy(ctx: SimContext, o: Entity, loc: Location, dead: string): Vec2 | undefined {
   const kind = ctx.content.tileIds[ctx.content.rules.after.bury.grave];
   if (Math.hypot(o.pos.x - loc.pos.x, o.pos.y - loc.pos.y) > loc.radius + ctx.content.rules.after.bury.out + 20 || Math.abs(o.z - ctx.tiles.ground(o.pos.x, o.pos.y)) > 1) return undefined;
+  const own = ctx.state.ledger?.books[loc.id]?.plots?.find((g) => g.name === dead);
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const [x, y] = [Math.floor(o.pos.x) + dx, Math.floor(o.pos.y) + dy];
-    if (ctx.matter.info(x, y, GROUND_Z)?.code === kind) return { x, y };
+    if (ctx.matter.info(x, y, GROUND_Z)?.code === kind && (!own || (own.x === x && own.y === y))) return { x, y };
   }
   return undefined;
 }

@@ -269,7 +269,7 @@ export function dieAway(ctx: SimContext, b: PlaceBook, f: Entity, what: string):
   const at = f.npc.door?.out ?? f.npc.home;
   const dead = (b.dead ??= []);
   if (dead.length >= content.rules.after.bury.most) dead.shift();
-  dead.push({ name: f.npc.name, x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(ctx.tiles.loaded(at.x, at.y) ? ctx.tiles.ground(at.x, at.y) : f.z) });
+  dead.push({ role: f.npc.role, day: state.weather.day, how: what, name: f.npc.name, x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(ctx.tiles.loaded(at.x, at.y) ? ctx.tiles.ground(at.x, at.y) : f.z) });
 }
 
 /** Someone from elsewhere moves into an empty house of a place that feels safe and has bread: they take up a trade it has. */

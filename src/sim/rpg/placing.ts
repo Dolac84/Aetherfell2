@@ -1,4 +1,5 @@
 // Building by hand: cells of the 3D layer laid where you look, ground paved, kits raised, things set down, and homes claimed by a bed or hearth you set down
+import { kindled } from '../hearthwood';
 import type { Entity, RecipeDef, SimContext } from '../../types';
 import { GROUND_Z, bareCraft, shapeByte } from '../../types';
 import { facingRot, kitSite, thingDef } from '../../content';
@@ -184,7 +185,7 @@ export function build(ctx: SimContext, e: Entity, r: RecipeDef, recipe: string, 
     // It stands with its front to you, turned a quarter more for each T.
     const z = c.z > Math.floor(ctx.tiles.ground(c.x + 0.5, c.y + 0.5)) ? c.z : ctx.tiles.ground(c.x + 0.5, c.y + 0.5);
     const angle = ((c.turn ?? 0) - 1) * (Math.PI / 2);
-    claimHome(ctx, e, ctx.spawn(m.thing, c.x + 0.5, c.y + 0.5, { z, prevZ: z, angle }));
+    claimHome(ctx, e, kindled(ctx, ctx.spawn(m.thing, c.x + 0.5, c.y + 0.5, { z, prevZ: z, angle })));
     return { x: c.x + 0.5, y: c.y + 0.5, z };
   }
   if (!m.tile || !c) return undefined;

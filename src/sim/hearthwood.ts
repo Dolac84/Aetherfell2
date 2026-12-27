@@ -1,7 +1,7 @@
 // Firewood: a home's hearth burns the logs laid on it and goes cold without them; its people keep a stack of them outside that swells in autumn and sinks through the winter
 import type { Entity, ItemId, SimContext } from '../types';
 import { addItem, removeItem } from '../types';
-import { hash3, itemDef, sway, thingDef, ticksPerHour, yearPhase } from '../content';
+import { hash3, itemDef, rainAt, skyOver, sway, thingDef, ticksPerHour, yearPhase } from '../content';
 
 const EVERY = 200;
 
@@ -47,11 +47,34 @@ export function showStore(ctx: SimContext, e: Entity): void {
   if (as && as !== e.def) e.def = as;
 }
 
+/** An open fire burns high or low by what is on it. */
+function burnAs(ctx: SimContext, e: Entity): void {
+  const as = thingDef(ctx.content, e.def).feeds?.as;
+  if (as) e.def = woodIn(ctx, e) > 1 ? as.full : as.low;
+}
+
+/** A fire just made has the wood it was built with on it. */
+export function kindled(ctx: SimContext, e: Entity): Entity {
+  const n = thingDef(ctx.content, e.def).feeds?.start;
+  if (n) e.stored = [{ id: ctx.content.rules.firewood.log, count: n }];
+  return e;
+}
+
+/** No wood left, or water flung on it: cold and dark till it is laid and lit again. */
+export function goOut(ctx: SimContext, e: Entity): void {
+  const out = thingDef(ctx.content, e.def).feeds?.out;
+  if (!out || !e.stored) return;
+  e.stored = [];
+  e.def = out;
+  ctx.emit({ type: 'fireOut', entity: e.id, x: e.pos.x, y: e.pos.y, z: e.z });
+}
+
 /** Wood laid on: it burns up, or a dead fire is lit again. */
 export function lay(ctx: SimContext, hearth: Entity, item: ItemId, n: number): void {
   addItem((hearth.stored ??= []), item, n);
   const f = thingDef(ctx.content, hearth.def).feeds;
   if (f?.lit) hearth.def = f.lit;
+  burnAs(ctx, hearth);
   ctx.emit({ type: 'stoked', entity: hearth.id, x: hearth.pos.x, y: hearth.pos.y, z: hearth.z });
 }
 
@@ -103,13 +126,14 @@ export function burnWood(ctx: SimContext): void {
       showStore(ctx, e);
     }
     if (!def.feeds?.out || !e.stored) continue;
-    const every = Math.round(tph * (yearPhase(state.weather) >= 0.75 ? W.hours[0] : W.hours[1]));
+    // An open fire burns by its own hours, faster with rain on it.
+    const wet = !!def.feeds.as && skyOver(content, state.realm) && state.volume.openSky(e.pos.x, e.pos.y, e.z + 1) && rainAt(content.sky, state.weather, e.pos.x, e.pos.y, e.z) > 0.3;
+    const every = Math.round(tph * (def.feeds.hours ? def.feeds.hours / (wet ? content.rules.camp.rain : 1) : yearPhase(state.weather) >= 0.75 ? W.hours[0] : W.hours[1]));
     const at = state.tick + e.id * 977;
     if (Math.floor(at / every) === Math.floor((at - EVERY) / every)) continue;
     const s = e.stored[0];
     if (s && --s.count <= 0) e.stored.shift();
-    if (e.stored.length) continue;
-    e.def = def.feeds.out;
-    ctx.emit({ type: 'fireOut', entity: e.id, x: e.pos.x, y: e.pos.y, z: e.z });
+    if (e.stored.length) burnAs(ctx, e);
+    else goOut(ctx, e);
   }
 }

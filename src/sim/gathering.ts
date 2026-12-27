@@ -8,12 +8,17 @@ import { familyName } from './kin';
 export function freeFolk(ctx: SimContext, place: number, x: number, y: number, n: number, wake = false, apt?: (e: Entity) => boolean): Entity[] {
   const out: { e: Entity; d: number }[] = [];
   for (const e of ctx.query.near(x + 0.5, y + 0.5, ctx.content.rules.after.answer)) {
-    const ai = e.ai;
-    if (!ai || e.dead || e.errand || e.npc?.locationId !== place || e.site === undefined || (ai.tend && ai.tend.job !== 'shelter') || ai.arrest || ai.raid || (ai.asleep && !wake)) continue;
-    if (ai.mode === 'attack' || ai.mode === 'chase' || ai.mode === 'spar' || ai.mode === 'flee' || !thingDef(ctx.content, e.def).mind?.likes.tend) continue;
+    if (!isFree(ctx, e, place, wake)) continue;
     out.push({ e, d: Math.hypot(e.pos.x - x, e.pos.y - y) - (apt?.(e) ? ctx.content.rules.after.apt : 0) });
   }
   return out.sort((a, b) => a.d - b.d).slice(0, n).map((o) => o.e);
+}
+
+/** One of the place's own with nothing on their hands. */
+export function isFree(ctx: SimContext, e: Entity, place: number, wake = false): boolean {
+  const { ai } = e;
+  if (!ai || e.dead || e.errand || e.npc?.locationId !== place || e.site === undefined || (ai.tend && ai.tend.job !== 'shelter') || ai.arrest || ai.raid || (ai.asleep && !wake)) return false;
+  return !(ai.mode === 'attack' || ai.mode === 'chase' || ai.mode === 'spar' || ai.mode === 'flee' || !thingDef(ctx.content, e.def).mind?.likes.tend);
 }
 
 /** Kin first (the same family name), then whoever is near, stand by a new grave with their heads down for a while. */
@@ -47,10 +52,4 @@ export function guestsTo(ctx: SimContext, place: number, a: Entity, b: Entity): 
     e.ai.think = 0;
   }
   return come;
-}
-
-/** The mound and its marker, where the ground is open. */
-export function layGrave(ctx: SimContext, x: number, y: number): void {
-  const kind = ctx.content.tileIds[ctx.content.rules.after.bury.grave];
-  if (kind !== undefined && !ctx.tiles.info(x, y).solid) ctx.tiles.setKind(x, y, kind);
 }

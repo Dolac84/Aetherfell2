@@ -10,8 +10,8 @@ function hourTicks(ctx: SimContext): number {
 }
 
 /** Who near enough is coming for this body (none: null). */
-function foeNear(ctx: SimContext, e: Entity): Entity | null {
-  for (const o of ctx.query.near(e.pos.x, e.pos.y, ctx.content.rules.rest.near)) {
+function foeNear(ctx: SimContext, e: Entity, within = ctx.content.rules.rest.near): Entity | null {
+  for (const o of ctx.query.near(e.pos.x, e.pos.y, within)) {
     if (o !== e && !o.dead && o.ai && o.ai.target === e.id && AFTER.has(o.ai.mode)) return o;
   }
   return null;
@@ -113,6 +113,11 @@ function getUp(ctx: SimContext, e: Entity, text: string, why?: 'morning' | 'star
   if (why === 'start') ctx.emit({ type: 'woken', entity: e.id, x: e.pos.x, y: e.pos.y });
 }
 
+/** Woken by a friend's hand or whoever sat up. */
+export function shakeAwake(ctx: SimContext, e: Entity, text: string): void {
+  getUp(ctx, e, text);
+}
+
 /** A resting traveller's tick: hours pass, and they rise when woken, rested at a new part of the day, or by their own keys. True while still lying down. */
 export function stillResting(ctx: SimContext, e: Entity): boolean {
   const p = e.player!;
@@ -137,7 +142,7 @@ export function stillResting(ctx: SimContext, e: Entity): boolean {
     return false;
   }
   r.top = r.hp = e.hp;
-  const foe = foeNear(ctx, e);
+  const foe = foeNear(ctx, e, content.rules.rest.wake);
   if (foe) {
     getUp(ctx, e, `You wake with a start: ${thingDef(content, foe.def).name} is upon you!`, 'start');
     return false;

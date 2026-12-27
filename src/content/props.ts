@@ -218,6 +218,28 @@ export const PROPS: Record<ArtId, ArtDef> = {
     ],
     features: { spit: 0.25, pot: 0.25 },
   },
+  /** Burnt down: the same ring, stubs of log fallen in on a few embers. */
+  lowCampfire: {
+    ppm: 20,
+    variants: 4,
+    colors: { stone: ['@stone'], log: ['@bark'], ember: ['@ember'], ash: ['#3a3430', '#4a4440'], iron: ['@iron'] },
+    parts: [
+      { shape: 'drum', align: true, size: [0.32, 0.02, 0], color: 'ash', surface: 'stone' },
+      // A ring of stones, tipped every which way.
+      { shape: 'box', count: [7, 9], size: [[0.1, 0.14], [0.08, 0.11], [0.09, 0.13]], spread: [0.42, 0.48], lean: [0, 25], lift: -0.03, color: 'stone', surface: 'stone', shade: 0.12 },
+      // Logs leaning together over the embers.
+      { shape: 'drum', count: [3, 4], size: [0.045, [0.2, 0.26], 0], spread: [0.18, 0.24], lean: [-56, -44], raise: 0.02, color: 'log', surface: 'bark', shade: 0.1 },
+      { shape: 'ball', count: [4, 5], size: [[0.05, 0.08], 0.05, 0], spread: [0, 0.18], raise: 0.05, color: 'ember', surface: 'glow' },
+      // A cooking spit on forked sticks, or a pot hung from a tripod.
+      { shape: 'drum', feature: 'spit', at: [0, 0.3, 0.42], size: [0.02, 0.3, 0.02], color: 'log', surface: 'bark' },
+      { shape: 'drum', feature: 'spit', at: [0, 0.3, -0.42], size: [0.02, 0.3, 0.02], color: 'log', surface: 'bark' },
+      { shape: 'drum', feature: 'spit', at: [0, 0.58, 0], roll: 90, size: [0.015, 0.5, 0.015], color: 'log', surface: 'bark' },
+      { shape: 'drum', feature: 'pot', count: 3, size: [0.018, 0.5, 0], spread: 0.38, lean: -24, color: 'log', surface: 'bark' },
+      { shape: 'ball', feature: 'pot', at: [0, 0.38, 0], size: [0.12, 0.1, 0.12], color: 'iron', surface: 'metal' },
+      { shape: 'box', feature: 'pot', at: [0, 0.6, 0], size: [0.008, 0.12, 0.008], color: 'iron', surface: 'metal' },
+    ],
+    features: { spit: 0.25, pot: 0.25 },
+  },
   plate: {
     ppm: 20,
     variants: 2,

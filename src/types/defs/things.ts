@@ -313,8 +313,10 @@ export interface ThingDef {
   rings?: { note: number; far: number };
   /** Turned by hand (E) into this other thing, where it stands: a lantern shuttered or opened again. `text` is what the prompt offers. */
   turns?: { to: ThingId; text: string };
-  /** A fire that eats what is laid on it, things with this tag: `out` when it has none left, `lit` when it is given some (sim/hearthwood.ts). */
-  feeds?: { tag: string; out?: ThingId; lit?: ThingId; text: string };
+  /** A fire that eats what is laid on it, things with this tag: `out` when it has none left, `lit` when it is given some (sim/hearthwood.ts). `as`: what an open fire is by how much is on it, on its last piece `low`; it starts with `start` of them, eats one in `hours`. */
+  feeds?: { tag: string; out?: ThingId; lit?: ThingId; as?: { low: ThingId; full: ThingId }; start?: number; hours?: number; text: string };
+  /** Its eyes give light back in the dark: metres before, beside and above its middle, and the motes they show as. */
+  eyes?: { at: readonly [number, number, number]; fx: string };
   /** Drifts on the wind and does something where it lands (sparks, embers). */
   mote?: { wind: number; life: number; onLand: Effect[] };
   /**

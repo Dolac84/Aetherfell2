@@ -34,6 +34,8 @@ export type SimEvent =
   /** A weapon struck a wall, door, tree or stone. */
   | { type: 'strike'; /** Who swung. */ source: number; x: number; y: number; z: number; tile: number; material: string; weapon: DamageKind; power: number; recoil: boolean }
   | { type: 'tileBroken'; x: number; y: number; tile: number; z?: number; by?: number; /** In the 3D layer: each cell that went with it (a door's whole leaf) and the shape it had, [x, y, z, shape] flat. */ gone?: number[] }
+  /** Flowers put down on a grave. */
+  | { type: 'laid'; entity: number; x: number; y: number; z: number }
   | { type: 'returned'; entity: number; place: number; item: ItemId; count: number; x: number; y: number; z: number }
   | { type: 'death'; entity: number; def: ThingId; x: number; y: number }
   /** Someone gave up to `by`, or got clear of them badly hurt and has had enough (`raid`: it was on a raid). */

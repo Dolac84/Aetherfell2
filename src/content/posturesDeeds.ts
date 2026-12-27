@@ -181,6 +181,68 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     },
     beat: { at: 0.4 },
   },
+  // Something held out to another in the open hand, a little bow with it.
+  offer: deed('offer', {
+    frames: 4,
+    pace: 1.6,
+    roles: {
+      arm: [[-30, 0, 4], [-66, 0, 2], [-74, 0, 0], [-64, 0, 2]],
+      fore: [[-50, 0, 0], [-24, 0, 0], [-14, 0, 0], [-26, 0, 0]],
+      off: [[-10, 0, -8]],
+      offFore: [[-24, 0, 0]],
+      torso: [[4, 0, 0], [10, 6, 0], [13, 8, 0], [9, 6, 0]],
+      head: [[2, 0, 0], [8, 0, 0], [4, 0, 0], [2, 0, 0]],
+    },
+    beat: { at: 0.4, sound: { hit: 'cloth', strength: 0.2, mass: 3 } },
+  }),
+  // Sat down where they are, knees up, a meal in both hands, bite after bite.
+  supper: deed('supper', {
+    frames: 4,
+    pace: 1.1,
+    roles: {
+      leg: [[-84, 0, -9]],
+      shin: [[74, 0, 0]],
+      arm: [[-34, 0, -4], [-52, 0, -8], [-56, 0, -10], [-40, 0, -6]],
+      fore: [[-74, 0, -10], [-112, 0, -20], [-118, 0, -22], [-88, 0, -14]],
+      off: [[-34, 0, 4], [-52, 0, 8], [-56, 0, 10], [-40, 0, 6]],
+      offFore: [[-74, 0, 10], [-112, 0, 20], [-118, 0, 22], [-88, 0, 14]],
+      torso: [[14, 0, 0], [10, 0, 0], [11, 0, 0], [13, 0, 0]],
+      head: [[12, 0, 0], [2, 0, 0], [8, 0, 0], [12, 0, 0]],
+    },
+    rise: [-0.5],
+    beat: { at: 0.4 },
+  }),
+  // Hands up to a hot face, looking anywhere but at you, shifting from foot to foot.
+  blush: deed('blush', {
+    frames: 4,
+    pace: 2.6,
+    roles: {
+      arm: [[-44, 0, -12], [-48, 0, -14], [-46, 0, -12], [-42, 0, -12]],
+      fore: [[-122, 0, -18], [-126, 0, -20], [-124, 0, -18], [-120, 0, -18]],
+      off: [[-44, 0, 12], [-42, 0, 12], [-46, 0, 14], [-48, 0, 14]],
+      offFore: [[-122, 0, 18], [-120, 0, 18], [-124, 0, 20], [-126, 0, 20]],
+      torso: [[4, -10, 3], [6, -14, 0], [4, 8, -3], [6, 12, 0]],
+      head: [[16, -24, 6], [20, -30, 4], [14, 18, -6], [18, 26, -4]],
+    },
+    beat: { at: 0.3, sound: { hit: 'cloth', strength: 0.1, mass: 2 } },
+  }),
+  // Down on one knee, something set on the ground before them with care, a hand left on it a moment.
+  layDown: deed('layDown', {
+    frames: 4,
+    pace: 2.4,
+    roles: {
+      leg: [[-70, 0, -8], [-86, 0, -8], [-88, 0, -8], [-80, 0, -8]],
+      shin: [[82, 0, 0], [98, 0, 0], [100, 0, 0], [92, 0, 0]],
+      torso: [[22, 0, 0], [40, 0, 0], [44, 0, 0], [26, 0, 0]],
+      head: [[16, 0, 0], [20, 0, 0], [24, 0, 0], [30, 0, 0]],
+      arm: [[-50, 0, 0], [-34, 0, 0], [-30, 0, 0], [-40, 0, -6]],
+      fore: [[-40, 0, 0], [-14, 0, 0], [-8, 0, 0], [-40, 0, -14]],
+      off: [[-40, 0, -4], [-44, 0, -4], [-44, 0, -4], [-40, 0, 6]],
+      offFore: [[-60, 0, 0], [-64, 0, 0], [-64, 0, 0], [-40, 0, 14]],
+    },
+    rise: [-0.34, -0.46, -0.47, -0.42],
+    beat: { at: 0.45, sound: { hit: 'grass', strength: 0.22, mass: 2 } },
+  }),
   // In each other's arms, swaying a little, heads bent together.
   embrace: deed('embrace', {
     frames: 4,

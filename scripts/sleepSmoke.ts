@@ -83,6 +83,8 @@ for (const raised of [false, true]) {
   s.weather.time = 0.5;
   const hand = person('guard', me.pos.x + 2, me.pos.y, { ...me.pos }, { role: 'guard', hired: { by: 'local', wage: 1, paid: s.weather.day, owed: 0 } });
   hand.faction = me.faction;
+  // (Too worn out to sit up with the fire: campSmoke has the watch.)
+  if (hand.actor) (hand.actor.sheet.needs ??= {})['rest'] = 0.95;
   run(sim, 20);
   run(sim, 1, () => ({ rest: true }));
   steps(200, () => down(hand));

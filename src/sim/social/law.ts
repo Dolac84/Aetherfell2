@@ -1,4 +1,5 @@
 // The law in the land's places: what a town's folk see anyone do to it (kill, take, break, burn, trespass), that town judges from a data row, and its watch comes
+import { openGrave } from '../graves';
 import { markScore } from '../scoreMarks';
 import type { Content, CrimeDef, DialogueOption, Entity, LawSignal, Location, PlaceBook, SimContext, SimState } from '../../types';
 import { GROUND_Z, bagOf, countItem, removeItem, standingOf } from '../../types';
@@ -44,6 +45,11 @@ export function lawStep(ctx: SimContext): void {
     else if ((ev.type === 'tileBroken' || ev.type === 'ignited') && ev.by !== undefined) {
       const z = ev.z ?? GROUND_Z;
       const tile = ev.type === 'tileBroken' ? ev.tile : (ctx.matter.info(ev.x, ev.y, z)?.code ?? -1);
+      const dug = ev.type === 'tileBroken' && content.tiles[ev.tile]?.epitaph ? openGrave(ctx, ev.x, ev.y) : undefined;
+      if (dug !== undefined) {
+        wrong(ctx, ev.by, 'dig', dug, { x: ev.x + 0.5, y: ev.y + 0.5, z: ctx.tiles.ground(ev.x + 0.5, ev.y + 0.5) }, 0);
+        continue;
+      }
       const place = ownerOf(ctx, ev.x, ev.y, z, tile);
       // A crop cut is goods taken, not a wall broken.
       const crop = ev.type === 'tileBroken' && content.tiles[ev.tile]?.sown !== undefined;

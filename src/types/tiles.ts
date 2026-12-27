@@ -99,6 +99,8 @@ export interface TileInfo {
   readonly linked?: { stuck?: string };
   /** Kept by folk of this role (a city gate and its guards): shut at night, it opens only for them, or for whoever asks one. */
   readonly watch?: string;
+  /** Someone's name is cut on it: E reads it, or lays flowers there (sim/graves.ts). */
+  readonly epitaph?: true;
   /** It turns into another tile by itself after a while (ash grows over, a burnt trunk falls). */
   readonly later?: TileLater<TileKind>;
   /** Water can be drawn from it (a well). */

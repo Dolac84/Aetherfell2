@@ -1,3 +1,4 @@
+import { goOut } from '../hearthwood';
 import { type ArmourStats, type DamageKind, type Effect, type ItemDef, type EffectRequest, type Entity, GROUND_Z, type MaterialDef, type ReactionDef, type SimContext } from '../../types';
 import { applyToSpot } from './spotEffects';
 import { rouse } from '../rest';
@@ -203,6 +204,7 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
         }
         // Fire lights what is held; water or frost thrown, cast or struck at a body snuffs it (wading and rain reach the hands by touch rows).
         if (eff.type === 'heat' || r.source !== null) heldMeets(ctx, e, [eff], scale);
+        if (eff.type === 'soak' && r.source !== null) goOut(ctx, e);
         break;
       case 'coat':
         coatUnder(ctx, e, { ...r, effects: [eff] });

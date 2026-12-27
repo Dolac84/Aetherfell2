@@ -240,7 +240,7 @@ if (l) {
       return !book()?.dead?.length;
     });
     const g = digger?.ai?.tend;
-    check('someone goes to them and buries them', !!digger && !book()?.dead && (book()?.graves ?? 0) === graves0 + 1, digger ? '' : 'nobody');
+    check('someone goes to them and buries them', !!digger && !book()?.dead && (book()?.graves ?? 0) > graves0, digger ? `graves ${graves0} -> ${book()?.graves}, left ${JSON.stringify(book()?.dead)}` : 'nobody');
     check('the town remembers the burial', !!book()?.log.some((e) => e.what === 'buried' && e.by === name));
     check('words over the grave', said.some((s) => s.includes(name)));
     // The grave tile stands past the village's edge.

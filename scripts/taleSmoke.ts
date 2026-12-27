@@ -8,7 +8,7 @@ import { keepsakeChoice, keepsakeOptions } from '../src/sim/social/keepsakes';
 import { barter } from '../src/sim/social/trade';
 import { bearTales, lostTale } from '../src/sim/tales';
 import { siteInRegion } from '../src/sim/world/sites';
-import { layGrave } from '../src/sim/gathering';
+import { layGrave } from '../src/sim/graves';
 import { CUBE, STONE } from './matterKit';
 
 const { sim, me } = world(4242);

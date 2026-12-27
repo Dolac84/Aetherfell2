@@ -3,7 +3,8 @@
 import type { Entity, SimContext, SimState } from '../../types';
 import { GROUND_Z } from '../../types';
 import { sway, thingDef } from '../../content';
-import { layGrave, mournersTo } from '../gathering';
+import { mournersTo } from '../gathering';
+import { graveOf, layGrave } from '../graves';
 import { foodIn, isFood, storesOf } from '../stores';
 import { act } from '../acting';
 import { behind } from '../behind';
@@ -66,7 +67,7 @@ function laidToRest(ctx: SimContext, x: number, y: number): boolean {
   for (const [place, b] of booksHere(state, ctx.content)) {
     const d = b.dead?.find((o) => Math.hypot(o.x - x, o.y - y) <= GRAVE);
     if (!d) continue;
-    layGrave(ctx, x, y);
+    layGrave(ctx, x, y, graveOf(ctx, b, d.name));
     const sent = d.by !== undefined ? state.entities.get(d.by)?.ai : undefined;
     if (sent?.tend?.job === 'bury') delete sent.tend;
     b.dead = b.dead?.filter((o) => o !== d);
@@ -77,7 +78,8 @@ function laidToRest(ctx: SimContext, x: number, y: number): boolean {
   return false;
 }
 
-function well(ctx: SimContext, doer: Entity, did: string, at: { x: number; y: number; z?: number }, much: number): void {
+/** A good deed done: counted, and thanked once there is enough of it. `whom`: whom it was done for (else whoever saw). */
+export function well(ctx: SimContext, doer: Entity, did: string, at: { x: number; y: number; z?: number }, much: number, whom?: Entity): void {
   const { state, content } = ctx;
   const row = content.rules.good[did];
   const name = doer.player?.name;
@@ -99,7 +101,7 @@ function well(ctx: SimContext, doer: Entity, did: string, at: { x: number; y: nu
   tally.set(key, -Infinity);
   const lines = content.talk.good[did] ?? [];
   if (lines.length) ctx.emit({ type: 'say', speaker: w.id, text: lines[ctx.rng.int(lines.length)] ?? '' });
-  remember(ctx, w, deed(ctx, did, doer, w));
+  remember(ctx, w, deed(ctx, did, doer, whom ?? w));
   for (const o of ctx.query.near(doer.pos.x, doer.pos.y, row.near)) {
     if (!o.npc || o.dead || o.faction !== folk || !o.ai || !thingDef(content, o.def).talk) continue;
     sway(state.factions, content.rules.people.remember, o, doer, row.warms);

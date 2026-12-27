@@ -10,7 +10,7 @@ import type { SkillId, Stats } from '../player';
 import type { SwingDir } from '../input';
 import type { ItemCategory } from './items';
 import type { HandlingDef } from './handling';
-import type { Routine } from './social';
+import type { GiftDef, Routine } from './social';
 import type { LifeRules, TravelRules } from './needs';
 
 import type { ReactionDef, SwingDef, TouchDef } from './swingRules';
@@ -260,6 +260,15 @@ export interface RulesDef {
    * time, each burning `hours` [in winter, else]; how far (m) from home the fire is theirs (`reach`), they see to it (`near`) and fell trees (`fell`).
    */
   firewood: { stack: ThingId; log: ItemId; axe: ItemId; winter: number; thrift: [number, number]; least: number; fire: number; hours: [number, number]; reach: number; near: number; fell: number; /** How much a log given warms them. */ warms: number };
+  /**
+   * A night out (sim/ai/nightWatch.ts, sim/nightFires.ts): the party's fire is within `reach` m; followers within `near` take turns of `turn` hours sitting up, see trouble `wake` m off
+   * (half that dead tired) and drop off past `nods` weariness. Rain eats an open fire `rain` times as fast. Raiders see one `seen` times its light's reach away; each look `draw` of them come, a band for `hunt` s.
+   */
+  camp: { reach: number; near: number; wake: number; turn: number; nods: number; rain: number; seen: number; draw: number; hunt: number };
+  /** Giving (sim/social/giving.ts): choices offered at `most`, how much gifts warm one person in a `day`, and when a friendly soul feeds a hungry traveller. */
+  gifts: { most: number; day: number; treat: { hunger: number; liked: number }; rows: readonly GiftDef[] };
+  /** Graves (sim/graves.ts): what is laid on them, how many a record keeps, how many a place starts with, how near kin must be to see and how much it `warms` them; kin bring flowers daily for `fresh` days, then every `every`, picked within `pick` m. */
+  graves: { flowers: ItemId; most: number; old: number; near: number; warms: number; fresh: number; every: number; pick: number };
   captives: CaptiveRules;
   gather: GatherRules;
   carry: CarryRules;
@@ -275,11 +284,11 @@ export interface RulesDef {
   /** Crouching: body and eye at `height` of standing (its pace, sight and steps are in `pace` and `senses`). */
   crouch: { height: number };
   /**
-   * Lying down (sim/rest.ts, Z or a bed): each game hour gives `rough` (no bed) or the bed's own `sleep.hourly`. A foe within `near` m
+   * Lying down (sim/rest.ts, Z or a bed): each game hour gives `rough` (no bed) or the bed's own `sleep.hourly`. A foe within `near` m (asleep, `wake` m)
    * coming for you wakes you (or forbids lying down); you rise as a new part of the day starts with rest need at most `rested`, or after
    * `most` hours. While every traveller in a world lies down it runs up to `speed` steps per real step, at most `budget` ms of a frame.
    */
-  rest: { /** Share of health at which hunger, cold or thirst wakes a sleeper. */ ail: number; rough: Effect[]; near: number; rested: number; most: number; speed: number; budget: number; /** How much of a noise's reach still wakes someone asleep, and seconds they then stay up. */ ears: number; roused: number };
+  rest: { /** Share of health at which hunger, cold or thirst wakes a sleeper. */ ail: number; rough: Effect[]; near: number; /** How near a foe gets before a sleeper with nobody on watch starts up. */ wake: number; rested: number; most: number; speed: number; budget: number; /** How much of a noise's reach still wakes someone asleep, and seconds they then stay up. */ ears: number; roused: number };
   pace: PaceRules;
   /**
    * What worn gear costs, by its weight over the body's carry limit (strong bodies bear it better): that share times

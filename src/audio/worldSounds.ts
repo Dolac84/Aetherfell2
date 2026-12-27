@@ -1,7 +1,7 @@
 // Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech, thunder (split from gameAudio.ts)
 import type { SimEvent, SimState } from '../types';
 import { CONTENT, itemDef, thingDef, spellFor } from '../content';
-import { chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, talk, rint, rnd, runeMotif, stable, statusOn, step, strike, swing } from './sfx';
+import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, talk, rint, rnd, runeMotif, stable, statusOn, step, strike, swing } from './sfx';
 
 import { clink } from './poseSounds';
 import { asGround, asItem, treadOn } from './struck';
@@ -215,6 +215,12 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       const at = t + Math.min(2.5, d / 340);
       strike(e, out, at, 'metal', { strength: 0.5, mass: 8, weapon: 'blunt' });
       ringBell(e, out, note * jit(1, 0.002), at, 0.12 * Math.min(6, 1 + d / 40), Math.min(1, 160 / note) * 0.6 + 0.1);
+      break;
+    }
+    case 'laid': {
+      // Stems and petals set down in the grass.
+      const out = a.at(ev.x, ev.y, 14, ev.z);
+      if (out) for (const [at, loud] of [[0, 0.09], [0.16, 0.05]] as const) rustle(e, out, t + at, loud, 0.18);
       break;
     }
     case 'dealt': {

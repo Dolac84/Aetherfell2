@@ -49,6 +49,17 @@ export const ITEM_WILD_ART: Record<ArtId, ArtDef> = {
     P('drum', 'twine', [0, 0.23, 0.01], [0.05, 0.025, 0.045]),
     P('cone', 'fill', [0, 0.02, 0], [0.05, 0.2, 0.03]),
   ], 0, 0.26),
+  // A child's horse whittled from one plank: barrel, neck and head, four pegs, a tail of fibre.
+  'item.woodenHorse': wild([
+    P('ball', 'fill', [0, 0.34, 0], [0.26, 0.12, 0.1], { surface: 'wood' }),
+    P('box', 'fill', [0.2, 0.5, 0], [0.07, 0.16, 0.06], { surface: 'wood', tilt: -28 }),
+    P('box', 'fill', [0.32, 0.64, 0], [0.12, 0.055, 0.055], { surface: 'wood', tilt: -14, shade: -0.06 }),
+    P('cone', 'fill', [0.235, 0.73, 0], [0.025, 0.06, 0.03], { surface: 'wood' }),
+    ...[-0.18, -0.12, 0.11, 0.17].map((x, i): ArtPart => P('drum', 'fill', [x, 0.13, i % 2 ? 0.05 : -0.05], [0.028, 0.14, 0.028], { surface: 'wood', tilt: x < 0 ? 6 : -6, shade: i % 2 ? 0 : 0.16 })),
+    P('drum', 'twine', [-0.29, 0.31, 0], [0.028, 0.13, 0.028], { tilt: -20 }),
+    P('box', 'twine', [0.14, 0.58, 0.02], [0.025, 0.13, 0.04], { tilt: -28 }),
+    P('ball', 'seam', [0.35, 0.665, 0.06], [0.014, 0.014, 0.01]),
+  ], 0, 0.24),
   'item.berries': wild([
     P('drum', 'twine', [0.02, 0.56, 0], [0.012, 0.12, 0.012], { tilt: 14 }),
     P('ball', 'leaf', [0.14, 0.58, 0], [0.13, 0.05, 0.015], { tilt: 22 }),

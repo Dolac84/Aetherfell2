@@ -8,6 +8,7 @@ import { atWork } from '../rpg/crafting';
 import { act } from '../acting';
 import { bunkOf } from './crewBunk';
 import { emptyHand } from './chores';
+import { watcherFor } from './nightWatch';
 
 type Def = Extract<BehaviourDef, { do: 'sleep' }>;
 
@@ -19,7 +20,7 @@ function bedtime(ctx: SimContext, me: Creature, how: Def['with']): Vec2 | undefi
   if (how === 'lead') {
     if (ai.post) return undefined;
     const lead = leadOf(ctx, me);
-    return lead && (lead.player?.rest || lead.ai?.asleep) ? lead.pos : undefined;
+    return lead && (lead.player?.rest || lead.ai?.asleep) && watcherFor(ctx, lead) !== me ? lead.pos : undefined;
   }
   const n = me.npc;
   const hired = isFollower(ctx.content, me);

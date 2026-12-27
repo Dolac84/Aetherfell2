@@ -42,6 +42,7 @@ export interface TileEntry {
   hung?: string;
   linked?: { stuck?: string };
   watch?: string;
+  epitaph?: true;
   /** Tile id it becomes when it breaks. */
   breaksInto?: string;
   /** It turns into another tile (by id) by itself after some minutes. */
@@ -98,7 +99,7 @@ const BASE: Record<string, TileEntry> = {
   // Reaped ground lies bare until someone sows it again (a crop broken where it will not grow back by itself: sim/places/aftermath.ts).
   reaped: { name: 'reaped earth', floor: 'mud', material: 'earth', sown: 'furrow' },
   stubble: { name: 'burnt stubble', floor: 'ash', material: 'ash', later: { into: 'grass', minutes: [60, 120] } },
-  grave: { name: 'grave', floor: 'grass', material: 'stone', shape: 'billboard', solid: true, sprite: 'grave', height: 0.8 },
+  grave: { epitaph: true, durability: 160, breaksInto: 'mud', yield: { loot: 'yield.grave', tool: 'dig', skill: 'labour' }, name: 'grave', floor: 'grass', material: 'stone', shape: 'billboard', solid: true, sprite: 'grave', height: 0.8 },
   oreOutcrop: { durability: 220, breaksInto: 'gravel', yield: { loot: 'yield.ore', tool: 'quarry', skill: 'labour' }, name: 'ore-stained outcrop', floor: 'grass', material: 'stone', shape: 'billboard', solid: true, sprite: 'oreOutcrop', height: 1.4 },
   haystack: { durability: 18, breaksInto: 'grass', name: 'haystack', floor: 'grass', material: 'grass', shape: 'billboard', solid: true, sprite: 'haystack', height: 2, flammability: 0.9, fuel: 140 },
   woodpile: { durability: 45, breaksInto: 'grass', name: 'woodpile', floor: 'grass', material: 'wood', shape: 'billboard', solid: true, sprite: 'woodpile', height: 1, flammability: 0.35, fuel: 255 },
@@ -216,6 +217,7 @@ function build(): { byCode: Record<TileKind, TileInfo>; ids: Record<string, Tile
       ...(e.shape === 'door' ? { hung: shapeId(e.hung ?? 'doorPair') } : {}),
       ...(e.linked ? { linked: e.linked } : {}),
       ...(e.watch ? { watch: e.watch } : {}),
+      ...(e.epitaph ? { epitaph: true as const } : {}),
       ...(e.later ? { later: { ...e.later, into: ref(e.later.into) ?? 0 } } : {}),
       ...(e.hot ? { hot: e.hot } : {}),
       ...(e.yield ? { yield: e.yield } : {}),

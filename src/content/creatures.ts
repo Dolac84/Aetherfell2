@@ -12,6 +12,7 @@ export const CREATURES: Record<ThingId, ThingDef> = {
   wolf: {
     name: 'wolf',
     plural: 'wolves',
+    eyes: { at: [0.5, 0.06, 0.72], fx: 'eyeShine' },
     body: { radius: 0.4, height: 0.9, mass: 40, solid: true },
     material: 'fur',
     health: { hp: 85, armor: 1 },
@@ -83,6 +84,7 @@ export const CREATURES: Record<ThingId, ThingDef> = {
   fox: {
     name: 'fox',
     plural: 'foxes',
+    eyes: { at: [0.35, 0.04, 0.4], fx: 'eyeShine' },
     body: { radius: 0.25, height: 0.45, mass: 7, solid: true },
     material: 'fur',
     health: { hp: 30, armor: 0 },
@@ -187,6 +189,7 @@ export const CREATURES: Record<ThingId, ThingDef> = {
   /** Keeps to the snows, high hills and deep woods; leaves people be unless they come close, then mauls. */
   bear: {
     name: 'bear',
+    eyes: { at: [0.8, 0.09, 0.95], fx: 'eyeShine' },
     body: { radius: 0.6, height: 1.3, mass: 260, solid: true },
     material: 'fur',
     health: { hp: 200, armor: 3 },

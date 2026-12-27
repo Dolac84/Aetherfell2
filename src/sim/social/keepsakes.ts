@@ -186,7 +186,7 @@ export function tradedBack(ctx: SimContext, npc: Entity, pl: Entity, give: reado
 function layDown(ctx: SimContext, p: Entity, o: Entity, t: Tale): void {
   const { state, content } = ctx;
   const loc = state.realm === landRealm(content) ? state.locations[t.place] : undefined;
-  const g = loc ? graveBy(ctx, o, loc) : undefined;
+  const g = loc ? graveBy(ctx, o, loc, t.dead) : undefined;
   if (!loc || !g) return;
   t.held = 'home';
   t.laid = true;

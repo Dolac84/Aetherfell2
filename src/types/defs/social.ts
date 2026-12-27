@@ -7,6 +7,28 @@ import type { Effect } from '../effects';
 
 
 /** What a person trades besides the trade box (every person barters there: talk.trade). */
+/**
+ * One kind of gift (rules.gifts, sim/social/giving.ts): the first row that fits the thing and the one it is for. `eases`: it sates a need of theirs at least
+ * this pressing; `heals`: they are below this share of health; `warmth`: it keeps the cold off and they feel at least this much; `tag`: things so tagged
+ * (`young`: only to children); `coin`: this much silver to one whose want of it is `short`. They `use` it there and then, `wear` it, `hold` it or `keep` it.
+ */
+export interface GiftDef {
+  key: 'meal' | 'cure' | 'warm' | 'toy' | 'posy' | 'alms' | 'larder';
+  eases?: number;
+  heals?: number;
+  warmth?: number;
+  tag?: string;
+  young?: true;
+  coin?: number;
+  short?: number;
+  does: 'use' | 'wear' | 'hold' | 'keep';
+  stance: string;
+  secs: number;
+  warms: number;
+  /** Told of and thanked as a good deed (rules.good `gave`). */
+  good?: true;
+}
+
 export interface TradeDef {
   /** Item categories or ids they like to buy: paid closer to value (they still buy anything). */
   favours?: readonly string[];
@@ -134,6 +156,12 @@ export interface TalkDef {
   party: { hire: string; joined: string; broke: string; gear: string; wait: string; hide: string; come: string; waits: string; hides: string; comes: string; waiting: string; lost: string; dismiss: string; left: string; /** Parting when what they came with had to be handed back, and when it is gone; their purse reached for. */ mine: string; robbed: string; purse: string; full: string; wage: string; owed: string; paid: string; grumble: readonly string[]; quit: readonly string[] };
   /** Doors kept at night (tile `watch`): how long they leave it open, their answer, and the notice at a barred one. */
   /** `seconds`: how long a guard who agreed holds the gate up; `pass`: how long a keeper who opened it at night to walk through holds it. */
+  /** What is cut on a grave ({name}, {trade}, {by}, {day}) by how they went (`<how>By` when it is known whose hand), and what kin say to flowers brought (sim/graves.ts). */
+  graves: { how: Readonly<Record<string, string>>; flowers: string; worn: string; thanks: readonly string[] };
+  /** Giving someone something they can use (sim/social/giving.ts): the ask, the choice ({item}), nothing fit to give, and what they say, by the gift's row (rules.gifts). */
+  gifts: { ask: string; give: string; none: string } & Readonly<Record<'meal' | 'cure' | 'warm' | 'toy' | 'posy' | 'grief' | 'alms' | 'larder' | 'captive' | 'treat', readonly string[]>>;
+  /** What whoever sits up by the fire says (sim/ai/nightWatch.ts): waking the camp ({what}, {dir}), beasts at the edge of the light, no wood left, and in the morning. `counts`: words for two, three... */
+  night: Readonly<Record<'wake' | 'counts' | 'eyes' | 'bare' | 'quiet' | 'circled', readonly string[]>>;
   watch: { yes: string; barred: string; seconds: number; pass: number };
   /**
    * The law (sim/social/law.ts): what a witness cries out (`cry`, by deed), what the watch says coming to you ({fine}),

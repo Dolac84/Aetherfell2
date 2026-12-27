@@ -177,7 +177,27 @@ export const THINGS: Record<ThingId, ThingDef> = {
     light: { r: 1, g: 0.55, b: 0.2, radius: 11, flicker: 0.35 },
     smoke: { rise: 1.2, rate: 3 },
     contact: { minMass: 1, cooldown: 12, reach: 0.55, radius: 0.5, effects: [{ type: 'heat', amount: 1 }, { type: 'damage', amount: 3, kind: 'fire' }] },
+    feeds: { tag: 'wood', out: 'deadCampfire', as: { low: 'lowCampfire', full: 'campfire' }, start: 2, hours: 3, text: 'Lay a log on the fire' },
     sprite: 'campfire',
+  },
+  /** Down to its last log: half the light, seen half as far, and holding less off. */
+  lowCampfire: {
+    name: 'campfire burning low',
+    body: { radius: 0.5, height: 0.5, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    light: { r: 1, g: 0.55, b: 0.15, radius: 6, flicker: 0.5 },
+    smoke: { rise: 1.2, rate: 1.5 },
+    contact: { minMass: 1, cooldown: 12, reach: 0.55, radius: 0.5, effects: [{ type: 'heat', amount: 1 }, { type: 'damage', amount: 3, kind: 'fire' }] },
+    feeds: { tag: 'wood', out: 'deadCampfire', as: { low: 'lowCampfire', full: 'campfire' }, start: 2, hours: 3, text: 'Lay a log on the fire: it is burning low' },
+    sprite: 'lowCampfire',
+  },
+  /** Burnt out, or doused: wood laid on it catches again from the ash. */
+  deadCampfire: {
+    name: 'burnt-out campfire',
+    body: { radius: 0.5, height: 0.15, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    feeds: { tag: 'wood', lit: 'lowCampfire', as: { low: 'lowCampfire', full: 'campfire' }, text: 'Light it with a log' },
+    sprite: 'coldAsh',
   },
   /** A dweller's fire by the door, ringed with stones: it warms and lights, and burns nobody who steps by (folk don't look where they walk). */
   firePit: {

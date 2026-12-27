@@ -51,6 +51,8 @@ export const PLACE_EVENTS: Record<string, PlaceEventDef> = {
   quenched: { safety: 0.03, standing: 0.15, told: '{by} put out the fire that would have had our roofs {when}.' },
   fedUs: { safety: 0.02, standing: 0.12, told: '{by} filled our store {when}, when there was next to nothing left to eat.' },
   laidRest: { standing: 0.15, told: '{by} dug a grave for one of ours {when}, and asked nothing for it.' },
+  gaveUs: { standing: 0.06, told: '{by} shared what they had with folk here {when}, and asked for nothing.' },
+  graveRobbed: { standing: -0.25, wanted: true, told: '{by} dug up one of our dead {when}. Who does such a thing?' },
   rebuilt: { safety: 0.03, standing: 0.12, told: '{by} put our broken walls up again {when}, with their own hands.' },
   captured: { safety: 0.05, standing: 0.12, told: '{by} brought a raider in alive {when}, on the end of a rope.' },
   locked: { safety: 0.04, told: 'The watch has a raider tied to the post in the square. They took them {when}.' },

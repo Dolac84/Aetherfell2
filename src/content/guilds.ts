@@ -11,7 +11,7 @@ export const GUILDS: Record<string, GuildDef> = {
     join: { standing: 0.2, fee: 10 },
     ranks: [{ title: 'Recruit', at: 0 }, { title: 'Watchman', at: 6 }, { title: 'Sergeant', at: 18 }, { title: 'Captain', at: 40 }],
     per: 1,
-    against: { freed: 8, beaten: 3, thieved: 6, vandal: 4, arson: 12, murdered: 25, childSlain: 50, childBeaten: 15, trespass: 2 },
+    against: { freed: 8, graveRobbed: 10, beaten: 3, thieved: 6, vandal: 4, arson: 12, murdered: 25, childSlain: 50, childBeaten: 15, trespass: 2 },
     regard: 0.08,
     pardon: 0.2,
     words: { ...WORDS, ask: 'I would like to join the watch.' },

@@ -1,4 +1,5 @@
 // FOLEY: nothing a traveller sees done is silent: spells at work, things thrown past, plants picked, guards, saddles, beds, doors, pots on the boil, on the ground and up on a floor.
+import { MEALS } from '../src/audio/beatSounds';
 import { check, failures, world } from './siteKit';
 import { audio, engine, hear } from './soundKit';
 import { CONTENT, handTaken, spellFor } from '../src/content';
@@ -89,7 +90,7 @@ for (const up of [0, 6]) {
   check(`a cauldron bubbles ${up ? 'on an upper floor' : 'on the ground'}`, over(new ThingSounds()) > 3);
   sim.state.entities.delete(pot.id);
 }
-const quiet = Object.entries(CONTENT.postures).filter(([, p]) => p.stance && p.beat && !p.beat.sound && !p.beat.voice && p.stance !== 'eat');
+const quiet = Object.entries(CONTENT.postures).filter(([, p]) => p.stance && p.beat && !p.beat.sound && !p.beat.voice && !MEALS.has(p.stance));
 check('every deed with a beat has its sound', quiet.length === 0, quiet.map(([k]) => k).join(' '));
 // VARIETY: stuff, which one it is and the state it is in shape every knock, and no knock is quite the last one.
 const e = engine as unknown as AudioEngine;

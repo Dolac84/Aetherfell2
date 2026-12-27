@@ -1,3 +1,4 @@
+import { markFall } from '../graves';
 import type { Entity, SimContext, SimSystem } from '../../types';
 import { giftOf, heartActs } from '../hearts';
 import { recall } from '../recall';
@@ -219,6 +220,7 @@ function wake(ctx: SimContext, e: Entity): void {
   if (!p) return;
   // Like any body that falls, the bag stays where you fell (a friend's revive keeps it).
   dropBag(ctx, e);
+  markFall(ctx, e);
   // Your waking spot by the road is on the surface: in a realm a wipe carries you out of (the underworld), you come
   // to beside a friend still on their feet instead (if none were, the party wipe has already taken you all up).
   const friend = ctx.content.realms[ctx.state.realm]?.wipe !== undefined ? standingFriend(ctx, e) : undefined;

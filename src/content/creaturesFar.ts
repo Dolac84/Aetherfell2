@@ -28,6 +28,7 @@ export const FAR_CREATURES: Record<ThingId, ThingDef> = {
   /** Sleeps out the heat of the desert and hunts it in packs by night. */
   jackal: {
     name: 'jackal',
+    eyes: { at: [0.45, 0.05, 0.6], fx: 'eyeShine' },
     body: { radius: 0.3, height: 0.75, mass: 18, solid: true },
     material: 'fur',
     health: { hp: 46, armor: 0 },

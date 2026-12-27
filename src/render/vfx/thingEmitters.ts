@@ -1,6 +1,6 @@
 // Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burning and chilled bodies, bolts
 import type { BurstDef, Entity, SimState, SpellLook } from '../../types';
-import { CONTENT, heldLight, spellFor, thingDef } from '../../content';
+import { CONTENT, heldLight, isDark, spellFor, thingDef } from '../../content';
 import { fx } from './particleKinds';
 
 /** Where the motes go (the particle system). */
@@ -17,9 +17,21 @@ function pace(state: SimState, e: Entity, at: number | undefined): number {
   return c ? Math.min(1, Math.hypot(c.vel.x, c.vel.y) / at) : 0;
 }
 
+/** Flames about the eye, each with how far off eyes still catch it. */
+function firesOf(state: SimState, camX: number, camY: number): { x: number; y: number; r: number }[] {
+  const out: { x: number; y: number; r: number }[] = [];
+  for (const o of state.entities.values()) {
+    if (Math.abs(o.pos.x - camX) > 60 || Math.abs(o.pos.y - camY) > 60 || o.dead) continue;
+    const L = thingDef(CONTENT, o.def).light ?? (o.actor || o.alight ? heldLight(CONTENT, o) : undefined);
+    if (L) out.push({ x: o.pos.x, y: o.pos.y, r: L.radius * 1.8 });
+  }
+  return out;
+}
+
 /** Feeds the motes of every thing near the eye. */
 export function emitThings(out: MoteSink, state: SimState, camX: number, camY: number, dt: number): void {
   const wind = state.weather.wind;
+  let fires: { x: number; y: number; r: number }[] | undefined;
   for (const e of state.entities.values()) {
     const dx = e.pos.x - camX;
     const dy = e.pos.y - camY;
@@ -28,11 +40,20 @@ export function emitThings(out: MoteSink, state: SimState, camX: number, camY: n
     const seen = d.smoke?.seen ?? 45;
     if (dx * dx + dy * dy > Math.max(80, seen) ** 2) continue;
     // Anything that gives off firelight (torches, campfires) has a flame on top.
-    if (d.light && d.light.flame !== false && !d.body.ghost && Math.random() < dt * (d.body.radius > 0.3 ? 40 : 20)) {
+    if (d.light && d.light.flame !== false && !d.body.ghost && Math.random() < dt * (d.body.radius > 0.3 ? 5 * Math.min(8, d.light.radius) : 20)) {
       const w = d.body.radius > 0.3 ? 0.5 : 0.12;
       // A flame in a wall bracket leans out into the room a little.
       const lean = d.mount ? 0.1 : 0;
       out.one(fx('torchFlame'), e.pos.x + Math.cos(e.angle) * lean + (Math.random() - 0.5) * w, e.pos.y + Math.sin(e.angle) * lean + (Math.random() - 0.5) * w, e.z + d.body.height * (d.body.radius > 0.3 ? 0.3 : 1) + 0.05, wind.x * 0.05, wind.y * 0.05, 0.8 + Math.random() * 0.6, 1, d.body.radius > 0.3 ? 1.7 : 1);
+    }
+    // Eyes in the dark give a flame's light back to whoever they look towards.
+    if (d.eyes && dx * dx + dy * dy < 1600 && Math.random() < dt * 40 && Math.cos(e.angle) * dx + Math.sin(e.angle) * dy < 0 && isDark(CONTENT, state.realm, state.weather)) {
+      fires ??= firesOf(state, camX, camY);
+      if (fires.some((f) => (f.x - e.pos.x) ** 2 + (f.y - e.pos.y) ** 2 < f.r * f.r)) {
+        const [ahead, side, up] = d.eyes.at;
+        const [c, sn] = [Math.cos(e.angle), Math.sin(e.angle)];
+        for (const k of [-side, side]) out.one(fx(d.eyes.fx), e.pos.x + c * ahead - sn * k, e.pos.y + sn * ahead + c * k, e.z + up, 0, 0, 0);
+      }
     }
     // Fires that smoke (hearths, campfires) send it up from their vent, when near enough to see.
     if (d.smoke && dx * dx + dy * dy < seen * seen && Math.random() < dt * d.smoke.rate * pace(state, e, d.smoke.pace)) {

@@ -88,6 +88,8 @@ export const EFFECTS: Record<string, BurstDef> = {
   pieceGhostBad: { kind: 'magic', count: 1, speed: 0, colour: 0xff7a64, colourTo: 0xffb4a0, glow: true, life: 0.14, size: 0.09 },
   glideTrail: { kind: 'magic', count: 1, speed: 0, colour: 0x3cf0ff, colourTo: 0xc8ffff, glow: true, life: 1.6, size: 0.24 },
   torchFlame: { kind: 'flame', count: 1, speed: 0, colour: 0xff9632, colourTo: 0xffdc32, glow: true, life: 0.35, size: 0.14 },
+  petals: { kind: 'leaf', count: 5, speed: 0.5, colour: 0xd87a9a, colourTo: 0xf0d0dc, life: 1.4, size: 0.05 },
+  eyeShine: { kind: 'spark', count: 1, speed: 0, colour: 0xc8f07a, glow: true, life: 0.09, size: 0.045 },
   burningBody: { kind: 'flame', count: 1, speed: 0, colour: 0xff8c28, glow: true, life: 0.5, size: 0.22 },
   wetDrip: { kind: 'water', count: 1, speed: 0, colour: 0x9ec4ee, life: 0.45, size: 0.05 },
   frozenGlint: { kind: 'frost', count: 1, speed: 0, colour: 0xf0faff, glow: true, life: 0.5, size: 0.09 },
@@ -127,6 +129,7 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   { on: 'skillUp', burst: 'skillRise', z: 0.1, spread: 1.4, tall: 0.8 },
   { on: 'runeLearned', burst: 'runeRise', z: 0.1, spread: 1.4, tall: 1.2 },
   { on: 'tune', burst: 'tuneMote', z: 1.15, hand: 0.35 },
+  { on: 'laid', burst: 'petals', z: 0.25 },
   { on: 'dealt', burst: 'coinGlint', z: 1, where: { coin: true } },
   { on: 'growl', burst: 'hotBreath', z: 0.7, hand: 0.6 },
   // Things worked

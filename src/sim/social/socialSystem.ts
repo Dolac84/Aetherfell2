@@ -2,7 +2,9 @@ import { moveDoor } from '../doors';
 import { lineFor } from './barks';
 import type { DialogueOption, DialogueView, Entity, SimContext, SimSystem } from '../../types';
 import { submenu } from './topics';
-import { rouse } from '../rest';
+import { act } from '../acting';
+import { canGive, giftsFor, giveStep, giveTo, treat } from './giving';
+import { rouse, shakeAwake } from '../rest';
 import { moodWord, regard, reply } from './answers';
 import { handWords, partyChoice, partyOptions, postChoice, payHands } from './party';
 import { friendChoice, friendDeal, friendView } from './friendTrade';
@@ -20,7 +22,7 @@ import { tuneChoice, tuneOptions } from './tunes';
 import { pickPlace } from '../wayfaring';
 import { rankGreeting } from '../guilds';
 import { giveThanks, thanksOwed } from '../rescue';
-import { captive, captiveChoice, captiveView, handOver, handOverOptions } from './captiveTalk';
+import { captive, captiveChoice, feedCaptive, captiveView, handOver, handOverOptions } from './captiveTalk';
 import { forFriend, lawOptions, oweWords, payFine, shunned } from './law';
 import { KEEPERS, dayPart, feelingOf, fillText, isNight, isYoung, keptDoorNear, rainAt, skyOver, looksOf, thingDef } from '../../content';
 
@@ -37,6 +39,11 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
     if (u.entity === null) continue;
     const npc = state.entities.get(u.entity);
     const pl = state.entities.get(u.player);
+    if (npc?.player?.rest && pl?.player && npc !== pl && !npc.dead) {
+      act(state, pl, 'uplift', 1);
+      shakeAwake(ctx, npc, `${pl.player.name} shakes you awake.`);
+      continue;
+    }
     if (npc?.player && pl?.player && npc !== pl && !npc.dead && !npc.player.downed) {
       pl.player.dialogue = friendView(ctx, npc, pl);
       continue;
@@ -112,6 +119,7 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
   taleStep(ctx);
   keepsakeStep(ctx);
   visitDeals(ctx);
+  giveStep(ctx);
   payHands(ctx);
 };
 
@@ -168,6 +176,7 @@ function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[]
   const opts: DialogueOption[] = [{ label: ask.where, action: 'where' }, { label: ask.about, action: 'about' }];
   const owed = pl ? thanksOwed(ctx, npc, pl) : 0;
   if (owed) opts.unshift({ label: fillText(ctx.content.talk.saved.ask, { fee: owed }), action: 'thank' });
+  if (pl && canGive(ctx, npc, pl)) opts.push({ label: ctx.content.talk.gifts.ask, action: 'gifts' });
   if (isYoung(npc)) return [...opts, { label: ask.farewell, action: 'farewell' }];
   opts.push(...questOptions(ctx, npc, pl));
   opts.push({ label: ask.trade, action: 'trade' });
@@ -185,7 +194,8 @@ function openDialogue(ctx: SimContext, npc: Entity, pl: Entity): DialogueView {
     return { ...view(ctx, npc, pl, text, optionsFor(ctx, npc, pl)), log: [`${thingDef(ctx.content, npc.def).name}: ${text}`] };
   }
   const hand = handWords(ctx, npc);
-  const text = hand ? `${greeting(ctx, npc, pl)} ${hand}` : greeting(ctx, npc, pl);
+  const shared = treat(ctx, npc, pl, folkMood(ctx, npc, pl));
+  const text = shared ? shared : hand ? `${greeting(ctx, npc, pl)} ${hand}` : greeting(ctx, npc, pl);
   return { ...view(ctx, npc, pl, text, optionsFor(ctx, npc, pl)), log: [`${npc.npc?.name ?? 'Villager'}: ${text}`] };
 }
 
@@ -210,6 +220,17 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
     case 'people':
     case 'opinions':
       return view(ctx, npc, pl, ctx.content.talk.prompt, submenu(ctx, npc, opt.action));
+    case 'gifts': {
+      const list = giftsFor(ctx, npc, pl);
+      return view(ctx, npc, pl, list.length ? ctx.content.talk.prompt : ctx.content.talk.gifts.none, [...list, { label: ctx.content.talk.ask.back, action: 'back' }]);
+    }
+    case 'give': {
+      if (captive(npc)) return feedCaptive(ctx, npc, pl, opt.arg);
+      // The talk ends there, to see what they make of it.
+      const said = giveTo(ctx, npc, pl, opt.arg ?? '');
+      if (said) ctx.emit({ type: 'say', speaker: npc.id, text: said });
+      return null;
+    }
     case 'hire':
     case 'dismiss':
     case 'gear': {

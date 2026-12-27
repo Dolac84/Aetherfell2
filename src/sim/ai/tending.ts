@@ -1,11 +1,13 @@
 // Folk seeing to trouble in their own place (ai.tend, set by sim/places/aftermath.ts): fires put out, noises looked into, their dead buried, burnt walls mended
 import type { BehaviourDef, SimContext } from '../../types';
 import { GROUND_Z, addItem, countItem, removeItem } from '../../types';
-import { fillText, thingDef } from '../../content';
+import { fillText, handTaken, thingDef } from '../../content';
 import { strikeBell } from '../bells';
 import { storeNear } from '../stores';
 import { act, embrace } from '../acting';
-import { layGrave, mournersTo } from '../gathering';
+import { mournersTo } from '../gathering';
+import { graveGoods, graveOf, layFlowers, layGrave } from '../graves';
+import { bookHere } from '../homes';
 import { helpUp } from '../rescue';
 import { emptyHand, takeInHand } from './chores';
 import { drawWater, dampen } from './bucketLine';
@@ -38,6 +40,7 @@ export function lapse(s: Senses): void {
  * - perform: a travelling player plays where they stand, turning to the crowd, now and then calling out;
  * - watch: stands at their own spot in the room round a show (sim/stage.ts), facing it, and cheers once;
  * - mourn: stands at their spot by a grave, facing it, now and then saying a word aloud;
+ * - flowers: picks some in bloom (`x`, `y`) by hand, takes them to a grave (`gx`, `gy`), lays them there and stands by it a while;
  * - rescue: runs to a traveller struck down, kneels and gets them up (sim/rescue.ts);
  * - meet: two people go to each other and hold each other (a wedding, good news).
  * - shelter: a raid is on: indoors at a run, and down low till it is over;
@@ -60,6 +63,7 @@ export function tend(s: Senses, _b: Extract<BehaviourDef, { do: 'tend' }>): bool
   const to = digging ? { x: (t.gx ?? 0) + 0.5, y: (t.gy ?? 0) + 0.5 } : { x: t.x + 0.5, y: t.y + 0.5 };
   if (t.job === 'perform' || t.job === 'watch') return show(s, t);
   if (t.job === 'mourn') return mourn(s, t);
+  if (t.job === 'flowers') return flowers(s, t);
   if (t.job === 'meet') return meet(s, t);
   if (t.job === 'rescue') return rescue(s, t);
   if (t.job === 'douse') {
@@ -123,10 +127,11 @@ export function tend(s: Senses, _b: Extract<BehaviourDef, { do: 'tend' }>): bool
       act(ctx.state, me, t.stance ?? 'haul', 1.5);
       return go(s, 'idle', null);
     }
-    case 'bury':
+    case 'bury': {
       t.at ??= tick;
       if (!digging) {
         say(W.body);
+        if (tick - t.at > A.look.ticks / 2) graveGoods(ctx, me, ctx.state.locations[t.place] && bookHere(ctx.state, ctx.content, ctx.state.locations[t.place]!), t.name ?? '', t.x, t.y);
         return go(s, 'idle', null);
       }
       t.dug ??= tick;
@@ -137,11 +142,13 @@ export function tend(s: Senses, _b: Extract<BehaviourDef, { do: 'tend' }>): bool
         return go(s, 'idle', null);
       }
       emptyHand(ctx, me);
-      layGrave(ctx, t.gx ?? 0, t.gy ?? 0);
+      const loc = ctx.state.locations[t.place];
+      layGrave(ctx, t.gx ?? 0, t.gy ?? 0, loc && graveOf(ctx, bookHere(ctx.state, ctx.content, loc), t.name ?? ''));
       delete t.said;
       say(W.bury);
       ctx.state.queues.places.push({ place: t.place, what: 'buried', by: t.name ?? '' });
       break;
+    }
     case 'gather': {
       const st = storeNear(ctx.state, ctx.content, t.place, t.x, t.y, true);
       if (!st?.stored || !t.item) break;
@@ -232,6 +239,32 @@ function mourn(s: Senses, t: NonNullable<Senses['me']['ai']['tend']>): boolean {
     t.at = tick;
     ctx.emit({ type: 'say', speaker: me.id, text: lines[(me.id + Math.floor(tick / 500)) % lines.length] ?? '' });
   }
+  return go(s, 'idle', null);
+}
+
+/** Flowers for one of theirs: picked where they grow, carried in hand, laid by the stone. */
+function flowers(s: Senses, t: NonNullable<Senses['me']['ai']['tend']>): boolean {
+  const { me, ctx } = s;
+  const F = ctx.content.rules.graves.flowers;
+  const grave = { x: (t.gx ?? t.x) + 0.5, y: (t.gy ?? t.y) + 0.5 };
+  if (me.actor.weapon !== F && countItem(me.actor.inventory, F) < 1) {
+    if (Math.hypot(t.x + 0.5 - me.pos.x, t.y + 0.5 - me.pos.y) > 1.2) return goVia(s, 'goto', { x: t.x + 0.5, y: t.y + 0.5 });
+    // Somebody was there first.
+    if (!handTaken(ctx.tiles.info(t.x, t.y)) || t.got) {
+      delete me.ai.tend;
+      return false;
+    }
+    t.got = true;
+    act(ctx.state, me, 'layDown', 1.6);
+    ctx.state.queues.use.push({ player: me.id, tileX: t.x, tileY: t.y, z: GROUND_Z, entity: null });
+    return go(s, 'idle', null);
+  }
+  takeInHand(ctx, me, F);
+  if (Math.hypot(grave.x - me.pos.x, grave.y - me.pos.y) > 1.7) return goVia(s, 'goto', { x: grave.x + (me.pos.x > grave.x ? 1.2 : -1.2), y: grave.y });
+  me.angle = Math.atan2(grave.y - me.pos.y, grave.x - me.pos.x);
+  layFlowers(ctx, me, Math.floor(grave.x), Math.floor(grave.y));
+  emptyHand(ctx, me);
+  me.ai.tend = { job: 'mourn', stance: 'mourn', words: 'mourn', place: t.place, x: me.pos.x, y: me.pos.y, z: t.z, gx: grave.x, gy: grave.y, until: ctx.state.tick + 25 * 20 };
   return go(s, 'idle', null);
 }
 

@@ -195,7 +195,7 @@ export const RULES: RulesDef = {
   ice: { bears: 900, groans: 0.4, wears: 12, every: 6, low: 0.6, takes: 0.7, trust: 200 },
   footing: { firm: 0.25, grip: 1.9, mud: 0.6, wade: 0.45 },
   crouch: { height: 0.62 },
-  rest: { ail: 0.25, rough: [{ type: 'sate', need: 'rest', amount: 0.09 }, { type: 'heal', amount: 3 }, { type: 'knit', share: 0.05 }, { type: 'restore', stat: 'stamina', amount: 30 }], near: 18, rested: 0.15, most: 12, speed: 240, budget: 22, ears: 0.5, roused: 45 },
+  rest: { ail: 0.25, rough: [{ type: 'sate', need: 'rest', amount: 0.09 }, { type: 'heal', amount: 3 }, { type: 'knit', share: 0.05 }, { type: 'restore', stat: 'stamina', amount: 30 }], near: 18, wake: 8, rested: 0.15, most: 12, speed: 240, budget: 22, ears: 0.5, roused: 45 },
   ring: { step: 0.08, least: 0.2, most: 0.36, hit: 0.034, pen: 0.9, reach: 1.35, tap: 0.25 },
   // Full iron (about 14 kg) on a body of Might 4 (46 kg limit): about 15% slower, 30% in deep water, a quarter slower to get its wind back.
   burden: { pace: 0.5, swim: 2, rest: 0.8, swing: 0.4, most: 0.6 },
@@ -231,6 +231,7 @@ export const RULES: RulesDef = {
   good: { quenched: { record: 'quenched', times: 6, unless: 'arson', near: 24, stance: 'clap', secs: 5, warms: 0.15 },
     fed: { record: 'fedUs', times: 6, unless: 'thieved', near: 20, stance: 'clap', secs: 4, warms: 0.12 },
     buried: { record: 'laidRest', times: 1, unless: 'murdered', near: 24, stance: 'mourn', secs: 8, warms: 0.2 },
+    gave: { record: 'gaveUs', times: 2, unless: 'thieved', near: 12, stance: 'clap', secs: 2, warms: 0.05 },
     rebuilt: { record: 'rebuilt', times: 4, unless: 'vandal', near: 20, stance: 'clap', secs: 4, warms: 0.12 } },
   law: {
     answer: 30, melee: 14,
@@ -243,6 +244,7 @@ export const RULES: RulesDef = {
       pilfered: { on: 'take', record: 'thieved', worth: 3 },
       smashed: { on: 'break', record: 'vandal', fine: 15 },
       burned: { on: 'burn', record: 'arson', fine: 80 },
+      dugUp: { on: 'dig', record: 'graveRobbed', fine: 60 },
       freed: { on: 'free', record: 'freed', fine: 40 },
       trespass: { on: 'use', record: 'trespass', fine: 10 },
     },
@@ -251,6 +253,20 @@ export const RULES: RulesDef = {
     watch: ['guard'],
   },
   firewood: { stack: 'woodstack', log: 'log', axe: 'gear:axe:iron:common', winter: 20, thrift: [0.7, 1.6], least: 4, fire: 4, hours: [7, 24], reach: 13, near: 16, fell: 34, warms: 0.04 },
+  gifts: {
+    most: 6, day: 0.4, treat: { hunger: 0.6, liked: 0.25 },
+    rows: [
+      { key: 'meal', eases: 0.35, does: 'use', stance: 'supper', secs: 9, warms: 0.2, good: true },
+      { key: 'cure', heals: 0.75, does: 'use', stance: 'eat', secs: 3, warms: 0.25, good: true },
+      { key: 'warm', warmth: 0.2, does: 'wear', stance: 'embrace', secs: 2, warms: 0.25, good: true },
+      { key: 'toy', tag: 'toy', young: true, does: 'hold', stance: 'play', secs: 8, warms: 0.25 },
+      { key: 'posy', tag: 'flower', does: 'hold', stance: 'blush', secs: 5, warms: 0.1 },
+      { key: 'alms', coin: 5, short: 0.55, does: 'keep', stance: 'offer', secs: 1.5, warms: 0.12, good: true },
+      { key: 'larder', eases: 0, does: 'keep', stance: 'offer', secs: 1.5, warms: 0.04 },
+    ],
+  },
+  graves: { flowers: 'posy', most: 40, old: 4, near: 16, warms: 0.12, fresh: 4, every: 5, pick: 45 },
+  camp: { reach: 9, near: 25, wake: 22, turn: 2, nods: 0.85, rain: 4, seen: 15, draw: 0.35, hunt: 150 },
   captives: { rope: 'rope', lead: 2.4, leash: 12, slip: 6, asleep: 0.01, call: 90, leave: 12, days: 1, pay: 25, free: 2.5 },
   after: {
     every: 20, answer: 40, apt: 25,

@@ -9,6 +9,7 @@ import { homeTown } from '../groupMarks';
 import { purseOf } from '../stores';
 import { homeOf } from '../homes';
 import { parleys, scoreOptions } from './parley';
+import { canGive, giftsFor, giveTo } from './giving';
 
 /** Someone beaten or tied up who is no townsperson. */
 export const captive = (e: Entity): e is Creature => isCreature(e) && !e.npc && (!!e.ai.yielded || !!e.ai.bound);
@@ -18,6 +19,7 @@ export function captiveView(ctx: SimContext, e: Creature, pl: Entity, text?: str
   const b = e.ai.bound;
   const opt = (arg: string, label: string): DialogueOption => ({ label, action: 'captive', arg });
   const options: DialogueOption[] = !b ? [opt('bind', T.ask.bind), opt('spare', T.ask.spare), opt('camp', T.ask.camp)] : [...(b.told ? [] : [opt('camp', T.ask.camp)]), b.held ? opt('cut', T.ask.cut) : opt('loose', T.ask.loose)];
+  if (canGive(ctx, e, pl)) options.push(...giftsFor(ctx, e, pl).slice(0, 2));
   if (!b && parleys(ctx, e, pl)) options.push(...scoreOptions(ctx, e, pl));
   options.push({ label: ctx.content.scores.parley.ask.leave, action: 'farewell' });
   const name = e.called ?? thingDef(ctx.content, e.def).name;
@@ -35,6 +37,15 @@ function campOf(ctx: SimContext, e: Creature): string {
   if (!g || !home) return T.noCamp;
   markCamp(home, g.name, g.home);
   return fillText(T.camp, { name: g.name, dir: direction(home.pos, g.home), home: home.name });
+}
+
+/** Fed by the one who took them: they soften, and tell where the camp is without being asked twice. */
+export function feedCaptive(ctx: SimContext, e: Entity, pl: Entity, id: string | undefined): null {
+  if (!captive(e) || giveTo(ctx, e, pl, id ?? '') === null) return null;
+  const lines = ctx.content.talk.gifts.captive;
+  const told = e.ai.bound && !e.ai.bound.told ? campOf(ctx, e) : (lines[1] ?? '');
+  ctx.emit({ type: 'say', speaker: e.id, text: e.ai.bound ? `${lines[0] ?? ''} ${told}` : told });
+  return null;
 }
 
 export function captiveChoice(ctx: SimContext, e: Entity, pl: Entity, what: string | undefined): DialogueView | null {

@@ -8,6 +8,7 @@ export const RECIPES: Record<string, RecipeDef> = {
   rewrap: { name: 'Rewrap a torch', takes: [{ item: 'torchStub', count: 1 }, { tag: 'fibre', count: 2 }], makes: { item: 'torch' }, skill: 'craft', seconds: 2 },
   relight: { name: 'Light a torch', takes: [{ item: 'spentTorch', count: 1 }], makes: { item: 'torch' }, heat: true, skill: 'craft', seconds: 1 },
   bandage: { name: 'Bandage', takes: [{ tag: 'fibre', count: 4 }], makes: { item: 'bandage' }, skill: 'craft', seconds: 3 },
+  woodenHorse: { name: 'Wooden horse', takes: [{ item: 'plank', count: 1 }, { tag: 'fibre', count: 1 }], makes: { item: 'woodenHorse' }, skill: 'craft', seconds: 6 },
   knife: { name: 'Flint knife', takes: [{ item: 'flint', count: 2 }, { item: 'plank', count: 1 }], makes: { item: 'knife' }, skill: 'craft', seconds: 5, grade: true },
   sickle: { name: 'Sickle', takes: [{ item: 'flint', count: 2 }, { item: 'plank', count: 1 }, { tag: 'fibre', count: 2 }], makes: { item: 'sickle' }, skill: 'craft', seconds: 6, grade: true },
   pick: { name: 'Pick', takes: [{ item: 'log', count: 1 }, { item: 'flint', count: 3 }, { tag: 'hide', count: 1 }], makes: { item: 'pick' }, skill: 'craft', seconds: 8, grade: true },
