@@ -1,6 +1,6 @@
 // The open sea's swell on the graphics card: the very waves the sim floats boats on (types/water.ts swellWaves), whitecaps where it runs high, and the sea kept out of the hulls riding on it
 import { CONTENT } from '../../content';
-import type { SwellWave } from '../../types';
+import type { Surf, SwellWave } from '../../types';
 import { loc } from './glUtil';
 
 const f = (x: number): string => x.toFixed(4);
@@ -68,16 +68,18 @@ export interface HullShape {
   wet: number;
 }
 
-/** This frame's swell and hulls, bound with the water's ripples. */
+/** This frame's swell, surf and hulls, bound with the water's ripples. */
 export class Swell {
   private readonly waves = new Float32Array(W * 4);
+  private readonly surf = new Float32Array([0, 0, 0, 1]);
   private readonly sea = new Float32Array(2);
   private readonly a = new Float32Array(H * 4);
   private readonly b = new Float32Array(H * 4);
   private readonly c = new Float32Array(H * 2);
   private readonly ribs = new Float32Array(H * 8);
 
-  set(waves: readonly SwellWave[], height: number, hulls: readonly HullShape[]): void {
+  set(waves: readonly SwellWave[], height: number, hulls: readonly HullShape[], surf: Surf | null = null): void {
+    this.surf.set(surf ? [surf.beat, surf.lift, surf.run, surf.breaks] : [0, 0, 0, 1]);
     this.waves.fill(0);
     waves.slice(0, W).forEach((s, i) => this.waves.set([s.amp, s.kx, s.ky, s.ph], i * 4));
     const [c0, c1] = GPU_SWELL.caps;
@@ -95,6 +97,7 @@ export class Swell {
   bind(gl: WebGL2RenderingContext, p: WebGLProgram): void {
     gl.uniform4fv(loc(gl, p, 'uSwell'), this.waves);
     gl.uniform2fv(loc(gl, p, 'uSea'), this.sea);
+    gl.uniform4fv(loc(gl, p, 'uBreakers'), this.surf);
     gl.uniform4fv(loc(gl, p, 'uHull'), this.a);
     gl.uniform4fv(loc(gl, p, 'uHullB'), this.b);
     gl.uniform2fv(loc(gl, p, 'uHullC'), this.c);

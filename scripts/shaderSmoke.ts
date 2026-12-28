@@ -1,6 +1,7 @@
 // Checks how shaders are asked for (render/gpu/gpuPrograms.ts, on a pretend graphics card): once each, needed ones first, never waited for
 import { GpuLight } from '../src/render/gpu/gpuLight';
 import { LIGHT_DEFAULT, LIGHT_VS, lightFs } from '../src/render/gpu/gpuLightShader';
+import { terrainShaders } from '../src/render/gpu/gpuTerrainShader';
 import { attrib, compile, following, programReady, programsBuilt } from '../src/render/gpu/gpuPrograms';
 import { check, failures } from './smokeKit';
 
@@ -85,5 +86,14 @@ const VS = 'in vec4 aA; in vec3 aB;\nout vec2 v; float f(in vec3 x, float y){ re
   const main = lightFs(LIGHT_DEFAULT).split('void main(){')[1] ?? '';
   const calls = (s: string, f: RegExp): number => (s.match(f) ?? []).length;
   check('the light shader walks all its rays in one place', calls(main, /\b(shadowRay|skyRay|rayHit)\s*\(/g) === 1, `${calls(main, /\b(shadowRay|skyRay|rayHit)\s*\(/g)}`);
+}
+{
+  // The land's shader is put together from many files: two of them giving something the same name leaves a black screen.
+  const { vs, fs } = terrainShaders(129);
+  const twice = [vs, fs].flatMap((src) => {
+    const names = [...src.matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(\w+)/g)].map((m) => m[1]);
+    return names.filter((n, i) => names.indexOf(n) !== i);
+  });
+  check('the land shader names each of its inputs once', twice.length === 0, twice.join(' '));
 }
 failures();

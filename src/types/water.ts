@@ -10,15 +10,15 @@ export interface Current {
   drop: number;
 }
 
-const ease = (a: number, b: number, x: number): number => {
+export const ease = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-type Waters = Pick<ReadonlyTiles, 'waterLevel' | 'ground' | 'info' | 'flood'>;
+export type Waters = Pick<ReadonlyTiles, 'waterLevel' | 'ground' | 'info' | 'flood'>;
 
 /** The open, unfrozen water surface here, or NaN. */
-function surfaceAt(tiles: Waters, x: number, y: number): number {
+export function surfaceAt(tiles: Waters, x: number, y: number): number {
   const lvl = tiles.waterLevel(x, y);
   if (tiles.ground(x, y) >= lvl) return Number.NaN;
   const info = tiles.info(x, y);

@@ -172,6 +172,7 @@ export const RULES: RulesDef = {
   // Nothing draws within 40 degrees of the wind's eye; best with it over the quarter, a little less dead before it.
   sea: {
     swell: { base: 0.05, wind: 0.045, storm: 1.2, shore: 6, waves: [38, 27, 19, 32, 23, 42, 17, 29] },
+    surf: { period: 7.5, length: 10, reach: 26, lift: 1.25, breaks: [2, 7], run: [0.18, 1], steep: 1.3, tail: 3, rise: 0.3, around: 24, open: [0.16, 0.36], shove: 5, undertow: 0.1, slap: 0.25, drown: 0.7 },
     drive: [[0, -0.12], [40, 0], [60, 0.6], [90, 0.92], [120, 1], [150, 0.93], [180, 0.8]],
   },
   fishing: FISHING,

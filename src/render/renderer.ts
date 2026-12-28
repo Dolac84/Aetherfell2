@@ -287,6 +287,7 @@ export class Renderer {
     const underwater = me && !(hull && (hull.craft?.flood ?? 0) < 1) && cz < wl && tiles.ground(cx, cy) < wl ? Math.min(1, (wl - cz) * 2) : 0;
     this.particles.emit(state, tiles, cx, cy, f.dt, env);
     this.wakes.collect(state, tiles, cx, cy, alphaOf, f.dt, this.time, this.ripples, this.particles, this.sea);
+    if (env.open) this.sea.spray(this.particles, tiles, cx, cy, f.dt);
     breathe(this.particles, state, tiles, env, this.wakes.bodies, cx, cy, this.time, f.dt);
     this.fogStirs.collect(this.wakes.bodies, tiles, env.open ? state.weather.wind : null, this.time);
     this.runeCircles.collect(state, me?.id ?? null, f.runes?.links ?? null, cam, (e) => {
@@ -297,7 +298,7 @@ export class Renderer {
     const wind = state.weather.wind;
     this.doors.step(this.time, this.particles);
     this.particles.update(f.dt, wind, tiles, state.volume, this.fogStirs.gusts);
-    this.tracks.step(this.wakes.bodies, tiles, state.volume, cx, cy, f.dt);
+    this.tracks.step(this.wakes.bodies, tiles, state.volume, cx, cy, f.dt, () => this.sea.wash(tiles, cx, cy));
     const mx = me ? lerp(me.prev.x, me.pos.x, f.selfAlpha ?? f.alpha) : cx;
     const my = me ? lerp(me.prev.y, me.pos.y, f.selfAlpha ?? f.alpha) : cy;
     const miniMap = this.miniMap.step(f.dt, state, me, mx, my, me ? lerp(me.prevZ, me.z, f.selfAlpha ?? f.alpha) : cz, tiles.ground(mx, my));

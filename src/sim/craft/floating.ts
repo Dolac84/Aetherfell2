@@ -3,6 +3,7 @@ import type { CraftDef, Entity, FloatDef, SimContext } from '../../types';
 import { bagOf, swellAt, swellHeight, swellShare, swellWaves, waterCurrent } from '../../types';
 import { stackWeight, thingDef } from '../../content';
 import { aboard, touch, type Touch } from '../hullRoom';
+import { breakers, broach, surfDrag } from '../surf';
 import { crash, liftLeft, lostBelow, stormOn } from './craftWreck';
 import { holdMoored, warp } from './mooring';
 import { netOut } from './netting';
@@ -84,7 +85,8 @@ export function floatOn(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, g
     const half = (f.keel[2] - f.keel[0]) * 0.35;
     const [cx, cy] = [Math.cos(e.angle) * half, Math.sin(e.angle) * half];
     const heave = share * (swellAt(waves, e.pos.x, e.pos.y) + swellAt(waves, e.pos.x + cx, e.pos.y + cy) + swellAt(waves, e.pos.x - cx, e.pos.y - cy)) / 3;
-    c.vz = clamp((Math.max(lvl + heave - sits(e, f), rest) - e.z) * 8, -3, 3);
+    const surf = lvl === 0 && !offing ? breakers(ctx, e.pos.x, e.pos.y) : 0;
+    c.vz = clamp((Math.max(lvl + heave + surf - sits(e, f), rest) - e.z) * 8, -3, 3);
   }
 
   const aground = e.z <= rest + 0.03;
@@ -96,6 +98,8 @@ export function floatOn(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, g
   }
   sailStep(ctx, e, cd, get, Math.hypot(wind.x, wind.y) * gust, down);
   if (offing || !waterCurrent(tiles, ctx.content.rules.current, e.pos.x, e.pos.y, cur)) cur.x = cur.y = 0;
+  const inSurf = !offing && wet && lvl === 0 ? broach(ctx, e.pos.x, e.pos.y, e.angle) : null;
+  if (inSurf) surfDrag(ctx, e.pos.x, e.pos.y, cur);
   const [cos, sin] = [Math.cos(e.angle), Math.sin(e.angle)];
   const along = (x: number, y: number): number => x * cos + y * sin;
   const across = (x: number, y: number): number => y * cos - x * sin;
@@ -116,7 +120,8 @@ export function floatOn(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, g
   if (here.ice || (down && aground)) c.vel.x = c.vel.y = c.spin = 0;
   // Run well up out of the water she can only be got back down, never rowed on over the land.
   if (!offing) feelWay(ctx, e, cd, f, here, rest, aground && rest > lvl - f.draught + 0.45);
-  if (!down) fill(ctx, e, cd, f, get, wet ? share * swellHeight(sea.swell, wind, storm) : 0, Math.abs(side) / (Math.hypot(ahead, side) || 1));
+  const beam = Math.abs(side) / (Math.hypot(ahead, side) || 1);
+  if (!down) fill(ctx, e, cd, f, get, Math.max(wet ? share * swellHeight(sea.swell, wind, storm) : 0, inSurf?.height ?? 0), inSurf ? inSurf.beam : beam);
 }
 
 /** Lets it make only the moves that keep it off the bottom and out of piers and ice: all of its move, or without its turn, or its turn alone. Met fast, what stops it staves its planks in. */

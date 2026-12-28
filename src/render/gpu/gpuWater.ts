@@ -2,6 +2,7 @@
 import { CONTENT } from '../../content';
 import { loc } from './glUtil';
 import { SWELL_SHADER, Swell } from './gpuSwell';
+import { SURF_SHADER } from './gpuSurf';
 import { GPU_WAKE, WAKE_SHADER } from './gpuWaterWake';
 
 /**
@@ -146,6 +147,7 @@ vec3 waterRipples(vec2 p, float px){
 }
 ${WAKE_SHADER}
 ${SWELL_SHADER}
+${SURF_SHADER}
 // Rain rings: one drop per half-metre cell (two offset grids), each ring grows and fades, then the next drop falls.
 vec2 rainRings(vec2 p){
   vec2 g = vec2(0.0);

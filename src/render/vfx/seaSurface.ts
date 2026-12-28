@@ -1,11 +1,15 @@
 // The sea as it stands this frame: its swell for the water shaders and for whatever is drawn afloat, and the hulls near the eye that keep it out
-import type { CraftDef, Entity, ReadonlyTiles, SimState, SwellWave } from '../../types';
-import { TICK_RATE, swellAt, swellHeight, swellShare, swellWaves } from '../../types';
-import { CONTENT, rainAt, thingDef } from '../../content';
+import type { CraftDef, Entity, ReadonlyTiles, SimState, Surf, SurfSpot, SwellWave } from '../../types';
+import { TICK_RATE, surfLift, surfNow, surfOpen, surfShove, surfSpot, surfTop, surfWander, swellAt, swellHeight, swellShare, swellWaves } from '../../types';
+import { CONTENT, rainAt, skyOver, thingDef } from '../../content';
 import { GPU_SWELL, type HullShape, type Swell } from '../gpu/gpuSwell';
 import { poseBetween } from '../lighting';
+import { emitSplash } from './splashEmitter';
+import type { MoteSink } from './thingEmitters';
 
 const NEAR = 90;
+/** Spray off breaking crests: spots tried a second, within `reach` m of the eye. */
+const SPRAY = { tries: 60, reach: 32 };
 
 /** Half the width inside her at `ribs` places from stern to bow, read from the hull's own cells just over its floorboards. */
 export function ribsOf(cd: CraftDef): { x0: number; length: number; yc: number; ribs: number[] } | null {
@@ -33,6 +37,8 @@ export function ribsOf(cd: CraftDef): { x0: number; length: number; yc: number; 
 
 export class SeaSurface {
   private waves: SwellWave[] = [];
+  private surf: Surf | null = null;
+  private readonly at: SurfSpot = { d: 0, nx: 0, ny: 0, open: 0 };
   private readonly shapes = new Map<string, ReturnType<typeof ribsOf>>();
 
   constructor(private readonly out: Swell) {}
@@ -42,7 +48,10 @@ export class SeaSurface {
     const R = CONTENT.rules.sea.swell;
     const w = state.weather;
     const rain = rainAt(CONTENT.sky, w, x, y, 0);
-    this.waves = swellWaves(R, w.wind, rain, (state.tick - 1 + alpha) / TICK_RATE);
+    const now = (state.tick - 1 + alpha) / TICK_RATE;
+    const height = swellHeight(R, w.wind, rain);
+    this.waves = swellWaves(R, w.wind, rain, now);
+    this.surf = skyOver(CONTENT, state.realm) ? surfNow(CONTENT.rules.sea.surf, height, now) : null;
     const near: { d: number; h: HullShape }[] = [];
     for (const e of state.entities.values()) {
       if (!e.craft || e.dead) continue;
@@ -57,12 +66,49 @@ export class SeaSurface {
       near.push({ d, h: { x: at.x, y: at.y, yaw: at.yaw, pivot: [cd.pivot[0], cd.pivot[1]], ...s, wet: at.z + cd.float.line + flood * (cd.float.rim + 0.1 - cd.float.line) } });
     }
     near.sort((a, b) => a.d - b.d);
-    this.out.set(this.waves, swellHeight(R, w.wind, rain), near.map((n) => n.h));
+    this.out.set(this.waves, height, near.map((n) => n.h), this.surf);
   }
 
   /** How far the water stands over its still level at a spot (0 off the open sea). */
   lift(tiles: ReadonlyTiles, x: number, y: number): number {
     const share = swellShare(tiles, CONTENT.rules.sea.swell, x, y);
-    return share > 0 ? share * swellAt(this.waves, x, y) : 0;
+    const s = CONTENT.rules.sea.surf;
+    const surf = this.surf && surfSpot(tiles, s, x, y, this.at) ? surfLift(s, this.surf, x, y, this.at) : 0;
+    return surf + (share > 0 ? share * swellAt(this.waves, x, y) : 0);
+  }
+
+  /** How high the waves stand up the shore about the eye (`null`: no beach near), for what they wash away there. */
+  wash(tiles: ReadonlyTiles, x: number, y: number): ((x: number, y: number) => number) | null {
+    const s = this.surf;
+    const r = CONTENT.rules.sea.surf;
+    if (!s || tiles.ground(x, y) > 8) return null;
+    const open = surfOpen(tiles, r, x, y);
+    return open > 0 ? (px, py) => surfTop(r, s, px, py, open) : null;
+  }
+
+  /** Crests breaking near the eye throw spray ahead of them, more the higher they stand. */
+  spray(out: Pick<MoteSink, 'one'>, tiles: ReadonlyTiles, x: number, y: number, dt: number): void {
+    const s = this.surf;
+    const r = CONTENT.rules.sea.surf;
+    if (!s || Math.abs(tiles.ground(x, y)) > 8) return;
+    const { at } = this;
+    for (let i = SPRAY.tries * dt * Math.min(1, s.lift); i > Math.random(); i--) {
+      const a = Math.random() * Math.PI * 2;
+      const far = Math.sqrt(Math.random()) * SPRAY.reach;
+      let px = x + Math.cos(a) * far;
+      let py = y + Math.sin(a) * far;
+      if (tiles.ground(px, py) >= 0 || !tiles.loaded(px, py) || !surfSpot(tiles, r, px, py, at) || at.d <= 0) continue;
+      // The crest nearest the shore from here.
+      const q = s.beat - surfWander(px, py);
+      const d = (Math.ceil(q) - q) * r.length;
+      if (d > s.breaks || d < 1) continue;
+      px += at.nx * (at.d - d);
+      py += at.ny * (at.d - d);
+      at.d = d;
+      const h = surfLift(r, s, px, py, at);
+      if (h < 0.12) continue;
+      const v = 1 + surfShove(r, s, px, py, at);
+      emitSplash(out, { type: 'splash', x: px, y: py, z: h, force: Math.min(0.6, h * 0.35), r: 0.3 + h * 0.3, vx: at.nx * v, vy: at.ny * v, vz: -h * 2 });
+    }
   }
 }

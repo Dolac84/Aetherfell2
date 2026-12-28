@@ -24,6 +24,7 @@ import { StrideSounds } from './strideSounds';
 import { WorkSounds } from './workSounds';
 import { CraftSounds } from './craftSounds';
 import { HullSounds } from './hullSounds';
+import { SurfSounds } from './surfSounds';
 import { HeartSounds } from './heartSounds';
 import { MagicSounds } from './magicSounds';
 import { AirSounds } from './airSounds';
@@ -70,6 +71,7 @@ export class GameAudio {
   private sampleTimer = 0;
   private crafts = new CraftSounds();
   private hulls = new HullSounds();
+  private surf = new SurfSounds();
   private hearts = new HeartSounds();
   private self = new SelfSounds();
   private wings = new WingSounds();
@@ -392,6 +394,7 @@ export class GameAudio {
     e.room.update(dt, me, matter, CONTENT.realms[state.realm]?.sky === false);
     this.crafts.update(this, state, me, dt);
     this.hulls.update(this, state, me, dt);
+    if (this.tiles) this.surf.update(this, state, this.tiles, me, dt);
     this.hearts.update(this, state, me);
     this.wings.update(this, state, me, dt);
     this.strides.update(this, state, me, dt);

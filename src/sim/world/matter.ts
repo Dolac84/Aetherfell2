@@ -6,6 +6,7 @@ import { soakAt } from '../../content/skyWeather';
 import { yearIn } from '../../content/yearClock';
 import { CONTENT } from '../../content';
 import { SHAPE_OPEN, SHAPE_SWING, shapeId } from '../../content/shapes';
+import { washed } from '../surf';
 import { SEASON_STATE, type WorldTiles } from './worldTiles';
 import type { VolumeStore } from './volume';
 
@@ -205,7 +206,7 @@ export class Matter implements MatterAccess {
   }
 
   wetness(x: number, y: number, z: number): number {
-    return this.get('wet', x, y, z) + this.get('frost', x, y, z) + this.get('snow', x, y, z) + (this.exposed(x, y, z) ? soakAt(this.state.weather, x, y) * 255 : 0);
+    return this.get('wet', x, y, z) + this.get('frost', x, y, z) + this.get('snow', x, y, z) + (this.exposed(x, y, z) ? (z === GROUND_Z && washed({ state: this.state, tiles: this.tiles, content: CONTENT }, x + 0.5, y + 0.5) ? 1 : soakAt(this.state.weather, x, y)) * 255 : 0);
   }
 
   forNeighbours(x: number, y: number, z: number, fn: (x: number, y: number, z: number, weight: number) => void): void {

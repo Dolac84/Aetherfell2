@@ -172,7 +172,7 @@ export interface RulesDef {
   /** Running water (types/water.ts): physics, the water's picture and its spray all read it. */
   current: CurrentRules;
   /** The sea and what sails on it: its swell, and how well a sail draws by the angle (degrees) between the bow and where the wind comes from. */
-  sea: { swell: SwellRules; drive: readonly (readonly [number, number])[] };
+  sea: { swell: SwellRules; surf: SurfRules; drive: readonly (readonly [number, number])[] };
   fishing: FishingRules;
   /** Rules every item follows, whatever it is. */
   items: ItemRules;
@@ -368,6 +368,31 @@ export interface CurrentRules {
   grip: number;
   spray: { tries: number; reach: number };
   bank: number;
+}
+
+/** Waves breaking on a shore open to the sea (types/surf.ts): how high, how far out and how far up the land all follow the swell's height. */
+export interface SurfRules {
+  /** Seconds between waves, metres between their crests, and how far off the shore (m) they begin to stand up. */
+  period: number;
+  length: number;
+  reach: number;
+  /** For each metre of swell: a wave's height; and `[in no swell, more for each metre of it]` how far out (m) it breaks and how high up the shore (m) it runs. */
+  lift: number;
+  breaks: readonly [number, number];
+  run: readonly [number, number];
+  /** A wave's face and its back (m), and the share of a beat it takes to run up the shore; the rest it slides back. */
+  steep: number;
+  tail: number;
+  rise: number;
+  /** Shelter: the share of sea within `around` m either way from which waves come at all, and in full. */
+  around: number;
+  open: readonly [number, number];
+  /** Its push on whatever is in it: m/s for each metre of its height, and the share of that which draws back out between waves. */
+  shove: number;
+  undertow: number;
+  /** A crest this high (m) slaps whoever stands in it; the most of a noise its roar drowns. */
+  slap: number;
+  drown: number;
 }
 
 /** The open sea's long waves: fixed directions the wind only weights (one that turned with it would slip by metres far from the world's middle). */

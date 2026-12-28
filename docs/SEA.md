@@ -7,6 +7,11 @@
 - `mooring.ts` ties up at posts; `bumping.ts` hull on hull; `tether.ts` lines, tow and grapnel; `shoved.ts` any `push` effect moves a hull by weight and fills her canvas (air rune, blasts); `hullRoom.ts` is the one place that knows where a hull is and what it touches.
 - The swell is one function of place, wind, rain and tick (`types/water.ts` `swellWaves`); sim, swimmers, floats and the water shader all read it. Rules: `rules.sea.swell`.
 
+## Surf (`types/surf.ts`, `rules.sea.surf`)
+- One rule, from the tick and the swell's height: waves stand up off an open shore, break, run up the land to a height and slide back, every eighth the biggest. A shore is open by the share of sea about it, so ponds, creeks and harbours lie quiet; so does a frozen one. `sim/surf.ts` answers for a spot (`breakers`, `washOver`, `washed`, `surfDrag`, `broach`, `overSurf`).
+- What it does: lifts and drives swimmers, boats and loose goods (they strand at the top of the wash), slaps whoever stands in it, wets bodies and sand, puts out fires laid too low, takes blood and prints, drowns noise (`startle.ts`), and swamps a boat lying side on to it (`floating.ts` `fill`).
+- Drawn by the terrain shader (`gpuSurf.ts`), which reads the shore's distance and openness from the height map's third channel (`gpuShore.ts`, codes from 64 up); spray and rinsed prints by `SeaSurface`; heard by `audio/surfSounds.ts`.
+
 ## Harbours, islands, lanes (`sim/world`)
 - Site kinds with `shore` stand on the coast (`siteShore.ts`); a site with `harbour` gets piers with berths, posts, ladders and lights, a dug basin and its own boats (`crossings.ts`, `moorings.ts`). `ports.ts` finds where a ship comes in (a berth, else the nearest beach), one place a look (`survey`), kept in `Location.falls`: never ask for it whole in a step. `seaLanes.ts` finds ways round every coast, pure from the seed.
 
@@ -26,4 +31,4 @@
 - `audio/hullSounds.ts`: water along the hull, oars, creaks, bow slaps.
 
 ## Checks
-`boatSmoke`, `harbourSmoke`, `fishSmoke`, `seaSmoke`, `adriftSmoke`, `beastSmoke`, `darkRiverSmoke` (area `realms`), `seaViewSmoke` (area `render`). `scripts/seaKit.ts` finds open sea and a haven.
+`boatSmoke`, `harbourSmoke`, `fishSmoke`, `seaSmoke`, `surfSmoke`, `adriftSmoke`, `beastSmoke`, `darkRiverSmoke` (area `realms`), `seaViewSmoke` (area `render`). `scripts/seaKit.ts` finds open sea and a haven.

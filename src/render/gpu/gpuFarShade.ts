@@ -26,7 +26,7 @@ float landTop(highp sampler2D tex, vec3 o, vec2 p, bool tall, out bool ok){
   ok = o.z > 0.0 && i.x >= 0 && i.y >= 0 && i.x < 128 && i.y < 128; if (!ok) return 0.0;
   vec3 a = texelFetch(tex, i, 0).rgb, b = texelFetch(tex, i + ivec2(1, 0), 0).rgb, c = texelFetch(tex, i + ivec2(0, 1), 0).rgb, d = texelFetch(tex, i + ivec2(1, 1), 0).rgb;
   vec3 h = mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
-  return h.r + (tall ? h.g + h.b : 0.0);
+  return h.r + (tall ? h.g + (abs(h.b) < 64.0 ? h.b : 0.0) : 0.0); // (64 on: gpuShore's codes)
 }
 /** 0..1 sun reaching p past the land (soft at a distance). nearDone: the near solid field already walked its part. */
 float landSun(vec3 p, vec3 s, bool nearDone){

@@ -81,7 +81,7 @@ Cell cellAt(ivec2 c){
   k.top = -1e9; k.bot = 0.0; k.col = vec4(0.0); k.h = vec3(0.0); k.r = hash(c + uCell0);
   if (k.d > uR || k.q <= 0.0) return k;
   ivec2 t = clamp(uTex0 + c * uM, ivec2(0), textureSize(uH, 0) - 1);
-  vec4 ha = texelFetch(uH, t, 0); k.h = ha.rgb;
+  vec4 ha = texelFetch(uH, t, 0); k.h = vec3(ha.rg, abs(ha.b) < 64.0 ? ha.b : 0.0); // (64 on: gpuShore)
   k.col = texelFetch(uCol, t, 0);
   if (k.col.a < 0.99) {
     int tn = int(floor(ha.a)); float ld = fract(ha.a);

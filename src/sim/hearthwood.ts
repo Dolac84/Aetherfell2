@@ -1,6 +1,7 @@
 // Firewood: a home's hearth burns the logs laid on it and goes cold without them; its people keep a stack of them outside that swells in autumn and sinks through the winter
 import type { Entity, ItemId, SimContext } from '../types';
 import { addItem, removeItem } from '../types';
+import { washed } from './surf';
 import { hash3, itemDef, rainAt, skyOver, sway, thingDef, ticksPerHour, yearPhase } from '../content';
 
 const EVERY = 200;
@@ -126,6 +127,11 @@ export function burnWood(ctx: SimContext): void {
       showStore(ctx, e);
     }
     if (!def.feeds?.out || !e.stored) continue;
+    // One laid on the beach below the tide's reach is put out by the next big wave.
+    if (def.feeds.as && e.stored.length && e.z < 3 && washed(ctx, e.pos.x, e.pos.y)) {
+      goOut(ctx, e);
+      continue;
+    }
     // An open fire burns by its own hours, faster with rain on it.
     const wet = !!def.feeds.as && skyOver(content, state.realm) && state.volume.openSky(e.pos.x, e.pos.y, e.z + 1) && rainAt(content.sky, state.weather, e.pos.x, e.pos.y, e.z) > 0.3;
     const every = Math.round(tph * (def.feeds.hours ? def.feeds.hours / (wet ? content.rules.camp.rain : 1) : yearPhase(state.weather) >= 0.75 ? W.hours[0] : W.hours[1]));

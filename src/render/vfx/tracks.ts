@@ -33,15 +33,22 @@ export class Tracks {
   private y1 = 0;
   private placed = false;
   private fadeIn = 0;
+  private rinseIn = 0;
   private frame = 0;
   private readonly walkers = new Map<number, Walker>();
 
   /** Prints left by this frame's bodies near the eye, the map moved with the eye, old prints filled in. */
-  step(bodies: readonly NearBody[], tiles: ReadonlyTiles, volume: ReadonlyVolume, eyeX: number, eyeY: number, dt: number): void {
+  step(bodies: readonly NearBody[], tiles: ReadonlyTiles, volume: ReadonlyVolume, eyeX: number, eyeY: number, dt: number, wash?: () => ((x: number, y: number) => number) | null): void {
     this.follow(eyeX, eyeY);
     this.frame++;
     for (const b of bodies) this.walk(b, tiles, volume);
     if ((this.frame & 63) === 0) for (const [id, w] of this.walkers) if (this.frame - w.seen > 64) this.walkers.delete(id);
+    this.rinseIn -= dt;
+    if (this.rinseIn <= 0) {
+      this.rinseIn = T.rinseEvery;
+      const top = this.x0 <= this.x1 && wash ? wash() : null;
+      if (top) this.rinse(tiles, top);
+    }
     this.fadeIn -= dt;
     if (this.fadeIn <= 0) {
       this.fadeIn = T.fadeEvery;
@@ -114,6 +121,21 @@ export class Tracks {
     if (this.x0 > this.x1) [this.x0, this.y0, this.x1, this.y1] = [tx0, ty0, tx1, ty1];
     else [this.x0, this.y0, this.x1, this.y1] = [Math.min(this.x0, tx0), Math.min(this.y0, ty0), Math.max(this.x1, tx1), Math.max(this.y1, ty1)];
     this.rows(ty0, ty1);
+  }
+
+  /** Prints a wave stands over (`top`: how high it is there) are gone, by the quarter metre. */
+  private rinse(tiles: ReadonlyTiles, top: (x: number, y: number) => number): void {
+    const B = T.res / 4;
+    for (let by = Math.floor(this.y0 / B) * B; by <= this.y1; by += B) for (let bx = Math.floor(this.x0 / B) * B; bx <= this.x1; bx += B) {
+      let any = false;
+      for (let ty = by; ty < by + B && !any; ty++) for (let tx = bx; tx < bx + B; tx++) if (this.data[((ty & M) * S + (tx & M)) * 2]) any = true;
+      if (!any) continue;
+      const x = (bx + B / 2) / T.res;
+      const y = (by + B / 2) / T.res;
+      if (tiles.ground(x, y) >= top(x, y)) continue;
+      for (let ty = by; ty < by + B; ty++) for (let tx = bx; tx < bx + B; tx++) this.data.fill(0, ((ty & M) * S + (tx & M)) * 2, ((ty & M) * S + (tx & M)) * 2 + 2);
+      this.rows(by, by + B - 1);
+    }
   }
 
   /** Every print loses a step of depth; once none is left the map is known empty and fading stops. */

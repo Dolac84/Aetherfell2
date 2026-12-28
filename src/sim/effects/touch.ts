@@ -2,6 +2,7 @@
 import { type Entity, GROUND_Z, type SimContext, type TouchDef, spotKey } from '../../types';
 import { YEAR, airChill, isNight, rainAt, snowShare, thingDef } from '../../content';
 import { heldMeets } from '../heldReact';
+import { washOver } from '../surf';
 
 /**
  * Every body takes its turn: the spot under its feet is the 3D cell it stands on, or the ground tile when
@@ -64,7 +65,10 @@ function amount(ctx: SimContext, e: Entity, spot: { x: number; y: number; z: num
     const surf = tiles.waterLevel(e.pos.x, e.pos.y);
     const info = tiles.info(e.pos.x, e.pos.y);
     if ((info.level && !info.liquid) || e.aboard !== undefined) return 0;
-    return e.z < surf + 0.2 ? surf - tiles.ground(e.pos.x, e.pos.y) : 0;
+    const deep = surf - tiles.ground(e.pos.x, e.pos.y);
+    if (deep > 0) return e.z < surf + 0.2 ? deep : 0;
+    const wash = washOver(ctx, e.pos.x, e.pos.y);
+    return e.z < surf - deep + wash + 0.2 ? wash : 0;
   }
   if (!spot) return 0;
   const has = matter.get(row.from, spot.x, spot.y, spot.z);

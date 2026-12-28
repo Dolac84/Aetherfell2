@@ -7,7 +7,7 @@ export const TRACKS = {
   snap: 32,
   /** Seconds a full print takes to fill back in, faded every `fadeEvery` seconds. */
   life: 75,
-  fadeEvery: 1,
+  fadeEvery: 1, rinseEvery: 0.25,
   /** A print every this many body radii walked (a person: about 0.75 m), at least this fast (m/s), feet at most `lift` m off the ground. */
   stride: 2.4,
   slowest: 0.4,

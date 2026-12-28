@@ -352,7 +352,8 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
       const f = flow.wet ? 1 : Math.pow(slideAt(ctx, e.pos.x, e.pos.y, e.z), dt);
       e.vel.x *= f;
       e.vel.y *= f;
-      if (Math.abs(e.vel.x) + Math.abs(e.vel.y) < 0.05) {
+      // (In the surf nothing comes to rest: the next wave has it.)
+      if (!flow.surf && Math.abs(e.vel.x) + Math.abs(e.vel.y) < 0.05) {
         e.vel.x = 0;
         e.vel.y = 0;
         e.thrownBy = null;

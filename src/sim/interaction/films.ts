@@ -2,6 +2,7 @@
 import type { Current, SimContext, Vec2 } from '../../types';
 import { CHUNK_SIZE, GROUND_Z, TICK_RATE, packKey, unpackSpot, waterCurrent } from '../../types';
 import { airChill, hash3, isNight, rainAt } from '../../content';
+import { washed } from '../surf';
 import { FILMS, WEATHER_FILMS } from '../../content/matterStates';
 
 const cur: Current = { x: 0, y: 0, rush: 0, drop: 0 };
@@ -39,6 +40,8 @@ export function settleFilms(ctx: SimContext): void {
       const lies = content.matterStates[s].season ? matter.seasonLies(x, y, z) : 0;
       if (matter.get(s, x, y, z) !== lies) matter.set(s, x, y, z, lies);
     }
+    // A wave up the beach takes away what lies on it.
+    const rinsed = z === GROUND_Z && washed(ctx, x + 0.5, y + 0.5);
     const water = z === GROUND_Z && !!matter.info(x, y, z)?.liquid;
     for (const s of FILMS) {
       const look = content.matterStates[s];
@@ -46,6 +49,10 @@ export function settleFilms(ctx: SimContext): void {
       // The season's own snow comes and goes with the year; only what has fallen on top of it melts by the day.
       const v = look.season ? all - matter.seasonLies(x, y, z) : all;
       if (v <= 0) continue;
+      if (rinsed) {
+        matter.set(s, x, y, z, 0);
+        continue;
+      }
       if (look.melts) {
         // Snow on water is gone at once; on land it melts only as fast as the air above freezing warms it.
         const warmth = water ? 1 : warmthAt(x, y);

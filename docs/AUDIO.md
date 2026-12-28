@@ -7,7 +7,7 @@
   buffer (`OUTPUT.latency`) so a busy main thread doesn't starve it; steered filters and panners use `kRate.ts` (automation
   once per 128-sample block, not per sample). `engine.now` is the clock plus one output buffer
   (`OUTPUT.lead`), so a sound started while the browser renders ahead still plays its attack from silence. `gameAudio.ts` `GameAudio`: listens to
-  events (music hookup; `bodySounds.ts` + `worldSounds.ts` play each event's effect; `craftSounds.ts` = airship hum, `hullSounds.ts` = boats,
+  events (music hookup; `bodySounds.ts` + `worldSounds.ts` play each event's effect; `craftSounds.ts` = airship hum, `hullSounds.ts` = boats, `surfSounds.ts` = waves breaking,
   rigging wind, propeller chop and creaks by speed, gusts and rope thrums aboard, hull bumps on a sudden stop, anchor chain
   rattle while it winds in and a clank when stowed, lever notches, `station`/`call`/`answer` events). Aboard, signal `voyage` picks the
   `voyage` style (the world theme, easy and warm). `ambience.ts`: the ambient bed + one-shots from `ambientSounds.ts` (data:

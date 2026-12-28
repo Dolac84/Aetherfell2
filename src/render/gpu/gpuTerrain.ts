@@ -14,6 +14,7 @@ import { refreshGroundState, type StateLevel } from './gpuTerrainState';
 import { CANOPY_FULL, FLORA_FADE } from '../raycaster/tileBillboards';
 import { GPU_STRUCT } from './gpuStructures';
 import { FarTrees, GPU_CANOPY, treeKeep } from './gpuCanopy';
+import { shoreField } from './gpuShore';
 import { TILE, tileBounds, tiledIndices, tilesSeen, treeCells, viewSides } from './gpuTerrainTiles';
 import type { Ripples } from './gpuWater';
 import type { GpuTracks } from './gpuTracks';
@@ -25,7 +26,7 @@ import { HEARTS_DRAWN, type HeartView } from '../heartView';
 import type { GpuYear } from './gpuYear';
 
 /** All numbers live here. */
-export const GPU_TERRAIN = { cells: 128, snapCells: 16, levels: LEVEL_CELL.length, refillEvery: 10, recolourEvery: 15, texLevels: 2, texFade: [30, 90], sink: 0.03, farSoak: 0.75, settle: 3, hold: 32 } as const;
+export const GPU_TERRAIN = { cells: 128, snapCells: 16, levels: LEVEL_CELL.length, refillEvery: 10, recolourEvery: 15, texLevels: 2, surfLevels: 4, texFade: [30, 90], sink: 0.03, farSoak: 0.75, settle: 3, hold: 32 } as const;
 const N = GPU_TERRAIN.cells;
 const V = N + 1;
 const SQ = N / TILE;
@@ -185,6 +186,7 @@ export class GpuTerrain {
       for (let k = 0; k < n; k++) quads.fill(cells[k] as number, k * 4, k * 4 + 4);
       gl.bufferData(gl.ARRAY_BUFFER, quads.subarray(0, n * 4), gl.DYNAMIC_DRAW);
     }
+    if (L < GPU_TERRAIN.surfLevels) shoreField(h, rgba, V, l.cs, textured);
     gl.bindTexture(gl.TEXTURE_2D, l.hTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, V, V, gl.RGBA, gl.FLOAT, l.h);
     gl.bindTexture(gl.TEXTURE_2D, l.cTex);

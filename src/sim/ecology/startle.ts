@@ -3,6 +3,7 @@ import type { BrainDef, Entity, SimContext, SimEvent, TileInfo } from '../../typ
 import { bodyOf, feelingOf, isCreature, soundShare, thingDef, wornWeight } from '../../content';
 import { facingShare } from '../sight';
 import { rouse } from '../rest';
+import { overSurf } from '../surf';
 
 const heeds = new WeakMap<BrainDef, boolean>();
 const heedful = (b: BrainDef): boolean => {
@@ -83,8 +84,9 @@ export function startle(ctx: SimContext): void {
   for (const ev of ctx.heard) {
     if (!('x' in ev) || !('y' in ev)) continue;
     if (ev.type === 'hit') struck(ctx, ev.target, ev.source, hush(ctx, ev));
-    const far = loudness(ctx, ev);
-    if (far <= 0) continue;
+    const loud = loudness(ctx, ev);
+    if (loud <= 0) continue;
+    const far = loud * overSurf(ctx, ev.x, ev.y);
     const who = makers(ev);
     const ez = ('z' in ev && typeof ev.z === 'number' ? ev.z : (ctx.state.entities.get(who[0] ?? -1)?.z ?? ctx.tiles.ground(ev.x, ev.y))) + 0.8;
     for (const o of ctx.query.near(ev.x, ev.y, far * keenestEars(ctx))) {

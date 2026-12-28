@@ -3,6 +3,7 @@ import { BARED, FROST, STATE_SHADER } from './gpuStates';
 import { CANOPY_SHADER, GPU_CANOPY } from './gpuCanopy';
 import { GPU_WATER, WATER_SHADER } from './gpuWater';
 import { GPU_SWELL } from './gpuSwell';
+import { GPU_SURF } from './gpuSurf';
 import { TERRAIN_PICTURE } from './gpuTerrainPicture';
 import { TRACKS_SHADER } from './gpuTracks';
 import { SURFACE_MIX, SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
@@ -24,7 +25,7 @@ const VS = (V: number): string => `#version 300 es
 uniform mat4 uVP; uniform sampler2D uH; uniform sampler2D uC; uniform vec3 uEye; uniform vec2 uCanopy; uniform vec2 uLift; uniform vec2 uOrigin; uniform float uCell; uniform float uSink;
 ${YEAR_SHADER}
 ${WATER_SHADER}
-out float vLand; out float vWood; out vec3 vPos; out vec3 vCol; out float vCov; out vec2 vFlow; out float vRush; out float vHold; out float vSwell; flat out ivec2 vCell;
+out float vLand; out float vWood; out vec3 vPos; out vec3 vCol; out float vCov; out vec2 vFlow; out float vRush; out float vHold; out float vSwell; out vec4 vShore; flat out ivec2 vCell;
 void main(){
   int i = gl_VertexID % ${V}; int j = gl_VertexID / ${V};
   vec4 hc = texelFetch(uH, ivec2(i, j), 0);
@@ -34,7 +35,7 @@ void main(){
   // Building and wall blocks rise exactly where the real structures dissolve (gpuStructures fade).
   float rise = smoothstep(uCanopy.x, uCanopy.y, dd);
   vCov = clamp(hc.g * rise / ${GPU_CANOPY.fullAt.toFixed(2)}, 0.0, 1.0); // far woods (gpuCanopy)
-  float h = hc.r + hc.g * rise + hc.b * smoothstep(uLift.x, uLift.y, dd) - uSink;
+  float h = hc.r + hc.g * rise + (abs(hc.b) < 64.0 ? hc.b : 0.0) * smoothstep(uLift.x, uLift.y, dd) - uSink;
   vec4 cc = texelFetch(uC, ivec2(i, j), 0); 
   // The far picture turns with the year: the ground as its biome's, the woods as their trees'.
   int turn = int(floor(hc.a)); vLand = fract(hc.a); vec4 tt = yrTurn(turn >> 4, vLand);
@@ -55,6 +56,19 @@ void main(){
   // The open sea (level 0) heaves with the swell the boats ride, dying away toward its shores.
   vSwell = inner && abs(hc.r) < 0.02 ? smoothstep(0.0, SEA_SHORE, waterBank(uC, ivec2(i, j), uCell, SEA_SHORE)) * (1.0 - froze) : 0.0;
   if (vSwell > 0.0 && dd < ${GPU_SWELL.far[1].toFixed(1)}) h += swellLift(xy) * vSwell * swellFar(dd);
+  // Surf by an open shore (gpuSurf): how far off it, how open, and which way is out to sea.
+  vShore = vec4(0.0);
+  if (uBreakers.y > 0.0 && abs(hc.b) >= 64.0) {
+    vShore.xy = shoreOf(hc.b);
+    if (vShore.y > 0.0) {
+      if (cc.a <= 0.99 && felt < ${(YEAR.ice.from + YEAR.ice.ragged).toFixed(3)}) froze = smoothstep(0.0, 0.1, yrIce(xy, vLand, vHold));
+      vShore.y *= 1.0 - froze;
+      ivec2 a0 = max(ivec2(i, j) - 1, ivec2(0)), a1 = min(ivec2(i, j) + 1, ivec2(${V - 1}));
+      vec2 g = vec2(shoreOf(texelFetch(uH, ivec2(a1.x, j), 0).b).x - shoreOf(texelFetch(uH, ivec2(a0.x, j), 0).b).x, shoreOf(texelFetch(uH, ivec2(i, a1.y), 0).b).x - shoreOf(texelFetch(uH, ivec2(i, a0.y), 0).b).x);
+      vShore.zw = g / max(0.01, length(g));
+      if (inner) h += surfWave(xy, vShore.x) * vShore.y * (1.0 - smoothstep(${GPU_SURF.geom[0].toFixed(1)}, ${GPU_SURF.geom[1].toFixed(1)}, dd));
+    }
+  }
   if (inner) h += waterLift(xy, vFlow, dd) * (1.0 - froze); // rivers run downhill, steep water rushes; waves (gpuWater)
   vec3 p = vec3(xy, h);
   vPos = p; gl_Position = uVP * vec4(p, 1.0);
@@ -73,7 +87,7 @@ uniform vec4 uHole; uniform usampler2D uCode; uniform vec2 uOrigin; uniform floa
 uniform vec3 uHearts[${HEARTS_DRAWN}]; uniform vec3 uHeartCol[${HEARTS_DRAWN}];
 uniform float uRainWet; uniform vec3 uHorizon; uniform float uDay; uniform vec2 uFarFilm;
 uniform sampler2D uC;
-in float vLand; in float vWood; in vec3 vPos; in vec3 vCol; in float vCov; in vec2 vFlow; in float vRush; in float vHold; in float vSwell; flat in ivec2 vCell; layout(location = 0) out vec4 o;
+in float vLand; in float vWood; in vec3 vPos; in vec3 vCol; in float vCov; in vec2 vFlow; in float vRush; in float vHold; in float vSwell; in vec4 vShore; flat in ivec2 vCell; layout(location = 0) out vec4 o;
 float vA; // this pixel's cell: water (1) or glow, set first in main (terrainPicture reads it)
 ${TERRAIN_PICTURE}
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -106,6 +120,9 @@ void main(){
   // The season's snow: less on steep faces, and what a trodden or paved surface holds of it.
   float lie = vA > 0.99 ? 0.0 : yrLie(vPos.xy, vLand) * smoothstep(0.45, 0.75, n.z);
   if (lie > 0.0 && uTexOn > 0.5) { uint hk = texelFetch(uCode, vCell, 0).r; if (hk != 255u) lie *= mix(surfHolds(int(hk), false), 1.0, smoothstep(uTexFade.x, uTexFade.y, d)); }
+  // A wave run up the beach: no snow lies where it reaches.
+  vec3 wash = vShore.y > 0.01 && vA <= 0.99 && uTexOn > 0.5 ? surfWash(vPos.xy, vPos.z, length(n.xy) / max(0.1, n.z), vShore.y, px) : vec3(0.0);
+  lie *= 1.0 - wash.z;
   if (vCov > 0.0) base = canopyShade(base, vCol, vCov), lie *= 1.0 - 0.45 * vCov;
   // Lit later, per pixel, by the one light pass (gpuLight.ts): here only what it is, what glows, and the fog.
   vec3 glow = vec3(0.0);
@@ -114,10 +131,17 @@ void main(){
   if (vA > 0.99) { // far water mirrors like near water; waves, ripples, rain rings; rushing water churns white and dull
     foam = max(waterFoam(vPos.xy, vFlow, vRush, px), splashFoam(vPos.xy, px));
     if (vSwell > 0.0) foam = max(foam, whitecaps(vPos.xy, px) * vSwell);
+    float rise = 0.0;
+    if (vShore.y > 0.0) {
+      foam = max(foam, surfFoam(vPos.xy, vShore.x, vShore.y, px));
+      rise = surfSlope(vPos.xy, vShore.x, px) * vShore.y;
+    }
     base *= waterTint(vPos.xy, vFlow, px);
+    base = mix(base, vec3(0.2, 0.46, 0.44), 0.55 * smoothstep(0.08, 0.7, -rise)); // light through the wave's face
     if (uTexOn > 0.5) base = waterStains(base, (vPos.xy + waterSway(vPos.xy) * 6.0 - uOrigin) / uCell); // blood clouding the water
     surfShine = max(surfShine, uFarFilm.y) * (1.0 - foam * 0.85);
     n = normalize(mix(waterNormal(vPos.xy, vFlow, d, uRainWet, px, vSwell), vec3(0.0, 0.0, 1.0), foam * 0.6));
+    if (rise != 0.0) n = normalize(n - vec3(vShore.zw * rise * n.z, 0.0));
     // The season's ice: thin is dark and clear with the water moving under it, thick is pale; where weight has strained it, white cracks run.
     vec2 tx = (floor(vPos.xy * 16.0) + 0.5) / 16.0;
     float full = yrIce(tx, vLand, vHold), worn = uTexOn > 0.5 ? texelFetch(uState, ivec3(vCell, ${BARED >> 2}), 0)[${BARED & 3}] : 0.0;
@@ -150,6 +174,14 @@ void main(){
     uint mc = texelFetch(uCode, vCell, 0).r;
     if (mc != 255u) moss = mossOn(int(mc), false, vPos, d, base); // glowing moss underground
     base = blendStates(base, sc, vPos.xy * 16.0, uRainWet, lie, 0.7 + 0.3 * sin(uTime * 20.0 + vPos.x * 3.0), glow);
+    if (wash.z > 0.0) {
+      base *= mix(vec3(1.0), vec3(0.56, 0.54, 0.55), wash.z);
+      surfShine = max(surfShine, wash.z * 0.45 + wash.x * 0.3);
+      n = normalize(mix(n, vec3(0.0, 0.0, 1.0), 0.35 * wash.z + 0.3 * wash.x));
+      base = mix(base, vec3(0.17, 0.33, 0.41), wash.x * mix(0.92, 0.55, smoothstep(0.0, 0.2, vPos.z)));
+      if (wash.x > 0.0) n = normalize(n - vec3(waterWaves(vPos.xy, vShore.zw * 0.6, px).yz * wash.x, 0.0));
+      base = mix(base, vec3(${GPU_WATER.foam.join(', ')}), wash.y); surfShine *= 1.0 - 0.85 * wash.y;
+    }
     // Puddles (films that ripple, as wet): fine rings from steps, splashes and rain; no heave, no white water.
     float pw = smoothstep(0.55, 1.0, stateRipple(vCell, uRainWet)) * (1.0 - smoothstep(${GPU_WATER.fine[0]}.0, ${GPU_WATER.fine[1]}.0, d));
     if (pw > 0.01) n = normalize(n + vec3(-puddleRings(vPos.xy, px, uRainWet) * pw, 0.0));
