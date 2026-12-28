@@ -6,7 +6,7 @@ import { turnRow } from '../../content/yearClock';
 import { surfaceTexture } from '../materials';
 import { ArtBank, assemble } from '../entities/assembler';
 import { artColours } from '../entities/artGrow';
-import { SHADE_ONE } from '../palette';
+import { codeColour } from '../spriteInk';
 
 
 /** How a biome looks from far away, worked out once from its data. */
@@ -43,12 +43,10 @@ function pictureColour(id: string, floor: RGB): RGB | null {
     for (let i = 0; i < sp.px.length; i++) {
       let c = sp.px[i] ?? 0;
       if (c >>> 24 < 128) continue;
-      const reg = sp.regions?.[i] ?? 0;
-      const k = reg ? (sp.shade?.[i] ?? SHADE_ONE) / SHADE_ONE : 1;
-      if (reg) c = cols[reg] ?? c;
-      r += Math.min(255, (c & 255) * k);
-      g += Math.min(255, ((c >>> 8) & 255) * k);
-      b += Math.min(255, ((c >>> 16) & 255) * k);
+      if (sp.code?.[i]) c = codeColour(sp.code[i] ?? 0, cols);
+      r += c & 255;
+      g += (c >>> 8) & 255;
+      b += (c >>> 16) & 255;
       n++;
     }
   }

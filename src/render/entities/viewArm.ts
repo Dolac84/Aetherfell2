@@ -23,7 +23,7 @@ export interface ArmLook {
 
 type Pt = { x: number; y: number; z: number };
 
-const PLAIN: ArmLook = { sleeve: 0xff32465a, glove: 0xff324a5c, gloveTex: 'skin', piece: null };
+const PLAIN: ArmLook = { sleeve: 0xff32465a, glove: 0xff324a5c, gloveTex: 'leather', piece: null };
 let last: { key: string; look: ArmLook } | null = null;
 
 /** `e`'s arms as you see them: its own body colours (as others see it), dressed in what it wears on its arms. */

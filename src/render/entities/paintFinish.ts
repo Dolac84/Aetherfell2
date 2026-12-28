@@ -1,5 +1,6 @@
 // Last touches on a painted body picture: dark outlines, and flat item pictures (held items) stamped facing the viewer
 import { pack } from '../color';
+import { shadeCode } from '../spriteInk';
 import type { Solid } from './artGrow';
 
 /** A flat picture to stamp: `n`×`n` pixels covering `size` metres, gripped at `grip` (pixels), pointing along `axis` (unit; y down). */
@@ -20,7 +21,7 @@ export type CardSource = (id: string, ppm: number) => CardPic | undefined;
 export interface Canvas {
   px: Uint32Array;
   depth: Float32Array;
-  regions?: Uint8Array;
+  code?: Uint32Array;
   /** Body region code per pixel (Sprite.wear), and the code of a part. */
   wear?: Uint8Array;
   wearCode?: (s: Solid) => number;
@@ -92,7 +93,7 @@ export function stampCards(cards: readonly Solid[], source: CardSource, c: Canva
         if (c.px[o] && (c.depth[o] ?? Infinity) < dp) continue;
         c.px[o] = col;
         c.depth[o] = dp;
-        if (c.regions) c.regions[o] = 0;
+        if (c.code) c.code[o] = 0;
         if (c.wear && c.wearCode) c.wear[o] = c.wearCode(s);
       }
     }
@@ -127,7 +128,7 @@ export function unspeck(px: Uint32Array, w: number, h: number): void {
 const THIN = { lit: 0.6, far: 0.68 } as const;
 
 /** Darkens the silhouette edge and places where a near part overlaps a far one, for readability (only on parts with a middle). */
-export function outline(px: Uint32Array, depth: Float32Array, w: number, h: number, shade?: Uint8Array): void {
+export function outline(px: Uint32Array, depth: Float32Array, w: number, h: number, code?: Uint32Array): void {
   const dark = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -155,7 +156,7 @@ export function outline(px: Uint32Array, depth: Float32Array, w: number, h: numb
   const tone = (o: number, k: number): void => {
     const c = px[o] ?? 0;
     px[o] = pack(Math.min(255, (c & 255) * k), Math.min(255, ((c >>> 8) & 255) * k), Math.min(255, ((c >>> 16) & 255) * k));
-    if (shade) shade[o] = Math.min(255, Math.round((shade[o] ?? 0) * k));
+    if (code?.[o]) code[o] = shadeCode(code[o] ?? 0, k);
   };
   // A part too thin to keep a lit middle (1-2 px: legs, poles, wicks) takes no rim, or it turns black.
   const inner = (q: number): boolean => px[q] !== 0 && dark[q] === 0;

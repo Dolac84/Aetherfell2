@@ -1,6 +1,9 @@
 // How your first-person hand and arm are lit and coloured: the light on them, and the colour and texture at each point of the arm
 import type { Surface as Texture } from '../../types';
+import type { Solid } from './artGrow';
 import type { ArmLook } from './viewArm';
+import { INK, inked, plainRow } from '../spriteInk';
+import { growOn, spot, type Grown } from './grown';
 
 export const ARM = 1;
 export const BAR = 9;
@@ -8,20 +11,38 @@ export const BAR = 9;
 export const AMB = 0.42;
 export const DIF = 0.72;
 
-/** How bright a texture is at a point: its weave, grain or shine on top of the light (`n·l`, `spec` its highlight). */
-export function textured(tex: Texture, lambert: number, spec: number, along: number, across: number, x: number, y: number): number {
-  const grain = (((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 8) & 255) / 255;
-  if (tex === 'metal') return AMB * 0.7 + DIF * 0.6 * lambert + 0.9 * Math.max(0, (spec - 0.72) / 0.28) * Math.max(0, (spec - 0.72) / 0.28) + (grain - 0.5) * 0.05;
-  if (tex === 'cloth') return (AMB + DIF * lambert) * (frac(along * 7 + across * 0.7) < 0.14 ? 0.78 : 1);
-  if (tex === 'skin' || tex === 'scales') {
-    const s2 = spec * spec;
-    const s4 = s2 * s2;
-    // No grain: banded into flat tones, grain would only speckle the edges between them.
-    return AMB + DIF * lambert + 0.14 * s4 * s4 * s2;
-  }
-  return AMB + DIF * lambert;
+/** How bright a material's light is (`lambert`): iron keeps a hard highlight, skin and leather a soft one. */
+export function litAs(tex: Texture, lambert: number): number {
+  const s2 = lambert * lambert;
+  if (tex === 'metal') return AMB * 0.7 + DIF * 0.6 * lambert + 0.9 * (Math.max(0, lambert - 0.72) / 0.28) ** 2;
+  return AMB + DIF * lambert + (tex === 'cloth' ? 0 : 0.14 * s2 * s2 * s2 * s2 * s2);
 }
-const frac = (v: number): number => v - Math.floor(v);
+
+const UPRIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const parts = new Map<string, Grown>();
+let lastPart: { id: number; tex: Texture; ppm: number; g: Grown } | null = null;
+let lastRow: { c: number; tex: Texture; row: Uint32Array } | null = null;
+/** The material `tex` grown on one part of your hand or arm (`id`; half-sizes `size` m), at `ppm` cells a metre: fixed to the part, however it turns. */
+export function skinOf(id: number, tex: Texture, size: readonly number[], ppm: number): Grown {
+  if (lastPart?.id === id && lastPart.tex === tex && lastPart.ppm === ppm) return lastPart.g;
+  const key = `${id},${tex},${ppm.toFixed(1)}`;
+  let g = parts.get(key);
+  if (!g) {
+    if (parts.size > 200) parts.clear();
+    // Well off the ground, so no mud splashes up it.
+    g = growOn({ shape: 'ball', c: [id * 0.31, 1, 0], a: UPRIGHT, size: [size[0] as number, size[1] as number, size[2] as number], color: 0, region: 0, tone: 1, surface: tex, joint: -1 } as Solid, ppm, 1);
+    parts.set(key, g);
+  }
+  lastPart = { id, tex, ppm, g };
+  return g;
+}
+
+/** Colour `c` as its material shows at the point `grain` last looked at. */
+export const worked = (c: number, tex: Texture): number => {
+  if (lastRow?.c !== c || lastRow.tex !== tex) lastRow = { c, tex, row: plainRow(c, tex) };
+  const row = lastRow.row;
+  return inked(row[1] ?? c, row[1 + INK.regions] ?? c, row[1 + INK.regions * 2] ?? 0xff000000, 1, spot.patch, spot.grime);
+};
 
 /** Colour (packed) and texture of the arm at `along` (0 wrist .. 1 elbow, more past it), `across` (-1..1 over its face). */
 const mat: { c: number; tex: Texture } = { c: 0, tex: 'cloth' };

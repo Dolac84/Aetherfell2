@@ -2,7 +2,7 @@
 import { CONTENT } from '../src/content';
 import { ArtBank, assemble } from '../src/render/entities/assembler';
 import { itemCard } from '../src/render/entities/itemCard';
-import { SHADE_ONE } from '../src/render/palette';
+import { codeShade } from '../src/render/spriteInk';
 import type { ArtDef } from '../src/types';
 import { check, failures } from './smokeKit';
 
@@ -25,8 +25,8 @@ for (const [id, def] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
   for (const dir of [0, 2, 4, 6]) {
     const s = bank.sprite('idle', 0, dir);
     size = Math.max(size, s.worldW, s.worldH);
-    if (!s.regions || !s.shade) continue;
-    for (let i = 0; i < s.regions.length; i++) if (s.regions[i]) { sum += (s.shade[i] as number) / SHADE_ONE; n++; }
+    if (!s.code) continue;
+    for (const c of s.code) if (c) { sum += codeShade(c); n++; }
   }
   const [lo, hi] = band(size);
   if (asm.ppm < lo || asm.ppm > hi) off.push(`${id} ${asm.ppm} px/m at ${size.toFixed(1)} m (wants ${lo}-${hi})`);

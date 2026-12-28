@@ -31,9 +31,9 @@ const pool = new JobPool(() => bench as unknown as Worker, 1);
 artPaintBudget(1e9);
 
 const same = (a: Sprite, b: Sprite): boolean => {
-  const { px, shape, regions, shade, wear, ...rest } = a;
-  const { px: px2, shape: shape2, regions: regions2, shade: shade2, wear: wear2, ...rest2 } = b;
-  return JSON.stringify(rest) === JSON.stringify(rest2) && ([[px, px2], [shape, shape2], [regions, regions2], [shade, shade2], [wear, wear2]] as const).every(([p, q]) => (p?.join() ?? '') === (q?.join() ?? ''));
+  const { px, shape, code, wear, ...rest } = a;
+  const { px: px2, shape: shape2, code: code2, wear: wear2, ...rest2 } = b;
+  return JSON.stringify(rest) === JSON.stringify(rest2) && ([[px, px2], [shape, shape2], [code, code2], [wear, wear2]] as const).every(([p, q]) => (p?.join() ?? '') === (q?.join() ?? ''));
 };
 const bankOf = (id: string, later: boolean): ArtBank => {
   const def = CONTENT.art[id] ?? FORMS[id];

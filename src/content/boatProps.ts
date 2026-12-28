@@ -84,7 +84,7 @@ const BAILER = prop([
   { shape: 'drum', at: [0, 0.13, 0], size: [0.13, 0.13, 0.13], color: 'wood', surface: 'wood' },
   { shape: 'drum', at: [0, 0.08, 0], size: [0.14, 0.015, 0.14], color: 'iron', surface: 'metal' },
   { shape: 'drum', at: [0, 0.27, 0], size: [0.17, 0.015, 0.17], color: 'iron', surface: 'metal' },
-  { shape: 'drum', at: [0, 0.31, 0], size: [0.13, 0.012, 0.13], color: 'tar', surface: 'smooth' },
+  { shape: 'drum', at: [0, 0.31, 0], size: [0.13, 0.012, 0.13], color: 'tar', surface: 'leather' },
   { shape: 'box', at: [0, 0.42, 0], size: [0.012, 0.012, 0.15], color: 'rope', surface: 'cloth' },
 ]);
 
@@ -104,7 +104,7 @@ const MEND_CHEST = prop([
   { shape: 'box', at: [-0.05, 0.42, -0.2], size: [0.04, 0.16, 0.05], tilt: -12, color: 'pale', surface: 'wood' },
   { shape: 'box', at: [0.02, 0.4, -0.12], size: [0.04, 0.14, 0.05], tilt: -8, color: 'pale', surface: 'wood' },
   { shape: 'drum', at: [0, 0.37, 0.12], size: [0.07, 0.16, 0.07], roll: 90, color: 'canvas', surface: 'cloth' },
-  { shape: 'drum', at: [0.12, 0.36, 0.28], size: [0.05, 0.05, 0.05], color: 'tar', surface: 'smooth' },
+  { shape: 'drum', at: [0.12, 0.36, 0.28], size: [0.05, 0.05, 0.05], color: 'tar', surface: 'leather' },
 ]);
 
 /** A small four-clawed anchor. */

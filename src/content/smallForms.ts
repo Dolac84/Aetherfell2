@@ -304,7 +304,7 @@ export const SMALL_FORMS: Record<ArtId, ArtDef> = {
     vary: 0.2,
     parts: [
       { shape: 'ball', size: [[0.4, 0.55], [0.18, 0.26], [0.35, 0.5]], lift: -0.12, color: 'stone', surface: 'stone' },
-      { shape: 'cone', count: [3, 6], size: [[0.08, 0.16], [0.5, 1.3], 0], spread: [0, 0.3], lean: [0, 38], lift: -0.05, color: 'gem', surface: 'metal', shade: 0.15 },
+      { shape: 'cone', count: [3, 6], size: [[0.08, 0.16], [0.5, 1.3], 0], spread: [0, 0.3], lean: [0, 38], lift: -0.05, color: 'gem', surface: 'glass', shade: 0.15 },
     ],
   },
   /** Tumbled stones where a wall came down. */

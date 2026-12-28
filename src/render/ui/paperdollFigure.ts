@@ -4,7 +4,7 @@ import { CONTENT, thingDef } from '../../content';
 import { ArtSprites } from '../entities/artSprites';
 import { VIEW_DIRS } from '../entities/assembler';
 import type { Sprite } from '../entities/sprites';
-import { SHADE_ONE } from '../palette';
+import { codeColour } from '../spriteInk';
 
 /** The side it is first seen from: facing you. */
 const FRONT = 2;
@@ -97,13 +97,8 @@ export class DollFigure {
         const o = y * s.w + x;
         let c = s.px[o] ?? 0;
         if (!c) continue;
-        const reg = s.regions?.[o] ?? 0;
-        let m = 1;
-        if (reg) {
-          c = colours[reg] ?? c;
-          m = (s.shade?.[o] ?? SHADE_ONE) / SHADE_ONE;
-        }
-        let rgb = [(c & 255) * m, ((c >>> 8) & 255) * m, ((c >>> 16) & 255) * m];
+        if (s.code?.[o]) c = codeColour(s.code[o] ?? 0, colours);
+        let rgb = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
         if (lit && at(x, y) === lit) {
           // The pointed part glows; its edge is traced in gold.
           const edge = at(x - 1, y) !== lit || at(x + 1, y) !== lit || at(x, y - 1) !== lit || at(x, y + 1) !== lit;

@@ -2,6 +2,7 @@
 import type { ArtDef, RealmId, WeatherState } from '../../types';
 import { CONTENT } from '../../content';
 import { seasonWarmth, turnAt, turnPhase, yearIn, yearPhase } from '../../content/yearClock';
+import { INK } from '../spriteInk';
 import { pack } from '../color';
 
 export interface FloraYear {
@@ -32,8 +33,11 @@ export function yearLook(form: ArtDef, own: Uint32Array, year: FloraYear, land: 
     const id = form.turns?.[slot];
     const t = id ? turnAt(id, p) : null;
     keep.push(t ? Math.round(t[3] * THIN) / THIN : 1);
-    const c = own[i + 1] ?? 0;
-    if (t) colours[i + 1] = pack(Math.min(255, (c & 255) * t[0]), Math.min(255, ((c >>> 8) & 255) * t[1]), Math.min(255, ((c >>> 16) & 255) * t[2]));
+    // Its patches turn with it.
+    if (t) for (const at of [i + 1, i + 1 + INK.regions]) {
+      const c = own[at] ?? 0;
+      colours[at] = ((pack((c & 255) * t[0], ((c >>> 8) & 255) * t[1], ((c >>> 16) & 255) * t[2]) & 0xffffff) | (c & 0xff000000)) >>> 0;
+    }
   });
   return { colours, keep: keep.some((k) => k < 1) ? keep : null };
 }

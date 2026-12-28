@@ -70,8 +70,8 @@ export const ITEM_RAW_ART: Record<ArtId, ArtDef> = {
     P('drum', 'cord', [0, 0.42, 0.01], [0.05, 0.03, 0.04]),
   ], 0, 0.6),
   'item.roll': raw([
-    P('box', 'fill', [0.02, 0.2, 0.06], [0.24, 0.14, 0.01], { surface: 'skin', tilt: -4, shade: -0.1 }),
-    P('drum', 'fill', [0, 0.38, 0], [0.1, 0.28, 0.1], { surface: 'skin', tilt: 90, shade: 0.08 }),
+    P('box', 'fill', [0.02, 0.2, 0.06], [0.24, 0.14, 0.01], { surface: 'leather', tilt: -4, shade: -0.1 }),
+    P('drum', 'fill', [0, 0.38, 0], [0.1, 0.28, 0.1], { surface: 'leather', tilt: 90, shade: 0.08 }),
     P('drum', 'cord', [-0.15, 0.38, 0], [0.105, 0.02, 0.105], { tilt: 90 }),
     P('drum', 'cord', [0.15, 0.38, 0], [0.105, 0.02, 0.105], { tilt: 90 }),
     ...[-0.18, -0.06, 0.06, 0.18].map((x): ArtPart => P('box', 'seam', [x, 0.08, 0.075], [0.015, 0.008, 0.005])),

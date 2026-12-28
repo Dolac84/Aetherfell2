@@ -182,6 +182,8 @@ export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false, 
   for (const s of solids) {
     s.c = [(s.c[0] - cx) * k, (s.c[1] - cy) * k + 0.475, (s.c[2] - cz) * k];
     s.size = [s.size[0] * k, s.size[1] * k, s.size[2] * k];
+    // Its grain is sized to the picture; carried, it gathers no mud from the ground.
+    s.rest = { c: [s.c[0], s.c[1] + 1, s.c[2]], a: s.a, salt: seed % 61 };
   }
   // Seen from the front (+side faces the viewer), forward to the right, never mirrored.
   const pic = paintSolids(solids, n, turn, -1, 0.45, 0.95);

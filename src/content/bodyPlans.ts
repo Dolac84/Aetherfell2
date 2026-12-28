@@ -110,18 +110,18 @@ export function twoLegs(height = 1.75): ArtPart[] {
     // Legs: thigh and shin, the knee folding as the foot comes through.
     { id: 'leg', shape: 'box', at: p(0, 0.71, 0.086), size: p(0.07, 0.21, 0.066), pivot: p(0, 0.92, 0.086), color: 'legs', surface: 'cloth', mirror: true, wear: 'legs', stride: { swing: 26, phase: 0, lift: 0.04 }, act: 'leg' },
     { id: 'shin', parent: 'leg', shape: 'box', at: p(0, 0.3, 0.086), size: p(0.056, 0.2, 0.052), pivot: p(0, 0.5, 0.086), color: 'legs', surface: 'cloth', mirror: true, wear: 'legs', stride: { swing: 42, phase: 0.12, fold: true }, act: 'shin' },
-    { parent: 'shin', shape: 'box', at: p(0, 0.15, 0.086), size: p(0.064, 0.065, 0.06), color: 'boots', surface: 'skin', mirror: true },
-    { parent: 'shin', shape: 'box', at: p(0.035, 0.045, 0.086), size: p(0.11, 0.045, 0.058), color: 'boots', surface: 'skin', mirror: true },
+    { parent: 'shin', shape: 'box', at: p(0, 0.15, 0.086), size: p(0.064, 0.065, 0.06), color: 'boots', surface: 'leather', mirror: true },
+    { parent: 'shin', shape: 'box', at: p(0.035, 0.045, 0.086), size: p(0.11, 0.045, 0.058), color: 'boots', surface: 'leather', mirror: true },
     { shape: 'box', at: p(0, 0.93, 0), size: p(0.095, 0.07, 0.15), color: 'legs', surface: 'cloth' },
     // Chest: a block, broad at the shoulders, over a narrower waist; it twists from the hips.
     { id: 'torso', shape: 'box', at: p(0, 1.3, 0), size: p(0.11, 0.165, 0.172), pivot: p(0, 0.98, 0), color: 'tunic', surface: 'cloth', idle: 1, breath: 0.018, act: 'torso', wear: 'torso' },
     { parent: 'torso', shape: 'box', at: p(0, 1.07, 0), size: p(0.096, 0.09, 0.148), color: 'tunic', surface: 'cloth', wear: 'torso' },
     { parent: 'torso', shape: 'box', at: p(0, 0.9, 0), size: p(0.104, 0.07, 0.158), color: 'tunic', surface: 'cloth', feature: '!robe' },
-    { parent: 'torso', shape: 'box', at: p(0, 0.99, 0), size: p(0.101, 0.024, 0.152), color: 'belt', surface: 'skin' },
+    { parent: 'torso', shape: 'box', at: p(0, 0.99, 0), size: p(0.101, 0.024, 0.152), color: 'belt', surface: 'leather' },
     { parent: 'torso', shape: 'box', at: p(0.1, 0.99, 0), size: p(0.006, 0.02, 0.022), color: '#b8a058', surface: 'metal' },
     { parent: 'torso', shape: 'box', at: p(0.095, 1.38, 0), size: p(0.02, 0.06, 0.05), color: 'skin', surface: 'skin' },
     { parent: 'torso', shape: 'box', at: p(0, 0.6, 0), size: p(0.12, 0.38, 0.18), pivot: p(0, 0.98, 0), color: 'tunic', surface: 'cloth', feature: 'robe', plumb: true },
-    { parent: 'torso', shape: 'box', at: p(0.112, 0.86, 0), size: p(0.01, 0.3, 0.12), color: 'apron', surface: 'skin', feature: 'apron' },
+    { parent: 'torso', shape: 'box', at: p(0.112, 0.86, 0), size: p(0.01, 0.3, 0.12), color: 'apron', surface: 'leather', feature: 'apron' },
     { parent: 'torso', shape: 'box', at: p(-0.13, 1.0, 0), size: p(0.018, 0.4, 0.18), pivot: p(-0.115, 1.42, 0), color: 'cape', surface: 'cloth', feature: 'cape', stride: { swing: 7, phase: 0.25 }, idle: 2, flow: { drag: 9, flutter: 2.5, most: 70 } },
     // A guild's sash from the shoulder; an old hurt's wrapping, one body part each.
     { parent: 'torso', shape: 'box', at: p(0, 1.2, 0), size: p(0.117, 0.27, 0.034), roll: 38, color: 'sash', surface: 'cloth', feature: 'sash' },
@@ -177,17 +177,17 @@ export function hopper(size: number): ArtPart[] {
   const p = (f: number, u: number, s: number): Vec3 => [f * size, u * size, s * size];
   return [
     { id: 'body', shape: 'ball', at: p(-0.04, 0.2, 0), size: p(0.25, 0.16, 0.22), color: 'coat', surface: 'scales', idle: 2 },
-    { parent: 'body', shape: 'ball', at: p(0.02, 0.13, 0), size: p(0.24, 0.1, 0.19), color: 'belly', surface: 'smooth' },
+    { parent: 'body', shape: 'ball', at: p(0.02, 0.13, 0), size: p(0.24, 0.1, 0.19), color: 'belly', surface: 'hide' },
     { parent: 'body', shape: 'ball', at: p(-0.1, 0.3, 0.08), size: p(0.05, 0.03, 0.05), color: 'belly', surface: 'scales', mirror: true },
     { id: 'head', parent: 'body', shape: 'ball', at: p(0.16, 0.24, 0), size: p(0.14, 0.11, 0.18), pivot: p(0.05, 0.2, 0), color: 'coat', surface: 'scales', wear: 'head', act: 'neck' },
     { parent: 'head', shape: 'ball', at: p(0.18, 0.34, 0.1), size: p(0.055, 0.055, 0.055), color: 'eye', surface: 'smooth', mirror: true },
     { parent: 'head', shape: 'ball', at: p(0.225, 0.35, 0.115), size: p(0.022, 0.03, 0.02), color: 'pupil', surface: 'glow', mirror: true },
     { parent: 'head', shape: 'box', at: p(0.25, 0.2, 0), size: p(0.04, 0.008, 0.14), color: 'pupil', surface: 'smooth' },
-    { parent: 'head', shape: 'ball', at: p(0.2, 0.15, 0), size: p(0.1, 0.05, 0.13), color: 'belly', surface: 'smooth', idle: 6 },
+    { parent: 'head', shape: 'ball', at: p(0.2, 0.15, 0), size: p(0.1, 0.05, 0.13), color: 'belly', surface: 'hide', idle: 6 },
     { id: 'haunch', shape: 'ball', at: p(-0.12, 0.12, 0.19), size: p(0.15, 0.09, 0.07), pivot: p(-0.08, 0.18, 0.17), color: 'coat', surface: 'scales', mirror: true, stride: { swing: 30, phase: 0 } },
     { parent: 'haunch', shape: 'box', at: p(0.04, 0.02, 0.24), size: p(0.12, 0.02, 0.06), color: 'coat', surface: 'scales', mirror: true },
     { shape: 'box', at: p(0.15, 0.07, 0.12), size: p(0.028, 0.075, 0.028), pivot: p(0.15, 0.15, 0.12), color: 'coat', surface: 'scales', mirror: true, stride: { swing: 20, phase: 0.5 } },
-    { shape: 'box', at: p(0.18, 0.01, 0.13), size: p(0.045, 0.01, 0.035), color: 'belly', surface: 'smooth', mirror: true },
+    { shape: 'box', at: p(0.18, 0.01, 0.13), size: p(0.045, 0.01, 0.035), color: 'belly', surface: 'hide', mirror: true },
   ];
 }
 
@@ -208,14 +208,14 @@ export function antlers(at: Vec3, reach: number): ArtPart[] {
 export function bird(size: number, beak = 1): ArtPart[] {
   const p = (f: number, u: number, s: number): Vec3 => [f * size, u * size, s * size];
   return [
-    { id: 'body', shape: 'ball', at: p(0, 0.09, 0), size: p(0.065, 0.045, 0.04), color: 'coat', surface: 'fur', idle: 2 },
-    { parent: 'body', shape: 'ball', at: p(0.03, 0.08, 0), size: p(0.045, 0.04, 0.036), color: 'belly', surface: 'fur' },
-    { id: 'head', parent: 'body', shape: 'ball', at: p(0.06, 0.13, 0), size: p(0.03, 0.03, 0.028), pivot: p(0.04, 0.11, 0), color: 'head', surface: 'fur', act: 'neck', idle: 5 },
-    { parent: 'head', shape: 'cone', at: p(0.085 + 0.01 * beak, 0.125, 0), size: p(0.011 * beak, 0.036 * beak, 0.009 * beak), tilt: 95, color: 'beak', surface: 'smooth' },
+    { id: 'body', shape: 'ball', at: p(0, 0.09, 0), size: p(0.065, 0.045, 0.04), color: 'coat', surface: 'feather', idle: 2 },
+    { parent: 'body', shape: 'ball', at: p(0.03, 0.08, 0), size: p(0.045, 0.04, 0.036), color: 'belly', surface: 'feather' },
+    { id: 'head', parent: 'body', shape: 'ball', at: p(0.06, 0.13, 0), size: p(0.03, 0.03, 0.028), pivot: p(0.04, 0.11, 0), color: 'head', surface: 'feather', act: 'neck', idle: 5 },
+    { parent: 'head', shape: 'cone', at: p(0.085 + 0.01 * beak, 0.125, 0), size: p(0.011 * beak, 0.036 * beak, 0.009 * beak), tilt: 95, color: 'beak', surface: 'shell' },
     { parent: 'head', shape: 'ball', at: p(0.076, 0.138, 0.02), size: p(0.007, 0.007, 0.007), color: 'eye', surface: 'smooth', mirror: true },
-    { parent: 'body', shape: 'box', at: p(-0.085, 0.1, 0), size: p(0.04, 0.006, 0.022), tilt: 12, pivot: p(-0.05, 0.1, 0), color: 'wing', surface: 'fur', idle: 6 },
+    { parent: 'body', shape: 'box', at: p(-0.085, 0.1, 0), size: p(0.04, 0.006, 0.022), tilt: 12, pivot: p(-0.05, 0.1, 0), color: 'wing', surface: 'feather', idle: 6 },
     // Hangs at the flank from the shoulder; each beat lifts it from there to above level.
-    { shape: 'box', at: p(0, 0.086, 0.045), size: p(0.042, 0.005, 0.04), roll: 75, pivot: p(0, 0.125, 0.035), color: 'wing', surface: 'fur', mirror: true, stride: { swing: -55, phase: 0, roll: true } },
-    { shape: 'box', at: p(0, 0.027, 0.014), size: p(0.007, 0.027, 0.006), color: 'legs', surface: 'smooth', mirror: true },
+    { shape: 'box', at: p(0, 0.086, 0.045), size: p(0.042, 0.005, 0.04), roll: 75, pivot: p(0, 0.125, 0.035), color: 'wing', surface: 'feather', mirror: true, stride: { swing: -55, phase: 0, roll: true } },
+    { shape: 'box', at: p(0, 0.027, 0.014), size: p(0.007, 0.027, 0.006), color: 'legs', surface: 'hide', mirror: true },
   ];
 }

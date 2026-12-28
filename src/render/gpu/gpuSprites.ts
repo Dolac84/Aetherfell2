@@ -5,14 +5,13 @@
  * (region, shade) codes; each individual's colours are one row of a small palette texture, so a forest of differently
  * coloured trees shares a handful of pictures instead of filling the atlas.
  */
-import { SHADE_ONE } from '../palette';
 import type { Billboard } from '../entities/spriteRenderer';
 import type { Sprite } from '../entities/sprites';
 import type { Env } from '../lighting';
 import { attrib, compile, loc, makeTexture } from './glUtil';
 import type { CamBasis } from './glUtil';
 import { packFlip, type WindSway } from './gpuSway';
-import { GPU_SPRITES, PAL_PER_LINE, REGION_A, SPRITE_FS, SPRITE_VS } from './gpuSpritesShader';
+import { GPU_SPRITES, PAL_PER_LINE, SPRITE_FS, SPRITE_VS } from './gpuSpritesShader';
 
 export { GPU_SPRITES, SPRITE_COLOUR } from './gpuSpritesShader';
 
@@ -161,13 +160,10 @@ export class GpuSprites {
     const at = s.h > GPU_SPRITES.band || s.w > GPU_SPRITES.atlas ? null : this.place(s.w, s.h);
     if (!at) return null;
     let px = s.px;
-    const { regions, shade } = s;
-    if (coded && regions) {
+    const { code } = s;
+    if (coded && code) {
       px = new Uint32Array(s.px);
-      for (let i = 0; i < px.length; i++) {
-        const reg = regions[i] ?? 0;
-        if (reg) px[i] = ((REGION_A << 24) | ((shade?.[i] ?? SHADE_ONE) << 8) | Math.min(reg, GPU_SPRITES.palW - 1)) >>> 0;
-      }
+      for (let i = 0; i < px.length; i++) if (px[i] && code[i]) px[i] = code[i] ?? 0;
     }
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.atlas);
@@ -191,7 +187,7 @@ export class GpuSprites {
     const line = Math.floor(row / PAL_PER_LINE);
     const o = line * GPU_SPRITES.atlas + (row % PAL_PER_LINE) * GPU_SPRITES.palW;
     const n = Math.min(colours.length, GPU_SPRITES.palW);
-    for (let i = 0; i < n; i++) this.palPx[o + i] = (colours[i] ?? 0) | 0xff000000;
+    for (let i = 0; i < n; i++) this.palPx[o + i] = colours[i] ?? 0;
     this.dirtyLo = Math.min(this.dirtyLo, line);
     this.dirtyHi = Math.max(this.dirtyHi, line);
     return row;
@@ -204,7 +200,7 @@ export class GpuSprites {
     for (let i = 0; i < n; i++) {
       const b = list[i];
       if (!b) continue;
-      const coded = b.colours !== null && b.sprite.regions !== undefined;
+      const coded = b.colours !== null && b.sprite.code !== undefined;
       const slot = this.slotFor(b.sprite, coded);
       if (!slot) {
         if (giveUp || b.sprite.h > GPU_SPRITES.band || b.sprite.w > GPU_SPRITES.atlas) continue;

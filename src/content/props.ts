@@ -44,14 +44,14 @@ function barrel(o: { tarred: boolean }): ArtDef {
 
 function urn(o: { sealed: boolean }): ArtDef {
   const parts: ArtPart[] = [
-    { shape: 'ball', align: true, size: [0.22, 0.24, 0], raise: 0.02, color: 'clay', surface: 'skin' },
-    { shape: 'drum', align: true, size: [0.085, 0.07, 0], raise: 0.46, color: 'clay', surface: 'skin' },
+    { shape: 'ball', align: true, size: [0.22, 0.24, 0], raise: 0.02, color: 'clay', surface: 'clay' },
+    { shape: 'drum', align: true, size: [0.085, 0.07, 0], raise: 0.46, color: 'clay', surface: 'clay' },
     band(0.115, 0.62, 0.02, 'clay', 'skin'),
     // A painted band round the belly.
     band(0.222, 0.3, 0.018, 'paint', 'smooth'),
     // Loop handles on the shoulders, a second painted band, a chipped lip.
-    { shape: 'drum', feature: 'handles', at: [0, 0.44, 0.17], tilt: 90, size: [0.05, 0.012, 0.03], color: 'clay', surface: 'skin' },
-    { shape: 'drum', feature: 'handles', at: [0, 0.44, -0.17], tilt: 90, size: [0.05, 0.012, 0.03], color: 'clay', surface: 'skin' },
+    { shape: 'drum', feature: 'handles', at: [0, 0.44, 0.17], tilt: 90, size: [0.05, 0.012, 0.03], color: 'clay', surface: 'clay' },
+    { shape: 'drum', feature: 'handles', at: [0, 0.44, -0.17], tilt: 90, size: [0.05, 0.012, 0.03], color: 'clay', surface: 'clay' },
     band(0.2, 0.42, 0.012, 'paint', 'smooth'),
     { shape: 'box', feature: 'chipped', at: [0.1, 0.6, 0.04], size: [0.03, 0.025, 0.04], color: '#1e140c' },
   ];
@@ -151,10 +151,10 @@ export const PROPS: Record<ArtId, ArtDef> = {
     vary: 0.08,
     colors: { hide: ['#6a4a2e', '#5a3e26', '#74522f'], cord: ['#b09a6a', '#9a865a'] },
     parts: [
-      { shape: 'ball', align: true, size: [0.26, 0.17, 0.22], raise: 0.01, color: 'hide', surface: 'cloth' },
-      { shape: 'drum', align: true, size: [0.07, 0.07, 0], raise: 0.3, lean: 12, color: 'hide', surface: 'cloth' },
+      { shape: 'ball', align: true, size: [0.26, 0.17, 0.22], raise: 0.01, color: 'hide', surface: 'leather' },
+      { shape: 'drum', align: true, size: [0.07, 0.07, 0], raise: 0.3, lean: 12, color: 'hide', surface: 'leather' },
       band(0.075, 0.33, 0.015, 'cord', 'thatch'),
-      { shape: 'box', feature: 'flap', align: true, size: [0.16, 0.02, 0.14], raise: 0.27, offset: [0.14, 0, 0], lean: 20, color: 'hide', surface: 'cloth' },
+      { shape: 'box', feature: 'flap', align: true, size: [0.16, 0.02, 0.14], raise: 0.27, offset: [0.14, 0, 0], lean: 20, color: 'hide', surface: 'leather' },
     ],
     features: { flap: 0.6 },
   },

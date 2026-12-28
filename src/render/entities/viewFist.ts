@@ -1,7 +1,8 @@
 // One picture of your hand and forearm: the jointed hand's parts traced cell by cell, nearest first, on a lit forearm in your sleeve or arm gear
 import type { ViewmodelDef } from '../../types';
 import type { ArmLook, ArmSpan } from './viewArm';
-import { AMB, ARM, BLOOD, armAt, bloodyAt, BAR, DIF, textured } from './viewFistLook';
+import { AMB, ARM, BLOOD, armAt, bloodyAt, BAR, DIF, litAs, skinOf, worked } from './viewFistLook';
+import { grain, spot, type Grown } from './grown';
 import type { HandPart, V3 } from './handRig';
 import { rimmed, type HandPic } from './viewFistGrid';
 import { GLOW, nearestTone, shadeCells, toneCells } from './viewFistTone';
@@ -34,6 +35,8 @@ let ids = new Uint8Array(0);
 let zb = new Float32Array(0);
 
 
+/** A material's light and dark on the hand: gentler than on a body, whose few flat tones it would break up. */
+const tamed = (): number => 1 + (spot.tone - 1) * 0.6;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 /** Paints `h` and its arm in your own colours (`look`), in a few flat shades, edged dark round it and where a part lies in front of another. */
@@ -157,7 +160,10 @@ export function paintHand(h: HandShot, look: ArmLook, def: ViewmodelDef['hands']
         const lam = Math.max(0, qx * c * LX + qy * c * LY + nz * LZ);
         const m = armAt(look, along, c, cuff);
         const red = look.blood && bloodyAt(look.blood, along, c);
-        put(i, red ? BLOOD : m.c, textured(m.tex, lam, Math.max(0, lam), along, c, x, y) * (0.82 + 0.18 * nz), m.tex === 'glow');
+        const far = along * def.fore;
+        const wide = rr / s;
+        grain(skinOf(0, m.tex, [def.elbow, def.fore, def.elbow], s), c * wide, far, nz * wide, c, 0, nz);
+        put(i, red ? BLOOD : worked(m.c, m.tex), litAs(m.tex, lam) * (0.82 + 0.18 * nz) * tamed(), m.tex === 'glow');
         ids[i] = ARM;
       }
     }
@@ -165,9 +171,9 @@ export function paintHand(h: HandShot, look: ArmLook, def: ViewmodelDef['hands']
   // --- The hand: each cell's ray traced through every part whose box it is in; the nearest hit is lit by its own curve.
   // Gloved: what is worn on the arms dresses the whole hand, else the plain glove.
   const glove = look.piece ? look.piece.colour('shell') : look.glove;
-  // A weave is finer than a finger's few cells: it would only speckle it.
-  const worn = look.piece ? look.piece.surface : look.gloveTex;
-  const gloveTex = worn === 'cloth' ? 'skin' : worn;
+  const gloveTex = look.piece ? look.piece.surface : look.gloveTex;
+  const skins: Grown[] = [];
+  for (let k = 0; k < h.n; k++) skins.push(skinOf(k + 1, gloveTex, (h.parts[k] as HandPart).r, s));
   const cx0 = Math.max(bx, Math.floor(hx0));
   const cx1 = Math.min(bx + bw - 1, Math.ceil(hx1));
   const cy0 = Math.max(by, Math.floor(hy0));
@@ -244,7 +250,8 @@ export function paintHand(h: HandShot, look: ArmLook, def: ViewmodelDef['hands']
       if (q.id === BAR) {
         put(i, h.bar ?? 0xff303030, (AMB + DIF * lam) * shade, false);
       } else {
-        put(i, look.blood && bloodyAt(look.blood, l0 * 0.12, l1 * 0.4) ? BLOOD : glove, textured(gloveTex, lam, lam, l0 * 0.2, l1 * 0.3, x, y) * shade, false);
+        grain(skins[best] as Grown, l0 * q.r[0], l1 * q.r[1], l2 * q.r[2], k0, k1, k2);
+        put(i, look.blood && bloodyAt(look.blood, l0 * 0.12, l1 * 0.4) ? BLOOD : worked(glove, gloveTex), litAs(gloveTex, lam) * shade * tamed(), false);
       }
       ids[i] = q.id;
     }

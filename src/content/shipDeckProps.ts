@@ -69,10 +69,10 @@ const FIGUREHEAD = prop([
 /** A raider's horned skull, bleached, nailed to the stem with a ragged red cloth. */
 const SKULLHEAD = prop([
   { shape: 'box', at: [-0.05, 0.35, 0], size: [0.08, 0.35, 0.08], tilt: 25, color: 'dark', surface: 'wood' },
-  { shape: 'ball', at: [0.22, 0.7, 0], size: [0.2, 0.17, 0.16], color: 'bone', surface: 'smooth' },
-  { shape: 'box', at: [0.36, 0.6, 0], size: [0.08, 0.06, 0.1], color: 'bone', surface: 'smooth' },
+  { shape: 'ball', at: [0.22, 0.7, 0], size: [0.2, 0.17, 0.16], color: 'bone', surface: 'bone' },
+  { shape: 'box', at: [0.36, 0.6, 0], size: [0.08, 0.06, 0.1], color: 'bone', surface: 'bone' },
   { shape: 'ball', at: [0.36, 0.74, 0.07], size: [0.04, 0.04, 0.03], color: 'black', surface: 'smooth', mirror: true },
-  ...[-1, 1].map((s): ArtPart => ({ shape: 'cone', at: [0.18, 0.86, s * 0.16], size: [0.05, 0.3, 0.05], roll: s * -55, tilt: -20, color: 'bone', surface: 'smooth' })),
+  ...[-1, 1].map((s): ArtPart => ({ shape: 'cone', at: [0.18, 0.86, s * 0.16], size: [0.05, 0.3, 0.05], roll: s * -55, tilt: -20, color: 'bone', surface: 'bone' })),
   { shape: 'box', at: [0.05, 0.45, 0], size: [0.02, 0.2, 0.18], pivot: [0.05, 0.62, 0], idle: 6, id: 'rag', color: 'red', surface: 'cloth' },
 ]);
 

@@ -35,8 +35,7 @@ export function mirrorSprite(s: Sprite): Sprite {
   };
   const bytes = (b: Uint8Array): Uint8Array => turn(b, new Uint8Array(b.length), b.length / (w * h));
   const o: Sprite = { ...s, px: turn(s.px, new Uint32Array(s.px.length), 1) };
-  if (s.regions) o.regions = bytes(s.regions);
-  if (s.shade) o.shade = bytes(s.shade);
+  if (s.code) o.code = turn(s.code, new Uint32Array(s.code.length), 1);
   if (s.wear) o.wear = bytes(s.wear);
   if (s.shape) {
     o.shape = bytes(s.shape);

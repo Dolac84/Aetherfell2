@@ -29,7 +29,7 @@ function liquid(shape: 'ball' | 'drum', y: number, r: number, h: number): ArtPar
 /** Neck and stopper of a glass vessel. */
 function neck(y: number, r: number, h: number): ArtPart[] {
   return [
-    { shape: 'drum', at: [0, y + h, 0], size: [r, h, r], color: 'glass', surface: 'smooth' },
+    { shape: 'drum', at: [0, y + h, 0], size: [r, h, r], color: 'glass', surface: 'glass' },
     { shape: 'drum', at: [0, y + h * 2 + 0.03, 0], size: [r * 1.1, 0.035, r * 1.1], color: 'cork', surface: 'wood' },
   ];
 }
@@ -83,7 +83,7 @@ export const ITEM_GOODS_ART: Record<ArtId, ArtDef> = {
         { shape: 'drum', at: [0, 0.2, 0], size: [0.026, 0.17, 0.026], color: 'wood', surface: 'wood' },
         { shape: 'drum', at: [0, 0.45, 0], size: [0.031, 0.1, 0.031], color: 'wood', surface: 'wood' },
         { shape: 'ball', at: [0, 0.03, 0], size: [0.038, 0.03, 0.038], color: 'wood', surface: 'wood' },
-        { shape: 'drum', at: [0, 0.22, 0], size: [0.034, 0.1, 0.034], color: 'strap', surface: 'cloth' },
+        { shape: 'drum', at: [0, 0.22, 0], size: [0.034, 0.1, 0.034], color: 'strap', surface: 'leather' },
         { shape: 'drum', at: [0, 0.135, 0], size: [0.037, 0.01, 0.037], color: 'twine', tilt: 10 },
         { shape: 'drum', at: [0, 0.31, 0], size: [0.037, 0.01, 0.037], color: 'twine', tilt: -10 },
         // An iron cup holding the head, and its rim.
@@ -95,7 +95,7 @@ export const ITEM_GOODS_ART: Record<ArtId, ArtDef> = {
         { shape: 'drum', at: [-0.003, 0.705, 0], size: [0.062, 0.035, 0.062], color: 'pitch', surface: 'cloth', tilt: -5 },
         { shape: 'drum', at: [0, 0.628, 0], size: [0.07, 0.007, 0.07], color: 'cord', tilt: 9 },
         { shape: 'drum', at: [0, 0.683, 0], size: [0.07, 0.007, 0.07], color: 'cord', tilt: -9 },
-        { shape: 'ball', at: [0, 0.74, 0], size: [0.06, 0.035, 0.06], color: 'char', surface: 'smooth' },
+        { shape: 'ball', at: [0, 0.74, 0], size: [0.06, 0.035, 0.06], color: 'char', surface: 'stone' },
         // Coals glowing in the wrap.
         { shape: 'ball', at: [0.02, 0.705, 0.06], size: [0.012, 0.01, 0.01], color: 'flame', surface: 'glow', feature: 'lit' },
         { shape: 'ball', at: [-0.03, 0.735, 0.05], size: [0.014, 0.01, 0.012], color: 'flame', surface: 'glow', feature: 'lit' },
@@ -135,7 +135,7 @@ export const ITEM_GOODS_ART: Record<ArtId, ArtDef> = {
   'item.book': goods([
     { shape: 'box', at: [0.02, 0.45, -0.02], size: [0.25, 0.32, 0.05], color: 'bone' },
     { shape: 'box', at: [0, 0.45, 0.05], size: [0.26, 0.34, 0.02], color: 'fill', surface: 'cloth' },
-    { shape: 'box', at: [-0.25, 0.45, 0.01], size: [0.04, 0.36, 0.1], color: 'strap', surface: 'cloth' },
+    { shape: 'box', at: [-0.25, 0.45, 0.01], size: [0.04, 0.36, 0.1], color: 'strap', surface: 'leather' },
     { shape: 'box', at: [0.26, 0.45, 0.04], size: [0.05, 0.05, 0.03], color: 'iron', surface: 'metal' },
     { shape: 'box', at: [0.22, 0.75, 0.06], size: [0.05, 0.05, 0.02], color: 'iron', surface: 'metal' },
     { shape: 'box', at: [0.22, 0.15, 0.06], size: [0.05, 0.05, 0.02], color: 'iron', surface: 'metal' },
@@ -144,14 +144,14 @@ export const ITEM_GOODS_ART: Record<ArtId, ArtDef> = {
   ], 0, 0.26),
   'item.fish': goods([
     { shape: 'ball', at: [0.02, 0.32, 0], size: [0.28, 0.1, 0.07], color: 'fill', surface: 'scales' },
-    { shape: 'ball', at: [0.02, 0.27, 0.01], size: [0.24, 0.055, 0.068], color: 'bone', surface: 'smooth', shade: 0.1 },
+    { shape: 'ball', at: [0.02, 0.27, 0.01], size: [0.24, 0.055, 0.068], color: 'bone', surface: 'bone', shade: 0.1 },
     { shape: 'cone', at: [-0.34, 0.38, 0], size: [0.045, 0.1, 0.015], color: 'fill', surface: 'smooth', tilt: 55, shade: 0.2 },
     { shape: 'cone', at: [-0.34, 0.26, 0], size: [0.045, 0.1, 0.015], color: 'fill', surface: 'smooth', tilt: 125, shade: 0.2 },
     { shape: 'cone', at: [0, 0.43, 0], size: [0.07, 0.06, 0.012], color: 'fill', surface: 'smooth', tilt: 30, shade: 0.25 },
     { shape: 'ball', at: [0.2, 0.35, 0.06], size: [0.018, 0.018, 0.012], color: 'glass' },
   ], 0, 0.34),
   'item.haunch': goods([
-    { shape: 'ball', at: [0.06, 0.32, 0], size: [0.25, 0.2, 0.18], color: 'fill', surface: 'skin' },
+    { shape: 'ball', at: [0.06, 0.32, 0], size: [0.25, 0.2, 0.18], color: 'fill', surface: 'hide' },
     { shape: 'drum', at: [-0.24, 0.34, 0], size: [0.03, 0.12, 0.03], color: 'bone', tilt: -80 },
     { shape: 'ball', at: [-0.37, 0.34, 0], size: [0.045, 0.04, 0.04], color: 'bone' },
     ...[-0.08, 0.04, 0.16].map((x): ArtPart => ({ shape: 'box', at: [x, 0.33, 0.18], size: [0.016, 0.1, 0.012], tilt: 28, color: 'char', feature: 'seared' })),
@@ -177,9 +177,9 @@ export const ITEM_GOODS_ART: Record<ArtId, ArtDef> = {
     ...Array.from({ length: 9 }, (_, i): ArtPart => {
       const a = -160 + i * 22;
       const r = (a * Math.PI) / 180;
-      return { shape: 'drum', at: [0.05 + Math.cos(r) * 0.3, 0.42 + Math.sin(r) * 0.3, 0], size: [0.025 + i * 0.008, 0.075, 0.025 + i * 0.008], tilt: -a, color: 'bone', surface: 'smooth' };
+      return { shape: 'drum', at: [0.05 + Math.cos(r) * 0.3, 0.42 + Math.sin(r) * 0.3, 0], size: [0.025 + i * 0.008, 0.075, 0.025 + i * 0.008], tilt: -a, color: 'bone', surface: 'bone' };
     }),
-    { shape: 'cone', at: [0.05 + Math.cos(0.72) * 0.36, 0.42 + Math.sin(0.72) * 0.36, 0], size: [0.17, 0.16, 0.17], tilt: 180 - 41, color: 'bone', surface: 'smooth' },
+    { shape: 'cone', at: [0.05 + Math.cos(0.72) * 0.36, 0.42 + Math.sin(0.72) * 0.36, 0], size: [0.17, 0.16, 0.17], tilt: 180 - 41, color: 'bone', surface: 'bone' },
     { shape: 'drum', at: [0.05 + Math.cos(0.72) * 0.37, 0.42 + Math.sin(0.72) * 0.37, 0], size: [0.175, 0.015, 0.175], tilt: -41, color: '#b08838', surface: 'metal' },
     { shape: 'drum', at: [0.05 + Math.cos(-2.79) * 0.3, 0.42 + Math.sin(-2.79) * 0.3, 0], size: [0.03, 0.05, 0.03], tilt: 160, color: '#b08838', surface: 'metal' },
     { shape: 'drum', at: [0.05 + Math.cos(-1.4) * 0.3, 0.42 + Math.sin(-1.4) * 0.3, 0], size: [0.06, 0.015, 0.06], tilt: 80, color: '#b08838', surface: 'metal' },

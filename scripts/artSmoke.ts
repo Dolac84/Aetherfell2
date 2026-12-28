@@ -49,8 +49,8 @@ check('content (palettes, prop forms, dress colours) validates', validateContent
   const oak = CONTENT.art.oak;
   if (oak) {
     const s = new ArtBank(assemble('oak', oak, 1), 1).sprite('idle', 0, 0);
-    const regions = s.regions ? s.regions.reduce((n, r) => n + (r ? 1 : 0), 0) : 0;
-    check('grown pictures keep their colour regions', regions > 50 && !!s.shade, `${regions} region pixels`);
+    const regions = s.code ? s.code.reduce((n, c) => n + (c ? 1 : 0), 0) : 0;
+    check('grown pictures keep their colour regions', regions > 50, `${regions} region pixels`);
     const seen = new Set<string>();
     for (let i = 0; i < 12; i++) seen.add(Array.from(artColours(oak, i * 101 + 5)).join(','));
     check('placed copies of one shape wear different colours', seen.size >= 10, `${seen.size} of 12 distinct`);
@@ -63,7 +63,7 @@ check('content (palettes, prop forms, dress colours) validates', validateContent
     const bank = new ArtBank(a, 1);
     const walk = bank.sprite('walk', 2, 3);
     const moves = Array.from(walk.px).join(',') !== Array.from(bank.sprite('walk', 6, 3).px).join(',');
-    check('wolves share a picture but not their colours', shared && differ && !!walk.regions, `same picture ${shared}, own colours ${differ}`);
+    check('wolves share a picture but not their colours', shared && differ && !!walk.code, `same picture ${shared}, own colours ${differ}`);
     check('things with a gait animate their joints', moves);
   } else check('wolf art exists', false);
   // A walk shows from the front and back too (feet lift, body sways), not only side on: the outline changes.

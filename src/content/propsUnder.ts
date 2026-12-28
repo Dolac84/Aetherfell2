@@ -11,7 +11,7 @@ function sarcophagus(open: boolean): ArtDef {
   if (open) {
     parts.push({ shape: 'box', align: true, size: [0.85, 0.01, 0.36], raise: 0.6, color: '#1a1612' });
     parts.push({ shape: 'box', align: true, size: [0.9, 0.06, 0.44], raise: 0.02, offset: [0, 0, 0.62], lean: 12, color: 'stone', surface: 'stone' });
-    parts.push({ shape: 'ball', count: [3, 5], size: [[0.05, 0.08], 0.04, 0], spread: [0, 0.5], raise: 0.56, color: 'bone', surface: 'smooth' });
+    parts.push({ shape: 'ball', count: [3, 5], size: [[0.05, 0.08], 0.04, 0], spread: [0, 0.5], raise: 0.56, color: 'bone', surface: 'bone' });
   } else {
     // The lid, a carved figure laid on it.
     parts.push({ shape: 'box', align: true, size: [0.94, 0.06, 0.46], raise: 0.6, color: 'stone', surface: 'stone' });
@@ -63,7 +63,7 @@ function weighPlate(on: boolean, slab: boolean): ArtDef {
     variants: 2,
     colors: { stone: ['@stone'], seam: ['#1e1c1a'], band: slab ? ['#6a5030', '#7a5c34'] : ['@stone'] },
     parts: [
-      { shape: 'box', align: true, size: [0.5, 0.012, 0.5], color: 'seam' },
+      { shape: 'box', align: true, size: [0.5, 0.012, 0.5], color: 'seam', surface: 'stone' },
       { shape: 'box', align: true, size: [0.44, on ? 0.008 : 0.035, 0.44], raise: 0.005, color: 'stone', surface: 'stone' },
       ...(slab ? [{ shape: 'box' as const, align: true, count: 2, spread: 0.3, size: [0.46, on ? 0.01 : 0.04, 0.04] as [number, number, number], color: 'band', surface: 'metal' as const }] : []),
     ],
@@ -87,12 +87,12 @@ export const UNDER_PROPS: Record<ArtId, ArtDef> = {
     variants: 4,
     colors: { bone: ['#d8d0bc', '#c8bea4', '#e0d8c4'] },
     parts: [
-      { shape: 'drum', count: [6, 9], size: [0.025, [0.18, 0.3], 0], spread: [0.05, 0.3], lean: [-85, -70], raise: 0.02, color: 'bone', surface: 'smooth' },
-      { shape: 'ball', size: [0.11, 0.1, 0], raise: 0.04, offset: [0.08, 0, 0.05], color: 'bone', surface: 'smooth' },
+      { shape: 'drum', count: [6, 9], size: [0.025, [0.18, 0.3], 0], spread: [0.05, 0.3], lean: [-85, -70], raise: 0.02, color: 'bone', surface: 'bone' },
+      { shape: 'ball', size: [0.11, 0.1, 0], raise: 0.04, offset: [0.08, 0, 0.05], color: 'bone', surface: 'bone' },
       { shape: 'box', size: [0.03, 0.015, 0.02], raise: 0.1, offset: [0.18, 0, 0.03], color: '#2a2420' },
       // Ribs curving out of the heap, a second skull, a rusted blade among them.
-      { shape: 'drum', feature: 'ribs', count: [3, 5], size: [0.012, 0.14, 0], spread: [0.05, 0.12], lean: [40, 70], offset: [-0.1, 0, -0.05], color: 'bone', surface: 'smooth' },
-      { shape: 'ball', feature: 'skulls', size: [0.09, 0.08, 0], raise: 0.03, offset: [-0.18, 0, 0.12], color: 'bone', surface: 'smooth' },
+      { shape: 'drum', feature: 'ribs', count: [3, 5], size: [0.012, 0.14, 0], spread: [0.05, 0.12], lean: [40, 70], offset: [-0.1, 0, -0.05], color: 'bone', surface: 'bone' },
+      { shape: 'ball', feature: 'skulls', size: [0.09, 0.08, 0], raise: 0.03, offset: [-0.18, 0, 0.12], color: 'bone', surface: 'bone' },
       { shape: 'box', feature: 'blade', size: [0.012, 0.02, 0.3], raise: 0.03, turn: [0, 90], offset: [0.05, 0, -0.15], color: '#5a3a2a', surface: 'metal' },
     ],
     features: { ribs: 0.5, skulls: 0.3, blade: 0.25 },

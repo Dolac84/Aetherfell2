@@ -1,11 +1,12 @@
 // Paints a body's solids into a sprite: per-pixel ray cast (hits: bodyHit.ts), surface shading and outline
-import type { ArtDef, Surface } from '../../types';
+import type { ArtDef } from '../../types';
 import { blockers, intersect, lightAt, toUnit, type Prepared } from './bodyHit';
-import { SHADE_ONE } from '../palette';
+import { INK, inkCode, inked, plainRow } from '../spriteInk';
 import type { Solid } from './artGrow';
+import { type Grown, grain, growOn, spot } from './grown';
 import type { Sprite } from './sprites';
 import { apply } from './bodyMath';
-import { pack, rhash } from '../color';
+import { rhash } from '../color';
 import { type CardSource, outline, stampCards, unspeck } from './paintFinish';
 import { facingBytes, shapeOf } from './paintShape';
 
@@ -20,49 +21,6 @@ const BAKED = { fill: 0.56, shadow: 0.12, key: 0.7 };
  * (`face`), no key light: painted light under the scene's light made the far side twice as dark.
  */
 export const SCENE_BAKED = { fill: 0.68, face: 0.2 };
-
-export function surfaceK(surface: Surface, lit: number, ux: number, uy: number, uz: number, spec: number): number {
-  const h = rhash(Math.floor(ux), Math.floor(uy) * 7 + Math.floor(uz) * 13, 5);
-  switch (surface) {
-    case 'glow':
-      return 1.15;
-    case 'fur':
-      return lit * (0.84 + h * 0.3);
-    case 'cloth':
-      return lit * (((Math.floor(ux) + Math.floor(uy) + Math.floor(uz)) & 1) === 0 ? 0.95 : 1.03);
-    case 'scales': {
-      const fx = ux * 0.8 - Math.floor(ux * 0.8);
-      const fy = uy * 0.8 - Math.floor(uy * 0.8);
-      return lit * (fx < 0.25 || fy < 0.25 ? 0.82 : 1.02 + h * 0.08);
-    }
-    case 'shell':
-      return lit * ((Math.floor(uy * 0.7) & 1) === 0 ? 0.92 : 1.05) + spec * 0.25;
-    case 'metal':
-      return lit * 0.85 + spec * 0.9;
-    case 'skin':
-      return lit * (0.96 + h * 0.06) + spec * 0.08;
-    case 'leaves':
-      return lit * (0.78 + h * 0.4);
-    case 'bark': {
-      // Streaks running along the piece, broken now and then.
-      const sx = Math.floor(ux * 0.7 + uz * 0.7);
-      const streak = rhash(sx, Math.floor(uy * 0.18), 9);
-      return lit * (streak < 0.3 ? 0.78 : 0.95 + h * 0.08);
-    }
-    case 'stone': {
-      const blot = rhash(Math.floor(ux * 0.4), Math.floor(uy * 0.4) * 5 + Math.floor(uz * 0.4) * 11, 6);
-      return lit * (0.86 + blot * 0.16 + h * 0.06) + spec * 0.05;
-    }
-    case 'thatch':
-      return lit * ((Math.floor(uy * 0.5) & 1) === 0 ? 0.9 : 1.04) * (0.94 + h * 0.1);
-    case 'wood': {
-      const ring = Math.sin(ux * 0.9 + uz * 0.9 + rhash(Math.floor(uy * 0.2), 0, 3) * 3);
-      return lit * (0.92 + ring * 0.06 + h * 0.04);
-    }
-    default:
-      return lit * (0.97 + h * 0.04) + spec * 0.15;
-  }
-}
 
 /**
  * How far a still, flat-topped thing is viewed from above at the least (radians), and the slab that earns it.
@@ -100,6 +58,27 @@ export function lowViewLean(def: ArtDef, solids: readonly Solid[]): number {
   return 0;
 }
 
+/** What the rays found, pixel by pixel, until the relief is laid: the part (1.., below 0 where smeared; 0 none), its height, brightness and patterns. One picture is painted at a time. */
+interface Found { owner: Int32Array; rise: Float32Array; k: Float32Array; patch: Float32Array; grime: Float32Array }
+let scratch: Found | null = null;
+function found(n: number): Found {
+  if (!scratch || scratch.owner.length < n) scratch = { owner: new Int32Array(n), rise: new Float32Array(n), k: new Float32Array(n), patch: new Float32Array(n), grime: new Float32Array(n) };
+  return scratch;
+}
+
+const stainAt = (x: number, y: number, z: number): number =>
+  rhash(Math.floor(x * 0.3), Math.floor(y * 0.12) * 7 + Math.floor(z * 0.3) * 13, 17) * 0.8 + rhash(Math.floor(x), Math.floor(y) * 7 + Math.floor(z) * 13, 23) * 0.2;
+
+/** A facing (bytes, as `facingBytes`) leaned by the relief's slope across and up the picture. */
+function tilted(fx: number, fy: number, gx: number, gy: number): [number, number] {
+  if (gx === 0 && gy === 0) return [fx, fy];
+  const x = (fx - 1) / 127 - 1;
+  const y = (fy - 1) / 127 - 1;
+  const z = Math.sqrt(Math.max(0.04, 1 - x * x - y * y));
+  const l = Math.hypot(x - gx, y - gy, z);
+  return facingBytes((x - gx) / l, (y - gy) / l);
+}
+
 /**
  * Ray-casts solids into a sprite seen from view angle `psi` (radians around the body; 0 = side-on
  * with its head to the viewer's right). `hand` is +1 or -1 to match the world's screen handedness.
@@ -110,6 +89,8 @@ export function lowViewLean(def: ArtDef, solids: readonly Solid[]): number {
 const THIN_PX = 0.5;
 /** Pixels across that share one list of the solids that can reach them (painting). */
 const SPAN = 8;
+/** Surfaces this near each other (m) count as flush. */
+const FLUSH = 0.003;
 
 /** The solid as painted: long parts thinner than a pixel widened to one (light and shadows keep the true size). */
 function drawnSize(s: Solid, ppm: number): Solid {
@@ -173,9 +154,10 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
   });
   const px = new Uint32Array(w * h);
   const depth = new Float32Array(w * h).fill(Infinity);
-  const coloured = solids.some((s) => s.region > 0);
-  const regions = coloured ? new Uint8Array(w * h) : undefined;
-  const shade = coloured ? new Uint8Array(w * h) : undefined;
+  const grown = solids.map((s) => growOn(s, ppm, top));
+  const rows4 = solids.map((s) => plainRow(s.color, s.surface, s.rest?.salt));
+  const code = solids.some((s) => s.region > 0) ? new Uint32Array(w * h) : undefined;
+  const F4 = found(w * h);
   const wearIds: string[] = [];
   const wearCode = (s: Solid): number => {
     if (!s.wear) return 0;
@@ -224,10 +206,6 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
       }
       let best = Infinity;
       let win = -1;
-      let col = 0;
-      let reg = 0;
-      let kk = 1;
-      let wr = 0;
       for (let r = 0; r < spans; r++) {
         const pi = spanSolids[r] as number;
         if (sx < (x0[pi] as number) || sx > (x1[pi] as number)) continue;
@@ -236,7 +214,8 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
         o[1] = p.o0[1] + p.ox[1] * sx + p.oy[1] * sy;
         o[2] = p.o0[2] + p.ox[2] * sx + p.oy[2] * sy;
         const t = intersect(p.s.shape, o, p.d, n);
-        if (t < 0 || t >= best) continue;
+        // Two parts flush with each other: the later one covers, or rounding would mix their pixels.
+        if (t < 0 || t >= best + FLUSH) continue;
         // Foliage: the edges that turn away from the viewer are full of gaps you see through.
         if (p.s.surface === 'leaves') {
           if (p.s.keep !== undefined && rhash(i, j, 57 + pi) > p.s.keep) continue;
@@ -284,36 +263,56 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
           facing[(j * w + i) * 2 + 1] = f[1];
         }
         const spec = Math.pow(Math.max(0, dot * towardViewer), 6) * sun;
-        // Texture follows the part (in pixels of its own surface), so it does not swim as it moves.
-        const ux3 = (o[0] + p.d[0] * t) * s.size[0] * ppm;
-        const uy3 = (o[1] + p.d[1] * t) * s.size[1] * ppm;
-        const uz3 = (o[2] + p.d[2] * t) * s.size[2] * ppm;
-        const k = surfaceK(s.surface, lit, ux3, uy3, uz3, spec);
-        kk = k * s.tone;
+        // The material follows the part (metres of its own axes), so it does not swim as it moves.
+        const l0 = (o[0] + p.d[0] * t) * s.size[0];
+        const l1 = (o[1] + p.d[1] * t) * s.size[1];
+        const l2 = (o[2] + p.d[2] * t) * s.size[2];
+        const g = grown[pi] as Grown;
+        grain(g, l0, l1, l2, (nb[0] ?? 0) / s.size[0] / nl, (nb[1] ?? 0) / s.size[1] / nl, (nb[2] ?? 0) / s.size[2] / nl, towardViewer);
+        const at = j * w + i;
         // A wound's smear: blotches that run downward, ragged at the edges, in fixed colour (no recolouring).
-        const st = s.stain && rhash(Math.floor(ux3 * 0.3), Math.floor(uy3 * 0.12) * 7 + Math.floor(uz3 * 0.3) * 13, 17) * 0.8 + rhash(Math.floor(ux3), Math.floor(uy3) * 7 + Math.floor(uz3) * 13, 23) * 0.2 < s.stain.share ? s.stain.color : -1;
-        reg = st >= 0 ? 0 : s.region;
-        wr = wear ? wearCode(s) : 0;
-        const c = st >= 0 ? st : s.color;
-        col = pack((c & 255) * kk, ((c >>> 8) & 255) * kk, ((c >>> 16) & 255) * kk);
-      }
-      if (best < Infinity) {
-        px[j * w + i] = col;
-        depth[j * w + i] = best;
-        if (wear) wear[j * w + i] = wr;
-        if (regions && shade && reg > 0) {
-          regions[j * w + i] = reg;
-          shade[j * w + i] = Math.min(255, Math.round(kk * SHADE_ONE));
-        }
+        const sm = s.stain ? stainAt(l0 * ppm, l1 * ppm, l2 * ppm) < s.stain.share : false;
+        F4.owner[at] = sm ? -pi - 1 : pi + 1;
+        F4.rise[at] = spot.rise;
+        F4.k[at] = (g.look.glows ? 1.15 : lit * spot.tone * (1 - 0.25 * g.look.shine) + spec * g.look.shine) * s.tone;
+        F4.patch[at] = spot.patch;
+        F4.grime[at] = spot.grime;
+        depth[at] = best;
+        if (wear) wear[at] = wearCode(s);
       }
     }
   }
+  // The relief: how a pixel's height falls away from its neighbours' on the same part tilts what the lights see of it.
+  for (let at = 0; at < w * h; at++) {
+    const own = F4.owner[at] as number;
+    if (!own) continue;
+    const pi = Math.abs(own) - 1;
+    const s = (prep[pi] as Prepared).s;
+    const rise = F4.rise[at] as number;
+    const beside = (q: number): number => (q >= 0 && q < w * h && Math.abs(F4.owner[q] as number) === pi + 1 ? (F4.rise[q] as number) : rise);
+    const gx = (beside(at + 1) - beside(at - 1)) * 0.5;
+    const gy = (beside(at - w) - beside(at + w)) * 0.5;
+    let k = F4.k[at] as number;
+    if (facing) {
+      const f = tilted(facing[at * 2] as number, facing[at * 2 + 1] as number, gx, gy);
+      facing[at * 2] = f[0];
+      facing[at * 2 + 1] = f[1];
+      // The sky's light is from above, wherever the sun is: folds and hollows show in the shade too.
+      k *= 1 - Math.max(-0.2, Math.min(0.2, gy * 0.2));
+    } else k *= 1 + Math.max(-0.3, Math.min(0.3, (gx - gy) * 0.3));
+    const m = F4.patch[at] as number;
+    const g = F4.grime[at] as number;
+    const row = rows4[pi] as Uint32Array;
+    px[at] = own < 0 ? inked(s.stain?.color ?? 0, 0, 0xff000000, k, 0, 0) : inked(row[1] ?? 0, row[1 + INK.regions] ?? 0, row[1 + INK.regions * 2] ?? 0, k, m, g);
+    if (code && own > 0 && s.region > 0) code[at] = inkCode(s.region, k, m, g);
+    F4.owner[at] = 0;
+  }
   if (living) unspeck(px, w, h);
-  outline(px, depth, w, h, shade);
+  outline(px, depth, w, h, code);
   // Card pixels (held items) are flat: they keep no facing where they cover a solid.
   const under = facing && flat.length && cards ? depth.slice() : null;
-  if (flat.length && cards) stampCards(flat, cards, { px, depth, regions, wear, wearCode, w, h, base, ppm, R, F });
-  const out: Sprite = regions && shade ? { w, h, px, worldW: w / ppm, worldH: h / ppm, regions, shade } : { w, h, px, worldW: w / ppm, worldH: h / ppm };
+  if (flat.length && cards) stampCards(flat, cards, { px, depth, code, wear, wearCode, w, h, base, ppm, R, F });
+  const out: Sprite = { w, h, px, worldW: w / ppm, worldH: h / ppm, ...(code ? { code } : {}) };
   if (under && facing) for (let o = 0; o < w * h; o++) if (depth[o] !== under[o]) facing[o * 2] = facing[o * 2 + 1] = 0;
   out.shape = shapeOf(px, depth, facing, w, h, ppm, back);
   if (base) out.foot = base / ppm;

@@ -31,10 +31,9 @@ export type PartShape = 'ball' | 'box' | 'cone' | 'drum';
 
 /**
  * Surface texture and shine. 'glow' ignores shading (eyes, embers). 'leaves' has ragged, see-through
- * edges (foliage, needles, reeds); 'bark' runs in streaks along the piece; 'stone' is mottled;
- * 'thatch' runs in bands; 'wood' shows rings and grain.
+ * edges (foliage, needles, reeds); the rest solid. What each looks like close up: content/spriteLooks.ts.
  */
-export type Surface = 'smooth' | 'skin' | 'fur' | 'cloth' | 'scales' | 'shell' | 'metal' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
+export type Surface = 'smooth' | 'skin' | 'fur' | 'hide' | 'feather' | 'cloth' | 'leather' | 'scales' | 'shell' | 'bone' | 'metal' | 'glass' | 'clay' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
 
 export interface ArtPart {
   shape: PartShape;

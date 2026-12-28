@@ -17,12 +17,10 @@ export interface Sprite {
   /** Radians it was painted looking down: the billboard leans back as much, so the picture faces such a view. */
   lean?: number;
   /**
-   * Colour regions, when the picture has them: per pixel, which region (1..) it belongs to, or 0
-   * for its own colour in `px`. The drawer fills region pixels from the individual's colours.
+   * Colour regions, when the picture has them: per pixel its region, brightness and material patterns (spriteInk.ts
+   * `inkCode`), or 0 for its own colour in `px`. The drawer fills them from the individual's colours.
    */
-  regions?: Uint8Array;
-  /** Brightness of each region pixel (SHADE_ONE = as is), so lighting and texture survive recolouring. */
-  shade?: Uint8Array;
+  code?: Uint32Array;
   /** Per pixel, 1 + the index in `wearIds` of the body region (or hand) shown there, 0 for none: what you point at on a body. */
   wear?: Uint8Array;
   wearIds?: readonly string[];

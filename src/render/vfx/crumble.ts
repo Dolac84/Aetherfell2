@@ -2,7 +2,7 @@
 import type { ReadonlyVolume, SwingDir } from '../../types';
 import type { Motes } from './motes';
 import type { Sprite } from '../entities/sprites';
-import { SHADE_ONE } from '../palette';
+import { codeColour } from '../spriteInk';
 import { thrustShare } from '../../content/swingAngle';
 
 /** How a break spawns its crumbs; how they move after is the `crumb` kind's data (content/particles.ts). */
@@ -145,10 +145,6 @@ export function inCut(angle: number, u: number, v: number, reach: number): boole
 export function colourAt(s: Sprite, k: number, colours: Uint32Array | null): number {
   const px = s.px[k] ?? 0;
   if (px >>> 24 < 128) return -1;
-  const reg = s.regions?.[k] ?? 0;
-  if (!reg || !colours) return px;
-  const c = colours[reg] ?? px;
-  const sh = (s.shade?.[k] ?? SHADE_ONE) / SHADE_ONE;
-  const ch = (shift: number): number => Math.min(255, Math.round(((c >> shift) & 255) * sh));
-  return (ch(0) | (ch(8) << 8) | (ch(16) << 16) | 0xff000000) >>> 0;
+  const code = s.code?.[k] ?? 0;
+  return code && colours ? codeColour(code, colours) : px;
 }
