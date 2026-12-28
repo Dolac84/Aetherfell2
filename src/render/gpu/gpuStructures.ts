@@ -4,7 +4,8 @@
  * paints the hit from the material's surface textures, and writes its own depth. Shapes come from `content/shapes.ts` as textures.
  */
 import type { MossRings } from './gpuMoss';
-import type { ReadonlyVolume, VolumeBrick, VolumeFrame } from '../../types';
+import type { Lie, ReadonlyVolume, VolumeBrick, VolumeFrame } from '../../types';
+import { turnOf } from '../../types';
 import { brickKey, FINE_CELLS } from '../../types';
 import type { DoorSwings } from '../doorSwings';
 import type { Env } from '../lighting';
@@ -19,6 +20,7 @@ import { DepthCopy, inView, nearFirst, copyIfChanged } from './gpuOccluder';
 import { brickNear, freshReach } from './gpuBrickPick';
 
 /** All numbers live here. */
+const UPRIGHT = turnOf(0);
 const ZERO = { x: 0, y: 0, z: 0 };
 /** `occlude`: bricks are drawn nearest first, the depth copied at these shares of them so farther hidden pixels skip their
  * march (only with at least `occludeMin` bricks). */
@@ -244,12 +246,12 @@ export class GpuStructures {
       }
       doors.settle();
     }
-    this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, 1, 0);
+    this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, UPRIGHT);
     for (const f of views) {
       // A ship out of reach draws nothing (its far picture stands in); one in reach draws only its own slot's bricks.
       if (Math.hypot(f.wx - eye.x, f.wy - eye.y) > GPU_STRUCT.range + Math.hypot(f.x1 - f.x0, f.y1 - f.y0)) continue;
       const v = frameView(vp, cam, eye, f);
-      this.drawView(v.vp, viewProj(ZERO, v.cam, near, far), v.cam, w, h, time, v.eye, env, vol, seen, v.c, v.s, f);
+      this.drawView(v.vp, viewProj(ZERO, v.cam, near, far), v.cam, w, h, time, v.eye, env, vol, seen, v.lie, f);
     }
     for (const [key, r] of this.resident) {
       if (!seen.has(key)) {
@@ -261,7 +263,7 @@ export class GpuStructures {
   }
 
   /** `vp0` = the view with the eye at 0 (depth from the eye-relative hit, exact however far out the cells are). */
-  private drawView(vp: Float32Array, vp0: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, seen: Set<number>, tc: number, ts: number, clip?: VolumeFrame): void {
+  private drawView(vp: Float32Array, vp0: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, seen: Set<number>, lie: Lie, clip?: VolumeFrame): void {
     const gl = this.gl;
     const gx0 = (Math.floor(eye.x) >> 4) - GRID.win;
     const gy0 = (Math.floor(eye.y) >> 4) - GRID.win;
@@ -329,7 +331,7 @@ export class GpuStructures {
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     this.moss?.bind(gl, p, time);
-    gl.uniform2f(loc(gl, p, 'uTurn'), tc, ts);
+    gl.uniformMatrix3fv(loc(gl, p, 'uTurn'), false, lie);
     gl.uniformMatrix4fv(loc(gl, p, 'uVP'), false, vp);
     gl.uniform3f(loc(gl, p, 'uFwd'), cam.fwd[0], cam.fwd[1], cam.fwd[2]);
     gl.uniform3f(loc(gl, p, 'uRight'), cam.right[0], cam.right[1], cam.right[2]);

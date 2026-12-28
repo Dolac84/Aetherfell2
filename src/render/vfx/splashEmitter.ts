@@ -35,15 +35,19 @@ export function emitSplash(out: Pick<MoteSink, 'one'>, e: Splash): void {
       out.one(d, e.x, e.y, e.z + 0.05, Math.cos(a) * s, Math.sin(a) * s, (2 + F * L.jetUp) * (0.6 + Math.random() * 0.4), 1 + Math.random() * 0.4, big * 1.2);
     }
   }
-  // Spray: a sweep, a wade or a skimming throw flings a fan of drops along its way, wider for bigger things.
+  // Spray: a sweep, a wade or a skimming throw parts the water into a fan of drops, wider for bigger things.
   if (vh > L.sprayFrom) {
     const ux = e.vx / vh;
     const uy = e.vy / vh;
     const n = Math.round((3 + vh * L.spray) * (0.5 + F));
     for (let i = 0; i < n; i++) {
-      const k = (Math.random() - 0.5) * (0.5 + e.r);
-      const s = vh * (0.45 + Math.random() * 0.5);
-      out.one(d, e.x - uy * k, e.y + ux * k, e.z + 0.05, ux * s - uy * k * 2, uy * s + ux * k * 2, 1 + Math.random() * (1.5 + F * 3), 0.6 + Math.random() * 0.5, big * (0.5 + Math.random() * 0.6));
+      // Off either shoulder and only a little ahead: mostly fine drops, now and then a fat one.
+      const side = i & 1 ? 1 : -1;
+      const k = side * (0.3 + Math.random() * 0.7) * (0.12 + e.r);
+      const s = vh * (0.1 + Math.random() * 0.35);
+      const t = side * vh * (0.12 + Math.random() * 0.3);
+      const fat = Math.random() ** 3;
+      out.one(d, e.x - uy * k, e.y + ux * k, e.z + 0.04, ux * s - uy * t, uy * s + ux * t, 0.7 + Math.random() * (1.2 + F * 3), 0.3 + Math.random() * 0.4, big * (0.25 + 0.7 * fat));
     }
   }
 }

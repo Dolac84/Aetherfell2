@@ -341,7 +341,7 @@ function framesBetween(state: SimState, alphaOf: (e: Entity) => number): VolumeF
       continue;
     }
     const at = poseBetween(e, alphaOf(e));
-    out.push({ ...f, wx: at.x, wy: at.y, wz: at.z, yaw: at.yaw });
+    out.push({ ...f, wx: at.x, wy: at.y, wz: at.z, yaw: at.yaw, bow: at.bow, side: at.side });
   }
   return out;
 }

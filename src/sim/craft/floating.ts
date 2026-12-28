@@ -4,10 +4,11 @@ import { bagOf, swellAt, swellHeight, swellShare, swellWaves, waterCurrent } fro
 import { stackWeight, thingDef } from '../../content';
 import { aboard, touch, type Touch } from '../hullRoom';
 import { breakers, broach, surfDrag } from '../surf';
-import { crash, liftLeft, lostBelow, stormOn } from './craftWreck';
+import { crash, liftLeft, stormOn } from './craftWreck';
 import { holdMoored, warp } from './mooring';
 import { netOut } from './netting';
 import { driveOf, sailStep } from './sail';
+import { douse, lean, openTo, plunge } from './sinking';
 
 const cur = { x: 0, y: 0, rush: 0, drop: 0 };
 /** Ticks between weighings of what is aboard. */
@@ -79,7 +80,8 @@ export function floatOn(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, g
   const down = (c.flood ?? 0) >= 1;
 
   // Up and down: with the swell, as deep as its weight presses it, never into the bottom.
-  if (down || !wet) c.vz = e.z > rest + 0.02 ? -Math.min(down ? 0.6 : 3, (e.z - rest) / dt) : (rest - e.z) * 4;
+  if (down) c.vz = plunge(ctx, e, cd, f, rest, lvl);
+  else if (!wet) c.vz = e.z > rest + 0.02 ? -Math.min(3, (e.z - rest) / dt) : (rest - e.z) * 4;
   else {
     const waves = share > 0 ? swellWaves(sea.swell, wind, storm, state.tick * dt) : [];
     const half = (f.keel[2] - f.keel[0]) * 0.35;
@@ -89,6 +91,8 @@ export function floatOn(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, g
     c.vz = clamp((Math.max(lvl + heave + surf - sits(e, f), rest) - e.z) * 8, -3, 3);
   }
 
+  lean(ctx, e, f, rest);
+  douse(ctx, e, cd, f, lvl);
   const aground = e.z <= rest + 0.03;
   if (tied) {
     warp(e, dt, here.g);
@@ -163,16 +167,18 @@ function fill(ctx: SimContext, e: Entity, cd: CraftDef, f: FloatDef, get: (chann
     const p = aboard(e, cd, f.keel[0] + ((state.tick * 7) % 10) * 0.1 * (f.keel[2] - f.keel[0]), beam > 0.5 ? f.keel[1] : cd.pivot[1]);
     ctx.emit({ type: 'splash', x: p.x, y: p.y, z: e.z + f.rim, force: Math.min(1, 0.4 + over), r: 0.8, vx: 0, vy: 0, vz: -2 });
   }
-  const now = clamp(was + (lostBelow(e) * f.leak + slop - Math.max(0, get(f.bail.channel)) * f.bail.rate) * dt, 0, 1);
+  const holed = openTo(ctx.content.rules.sea.sinking, e, f, sits(e, f));
+  const now = clamp(was + (Math.min(ctx.content.rules.sea.sinking.fill, holed * f.leak) + slop - Math.max(0, get(f.bail.channel)) * f.bail.rate) * dt, 0, 1);
   c.flood = now;
-  if (was < 0.08 && now >= 0.08) tellAboard(ctx, e, lostBelow(e) > 0 ? 'Water is coming in through the planks.' : 'The sea is coming over the side.');
+  if (was < 0.08 && now >= 0.08) tellAboard(ctx, e, holed > 0 ? 'Water is coming in through the planks.' : 'The sea is coming over the side.');
   else if (was < 0.55 && now >= 0.55) tellAboard(ctx, e, 'She is half full and settling. Bail, or lighten her.');
   else if (was < 1 && now >= 1) goDown(ctx, e);
 }
 
 /** Full to the rim she goes down, and what was stowed aboard comes up to the surface behind her. */
 function goDown(ctx: SimContext, e: Entity): void {
-  tellAboard(ctx, e, 'She fills and goes down under you.');
+  if (e.craft) e.craft.sunk = 0;
+  tellAboard(ctx, e, 'She fills and goes down under you. Swim clear of her!');
   for (const o of ctx.state.entities.values()) {
     if (o.ride?.craft !== e.id || !o.stored?.length) continue;
     ctx.dropItems(o.pos.x, o.pos.y, o.z + 1, o.stored, e.site);

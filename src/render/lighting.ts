@@ -168,11 +168,15 @@ function visible(tiles: ReadonlyTiles, x0: number, y0: number, x1: number, y1: n
   return true;
 }
 
-/** Where a thing is drawn between two ticks: its place and, for a craft, its heading. */
-export function poseBetween(e: Entity, a: number): { x: number; y: number; z: number; yaw: number } {
+const LEVEL = [0, 0] as const;
+
+/** Where a thing is drawn between two ticks: its place and, for a craft, its heading and how it leans. */
+export function poseBetween(e: Entity, a: number): { x: number; y: number; z: number; yaw: number; bow: number; side: number } {
   const from = e.craft ? e.craft.prevYaw : e.angle;
   const turn = Math.atan2(Math.sin(e.angle - from), Math.cos(e.angle - from));
-  return { x: lerp(e.prev.x, e.pos.x, a), y: lerp(e.prev.y, e.pos.y, a), z: lerp(e.prevZ, e.z, a), yaw: from + turn * a };
+  const [t0, t1] = e.craft?.tilt ?? LEVEL;
+  const [w0, w1] = e.craft?.wasTilt ?? LEVEL;
+  return { x: lerp(e.prev.x, e.pos.x, a), y: lerp(e.prev.y, e.pos.y, a), z: lerp(e.prevZ, e.z, a), yaw: from + turn * a, bow: lerp(w0, t0, a), side: lerp(w1, t1, a) };
 }
 
 function smooth(a: number, b: number, x: number): number {

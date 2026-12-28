@@ -1,8 +1,9 @@
 // The sea as it stands this frame: its swell for the water shaders and for whatever is drawn afloat, and the hulls near the eye that keep it out
 import type { CraftDef, Entity, ReadonlyTiles, SimState, Surf, SurfSpot, SwellWave } from '../../types';
-import { TICK_RATE, surfLift, surfNow, surfOpen, surfShove, surfSpot, surfTop, surfWander, swellAt, swellHeight, swellShare, swellWaves } from '../../types';
+import { TICK_RATE, surfLift, surfNow, surfOpen, surfShove, surfSpot, surfTop, surfWander, turnOf, swellAt, swellHeight, swellShare, swellWaves } from '../../types';
 import { CONTENT, rainAt, skyOver, thingDef } from '../../content';
 import { GPU_SWELL, type HullShape, type Swell } from '../gpu/gpuSwell';
+import { wetTo } from '../../sim/craft/sinking';
 import { poseBetween } from '../lighting';
 import { emitSplash } from './splashEmitter';
 import type { MoteSink } from './thingEmitters';
@@ -63,7 +64,10 @@ export class SeaSurface {
       if (!s) continue;
       const at = poseBetween(e, alphaOf(e));
       const flood = e.craft.flood ?? 0;
-      near.push({ d, h: { x: at.x, y: at.y, yaw: at.yaw, pivot: [cd.pivot[0], cd.pivot[1]], ...s, wet: at.z + cd.float.line + flood * (cd.float.rim + 0.1 - cd.float.line) } });
+      const f = cd.float;
+      if (flood >= 1) continue;
+      // (While she floats a wave's crest may stand a little over her rim before it comes in.)
+      near.push({ d, h: { x: at.x, y: at.y, z: at.z, yaw: at.yaw, floor: f.line, lie: turnOf(at.yaw, at.bow, at.side), rim: f.rim + 0.4 * (1 - flood), pivot: [cd.pivot[0], cd.pivot[1]], ...s, wet: at.z + wetTo(flood, f), flood } });
     }
     near.sort((a, b) => a.d - b.d);
     this.out.set(this.waves, height, near.map((n) => n.h), this.surf);

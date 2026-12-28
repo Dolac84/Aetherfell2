@@ -189,6 +189,15 @@ export interface CraftData {
   whole?: number;
   /** Its cells, and those that hold it up (envelope, or hull under the waterline), as first counted, whole. */
   made?: [number, number];
+  /** What is gone of her: cells under her floor and in her sides up to the rim, and where about her middle they are (-1..1 forward and across). */
+  holes?: { low: number; high: number; x: number; y: number };
+  /** The same count when she was whole. */
+  unlaid?: { low: number; high: number; x: number; y: number };
+  /** How she leans, radians: bow lifted, and the side her y grows toward lifted (this tick and the last). */
+  tilt?: [number, number];
+  wasTilt?: [number, number];
+  /** Ticks since she went under. */
+  sunk?: number;
   /** Water shipped, 0..1 of a hull-full (1: it has gone down), and kilograms aboard, weighed now and then. */
   flood?: number;
   load?: number;

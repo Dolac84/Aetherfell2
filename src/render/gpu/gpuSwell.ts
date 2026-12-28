@@ -1,6 +1,6 @@
 // The open sea's swell on the graphics card: the very waves the sim floats boats on (types/water.ts swellWaves), whitecaps where it runs high, and the sea kept out of the hulls riding on it
 import { CONTENT } from '../../content';
-import type { Surf, SwellWave } from '../../types';
+import type { Lie, Surf, SwellWave } from '../../types';
 import { loc } from './glUtil';
 
 const f = (x: number): string => x.toFixed(4);
@@ -16,7 +16,7 @@ const H = GPU_SWELL.hulls;
 
 export const SWELL_SHADER = `
 uniform vec4 uSwell[${W}]; uniform vec2 uSea; // each wave: height, wave numbers, phase; the whole swell's height and how much of it breaks
-uniform vec4 uHull[${H}]; uniform vec4 uHullB[${H}]; uniform vec2 uHullC[${H}]; uniform vec4 uRibs[${H * 2}];
+uniform vec4 uHull[${H}]; uniform mat3 uHullT[${H}]; uniform vec4 uHullB[${H}]; uniform vec3 uHullC[${H}]; uniform vec4 uRibs[${H * 2}];
 const float SEA_SHORE = ${f(CONTENT.rules.sea.swell.shore)};
 float swellLift(vec2 p){
   float h = 0.0;
@@ -40,32 +40,44 @@ float whitecaps(vec2 p, float px){
   float n = wNoise(p * 0.45 + uTime * 0.21) * 0.6 + mix(0.5, wNoise(p * 1.9 - uTime * 0.13), fine) * 0.27 + mix(0.5, wNoise(p * 7.3), fine) * 0.13;
   return mix(smoothstep(0.86 - crest * 0.45, 0.94 - crest * 0.42 + px * 0.3, n), crest * 0.22, smoothstep(0.4, 1.6, px)) * 0.9;
 }
-// Whether water at p (its height z) stands inside a boat, over what has leaked into her: none is drawn there.
+// Whether a spot between a hull's ends and her planks lies inside her, under her rim (q: from her pivot, as she lies).
+bool within(int i, vec3 q){
+  vec4 b = uHullB[i];
+  float u = (q.x + b.x - b.z) / b.w * ${f(GPU_SWELL.ribs - 1)};
+  if (q.z > uHull[i].w || u < 0.0 || u > ${f(GPU_SWELL.ribs - 1)}) return false;
+  int k = min(int(u), ${GPU_SWELL.ribs - 2}); int k1 = k + 1;
+  return abs(q.y + b.y) < mix(uRibs[i * 2 + (k >> 2)][k & 3], uRibs[i * 2 + (k1 >> 2)][k1 & 3], u - float(k));
+}
+// Whether water at p (its height z) stands inside a boat, over what has leaked into her: none is drawn there. Over her
+// rim it runs in, and one that has filled and gone down keeps nothing out.
 bool keptOut(vec3 p){
   for (int i = 0; i < ${H}; i++) {
-    vec4 h = uHull[i], b = uHullB[i]; vec2 q = p.xy - h.xy;
-    if (b.w <= 0.0 || dot(q, q) > uHullC[i].y) continue;
-    float u = (dot(q, h.zw) + b.x - b.z) / b.w * ${f(GPU_SWELL.ribs - 1)}, v = abs(q.y * h.z - q.x * h.w + b.y);
-    if (u < 0.0 || u > ${f(GPU_SWELL.ribs - 1)}) continue;
-    int k = min(int(u), ${GPU_SWELL.ribs - 2}); int k1 = k + 1;
-    float half0 = uRibs[i * 2 + (k >> 2)][k & 3], half1 = uRibs[i * 2 + (k1 >> 2)][k1 & 3];
-    if (v < mix(half0, half1, u - float(k)) && p.z > uHullC[i].x) return true;
+    vec3 q = p - uHull[i].xyz;
+    if (uHullB[i].w <= 0.0 || dot(q, q) > uHullC[i].y || p.z < uHullC[i].x) continue;
+    if (within(i, q * uHullT[i])) return true;
   }
   return false;
 }
 `;
 
-/** A hull as the water sees it: its place and heading, its pivot and middle line in its own box, where its inside begins and how long it is, half widths along it, and how high water stands inside. */
+/** A hull as the water sees it: its place and how it lies, how high over its keel the sea comes in, its pivot and middle line in its own box, where its inside begins and how long it is, half widths along it, and how high water stands inside. */
 export interface HullShape {
   x: number;
   y: number;
+  z: number;
   yaw: number;
+  lie: Lie;
+  /** Its floorboards over its keel. */
+  floor: number;
+  rim: number;
   pivot: readonly [number, number];
   yc: number;
   x0: number;
   length: number;
   ribs: readonly number[];
   wet: number;
+  /** How full she is, 0..1. */
+  flood: number;
 }
 
 /** This frame's swell, surf and hulls, bound with the water's ripples. */
@@ -74,9 +86,13 @@ export class Swell {
   private readonly surf = new Float32Array([0, 0, 0, 1]);
   private readonly sea = new Float32Array(2);
   private readonly a = new Float32Array(H * 4);
+  private readonly t = new Float32Array(H * 9);
   private readonly b = new Float32Array(H * 4);
-  private readonly c = new Float32Array(H * 2);
+  private readonly c = new Float32Array(H * 3);
   private readonly ribs = new Float32Array(H * 8);
+
+  /** The hulls sent this frame. */
+  hulls: readonly HullShape[] = [];
 
   set(waves: readonly SwellWave[], height: number, hulls: readonly HullShape[], surf: Surf | null = null): void {
     this.surf.set(surf ? [surf.beat, surf.lift, surf.run, surf.breaks] : [0, 0, 0, 1]);
@@ -85,11 +101,13 @@ export class Swell {
     const [c0, c1] = GPU_SWELL.caps;
     this.sea[0] = Math.max(height, 0.01);
     this.sea[1] = Math.min(1, Math.max(0, (height - c0) / (c1 - c0)));
+    this.hulls = hulls.slice(0, H);
     this.b.fill(0);
     hulls.slice(0, H).forEach((h, i) => {
-      this.a.set([h.x, h.y, Math.cos(h.yaw), Math.sin(h.yaw)], i * 4);
+      this.a.set([h.x, h.y, h.z, h.rim], i * 4);
+      this.t.set(h.lie, i * 9);
       this.b.set([h.pivot[0], h.pivot[1] - h.yc, h.x0, h.length], i * 4);
-      this.c.set([h.wet, (h.length + 2) ** 2], i * 2);
+      this.c.set([h.wet, (h.length + 2) ** 2, h.floor], i * 3);
       this.ribs.set(h.ribs, i * 8);
     });
   }
@@ -99,8 +117,9 @@ export class Swell {
     gl.uniform2fv(loc(gl, p, 'uSea'), this.sea);
     gl.uniform4fv(loc(gl, p, 'uBreakers'), this.surf);
     gl.uniform4fv(loc(gl, p, 'uHull'), this.a);
+    gl.uniformMatrix3fv(loc(gl, p, 'uHullT'), false, this.t);
     gl.uniform4fv(loc(gl, p, 'uHullB'), this.b);
-    gl.uniform2fv(loc(gl, p, 'uHullC'), this.c);
+    gl.uniform3fv(loc(gl, p, 'uHullC'), this.c);
     gl.uniform4fv(loc(gl, p, 'uRibs'), this.ribs);
   }
 }

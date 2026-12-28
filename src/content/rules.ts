@@ -173,6 +173,7 @@ export const RULES: RulesDef = {
   sea: {
     swell: { base: 0.05, wind: 0.045, storm: 1.2, shore: 6, waves: [38, 27, 19, 32, 23, 42, 17, 29] },
     surf: { period: 7.5, length: 10, reach: 26, lift: 1.25, breaks: [2, 7], run: [0.18, 1], steep: 1.3, tail: 3, rise: 0.3, around: 24, open: [0.16, 0.36], shove: 5, undertow: 0.1, slap: 0.25, drown: 0.7 },
+    sinking: { fill: 0.07, sides: 0.03, lean: [0.13, 0.2], plunge: 0.7, lies: 0.22, turn: 0.2, speed: [0.12, 1.5], gain: 0.16, flotsam: { item: 'plank', every: 26, cells: 60, most: 5 }, pull: { speed: 1.5, past: 3, last: 7 } },
     drive: [[0, -0.12], [40, 0], [60, 0.6], [90, 0.92], [120, 1], [150, 0.93], [180, 0.8]],
   },
   fishing: FISHING,

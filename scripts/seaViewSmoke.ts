@@ -66,23 +66,34 @@ for (let k = 0; k < 200; k++) {
 }
 check('the swell drawn is the one boats float on', gap < 0.001 && high > 0.15, `off by ${gap.toFixed(4)} m of ${high.toFixed(2)}`);
 check('a boat sits on the sea you see, not over or under it', ride < 0.3, `${ride.toFixed(2)} m at worst`);
-/** What her wake lays over two seconds at `v` m/s: trail points, waders and drops. */
-const pass = (v: number): { trail: number; bow: number; drops: number } => {
-  const out = { trail: 0, bow: 0, drops: 0 };
+/** How she presses the water over two seconds at `v` m/s (spots along her, and how hard), and the drops she throws. */
+const pass = (v: number): { spots: number; bow: number; drops: number } => {
+  const out = { spots: 0, bow: 0, drops: 0 };
   const seen = new Ripples();
-  seen.trail = () => void out.trail++;
-  seen.wade = (_x, _y, vx, vy, r) => { out.bow = Math.hypot(vx, vy) * r; };
   for (let i = 0; i < 40; i++) {
     boat.prev = { ...boat.pos };
     boat.pos.x += v / 20;
     boat.prevZ = boat.z;
     wakes.collect(s, sim.tiles, me.pos.x, me.pos.y, () => 1, 0.05, i / 20, seen, { one: () => void out.drops++ }, sea);
+    const hers = seen.waders.filter((w) => w.id >> 2 === boat.id);
+    out.spots = new Set(hers.map((w) => w.id)).size;
+    out.bow = Math.max(0, ...hers.map((w) => w.v * w.r));
   }
   return out;
 };
 if (boat.craft) boat.craft.vz = 0;
 const [still, going] = [pass(0), pass(4)];
-check('making way she pushes a bow wave, throws spray and leaves a trail; lying still, none', going.trail >= 5 && going.bow > 3 && going.drops > 10 && still.trail === 0 && still.drops === 0 && still.bow < 0.01, JSON.stringify([still, going]));
+check('making way she shoulders the water aside from stem to stern and throws spray; lying still she only sits in it', going.spots === 3 && going.bow > 3 && going.drops > 10 && still.drops === 0 && still.bow < 0.01, JSON.stringify([still, going]));
+{
+  const kept = (flood: number): number => {
+    if (boat.craft) boat.craft.flood = flood;
+    sea.step(s, boat.pos.x, boat.pos.y, 1, () => 1);
+    return ripples.swell.hulls.length;
+  };
+  const [dry, half, under] = [kept(0), kept(0.5), kept(1)];
+  check('the sea is kept out of a hull that floats, and closes over one that has gone down', dry === 1 && half === 1 && under === 0, `${dry}, ${half}, ${under} hulls`);
+  if (boat.craft) boat.craft.flood = 0;
+}
 // Far from everyone a sea company is one picture of its boat, lying in the water as deep as the built one, and not hung up in the sky.
 const fleets = new FarFleets();
 fleets.use(sim.terrain);

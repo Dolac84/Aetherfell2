@@ -1,7 +1,7 @@
 // Chains from a loose thing to a point aboard a craft (the anchor's): never longer than the chain; lying still on the ground it holds the craft; a call or winch winds it in
 import type { CraftDef, Entity, SimContext, ThingId } from '../../types';
 import { thingDef } from '../../content';
-import { aboard } from '../hullRoom';
+import { aboard, fittedAt } from '../hullRoom';
 import { grapple } from './grapnel';
 import { landNet } from './netting';
 
@@ -27,8 +27,7 @@ export function holdChains(ctx: SimContext): void {
       delete o.tether;
       continue;
     }
-    const at = aboard(e, cd, t.x, t.y);
-    const top = { x: at.x, y: at.y, z: e.z + t.z };
+    const top = fittedAt(e, cd, t.x, t.y, t.z);
     t.top = top;
     // A fixed fitting's line (a rope ladder) only hangs there: it never holds the craft.
     if (o.ride) continue;

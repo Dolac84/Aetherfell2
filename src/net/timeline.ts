@@ -15,6 +15,7 @@ interface Sample {
   y: number;
   z: number;
   angle: number;
+  tilt: readonly [number, number] | undefined;
   swing: SwingState | null;
   charge: ChargeState | null;
 }
@@ -53,7 +54,7 @@ export class Timeline {
     const at = new Map<number, Sample>();
     for (const e of entities) {
       const a = e.actor;
-      at.set(e.id, { x: e.pos.x, y: e.pos.y, z: e.z, angle: e.angle, swing: a?.swing ? { ...a.swing } : null, charge: a?.charge ? { ...a.charge } : null });
+      at.set(e.id, { x: e.pos.x, y: e.pos.y, z: e.z, angle: e.angle, tilt: e.craft?.tilt, swing: a?.swing ? { ...a.swing } : null, charge: a?.charge ? { ...a.charge } : null });
     }
     this.frames.push({ tick, at });
     if (this.frames.length > KEEP) this.frames.shift();
@@ -99,7 +100,11 @@ export class Timeline {
       e.prev.x = e.pos.x;
       e.prev.y = e.pos.y;
       e.prevZ = e.z;
-      if (e.craft) e.craft.prevYaw = e.angle;
+      if (e.craft) {
+        e.craft.prevYaw = e.angle;
+        const [t0, t1] = [s0.tilt ?? s1.tilt, s1.tilt];
+        if (t0 && t1) e.craft.wasTilt = e.craft.tilt = [t0[0] + (t1[0] - t0[0]) * Math.min(1, k), t0[1] + (t1[1] - t0[1]) * Math.min(1, k)];
+      }
       const act = e.actor;
       if (!act) continue;
       // A blow's own clock runs on between updates (one tick a tick), so its pictures come at the pace the host plays them:

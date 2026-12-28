@@ -1,7 +1,7 @@
 // Things aboard a craft travel to friends by their place on its deck, so a sailing ship's load costs nothing while it sits still
 import type { Entity } from '../types';
 import { CONTENT, thingDef } from '../content';
-import { aboard } from '../sim/hullRoom';
+import { fittedAt } from '../sim/hullRoom';
 
 /** A thing bolted to a craft (a wheel, a lever, a lamp): where it stands follows from the craft, so it is not sent. */
 function fixedAboard(e: Entity): boolean {
@@ -92,10 +92,10 @@ export function placeAboard(things: readonly Entity[]): Set<Entity> {
         continue;
       }
       if (o.ride && fixed) {
-        const at = aboard(s, cd, o.ride.x, o.ride.y);
+        const at = fittedAt(s, cd, o.ride.x, o.ride.y, o.ride.z);
         o.pos.x = at.x;
         o.pos.y = at.y;
-        o.z = s.z + o.ride.z;
+        o.z = at.z;
         if (!ownHeading(o)) o.angle = s.angle + o.ride.face;
       } else {
         const c = Math.cos(s.angle);
@@ -114,8 +114,7 @@ export function placeAboard(things: readonly Entity[]): Set<Entity> {
     const tc = t?.craft !== undefined ? liveCraft(crafts, t.craft) : undefined;
     const td = tc ? thingDef(CONTENT, tc.def).craft : undefined;
     if (t && tc && td) {
-      const at = aboard(tc, td, t.x, t.y);
-      t.top = { x: at.x, y: at.y, z: tc.z + t.z };
+      t.top = fittedAt(tc, td, t.x, t.y, t.z);
     }
   }
   return lost;

@@ -172,7 +172,7 @@ export interface RulesDef {
   /** Running water (types/water.ts): physics, the water's picture and its spray all read it. */
   current: CurrentRules;
   /** The sea and what sails on it: its swell, and how well a sail draws by the angle (degrees) between the bow and where the wind comes from. */
-  sea: { swell: SwellRules; surf: SurfRules; drive: readonly (readonly [number, number])[] };
+  sea: { swell: SwellRules; surf: SurfRules; drive: readonly (readonly [number, number])[]; sinking: SinkingRules };
   fishing: FishingRules;
   /** Rules every item follows, whatever it is. */
   items: ItemRules;
@@ -409,4 +409,24 @@ export interface SwellRules {
   shore: number;
   /** Each wave's length (m); their directions are spread evenly round the compass. */
   waves: readonly number[];
+}
+
+/** A hull that fills and goes down. */
+export interface SinkingRules {
+  /** The most of a hull-full a second that comes in through holes, however many. */
+  fill: number;
+  /** How much a hole in her side lets in with the water up to her rim, next to one under her floor. */
+  sides: number;
+  /** Radians she leans (bow, side) when full, how steeply she goes down, how she lies on the bottom, and the most she turns a second. */
+  lean: readonly [number, number];
+  plunge: number;
+  lies: number;
+  turn: number;
+  /** m/s she goes down at first and at most, and how much faster each second. */
+  speed: readonly [number, number];
+  gain: number;
+  /** What of her comes up: one every `every` ticks, one for each `cells` of her there were, at most `most`. */
+  flotsam: { item: ItemId; every: number; cells: number; most: number };
+  /** The pull on whoever floats over her (m/s at her middle), how far past her ends it reaches and how long (s) it lasts. */
+  pull: { speed: number; past: number; last: number };
 }

@@ -55,6 +55,8 @@ import { camBasis, viewProj } from './glUtil';
 import type { GpuCard } from './gpuCard';
 import { following, programReady, programsBuilt } from './gpuPrograms';
 import type { Ripples } from './gpuWater';
+import { GpuWaterField } from './gpuWaterWake';
+import { GpuHullWater } from './gpuHullWater';
 
 const NEAR = 0.3;
 const ORIGIN = { x: 0, y: 0, z: 0 } as const;
@@ -169,6 +171,8 @@ export class GpuRenderer {
   private readonly surfaceFog: Follower<GpuSurfaceFog>;
   private readonly rays: Follower<GpuGodRays>;
   private readonly air: GpuAir;
+  private readonly waterField: Follower<GpuWaterField>;
+  private readonly hullWater: Follower<GpuHullWater>;
   private readonly runeCircle: Follower<GpuRuneCircle>;
   private readonly speedLines: Follower<GpuSpeedLines>;
   private readonly miniMap: Follower<GpuMiniMap>;
@@ -226,6 +230,8 @@ export class GpuRenderer {
     this.bloom = later(() => new GpuBloom(gl));
     this.light.program(quality);
     if (quality.reflections !== 'off') following(gl, () => this.reflect.warm(quality.reflections === 'traced'));
+    this.waterField = later(() => new GpuWaterField(gl));
+    this.hullWater = later(() => new GpuHullWater(gl));
     this.runeCircle = later(() => new GpuRuneCircle(gl));
     this.speedLines = later(() => new GpuSpeedLines(gl));
     this.miniMap = later(() => new GpuMiniMap(gl, this.terrain, this.year));
@@ -308,6 +314,7 @@ export class GpuRenderer {
     this.clouds.prepare(f.eye, f.env, f.weather, f.time, { tiles: f.tiles, burning: f.burning, volume: f.volume });
     const fog = this.surfaceFog.grown(f.time) > 0;
     if (fog) this.surfaceFog.pass.step(f.time, f.realm, f.env, f.weather, f.eye, this.solid, this.clouds, f.fogStirs, f.tiles);
+    if (this.waterField.grown(f.time) > 0) this.waterField.pass.step(f.time, f.realm, f.eye, f.tiles, f.ripples.waders, f.ripples.drops, f.ripples.field);
     this.post.begin(w, h);
     this.sky.draw(cam, f.eye, f.env, f.time);
     this.post.surfaces(true);
@@ -316,6 +323,7 @@ export class GpuRenderer {
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time, f.moss, f.doors);
     this.structures.scene = this.post.sceneTarget;
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames ?? [], f.moss, f.doors);
+    if (this.hullWater.grown(f.time) > 0) this.hullWater.pass.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.farBuildings.draw(vp, cam, f.eye, f.env, f.volume, f.hearts?.spent ?? NONE);
     this.hiz.capture(this.post.depthTexture, w, h, vp, f.eye, NEAR, FAR, this.post.sceneTarget);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards, this.sway);

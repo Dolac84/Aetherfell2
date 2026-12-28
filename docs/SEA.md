@@ -2,6 +2,7 @@
 
 ## Boats (`content/boats.ts`, `sim/craft`)
 - A boat is a craft (docs/REALMS.md, airship) whose `CraftDef.float` says how it rides: `draught`, `rim` (floor to where the sea comes in), `bears` (kg), `keel`, oars, sail. `floating.ts` lifts it by weight and swell, drives it, grounds it, lets water in by holes and over the rim; `craft.flood` 0..1, 1 = lost. A load, a hole and a big wave all make her lower.
+- Going down (`craft/sinking.ts`, numbers `rules.sea.sinking`): she leans (`craft.tilt`, on the volume frame, so decks, riders, fittings and the drawing all lean) toward where her holes are, water puts out the fires it reaches, full she plunges by that end ever faster, planks come up, and `undertow.ts` draws swimmers in. `hullWakes.ts` boils the water over her, `gpuHullWater.ts` draws the water inside her, `audio/hullSounds.ts` groans.
 - Hulls come from `boatPlan.ts` measures (or a drawn plan for the cog); her cells are matter like any other: they burn, break and are mended from aboard (`craftMend.ts`, planks and cloth). `sail.ts`: square canvas in cloth cells, drawn by the angle of the wind, ripped by too much of it.
 - Fittings (`FittingDef`) are things with traits: `oars`, `helm`, `sheets`, `bail`, `moors`, `grapnel`, net, lamp with `turns` (shutter). A new boat = a plan, a `CRAFTS` row, a ship thing, a recipe.
 - `mooring.ts` ties up at posts; `bumping.ts` hull on hull; `tether.ts` lines, tow and grapnel; `shoved.ts` any `push` effect moves a hull by weight and fills her canvas (air rune, blasts); `hullRoom.ts` is the one place that knows where a hull is and what it touches.
@@ -27,7 +28,7 @@
 - Dark rivers: the underworld lattice's `water.boats` leaves old boats along the banks; candlejaws there rise to a light, so row dark or buy time with meat.
 
 ## Drawing and sound
-- `render/vfx/seaSurface.ts` holds the sea of this frame (swell and near hulls); `gpuSwell.ts` moves the water, makes whitecaps and keeps water out of open hulls; `hullWakes.ts` bow wave, trail, spray. A boat must sit on the drawn sea: `seaViewSmoke` holds the shader's waves to the sim's. Farther than she is built she is one picture (`farFleets.ts`), laid at the same depth in the water.
+- `render/vfx/seaSurface.ts` holds the sea of this frame (swell and near hulls); `gpuSwell.ts` moves the water, makes whitecaps and keeps water out of open hulls; `hullWakes.ts` presses the water field and throws spray. A boat must sit on the drawn sea: `seaViewSmoke` holds the shader's waves to the sim's. Farther than she is built she is one picture (`farFleets.ts`), laid at the same depth in the water.
 - `audio/hullSounds.ts`: water along the hull, oars, creaks, bow slaps.
 
 ## Checks

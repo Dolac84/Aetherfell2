@@ -46,20 +46,31 @@ function count(ctx: SimContext, e: Entity, cd: CraftDef): void {
   if (was && was.cd === cd && at.every((v, i) => v === was.at[i]) && c.lift === was.lift && c.whole === was.whole && bricks.every((b, i) => b === was.bricks[i] && (b?.rev ?? 0) === was.revs[i])) return;
   let kept = 0;
   let up = 0;
+  const gone = { low: 0, high: 0, x: 0, y: 0 };
+  const f = cd.float;
   for (const p of planCells(cd, vol)) {
-    if ((p.fine ? vol.fineMatAt(a.x * 2 + p.x, a.y * 2 + p.y, a.z * 2 + p.z) : vol.matAt(a.x + p.x, a.y + p.y, a.z + p.z)) !== p.mat) continue;
+    if ((p.fine ? vol.fineMatAt(a.x * 2 + p.x, a.y * 2 + p.y, a.z * 2 + p.z) : vol.matAt(a.x + p.x, a.y + p.y, a.z + p.z)) !== p.mat) {
+      const k = p.fine ? 2 : 1;
+      if (!f || p.z / k >= f.rim) continue;
+      if (p.z / k < line) gone.low++;
+      else gone.high++;
+      gone.x += ((p.x + 0.5) / k - cd.pivot[0]) / ((f.keel[2] - f.keel[0]) / 2);
+      gone.y += ((p.y + 0.5) / k - cd.pivot[1]) / ((f.keel[3] - f.keel[1]) / 2);
+      continue;
+    }
     kept++;
     if (p.mat === cloth || (p.fine ? p.z / 2 : p.z) < line) up++;
   }
+  // (Parts of a plan lie over one another, so some of its cells were never there: only what has gone since is a hole.)
+  const base = (c.unlaid ??= { ...gone });
+  const holes = { low: Math.max(0, gone.low - base.low), high: Math.max(0, gone.high - base.high), x: gone.x - base.x, y: gone.y - base.y };
+  const n = holes.low + holes.high;
+  if (n > 0) c.holes = { ...holes, x: holes.x / n, y: holes.y / n };
+  else delete c.holes;
   const [all, under] = (c.made ??= [kept, up]);
   c.lift = under ? Math.min(1, up / under) : 1;
   c.whole = all ? Math.min(1, kept / all) : 1;
   looks.set(e, { cd, at, bricks, revs: bricks.map((b) => b?.rev ?? 0), lift: c.lift, whole: c.whole });
-}
-
-/** How many of a boat's planks under the waterline are gone, as last counted. */
-export function lostBelow(e: Entity): number {
-  return Math.round((1 - (e.craft?.lift ?? 1)) * (e.craft?.made?.[1] ?? 0));
 }
 
 /** Share (0..1) of its envelope still there. */

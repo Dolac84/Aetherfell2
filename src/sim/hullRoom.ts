@@ -1,5 +1,6 @@
 // Where a craft's hull is and what it would touch: spots aboard in the world, the bottom and walls round its keel, and the water a boat can be launched on
 import type { CraftDef, Entity, FloatDef, SimContext, Vec2 } from '../types';
+import { turned, turnOf } from '../types';
 
 /** A point in craft metres (x forward, y across from the box corner) -> the world. */
 export function aboard(e: Pick<Entity, 'pos' | 'angle'>, cd: CraftDef, x: number, y: number): { x: number; y: number } {
@@ -8,6 +9,12 @@ export function aboard(e: Pick<Entity, 'pos' | 'angle'>, cd: CraftDef, x: number
   const dx = x - cd.pivot[0];
   const dy = y - cd.pivot[1];
   return { x: e.pos.x + dx * c - dy * s, y: e.pos.y + dx * s + dy * c };
+}
+
+/** A point in craft metres, `z` over its keel, as the craft lies now (leaning, going down) -> the world. */
+export function fittedAt(e: Pick<Entity, 'pos' | 'angle' | 'z' | 'craft'>, cd: CraftDef, x: number, y: number, z: number): { x: number; y: number; z: number } {
+  const p = turned(turnOf(e.angle, ...(e.craft?.tilt ?? [])), x - cd.pivot[0], y - cd.pivot[1], z);
+  return { x: e.pos.x + p.x, y: e.pos.y + p.y, z: e.z + p.z };
 }
 
 /** Metres from a spot to the hull seen from above (0: over it). */

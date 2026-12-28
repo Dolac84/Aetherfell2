@@ -1,17 +1,18 @@
-// The water a hull shoulders aside: a bow wave and its V, a churned trail astern, spray off the bow at speed, and a burst of it when she comes down hard on a wave
+// The water a hull shoulders aside: her bow, middle and stern press it as she goes, spray off the bow at speed, a burst of it when she comes down hard on a wave; and as she goes under, the sea closing over her and boiling with the air she gives up
 import type { Entity, SimEvent } from '../../types';
 import { CONTENT, thingDef } from '../../content';
 import type { Ripples } from '../gpu/gpuWater';
 import { emitSplash } from './splashEmitter';
 import type { MoteSink } from './thingEmitters';
 
-/** Metres of way between two points of her trail (shares of her half beam), and speeds (m/s): from which she throws spray, and the drop that slams. */
-const HULL_WAKE = { step: 0.6, spray: 1.8, every: 0.16, slam: 0.7 };
+/** Speeds (m/s): from which she throws spray, and the drop that slams. */
+const HULL_WAKE = { spray: 1.8, every: 0.16, slam: 0.7 };
+/** Air out of a hull going down: bursts a second at her length in metres / 10, and metres down at which it has fallen to a third. */
+const BOIL = { rate: 9, deep: 6, most: 16 };
 
 interface Track {
-  sx: number;
-  sy: number;
   sprayIn: number;
+  boilIn: number;
   fell: number;
 }
 const drop: Extract<SimEvent, { type: 'splash' }> = { type: 'splash', x: 0, y: 0, z: 0, force: 0, r: 0, vx: 0, vy: 0, vz: 0 };
@@ -26,23 +27,18 @@ export class HullWakes {
     if (!cd || !f || !e.craft) return;
     const half = (f.keel[3] - f.keel[1]) / 2;
     const [cos, sin] = [Math.cos(e.angle), Math.sin(e.angle)];
+    let t = this.tracks.get(e.id);
+    if (!t) this.tracks.set(e.id, (t = { sprayIn: 0, boilIn: 0, fell: 0 }));
+    if ((e.craft.flood ?? 0) >= 1) {
+      this.boil(e, t, x, y, f.keel, cd.pivot, lvl - e.z - f.rim, lvl, dt, time, out, spray);
+      return;
+    }
     const v = Math.hypot(vx, vy);
     const way = vx * cos + vy * sin >= 0 ? 1 : -1;
-    // Her stem and her stern, whichever way she is going.
+    // Her stem, whichever way she is going, her middle and her stern.
     const lead = (way > 0 ? f.keel[2] : f.keel[0]) - cd.pivot[0] - way * half * 0.9;
-    const tail = (way > 0 ? f.keel[0] : f.keel[2]) - cd.pivot[0] + way * half * 0.3;
-    out.wade(x + cos * lead, y + sin * lead, vx, vy, half * 0.75, 1);
-    const [sx, sy] = [x + cos * tail, y + sin * tail];
-    let t = this.tracks.get(e.id);
-    if (!t || Math.hypot(sx - t.sx, sy - t.sy) > 12) this.tracks.set(e.id, (t = { sx, sy, sprayIn: 0, fell: 0 }));
-    const step = Math.max(0.3, half * HULL_WAKE.step);
-    for (let k = 0; k < 6; k++) {
-      const gap = Math.hypot(sx - t.sx, sy - t.sy);
-      if (gap < step) break;
-      t.sx += ((sx - t.sx) / gap) * step;
-      t.sy += ((sy - t.sy) / gap) * step;
-      out.trail(t.sx, t.sy, half * 0.8 * Math.min(1, 0.35 + v / 4), time);
-    }
+    const tail = (way > 0 ? f.keel[0] : f.keel[2]) - cd.pivot[0] + way * half * 0.9;
+    [lead, (lead + tail) / 2, tail].forEach((u, i) => out.wade(e.id * 4 + 1 + i, x + cos * u, y + sin * u, vx, vy, half * (i === 1 ? 0.9 : 0.7), 1));
     const [bx, by] = [x + cos * (lead + way * half * 0.7), y + sin * (lead + way * half * 0.7)];
     t.sprayIn -= dt;
     if (v > HULL_WAKE.spray && t.sprayIn <= 0) {
@@ -58,6 +54,24 @@ export class HullWakes {
         out.add(bx, by, hard * 0.6, half * 0.6, vx, vy, time);
       }
       t.fell = 0;
+    }
+  }
+
+  /** The sea shut over her: air bursts up through it all along her, less and nearer her middle the deeper she is. */
+  private boil(e: Entity, t: Track, x: number, y: number, keel: readonly [number, number, number, number], pivot: readonly number[], deep: number, lvl: number, dt: number, time: number, out: Ripples, spray: Pick<MoteSink, 'one'>): void {
+    if ((e.craft?.vz ?? 0) > -0.05 || deep > BOIL.most) return;
+    const left = Math.exp(-Math.max(0, deep) / BOIL.deep);
+    const long = keel[2] - keel[0];
+    t.boilIn -= dt * BOIL.rate * left * (long / 10);
+    for (let n = 0; t.boilIn <= 0 && n < 6; n++) {
+      t.boilIn += 0.4 + Math.random() * 1.2;
+      const wide = 0.35 + 0.65 * left;
+      const u = ((keel[0] + keel[2]) / 2 - (pivot[0] ?? 0)) + (Math.random() - 0.5) * long * wide;
+      const w = (Math.random() - 0.5) * (keel[3] - keel[1]) * wide;
+      const [px, py] = [x + Math.cos(e.angle) * u - Math.sin(e.angle) * w, y + Math.sin(e.angle) * u + Math.cos(e.angle) * w];
+      const force = (0.1 + Math.random() * 0.35) * (0.4 + 0.6 * left);
+      emitSplash(spray, Object.assign(drop, { x: px, y: py, z: lvl, force, r: 0.25 + force, vx: 0, vy: 0, vz: -1 - force * 7 }));
+      out.add(px, py, force * 0.5, 0.2 + force, 0, 0, time);
     }
   }
 

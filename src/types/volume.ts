@@ -174,6 +174,9 @@ export interface VolumeFrame {
   wy: number;
   wz: number;
   yaw: number;
+  /** Radians its bow and its side are lifted (types/tilt.ts). */
+  bow?: number;
+  side?: number;
 }
 
 export interface Volume extends ReadonlyVolume {

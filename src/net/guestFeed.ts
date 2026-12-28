@@ -80,7 +80,14 @@ function unpresent(e: Entity, w: WireThing): void {
   e.pos.y = w.pos.y;
   e.z = w.z;
   e.angle = w.angle;
-  if (e.craft && w.craft) e.craft.prevYaw = w.craft.prevYaw;
+  if (e.craft && w.craft) {
+    e.craft.prevYaw = w.craft.prevYaw;
+    for (const k of ['tilt', 'wasTilt'] as const) {
+      const t = w.craft[k];
+      if (t) e.craft[k] = [t[0], t[1]];
+      else delete e.craft[k];
+    }
+  }
   if (e.actor && w.actor) {
     e.actor.swing = w.actor.swing ? { ...w.actor.swing } : null;
     if (w.actor.charge !== undefined) e.actor.charge = w.actor.charge ? { ...w.actor.charge } : null;

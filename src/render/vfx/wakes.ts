@@ -2,7 +2,6 @@
 import type { Entity, ReadonlyTiles, SimEvent, SimState } from '../../types';
 import { CONTENT, thingDef } from '../../content';
 import type { Ripples } from '../gpu/gpuWater';
-import { GPU_WAKE } from '../gpu/gpuWaterWake';
 import { HullWakes } from './hullWakes';
 import type { SeaSurface } from './seaSurface';
 import { emitSplash } from './splashEmitter';
@@ -11,6 +10,8 @@ import type { MoteSink } from './thingEmitters';
 const drop: Extract<SimEvent, { type: 'splash' }> = { type: 'splash', x: 0, y: 0, z: 0, force: 0, r: 0, vx: 0, vy: 0, vz: 0 };
 
 const REACH = 60;
+/** Metres of way between two handfuls of drops a wader throws. */
+const STEP = 0.3;
 const MOST = 48;
 
 export interface NearBody {
@@ -57,8 +58,6 @@ export class Wakes {
         s.vx += ((n.x - s.x) / dt - s.vx) * k;
         s.vy += ((n.y - s.y) / dt - s.vy) * k;
       }
-      const px = s.x;
-      const py = s.y;
       s.x = n.x;
       s.y = n.y;
       keep.add(n.e.id);
@@ -79,26 +78,19 @@ export class Wakes {
         s.ty = n.y;
         continue;
       }
-      out.wade(n.x, n.y, s.vx, s.vy, b.radius, deep);
-      // Lay the trail along the path drawn since last frame, each point stamped with the moment the body passed it.
-      const step = GPU_WAKE.spacing;
-      const fx = n.x - px;
-      const fy = n.y - py;
-      const len2 = fx * fx + fy * fy;
+      out.wade(n.e.id * 4, n.x, n.y, s.vx, s.vy, b.radius, deep);
       for (let k = 0; k < 16; k++) {
         const ex = n.x - s.tx;
         const ey = n.y - s.ty;
         const gap = Math.hypot(ex, ey);
-        if (gap < step) break;
-        s.tx += (ex / gap) * step;
-        s.ty += (ey / gap) * step;
-        const along = len2 > 1e-6 ? Math.min(1, Math.max(0, ((s.tx - px) * fx + (s.ty - py) * fy) / len2)) : 1;
-        out.trail(s.tx, s.ty, b.radius * deep, time - dt * (1 - along));
-        // The drops a wade throws, a few at every trail point (the sim's own wading splash only sounds).
+        if (gap < STEP) break;
+        s.tx += (ex / gap) * STEP;
+        s.ty += (ey / gap) * STEP;
+        // The drops a wade throws along its drawn path (the sim's own wading splash only sounds).
         Object.assign(drop, { x: s.tx, y: s.ty, z: lvl, force: 0.1 * deep, r: b.radius * deep * 0.4, vx: s.vx, vy: s.vy });
         emitSplash(spray, drop);
       }
-      if (Math.hypot(n.x - s.tx, n.y - s.ty) > step * 2) {
+      if (Math.hypot(n.x - s.tx, n.y - s.ty) > STEP * 2) {
         s.tx = n.x;
         s.ty = n.y;
       }

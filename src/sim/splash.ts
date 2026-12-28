@@ -3,6 +3,7 @@ import type { Current, Entity, ReadonlyTiles, SimContext, ThingDef } from '../ty
 import { bodyOf } from '../content';
 import { waterCurrent } from '../types';
 import { breakers, surfDrag, washOver } from './surf';
+import { undertow } from './undertow';
 
 /** The open water surface here (not ice, not dry land), or null. */
 export function openWater(tiles: ReadonlyTiles, x: number, y: number): number | null {
@@ -62,6 +63,7 @@ export function drift(ctx: SimContext, e: Entity, d: ThingDef, dt: number): Read
   waterCurrent(ctx.tiles, c, e.pos.x, e.pos.y, cur);
   if (wash > 0 || lvl === 0) {
     const crest = surfDrag(ctx, e.pos.x, e.pos.y, cur);
+    undertow(ctx, e.pos.x, e.pos.y, cur);
     carry.surf = Math.abs(cur.x) + Math.abs(cur.y) > 0.03;
     if (e.actor && crest > ctx.content.rules.sea.surf.slap) ctx.emit({ type: 'splash', x: e.pos.x, y: e.pos.y, z: lvl + crest * 0.5, force: Math.min(1, 0.1 + crest * 0.45), r: d.body.radius, vx: cur.x, vy: cur.y, vz: 0 });
   }

@@ -1,5 +1,6 @@
 // Shadows of moving frames (an airship): each frame's cells as a small 1 m grid the light rays march through, turned with it
 import type { ReadonlyVolume, VolumeFrame } from '../../types';
+import { turnOf } from '../../types';
 import { SHAPE_CUBE, SHAPE_FINE } from '../../content/shapes';
 import { fadeStep } from '../entities/cullFade';
 import { loc } from './glUtil';
@@ -19,16 +20,15 @@ const F = N * 2; // fine cells a side
  */
 export const FRAME_SHADER = `
 uniform highp sampler3D uFrameCells; uniform int uFrameN;
-uniform vec4 uFrameA[${GPU_FRAMES.max}]; uniform vec4 uFrameB[${GPU_FRAMES.max}];
+uniform mat3 uFrameT[${GPU_FRAMES.max}]; uniform vec4 uFrameA[${GPU_FRAMES.max}]; uniform vec4 uFrameB[${GPU_FRAMES.max}];
 float gFrameT = 0.0; // how far off the frame's cell was that blocked the last ray
 float frameDither(ivec3 c){ uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return float(h & 1023u) / 1024.0; }
 bool frameBlocks(vec3 o, vec3 d, float len){
   for (int f = 0; f < ${GPU_FRAMES.max}; f++){
     if (f >= uFrameN) break;
-    vec4 A = uFrameA[f]; vec4 B = uFrameB[f]; float c = cos(A.w), s = sin(A.w);
-    vec2 r = o.xy - A.xy;
-    vec3 lo = 2.0 * vec3(c * r.x + s * r.y + B.x, -s * r.x + c * r.y + B.y, o.z - A.z);
-    vec3 ld = vec3(c * d.x + s * d.y, -s * d.x + c * d.y, d.z);
+    vec4 A = uFrameA[f]; vec4 B = uFrameB[f]; mat3 T = uFrameT[f];
+    vec3 lo = 2.0 * ((o - A.xyz) * T + vec3(B.xy, 0.0));
+    vec3 ld = d * T;
     vec3 sz = vec3(${F}.0, ${F}.0, 2.0 * B.z);
     vec3 inv = 1.0 / mix(ld, vec3(1e-6), lessThan(abs(ld), vec3(1e-6)));
     vec3 ta = -lo * inv, tb = (sz - lo) * inv;
@@ -65,6 +65,7 @@ export class GpuFrameShade {
   private readonly cells = new Uint8Array(F * F * F * GPU_FRAMES.max * 2);
   private readonly a = new Float32Array(4 * GPU_FRAMES.max);
   private readonly b = new Float32Array(4 * GPU_FRAMES.max);
+  private readonly t = new Float32Array(9 * GPU_FRAMES.max);
   /** The frame in each place and how much of its shadow stands. */
   private readonly slots: ({ id: number; k: number } | null)[] = Array.from({ length: GPU_FRAMES.max }, () => null);
   private at = -1;
@@ -99,7 +100,8 @@ export class GpuFrameShade {
     this.n = shown.reduce((n, f, i) => (f ? i + 1 : n), 0);
     shown.forEach((f, i) => {
       if (!f) return void (this.b[i * 4 + 3] = 0);
-      this.a.set([f.wx, f.wy, f.wz, f.yaw], i * 4);
+      this.a.set([f.wx, f.wy, f.wz, 0], i * 4);
+      this.t.set(turnOf(f.yaw, f.bow, f.side), i * 9);
       this.b.set([f.px - f.x0, f.py - f.y0, Math.min(N, f.z1 - f.z0), this.slots[i]?.k ?? 0], i * 4);
     });
     const key = shown.map((f) => f?.id).join(',');
@@ -142,6 +144,7 @@ export class GpuFrameShade {
     gl.bindTexture(gl.TEXTURE_3D, this.tex);
     gl.uniform1i(loc(gl, p, 'uFrameCells'), unit);
     gl.uniform1i(loc(gl, p, 'uFrameN'), this.n);
+    gl.uniformMatrix3fv(loc(gl, p, 'uFrameT'), false, this.t);
     gl.uniform4fv(loc(gl, p, 'uFrameA'), this.a);
     gl.uniform4fv(loc(gl, p, 'uFrameB'), this.b);
   }

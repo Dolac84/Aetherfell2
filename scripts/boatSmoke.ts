@@ -4,6 +4,7 @@ import { openSea } from './seaKit';
 import { aboard } from '../src/sim/hullRoom';
 import { sits } from '../src/sim/craft/floating';
 import { CONTENT, thingDef } from '../src/content';
+import { tileCode } from '../src/content/tiles';
 import type { Entity, InputSnapshot, SimContext, SimEvent } from '../src/types';
 import { addItem, countItem, emptyInput, swellAt, swellHeight, swellShare, swellWaves } from '../src/types';
 
@@ -183,8 +184,43 @@ for (const kind of ['rowboat', 'smack', 'longship', 'seaCog']) {
   const hold = fit(c, 'shipHold');
   hold.stored = [{ id: 'cloth', count: 3 }];
   hole(c, 5);
-  run(1600);
+  const an = c.craft?.anchor ?? { x: 0, y: 0, z: 0 };
+  const mast = { x: an.x + 6, y: an.y + Math.floor(def(c).pivot[1]), z: an.z + 1 };
+  s.volume.set(mast.x, mast.y, mast.z, 1, tileCode('plank'));
+  s.volume.cellSet('fire', mast.x, mast.y, mast.z, 200);
+  const lit = s.volume.burningCells.size;
+  let [tip, ahead, slow, quick] = [0, 0, 0, 0];
+  const planks = new Set<number>();
+  for (let i = 0; i < 1600; i++) {
+    const z = c.z;
+    run(1);
+    if ((c.craft?.flood ?? 0) < 1) ahead = c.craft?.tilt?.[0] ?? 0;
+    else {
+      if (c.craft?.sunk === 20) slow = z - c.z;
+      quick = Math.max(quick, z - c.z);
+      if (Math.abs(c.craft?.tilt?.[0] ?? 0) > Math.abs(tip)) tip = c.craft?.tilt?.[0] ?? 0;
+    }
+    for (const o of s.entities.values()) if (o.item?.id === 'plank' && Math.hypot(o.pos.x - c.pos.x, o.pos.y - c.pos.y) < 20) planks.add(o.id);
+  }
+  check('she leans to her holed end as she fills, goes down by it ever faster, and planks of her come up', Math.abs(ahead) > 0.02 && Math.sign(tip) === Math.sign(ahead) && Math.abs(tip) > 0.3 && quick > slow * 1.5 && planks.size >= 2, `lean ${ahead.toFixed(2)} to ${tip.toFixed(2)}, ${slow.toFixed(3)} to ${quick.toFixed(3)} m a tick, ${planks.size} planks`);
+  check('the sea puts her fires out as it reaches them', lit > 0 && s.volume.burningCells.size === 0, `${lit} cells alight, ${s.volume.burningCells.size} after`);
   check('left to fill, she goes down, spills her hold and leaves you swimming', (c.craft?.flood ?? 0) >= 1 && c.z < -4 && me.aboard === undefined && me.z > -1.5 && [...s.entities.values()].some((e) => e.item?.id === 'cloth' && e.z > -0.5), `flood ${c.craft?.flood?.toFixed(2)}, keel ${c.z.toFixed(1)}, you at ${me.z.toFixed(1)}`);
+}
+
+// A swimmer beside a ship as she goes under is drawn in over her.
+{
+  const drift = (sunk: boolean): number => {
+    const b = launch('smack');
+    put(b.pos.x, b.pos.y + 5, -1);
+    delete me.aboard;
+    run(20);
+    if (sunk && b.craft) Object.assign(b.craft, { flood: 1, sunk: 0 });
+    const from = Math.abs(me.pos.y - b.pos.y);
+    run(80);
+    return from - Math.abs(me.pos.y - b.pos.y);
+  };
+  const [calm, drawn] = [drift(false), drift(true)];
+  check('a ship going under draws a swimmer in; one afloat does not', drawn > calm + 0.5, `${calm.toFixed(2)} and ${drawn.toFixed(2)} m`);
 }
 
 // Weight, swell, anchor.

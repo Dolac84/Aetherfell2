@@ -1,5 +1,6 @@
 // A boat's sounds: water rushing along her sides as she gathers way, lapping when she lies still, oars dipping and working in their tholes, timbers groaning and her bow slamming in a swell, a leak gurgling in, and a fishing line at its work
 import type { Entity, SimEvent, SimState } from '../types';
+import { TICK_RATE } from '../types';
 import { CONTENT, thingDef } from '../content';
 import { creak } from './craftSounds';
 import type { AudioEngine } from './engine';
@@ -17,6 +18,7 @@ const HULL = {
   oar: { rate: 7 / 8, level: 0.09, hear: 80 },
   leak: { every: 0.35, level: 0.07 },
   line: 26,
+  sink: { every: 0.09, level: 0.1, lasts: 16, crack: [0.9, 2.4] as const },
 };
 
 export class HullSounds {
@@ -24,6 +26,7 @@ export class HullSounds {
   private lapIn = 1;
   private groanIn = 4;
   private leakIn = 0;
+  private crackIn = 0;
   private sample = 0;
   private hull: Entity | null = null;
   private near = 0;
@@ -51,6 +54,10 @@ export class HullSounds {
     if (!this.hull || !c) return;
     const out = me.aboard === this.hull.id ? e.sfx : a.at(this.hull.pos.x, this.hull.pos.y, HULL.hear, this.hull.z);
     if (!out) return;
+    if ((c.flood ?? 0) >= 1) {
+      this.goDown(e, out, (c.sunk ?? Infinity) / TICK_RATE, dt);
+      return;
+    }
     const heave = Math.min(1, Math.abs(c.vz) / 1.5);
     // Water slapping under her: slow and soft at a berth, quicker and harder as she rides a sea.
     this.lapIn -= dt * (1 + heave * 2 + go);
@@ -83,6 +90,25 @@ export class HullSounds {
       this.flood.set(this.hull.id, wet);
       if (wet > was) e.tone(out, 'sine', rnd(150, 260), e.now, rnd(0.08, 0.16), HULL.leak.level, { to: rnd(340, 620) });
     }
+  }
+
+  /** Going under: her timbers crack and groan, and the air she gives up comes up in gulps, deeper and rarer the longer she has been going. */
+  private goDown(e: AudioEngine, out: AudioNode, since: number, dt: number): void {
+    const S = HULL.sink;
+    if (since > S.lasts) return;
+    const left = 1 - since / S.lasts;
+    this.crackIn -= dt;
+    if (this.crackIn <= 0) {
+      this.crackIn = rnd(S.crack[0], S.crack[1]) / (0.4 + left);
+      creak(e, out, e.now);
+      if (Math.random() < left) strike(e, out, e.now + rnd(0.1, 0.4), 'wood', { strength: 0.5 * left, mass: 40 });
+    }
+    this.leakIn -= dt * (0.25 + left);
+    if (this.leakIn > 0) return;
+    this.leakIn = jit(S.every, 0.7);
+    const low = rnd(70, 150) + 90 * left * Math.random();
+    e.tone(out, 'sine', low, e.now, rnd(0.09, 0.22), S.level * left, { to: low * rnd(1.8, 2.8) });
+    if (Math.random() < 0.3) e.burst(out, e.now, rnd(0.3, 0.7), S.level * left, 'lowpass', jit(420, 0.3), { q: 0.8, attack: 0.08, to: 160 });
   }
 
   /** What oars there are, and the nearest hull afloat: loud aboard, fading with distance. */

@@ -1,5 +1,6 @@
 // which picture shows a thing's state (open, gauge, spin frame) and where a tether's tie is drawn between ticks
 import type { Entity, SimState, ThingDef } from '../../types';
+import { turned, turnOf } from '../../types';
 import { CONTENT, thingDef } from '../../content';
 import { poseBetween } from '../lighting';
 
@@ -9,9 +10,8 @@ export function tieBetween(state: SimState, t: NonNullable<Entity['tether']>, al
   const cd = c ? thingDef(CONTENT, c.def).craft : undefined;
   if (!c || !cd) return t.top;
   const at = poseBetween(c, alphaOf(c));
-  const dx = t.x - cd.pivot[0];
-  const dy = t.y - cd.pivot[1];
-  return { x: at.x + dx * Math.cos(at.yaw) - dy * Math.sin(at.yaw), y: at.y + dx * Math.sin(at.yaw) + dy * Math.cos(at.yaw), z: at.z + t.z };
+  const p = turned(turnOf(at.yaw, at.bow, at.side), t.x - cd.pivot[0], t.y - cd.pivot[1], t.z);
+  return { x: at.x + p.x, y: at.y + p.y, z: at.z + p.z };
 }
 
 /** The picture that shows a thing's state: an opened container's `…Open`, a station's gauge frame `<sprite>N`, a spinning fitting's or an oar's frame. */

@@ -1,5 +1,6 @@
 /** Small WebGL2 helpers shared by the GPU passes (shaders, textures, camera maths). Render-only. */
-import type { VolumeFrame } from '../../types';
+import type { Lie, VolumeFrame } from '../../types';
+import { turned, turnOf } from '../../types';
 export { attrib, compile } from './gpuPrograms';
 
 /** A NEAREST-filtered 2D texture (the retro look never blends texels). */
@@ -93,18 +94,18 @@ export function loc(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): 
  * A moving frame's (an airship's) own point of view: the eye and camera turned into its cells, and the view that carries
  * its cells back to the world (turn about the pivot, move to the world spot, then the camera's own projection).
  */
-export function frameView(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, f: VolumeFrame): { vp: Float32Array; cam: CamBasis; eye: { x: number; y: number; z: number }; c: number; s: number } {
-  const c = Math.cos(f.yaw);
-  const s = Math.sin(f.yaw);
-  const dx = eye.x - f.wx;
-  const dy = eye.y - f.wy;
-  const turn = (v: readonly number[]): [number, number, number] => [c * (v[0] ?? 0) + s * (v[1] ?? 0), -s * (v[0] ?? 0) + c * (v[1] ?? 0), v[2] ?? 0];
-  const m = [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, f.wx - c * f.px + s * f.py, f.wy - s * f.px - c * f.py, f.wz - f.z0, 1];
+export function frameView(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, f: VolumeFrame): { vp: Float32Array; cam: CamBasis; eye: { x: number; y: number; z: number }; lie: Lie } {
+  const m = turnOf(f.yaw, f.bow, f.side);
+  const into = (x: number, y: number, z: number): [number, number, number] => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+  const turn = (v: readonly number[]): [number, number, number] => into(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
+  const o = turned(m, -f.px, -f.py, -f.z0);
+  const w = [m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, f.wx + o.x, f.wy + o.y, f.wz + o.z, 1];
   const lvp = new Float32Array(16);
   for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
     let sum = 0;
-    for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (m[col * 4 + k] ?? 0);
+    for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (w[col * 4 + k] ?? 0);
     lvp[col * 4 + row] = sum;
   }
-  return { vp: lvp, cam: { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) }, eye: { x: f.px + dx * c + dy * s, y: f.py - dx * s + dy * c, z: eye.z - f.wz + f.z0 }, c, s };
+  const at = into(eye.x - f.wx, eye.y - f.wy, eye.z - f.wz);
+  return { vp: lvp, cam: { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) }, eye: { x: f.px + at[0], y: f.py + at[1], z: f.z0 + at[2] }, lie: m };
 }
