@@ -145,6 +145,10 @@ function paintSurface(def: SurfaceDef, px: number, py: number): [number, number,
         if (seam) return own(l.seam);
         break;
       }
+      case 'frame': {
+        if (y < l.beam || x < l.beam) return own(l.colour);
+        break;
+      }
       case 'rings': {
         const board = Math.floor(x / l.board);
         const ring = Math.sin((y + rhash(board, 0, l.salt) * 30) * whole(l.freq) + tn(x, y, l.warp.cells, l.warp.salt) * l.warp.amount) * 0.5 + 0.5;

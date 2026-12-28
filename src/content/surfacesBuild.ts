@@ -1,11 +1,13 @@
 // Building surfaces: brick, dressed stone, timber frame, daub, washes, roofs, floors and street paving (merged into SURFACES).
 import { GROUND } from './groundLooks';
+import { WALL } from './wallLooks';
 import type { SurfaceDef } from '../types';
 
 /** Looks for the materials towns are built of; each is named by a tile's `wall`/`floor` in content/tiles.ts. */
 export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   // Red brick in stretcher bond, pale lime mortar.
   brick: {
+    relief: { rough: 0.7, seam: 1.3, fleck: 0.5, round: 0.4 }, ground: WALL.brickwork,
     soak: 0.4,
     base: [150, 72, 54],
     layers: [
@@ -16,6 +18,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Big pale blocks, finely jointed: the stone of the rich and of temples.
   ashlar: {
+    relief: { rough: 0.5, seam: 1.2, fleck: 0.5, round: 0.4 }, ground: WALL.dressed,
     base: [196, 188, 168],
     layers: [
       { kind: 'bricks', w: 16, h: 8, mortar: [150, 144, 130], salt: 63, vary: 14 },
@@ -25,6 +28,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Warm sandstone laid in long thin courses.
   sandstone: {
+    relief: { rough: 0.9, seam: 1.4, round: 0.7 }, ground: WALL.sandy,
     soak: 0.45,
     base: [196, 160, 110],
     layers: [
@@ -34,6 +38,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Dark squared basalt for garrisons and keeps.
   basalt: {
+    relief: { rough: 1, seam: 1.8, round: 1 }, ground: WALL.blocks,
     base: [66, 66, 72],
     layers: [
       { kind: 'bricks', w: 8, h: 8, mortar: [38, 38, 42], salt: 75, vary: 16 },
@@ -42,6 +47,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Rough field stones, unshaped, moss in the joints.
   fieldstone: {
+    relief: { rough: 1.4, seam: 3, round: 3 }, ground: WALL.field,
     base: [122, 116, 104],
     layers: [
       { kind: 'bricks', w: 4, h: 4, mortar: [70, 66, 58], salt: 70, vary: 40 },
@@ -51,6 +57,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // White marble with grey veins.
   marble: {
+    relief: { rough: 0, fleck: 0 }, ground: WALL.veined,
     base: [226, 222, 214],
     shine: 0.3,
     layers: [
@@ -60,16 +67,17 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Timber frame: dark posts and rails, limewashed infill.
   halfTimber: {
+    relief: { rough: 0.8, fleck: 0.5 }, ground: WALL.lime,
     base: [214, 204, 178],
     layers: [
+      { kind: 'frame', colour: [78, 54, 37], beam: 3, brace: 0.4, stand: 2.4, salt: 69 },
       { kind: 'noise', salt: 66, cells: 4, amount: [14, 12, 10] },
-      { kind: 'lines', axis: 'x', period: 8, at: [0], set: [72, 50, 34] },
-      { kind: 'lines', axis: 'y', period: 16, at: [0, 1], set: [72, 50, 34] },
       { kind: 'grain', salt: 67, amount: [10, 8, 6] },
     ],
   },
   // Wattle and daub: mud and straw over woven sticks, flaking off in places.
   daub: {
+    relief: { rough: 1.6, fleck: 0.8 }, ground: WALL.mudwall,
     soak: 0.7,
     base: [176, 150, 112],
     spin: true,
@@ -81,6 +89,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Coloured lime washes.
   plasterOchre: {
+    relief: { rough: 0.7, fleck: 0.5 }, ground: WALL.ochre,
     soak: 0.5,
     base: [208, 170, 102],
     spin: true,
@@ -91,6 +100,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   plasterRose: {
+    relief: { rough: 0.7, fleck: 0.5 }, ground: WALL.rose,
     soak: 0.5,
     base: [206, 158, 142],
     spin: true,
@@ -102,25 +112,28 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Split wooden shingles in overlapping rows.
   shingles: {
+    relief: { rough: 1, seam: 1, round: 0.3 }, ground: WALL.shakes,
     base: [120, 86, 58],
     layers: [
-      { kind: 'bricks', w: 4, h: 4, mortar: [68, 48, 32], salt: 85, vary: 30 },
+      { kind: 'bricks', w: 4, h: 4, mortar: [68, 48, 32], salt: 85, vary: 30, lap: 2 },
       { kind: 'grain', salt: 86, amount: [16, 12, 8] },
     ],
   },
   // Copper sheets gone green, bare metal showing at the seams.
   copper: {
+    relief: { rough: 0.4, fleck: 0 }, ground: WALL.verdigris,
     holds: 0.7,
     base: [92, 150, 128],
     shine: 0.25,
     layers: [
-      { kind: 'lines', axis: 'x', period: 4, at: [0], add: [-22, -28, -26] },
+      { kind: 'lines', axis: 'x', period: 4, at: [0], add: [-22, -28, -26], stand: 1.4 },
       { kind: 'noise', salt: 87, cells: 4, amount: [14, 18, 16] },
       { kind: 'speckle', salt: 88, chance: 0.035, add: [56, -40, -56] },
     ],
   },
   // Wrought iron: dark, a little shine, rust in patches (portcullises, grilles).
   iron: {
+    relief: { rough: 0.7, fleck: 0.3 }, ground: WALL.rusty,
     base: [58, 56, 54],
     shine: 0.3,
     layers: [
@@ -144,6 +157,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Square red quarry tiles.
   tiledFloor: {
+    relief: { rough: 0.4, seam: 1, round: 0.3 }, ground: WALL.tiles,
     base: [168, 92, 62],
     layers: [
       { kind: 'bricks', w: 8, h: 8, mortar: [118, 100, 80], salt: 92, vary: 22 },
@@ -152,6 +166,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Old dark oak boards.
   darkPlanks: {
+    relief: { rough: 0.8, seam: 1.2, round: 0.3 }, ground: WALL.darkBoards,
     soak: 0.35,
     base: [88, 60, 40],
     layers: [

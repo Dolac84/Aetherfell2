@@ -1,4 +1,4 @@
-// What makes a ground's pattern as it lies in the world (never a repeating picture): patches, blades, ripples, how stones are laid
+// What makes a surface's pattern as it lies in the world (never a repeating picture): patches, blades, ripples, how stones are laid
 import type { RGB } from './tiles';
 
 /** Places that differ from the ground round them: bare earth, lush or dry growth, damp hollows, moss between stones. */
@@ -28,6 +28,8 @@ export interface GroundBlades {
   readonly tall: number;
   /** 0..1 how thick they lie. */
   readonly dense: number;
+  /** They hang straight down (thatch) instead of lying over the land. */
+  readonly hang?: boolean;
   /** 0 = all combed one way (the way wanders over the land), 1 = every way. */
   readonly loose: number;
   /** Added at the tips, taken away at the roots. */
@@ -43,10 +45,10 @@ export interface GroundRipples {
   readonly tone: RGB;
 }
 
-/** How a surface's `bricks` layer lies on the ground. */
+/** How a surface's `bricks` layer lies. */
 export interface GroundLay {
-  /** `coursed`: in rows; `mixed`: big and small slabs fitted together; `scattered`: rounded stones of every size. */
-  readonly style: 'coursed' | 'mixed' | 'scattered';
+  /** `coursed`: in rows, each half a stone along from the last; `stacked`: joint over joint; `mixed`: big and small slabs fitted together; `scattered`: rounded stones of every size. */
+  readonly style: 'coursed' | 'stacked' | 'mixed' | 'scattered';
   /** 0 = dead straight, 1 = as uneven as it can be. */
   readonly jitter: number;
   /** Texels across a scattered stone, about. */

@@ -1,5 +1,6 @@
-import { attrib } from './glUtil';
 // Far building shape: the unit house mesh, its shaders, and the shared per-building input layout (gpuFarBuildings, gpuFarLights).
+import { attrib } from './glUtil';
+import { SHEET_SHADER } from './gpuSheetShader';
 import type { ReadonlyVolume } from '../../types';
 import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
 
@@ -52,6 +53,7 @@ void main(){
 export const FS = `#version 300 es
 precision highp float; precision highp int;
 ${SURFACE_SHADER}
+${SHEET_SHADER}
 ${SURFACE_OUT}
 uniform vec3 uEye, uFog; uniform float uFogDist; uniform vec2 uFade;
 in vec3 vPos; flat in float fMat; flat in float fRoof; flat in float fKeep; flat in float fTall; layout(location = 0) out vec4 o;
@@ -62,9 +64,10 @@ void main(){
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   n = dot(n, uEye - vPos) < 0.0 ? -n : n;
   surfLodFrom(max(fwidth(vPos.xy), fwidth(vPos.zz)) * 16.0);
-  vec3 col; vec2 suv; surfLand = yrLand(vPos.z);
-  if (fRoof > 0.5 || abs(n.z) > 0.6) { suv = vPos.xy * 16.0; col = surf(int(fMat), false, suv, ivec3(floor(vPos - n * 0.01))); }
-  else { float across = abs(n.x) > abs(n.y) ? vPos.y : vPos.x; suv = vec2(across * 16.0, -vPos.z * 16.0); col = surf(int(fMat), true, suv, ivec3(floor(vPos - n * 0.01))); }
+  surfLand = yrLand(vPos.z); bool wall = fRoof < 0.5 && abs(n.z) <= 0.6;
+  ivec3 o0 = ivec3(floor(vPos)); ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(n, o0, vPos - vec3(o0), at, uv, T, B, key);
+  sheetBegin(int(fMat), wall, key, vec2(at) + uv);
+  vec3 col = sheet(int(fMat), wall, at, uv, vPos, T, B, n, vec3(0.0), 1e4, 1e4, vec3(0.0)); // colours only: its bumps are long gone from sight
   if (n.z > 0.2) col = mix(col, YR_SNOW, 0.95 * yrLie(vPos.xy, surfLand) * smoothstep(0.2, 0.6, n.z));
   surfaceOut(col, n, 1.0, surfShine);
   // Haze hugs the ground: a wonder stands up out of it, never quite lost.

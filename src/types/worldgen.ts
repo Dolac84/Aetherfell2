@@ -21,22 +21,25 @@ export type SurfaceLayerKind =
   | { kind: 'speckle'; salt: number; chance: number; add: number | RGB }
   /** Wavy bands (water), or thin wavy lines when `line` is set (cracks in ice). */
   | { kind: 'waves'; freq: number; tilt?: number; warp?: { salt: number; cells: number; amount: number }; amount: number | RGB; line?: number }
-  /** Straight lines every `period` texels along an axis; `add` tints, `set` paints over and stops. */
-  | { kind: 'lines'; axis: 'x' | 'y'; period: number; at?: readonly number[]; add?: number | RGB; set?: RGB }
-  /** Bricks or slabs: mortar lines stop the texel, each brick gets its own shade. */
-  | { kind: 'bricks'; w: number; h: number; mortar: RGB; salt: number; vary: number }
-  /** Boards (planks, doors): seams stop the texel; horizontal boards may have staggered end joints. */
-  | { kind: 'boards'; dir: 'vertical' | 'horizontal'; size: number; seam: RGB; joint?: { every: number; stagger: number } }
+  /** Straight lines every `period` texels along an axis; `add` tints, `set` paints over and stops. `stand`: cm they stand out (iron straps, shelves, seams). */
+  | { kind: 'lines'; axis: 'x' | 'y'; period: number; at?: readonly number[]; add?: number | RGB; set?: RGB; stand?: number }
+  /** Bricks or slabs: mortar lines stop the texel, each brick gets its own shade. `lap`: cm each course stands out over the next one down (roof tiles, slates, shingles). */
+  | { kind: 'bricks'; w: number; h: number; mortar: RGB; salt: number; vary: number; lap?: number }
+  /** Boards (planks, doors): seams stop the texel; horizontal boards may have staggered end joints. `lap`: cm each stands out over the next one down (weatherboard, a hull). */
+  | { kind: 'boards'; dir: 'vertical' | 'horizontal'; size: number; seam: RGB; joint?: { every: number; stagger: number }; lap?: number }
+  /** A timber frame standing `stand` cm out in two metre panels, beams `beam` texels wide, `brace` of the panels with a slanting one; the layers after it fill the panels. */
+  | { kind: 'frame'; colour: RGB; beam: number; brace: number; stand: number; salt: number }
   /** Wood grain rings running along vertical boards of width `board`. */
   | { kind: 'rings'; board: number; salt: number; freq: number; warp: { salt: number; cells: number; amount: number }; amount: number | RGB }
-  /** Patches where noise is above `above` get another colour (moss, pools); `keep` carries over that much of the shading so far.
+  /** Patches where noise is above `above` get another colour (moss, pools); `keep` carries over that much of the shading so far; `rise`: cm they stand (relief.fleck when unset).
    *  `cells` (here and in noise) is 4, 8 or 16 per tile: bigger blobs repeat every tile and read as stripes. */
-  | { kind: 'patches'; salt: number; cells: number; above: number; colour: RGB; keep?: number | RGB };
+  | { kind: 'patches'; salt: number; cells: number; above: number; colour: RGB; keep?: number | RGB; rise?: number };
 
 /**
- * A procedural surface: a base colour and layers (the components any surface can reuse). Walls and far
- * things show it from a small tiling picture painted once; the ground lays it out over the world itself (render/gpu/gpuGround.ts). Each placed cell drifts every component's colour on its own by up to `drift` (hue in degrees,
- * sat and light as fractions; content/surfaces.ts SURFACE_DRIFT when unset), so like cells vary but stay one kind.
+ * A procedural surface: a base colour and layers (the components any surface can reuse), laid out over the world: on the ground by
+ * render/gpu/gpuGround.ts, on walls, floors and every other 3D cell by render/gpu/gpuSheets.ts (whose courses, boards and beams are 2, 4, 8, 16 or 32
+ * texels wide, so any run of them fits beside any other). Broken pieces and far averages come from a small picture painted once. Every stone, board and patch drifts in colour on its own by up to `drift` (hue in degrees,
+ * sat and light as fractions; content/surfaces.ts SURFACE_DRIFT when unset), so like walls vary but stay one kind.
  */
 export interface SurfaceDef {
   readonly base: RGB;

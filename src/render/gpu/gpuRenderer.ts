@@ -40,6 +40,7 @@ import { WindSway } from './gpuSway';
 import { GpuPost } from './gpuPost';
 import type { PostParams } from './gpuPost';
 import { GpuSky } from './gpuSky';
+import { GpuSheets } from './gpuSheets';
 import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
 import { GpuFarLights } from './gpuFarLights';
@@ -146,6 +147,7 @@ export class GpuRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly terrain: GpuTerrain;
   private readonly year: GpuYear;
+  private readonly sheets: GpuSheets;
   private readonly structures: GpuStructures;
   private readonly farBuildings: GpuFarBuildings;
   private readonly farLights: GpuFarLights;
@@ -194,6 +196,7 @@ export class GpuRenderer {
     const later = <T>(make: () => T): Follower<T> => new Follower(gl, make);
     const surf = makeSurfaceAtlas(gl);
     this.year = new GpuYear(gl);
+    this.sheets = new GpuSheets(gl);
     this.light = new GpuLight(gl);
     this.reflect = new GpuReflect(gl);
     this.hiz = new GpuHiZ(gl);
@@ -202,11 +205,11 @@ export class GpuRenderer {
     this.terrain.tracks = new GpuTracks(gl);
     this.casters = new GpuCasters(gl);
     this.farShade = new GpuFarShade(gl, this.terrain);
-    this.structures = new GpuStructures(gl, surf, this.year);
-    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod, jobs, this.year);
+    this.structures = new GpuStructures(gl, surf, this.year, this.sheets);
+    this.farBuildings = new GpuFarBuildings(gl, surf, sampler, lod, jobs, this.year, this.sheets);
     this.farLights = new GpuFarLights(gl, this.farBuildings);
     this.farShade.setWonders(this.farBuildings.wonders);
-    this.blocks = new GpuTileBlocks(gl, surf, this.year);
+    this.blocks = new GpuTileBlocks(gl, surf, this.year, this.sheets);
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuRain(gl);
     this.motes = new GpuMotes(gl);
@@ -247,7 +250,7 @@ export class GpuRenderer {
 
   /** The land and buildings near the eye are all there. */
   get settled(): boolean {
-    return this.terrain.settled && this.structures.settled;
+    return this.terrain.settled && this.structures.settled && this.sheets.settled;
   }
 
   /** A lightning strike at (x, y), drawn as a bolt from its cloud. */
@@ -295,6 +298,7 @@ export class GpuRenderer {
     const vp = viewProj(f.eye, cam, NEAR, FAR);
     this.year.update(f.weather, f.realm, this.sampler.source?.()?.seed ?? 0, f.eye.x, f.eye.y);
     this.terrain.update(f.eye.x, f.eye.y);
+    this.sheets.step();
     this.terrain.carve(f.eye.x, f.eye.y);
     this.terrain.tracks?.upload(f.tracks);
     this.light.upload(f.lightmap.lights, f.eye.x, f.eye.y);

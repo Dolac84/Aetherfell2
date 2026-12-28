@@ -1,4 +1,5 @@
-import { SURFACE_MIX, SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
+import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
+import { GPU_SHEET, SHEET_SHADER } from './gpuSheetShader';
 import { MOSS_SHADER } from './gpuMoss';
 import { STATE_SHADER } from './gpuStates';
 import { DOOR_SHADER } from './gpuDoorFittings';
@@ -32,6 +33,7 @@ uniform highp sampler2D uOcc; uniform float uOccOn;
 uniform vec3 uFwd, uRight, uUp; uniform vec3 uRes; /* x,y = target size, z = tanY */ uniform float uTime; uniform float uRainWet; uniform vec2 uFade; uniform usampler2D uAtlas, uPage, uFine; uniform ivec2 uGrid0;
 in vec3 vWorld; flat in vec4 fB0; flat in vec4 fB1; flat in vec4 fB2; layout(location = 0) out vec4 o;
 ${SURFACE_SHADER}
+${SHEET_SHADER}
 ${MOSS_SHADER}
 ${STATE_SHADER}
 ${SURFACE_OUT}
@@ -90,11 +92,11 @@ bool covered(ivec3 c){
   for (int k = 0; k <= 24; k++) if (cellWorld(c + ivec3(0, 0, k)).r != 0u) return true;
   return false;
 }
-/** The surface of the cell one step e along a face (one further along the face's own slope if that is empty), drifted for that cell; this cell's own (t) if both are empty. */
-vec3 nextFace(ivec3 c, ivec3 e, vec3 n, ivec3 dom, vec3 t, bool wall, vec2 uv){
+/** What lies past an edge (step e) of the face at c with normal n: the flush neighbour's tile, or a slope's own next step up or down; -1 past an outer edge or at a door. */
+int nextMat(ivec3 c, ivec3 e, vec3 n, ivec3 dom){
   float k = dot(n, vec3(e)); ivec3 q = c + e; uvec2 sm = cellWorld(q);
   if (sm.x == 0u && abs(k) > 0.05){ q -= int(sign(k)) * dom; sm = cellWorld(q); }
-  return sm.x == 0u || isDoor(int(sm.x)) ? t : surf(int(sm.y), wall, uv, q);
+  return sm.x == 0u || isDoor(int(sm.x)) ? -1 : int(sm.y);
 }
 /** Which way thick matter faces at c, seen from too far to tell its steps apart (else its lit and shaded steps speckle): away from what is solid around it; n for a thin wall. */
 vec3 lieOf(ivec3 c, vec3 n, ivec3 dom){
@@ -155,46 +157,45 @@ void main(){
   // Far buildings dissolve into the ground's own raised blocks (the terrain pass ramps those in over the same band), so a town never pops.
   float away = smoothstep(uFade.x, uFade.y, length(d.xy * th));
   if (away > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
-  // Texture coords, where in its cell this texel is (f, texels per cell tx), the face's two steps to neighbour cells and its normal axis.
-  vec2 suv, fc, tx; ivec3 ea, eb, dom; bool wall = abs(n.z) <= 0.6;
-  if (!wall) { suv = w.xy * 16.0; fc = fract((floor(suv) + 0.5) / 16.0); tx = vec2(16.0); ea = ivec3(1, 0, 0); eb = ivec3(0, 1, 0); dom = ivec3(0, 0, n.z < 0.0 ? -1 : 1); }
-  else {
-    bool xFace = abs(n.x) > abs(n.y); float across = xFace ? w.y : w.x; float nh = abs(n.z) > 0.05 ? max(0.35, sqrt(1.0 - n.z * n.z)) : 1.0;
-    suv = vec2(across * 16.0, -w.z * 16.0 / nh); fc = vec2(fract((floor(suv.x) + 0.5) / 16.0), fract(-(floor(suv.y) + 0.5) * nh / 16.0)); tx = vec2(16.0, 16.0 / nh);
-    ea = xFace ? ivec3(0, 1, 0) : ivec3(1, 0, 0); eb = ivec3(0, 0, 1); dom = xFace ? ivec3(n.x < 0.0 ? -1 : 1, 0, 0) : ivec3(0, n.y < 0.0 ? -1 : 1, 0);
-  }
+  // The face's own texels (sheetFace), its two steps to neighbour cells and its normal axis.
+  ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(n, origin, org + d * th, at, uv, T, B, key);
+  bool wall = abs(n.z) <= 0.6, xFace = abs(n.x) > abs(n.y); ivec3 dom = !wall ? ivec3(0, 0, n.z < 0.0 ? -1 : 1) : xFace ? ivec3(n.x < 0.0 ? -1 : 1, 0, 0) : ivec3(0, n.y < 0.0 ? -1 : 1, 0);
   float along = wall && shape > 0 ? leafAlong(shape, org.xy + d.xy * th - vec2(cell.xy - origin.xy)) : -1.0;
-  if (wall && isDoor(shape)) fc = vec2(0.5);
   // A leaf on its pin carries its grain with it: measured out from the pin along the leaf, not across the world.
   if (wall && (shape & 63) >= ${MOVING_SHAPE}) {
     int pc = shapeStart(shape); float x0 = P(pc, 0), x1 = P(pc, 3);
     if (x1 - x0 > 2.0) {
       vec2 pin = vec2(x0 + x1, P(pc, 1) + P(pc, 4)) * 0.5, q = org.xy + d.xy * th - vec2(cell.xy - origin.xy) - pin;
-      float s = abs(dot(q, vec2(-n.y, n.x)));
-      suv.x = (x1 - x0 > 10.0 ? 0.9 - s : 0.1 + s) * 16.0; along = s + 0.1;
+      float s = dot(q, vec2(-n.y, n.x)), out_ = x1 - x0 > 10.0 ? -sign(s) : sign(s); T = vec3(-n.y, n.x, 0.0) * out_; s = abs(s);
+      at.x = 0; uv.x = (x1 - x0 > 10.0 ? 0.9 - s : 0.1 + s) * 16.0; along = s + 0.1; key = 5;
     }
   }
   bool open = !covered(ivec3(floor(vec3(cell) + 0.5 + n * 0.7))); // from the middle of the cell, not the exact pixel, so a wall face is lit evenly
-  // Neighbour cells meet by the ground's one edge rule (edgeLean), same material too, so each cell's colour drift fades into the next.
   // Texels per screen pixel from distance and slant (no derivatives: the ray walk differs per pixel).
   surfLodFrom(vec2(th * 32.0 * uRes.z / uRes.y / max(abs(dot(n, d)), 0.2)));
   surfLand = yrLand(w.z);
   // The season's snow on open roofs, sills and decks (a ship under way is swept bare).
   float lie = open && n.z > 0.2 && uTurn.x > 0.99999 ? yrLie(w.xy, surfLand) * surfHolds(mat, wall) * smoothstep(0.2, 0.6, n.z) : 0.0;
-  vec3 col = surf(mat, wall, suv, cell), t0 = col; vec2 lean = edgeLean(fc, tx, ${SURFACE_MIX.cellBlend.toFixed(1)});
-  if (lean.x + lean.y > 0.0) {
-    ivec3 sa = ea * (fc.x < 0.5 ? -1 : 1), sb = eb * (fc.y < 0.5 ? -1 : 1);
-    col = mix(mix(col, nextFace(cell, sa, n, dom, t0, wall, suv), lean.x), mix(nextFace(cell, sb, n, dom, t0, wall, suv), nextFace(cell, sa + sb, n, dom, t0, wall, suv), lean.x), lean.y);
+  // Where two loose kinds meet flat (earth and rock in a cave) one creeps over the other; what is built keeps its edge.
+  int seen = mat; vec3 m = org + d * th - vec3(cell - origin);
+  if (!(wall && isDoor(shape)) && th < 60.0 && sheetLoose(sheetCut(mat, wall))) {
+    vec2 q = floor((wall ? vec2(xFace ? m.y : m.x, m.z) : m.xy) * 16.0) + 0.5; const float W = ${GPU_SHEET.ragged.toFixed(1)};
+    if (min(min(q.x, 16.0 - q.x), min(q.y, 16.0 - q.y)) < W) {
+      vec2 t = floor(vec2(at) + uv) / 3.1; q += (vec2(shNoise(t, 21), shNoise(t, 22)) - 0.5) * 2.0 * W; ivec2 e = ivec2(floor(q / 16.0));
+      if (e != ivec2(0)) { int k = nextMat(cell, (wall ? (xFace ? ivec3(0, 1, 0) : ivec3(1, 0, 0)) : ivec3(1, 0, 0)) * e.x + (wall ? ivec3(0, 0, 1) : ivec3(0, 1, 0)) * e.y, n, dom); if (k >= 0 && k != mat && sheetLoose(sheetCut(k, wall))) seen = k; }
+    }
   }
+  float across = th * 2.0 * uRes.z / uRes.y; // cells per pixel
+  sheetBegin(seen, wall, key, vec2(at) + uv);
+  vec3 col = sheet(seen, wall, at, uv, w, T, B, n, d, th, across * 16.0, open ? vec3(uTurn.x * uSunDir.x + uTurn.y * uSunDir.y, uTurn.x * uSunDir.y - uTurn.y * uSunDir.x, uSunDir.z) : vec3(0.0));
   if (along >= 0.0 && isDoor(int(cellWorld(cell + ivec3(0, 0, 1)).x))) col = doorRing(col, vec2(along * 16.0 - 13.0, (w.z - float(cell.z)) * 16.0 - 14.0));
-  col = surfPatches(col, w.xy + w.z * vec2(1.7, -1.3), th);
   // What has happened to this cell (the same matter states the sim's rules use), blended over its own surface.
   vec3 glow = vec3(0.0);
-  col = blendStates(col, ivec2((slot % 32) * 64 + (cell.z - origin.z & 3) * 16 + (cell.x - origin.x), (slot / 32) * 64 + ((cell.z - origin.z) >> 2) * 16 + (cell.y - origin.y)), suv, open ? uRainWet : 0.0, lie, 0.75 + 0.25 * sin(uTime * 40.0 + float(cell.x) * 1.7 + float(cell.y) * 2.3 + float(cell.z)), glow);
-  float across = th * 2.0 * uRes.z / uRes.y; // cells per pixel
+  col = blendStates(col, ivec2((slot % 32) * 64 + (cell.z - origin.z & 3) * 16 + (cell.x - origin.x), (slot / 32) * 64 + ((cell.z - origin.z) >> 2) * 16 + (cell.y - origin.y)), vec2(shAt & 4095) + 0.5, open ? uRainWet : 0.0, lie, 0.75 + 0.25 * sin(uTime * 40.0 + float(cell.x) * 1.7 + float(cell.y) * 2.3 + float(cell.z)), glow);
+  n = normalize(mix(shN, n, 0.7 * lie)); // snow fills what it lies on
   if (across > 0.25) n = normalize(mix(n, lieOf(cell, n, dom), smoothstep(0.25, 0.5, across)));
   vec3 moss = mossOn(mat, wall, w, th, col);
-  surfaceOut(col, vec3(uTurn.x * n.x - uTurn.y * n.y, uTurn.y * n.x + uTurn.x * n.y, n.z), 1.0, surfShine);
+  surfaceOut(col, vec3(uTurn.x * n.x - uTurn.y * n.y, uTurn.y * n.x + uTurn.x * n.y, n.z), 0.76 + 0.24 * shSun, surfShine);
   float f = min(0.97, 1.0 - exp(-th / uFogDist));
   o = vec4((col * glow + moss) * (1.0 - f) + uFog * f, 1.0);
   vec4 cp = uVP0 * vec4(d * th, 1.0); gl_FragDepth = (cp.z / cp.w) * 0.5 + 0.5;

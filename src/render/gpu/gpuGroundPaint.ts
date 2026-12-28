@@ -65,16 +65,16 @@ void main(){
   oCol = vec4(gCol, gLeaf); oRise = vec4((g + ${f(G.down)}) / ${f(SPAN)}, stand, 0.0, 1.0);
 }`;
 
-/** The heights just painted, each with its facing. */
-const LEAN = `#version 300 es
+/** The heights just painted on a map `size` texels round, `span` m from its lowest to its highest, each with its facing. */
+export const leanPainter = (size: number, span: number): string => `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D uRise; out vec4 o;
-float up(ivec2 t){ return texelFetch(uRise, t & ${G.size - 1}, 0).r; }
+float up(ivec2 t){ return texelFetch(uRise, t & ${size - 1}, 0).r; }
 void main(){
   ivec2 t = ivec2(gl_FragCoord.xy); vec4 r = texelFetch(uRise, t, 0);
-  vec2 lean = vec2(up(t - ivec2(1, 0)) - up(t + ivec2(1, 0)), up(t - ivec2(0, 1)) - up(t + ivec2(0, 1))) * ${f((SPAN * TEX) / 2)}; // metres risen a metre, falling away
+  vec2 lean = vec2(up(t - ivec2(1, 0)) - up(t + ivec2(1, 0)), up(t - ivec2(0, 1)) - up(t + ivec2(0, 1))) * ${f((span * TEX) / 2)}; // metres risen a metre, falling away
   o = vec4(r.rg, clamp(lean / 2.0, -1.0, 1.0) * (127.0 / 255.0) + 127.0 / 255.0);
 }`;
 
 /** The painting of the maps (the shader lab draws with it too). */
-export const GROUND_PAINT = { vs: VS, fs: FS, lean: LEAN };
+export const GROUND_PAINT = { vs: VS, fs: FS, lean: leanPainter(G.size, SPAN) };

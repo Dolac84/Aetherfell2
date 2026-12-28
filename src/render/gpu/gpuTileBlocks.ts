@@ -11,6 +11,8 @@ import { type DoorSwings, groundBoxes, groundTurn } from '../doorSwings';
 import type { Env } from '../lighting';
 import { attrib, compile, loc, makeTextureArray } from './glUtil';
 import { DOOR_SHADER } from './gpuDoorFittings';
+import type { GpuSheets } from './gpuSheets';
+import { SHEET_SHADER } from './gpuSheetShader';
 import type { GpuYear } from './gpuYear';
 import { bindStateLooks, packStates, STATE_LAYERS, STATE_SHADER } from './gpuStates';
 import { SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
@@ -43,6 +45,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float; precision highp int;
 ${SURFACE_SHADER}
+${SHEET_SHADER}
 ${MOSS_SHADER}
 ${DOOR_SHADER}
 ${SURFACE_OUT}
@@ -50,19 +53,22 @@ ${STATE_SHADER}
 uniform vec3 uEye, uFog; uniform float uFogDist, uRainWet, uTime;
 in vec3 vPos, vRest, vLeaf; flat in float fMat; flat in int vInst; layout(location = 0) out vec4 o;
 void main(){
-  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
-  vec3 m = normalize(cross(dFdx(vRest), dFdy(vRest)));
-  surfLodFrom(max(fwidth(vPos.xy), fwidth(vPos.zz)) * 16.0);
-  vec3 col; vec2 suv; float lie = 0.0; surfLand = yrLand(vPos.z);
-  if (abs(n.z) > 0.6) { suv = vPos.xy * 16.0; col = surf(int(fMat), false, suv, ivec3(floor(vPos - n * 0.01))); lie = yrLie(vPos.xy, surfLand) * surfHolds(int(fMat), false); }
-  else { float across = abs(m.x) > abs(m.y) ? vRest.y : vRest.x; suv = vec2(across * 16.0, -vRest.z * 16.0); col = surf(int(fMat), true, suv, ivec3(floor(vRest - m * 0.01))); }
+  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))), m = normalize(cross(dFdx(vRest), dFdy(vRest))), d = vPos - uEye; float far = length(d); d /= far;
+  if (dot(n, d) > 0.0) { n = -n; m = -m; }
+  float texels = max(max(fwidth(vPos.x), fwidth(vPos.y)), fwidth(vPos.z)) * 16.0; surfLodFrom(vec2(texels)); surfLand = yrLand(vPos.z);
+  // Laid by where it stands shut, seen the way it has swung (turned from m to n).
+  bool wall = abs(n.z) <= 0.6; vec3 rest = wall ? vRest : vPos; ivec3 o0 = ivec3(floor(rest)); ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(wall ? m : n, o0, rest - vec3(o0), at, uv, T, B, key);
+  if (wall) { float c = dot(m.xy, n.xy), s = m.x * n.y - m.y * n.x; T.xy = vec2(c * T.x - s * T.y, s * T.x + c * T.y); B = vec3(0.0, 0.0, -1.0); }
+  float lie = wall ? 0.0 : yrLie(vPos.xy, surfLand) * surfHolds(int(fMat), false);
+  sheetBegin(int(fMat), wall, key, vec2(at) + uv);
+  vec3 col = sheet(int(fMat), wall, at, uv, rest, T, B, n, d, far, texels * max(abs(dot(n, d)), 0.2), uSunDir);
   // A pair of leaves has a ring each, either side of where they meet.
-  if (abs(m.z) <= 0.6 && vLeaf.z > -5.0) { float u = (abs(m.x) > abs(m.y) ? vLeaf.y : vLeaf.x) - 0.5; col = doorRing(col, vec2(abs(u) * 16.0 - 3.0, vLeaf.z * 16.0)); }
+  if (wall && vLeaf.z > -5.0) { float u = (abs(m.x) > abs(m.y) ? vLeaf.y : vLeaf.x) - 0.5; col = doorRing(col, vec2(abs(u) * 16.0 - 3.0, vLeaf.z * 16.0)); }
   vec3 glow = vec3(0.0);
-  col = blendStates(col, ivec2(vInst % ${ST_W}, vInst / ${ST_W}), suv, uRainWet, lie, 0.75 + 0.25 * sin(uTime * 40.0 + vPos.x * 1.7 + vPos.y * 2.3), glow);
-  vec3 moss = mossOn(int(fMat), abs(n.z) <= 0.6, vPos, length(vPos - uEye), col);
-  surfaceOut(col, dot(n, uEye - vPos) < 0.0 ? -n : n, 1.0, surfShine);
-  float f = min(0.97, 1.0 - exp(-length(vPos - uEye) / uFogDist));
+  col = blendStates(col, ivec2(vInst % ${ST_W}, vInst / ${ST_W}), vec2(shAt & 4095) + 0.5, uRainWet, lie, 0.75 + 0.25 * sin(uTime * 40.0 + vPos.x * 1.7 + vPos.y * 2.3), glow);
+  vec3 moss = mossOn(int(fMat), wall, vPos, far, col);
+  surfaceOut(col, normalize(mix(shN, n, 0.7 * lie)), 0.76 + 0.24 * shSun, surfShine);
+  float f = min(0.97, 1.0 - exp(-far / uFogDist));
   o = vec4((col * glow + moss) * (1.0 - f) + uFog * f, 1.0);
 }`;
 
@@ -78,7 +84,7 @@ export class GpuTileBlocks {
   private stAny = true;
   private frame = 0;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly surf: WebGLTexture, private readonly year: GpuYear) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly surf: WebGLTexture, private readonly year: GpuYear, private readonly sheets: GpuSheets) {
     this.prog = compile(gl, VS, FS);
     this.stTex = makeTextureArray(gl, gl.RGBA8, ST_W, ST_H, STATE_LAYERS, gl.RGBA, gl.UNSIGNED_BYTE);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
@@ -175,6 +181,7 @@ export class GpuTileBlocks {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stTex);
     bindStateLooks(gl, p, 2);
     this.year.bind(p);
+    this.sheets.bind(p, 8, [env.lx, env.ly, env.lz]);
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     moss.bind(gl, p, time);

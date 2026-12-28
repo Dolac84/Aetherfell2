@@ -1,11 +1,13 @@
 // Underworld surfaces: tomb stone, grave slabs, hewn rock, ore, flowstone, books, iron-bound boards, great paving (merged into SURFACES)
 import { GROUND } from './groundLooks';
+import { WALL } from './wallLooks';
 import type { SurfaceDef } from '../types';
 
 /** Looks for the tiles of content/tilesUnder.ts. */
 export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   // Dark squared blocks, soot in the joints.
   cryptStone: {
+    relief: { rough: 1, seam: 2, round: 0.8 }, ground: WALL.blocks,
     base: [74, 70, 66],
     layers: [
       { kind: 'bricks', w: 16, h: 8, mortar: [36, 32, 30], salt: 301, vary: 16 },
@@ -22,19 +24,21 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
       { kind: 'grain', salt: 306, amount: 12 },
     ],
   },
-  // Rock cut by picks: rough rusty bands.
+  // Rock split along its cracks by picks, rusty in places.
   mineRock: {
-    relief: { rough: 3.4, stones: 0.7 },
+    ground: WALL.hewn,
+    relief: { rough: 4, seam: 1.6, round: 2, stones: 0.7 },
     base: [70, 58, 48],
     spin: true,
     layers: [
-      { kind: 'waves', freq: 5, tilt: 0.3, warp: { salt: 307, cells: 4, amount: 5 }, amount: [16, 12, 8] },
+      { kind: 'bricks', w: 16, h: 16, mortar: [50, 41, 34], salt: 307, vary: 20 },
       { kind: 'noise', salt: 308, cells: 8, amount: [20, 16, 14] },
       { kind: 'speckle', salt: 309, chance: 0.06, add: [-20, -18, -16] },
     ],
   },
   // Rock shot through with glinting metal.
   ore: {
+    ground: WALL.veins,
     relief: { rough: 4, fleck: 2, stones: 0.6 },
     base: [62, 56, 54],
     spin: true,
@@ -46,29 +50,32 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Pale stone poured down the walls by water over ages.
   flowstone: {
+    relief: { rough: 5 }, ground: WALL.poured,
     base: [120, 106, 90],
     layers: [
-      { kind: 'waves', freq: 6, warp: { salt: 313, cells: 4, amount: 4 }, amount: [22, 18, 14], turn: 1 },
+      { kind: 'waves', freq: 6, warp: { salt: 313, cells: 4, amount: 2 }, amount: [22, 18, 14], turn: 1 },
       { kind: 'grain', salt: 314, amount: 12 },
       { kind: 'patches', salt: 315, cells: 4, above: 0.7, colour: [150, 138, 120], keep: 0.5 },
     ],
   },
   // Rows of book spines between dark shelf boards.
   bookshelf: {
+    relief: { rough: 1.4, seam: 2.6, fleck: 0.2, round: 0.5 }, ground: WALL.shelf,
     soak: 0.6,
     base: [96, 40, 34],
     layers: [
-      { kind: 'bricks', w: 2, h: 5, mortar: [34, 22, 14], salt: 316, vary: 60 },
-      { kind: 'lines', axis: 'y', period: 6, at: [0], set: [58, 38, 24] },
+      { kind: 'lines', axis: 'y', period: 8, at: [0], set: [66, 44, 28], stand: 1.8 },
+      { kind: 'bricks', w: 4, h: 8, mortar: [34, 22, 14], salt: 316, vary: 60 },
       { kind: 'speckle', salt: 317, chance: 0.05, add: [70, 60, 30] },
     ],
   },
   // Thick boards with iron straps across.
   boundDoor: {
+    relief: { rough: 1, seam: 1.4, round: 0.4 }, ground: WALL.darkBoards,
     base: [84, 56, 34],
     layers: [
-      { kind: 'boards', dir: 'vertical', size: 5, seam: [40, 26, 16] },
-      { kind: 'lines', axis: 'y', period: 16, at: [3, 12], set: [54, 54, 60] },
+      { kind: 'lines', axis: 'y', period: 16, at: [3, 12], set: [54, 54, 60], stand: 1.2 },
+      { kind: 'boards', dir: 'vertical', size: 4, seam: [40, 26, 16] },
       { kind: 'grain', salt: 318, amount: [24, 16, 10] },
     ],
   },
@@ -83,6 +90,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Long dark kerbstones at the sides of the old roads.
   kerb: {
+    relief: { rough: 1, seam: 1.8, round: 0.8 }, ground: WALL.blocks,
     base: [64, 62, 66],
     layers: [
       { kind: 'bricks', w: 16, h: 4, mortar: [36, 34, 38], salt: 322, vary: 10 },
@@ -91,6 +99,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // The dark of a hole down into the deep: near black rock fading into nothing.
   abyss: {
+    relief: { rough: 5 },
     base: [14, 13, 15],
     spin: true,
     layers: [

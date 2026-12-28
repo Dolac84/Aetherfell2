@@ -1,3 +1,4 @@
+import { WALL } from './wallLooks';
 import { GROUND } from './groundLooks';
 import type { SurfaceDef } from '../types';
 import type { SurfaceRelief } from '../types/tiles';
@@ -111,6 +112,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   stone: {
+    relief: { rough: 1.4, seam: 2.2, round: 1.2 }, ground: WALL.rubble,
     base: [118, 114, 108],
     layers: [
       { kind: 'bricks', w: 8, h: 4, mortar: [70, 68, 66], salt: 8, vary: 30 },
@@ -118,6 +120,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   ruin: {
+    relief: { rough: 2, seam: 3, round: 1.4 }, ground: WALL.ruined,
     base: [104, 104, 112],
     layers: [
       { kind: 'bricks', w: 16, h: 8, mortar: [52, 58, 52], salt: 10, vary: 26 },
@@ -126,6 +129,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   wood: {
+    relief: { rough: 0.9, seam: 1.2, round: 0.3 }, ground: WALL.boards,
     soak: 0.4,
     base: [116, 78, 46],
     layers: [
@@ -134,9 +138,10 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   door: {
+    relief: { rough: 0.8, seam: 1.2, round: 0.3 }, ground: WALL.boards,
     base: [100, 64, 36],
     layers: [
-      { kind: 'lines', axis: 'y', period: 16, at: [6], set: [60, 60, 66] },
+      { kind: 'lines', axis: 'y', period: 16, at: [6], set: [60, 60, 66], stand: 1 },
       { kind: 'boards', dir: 'vertical', size: 8, seam: [48, 30, 18] },
       { kind: 'grain', salt: 15, amount: [30, 20, 12] },
     ],
@@ -192,6 +197,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     layers: [{ kind: 'grain', salt: 21, amount: [26, 22, 16] }],
   },
   frost: {
+    relief: { rough: 1.4, fleck: 0.6 },
     base: [196, 214, 226],
     spin: true,
     layers: [
@@ -212,16 +218,18 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // A woven fence of upright stakes with a rail.
   fence: {
+    relief: { rough: 1, seam: 3, round: 1.2 }, ground: WALL.boards,
     soak: 0.5,
     base: [120, 86, 54],
     layers: [
+      { kind: 'lines', axis: 'y', period: 16, at: [8, 9], set: [92, 64, 40], stand: 2.4 },
       { kind: 'boards', dir: 'vertical', size: 4, seam: [40, 30, 20] },
-      { kind: 'lines', axis: 'y', period: 16, at: [8, 9], set: [92, 64, 40] },
       { kind: 'grain', salt: 30, amount: [24, 18, 10] },
     ],
   },
   // Clipped hedge: dense leaves with darker hollows.
   hedge: {
+    relief: { rough: 5, fleck: 2.4 }, ground: WALL.foliage,
     turn: 'needle',
     soak: 0.9,
     base: [56, 92, 42],
@@ -234,6 +242,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Stacked round logs, seen from the side (corner posts, log cabins).
   logs: {
+    relief: { rough: 0.8, seam: 1.5, round: 5 }, ground: WALL.boards,
     soak: 0.5,
     base: [104, 72, 44],
     layers: [
@@ -243,25 +252,27 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Fired clay tiles in overlapping rows, each tile a little different in colour.
   roof: {
+    relief: { rough: 0.6, seam: 1, round: 1.4 }, ground: WALL.clayTiles,
     base: [146, 72, 50],
     layers: [
-      { kind: 'bricks', w: 4, h: 4, mortar: [86, 40, 30], salt: 22, vary: 26 },
-      { kind: 'lines', axis: 'y', period: 4, at: [2], add: [-14, -8, -6] },
+      { kind: 'bricks', w: 4, h: 4, mortar: [86, 40, 30], salt: 22, vary: 26, lap: 2.6 },
       { kind: 'noise', salt: 142, cells: 4, amount: [14, 8, 6] },
     ],
   },
   // Bundled reed or straw, laid in rows.
   thatch: {
+    relief: { rough: 1.6, fleck: 1.4 }, ground: WALL.reed,
     soak: 0.9,
     base: [168, 140, 78],
     layers: [
-      { kind: 'lines', axis: 'y', period: 4, add: [-26, -24, -18] },
+      { kind: 'lines', axis: 'y', period: 16, at: [0, 1], add: [-34, -31, -22] },
       { kind: 'grain', salt: 40, amount: [34, 30, 18] },
       { kind: 'speckle', salt: 41, chance: 0.12, add: [22, 20, 8] },
     ],
   },
   // Lime-washed plaster with stains and the odd chip.
   plaster: {
+    relief: { rough: 0.7, fleck: 0.5 }, ground: WALL.lime,
     soak: 0.5,
     base: [200, 190, 162],
     spin: true,
@@ -273,10 +284,11 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   // Dressed slate roofing: overlapping rows.
   slate: {
+    relief: { rough: 0.6, seam: 0.8, round: 0.3 }, ground: WALL.slates,
     base: [78, 86, 98],
     shine: 0.12,
     layers: [
-      { kind: 'bricks', w: 8, h: 4, mortar: [40, 44, 52], salt: 45, vary: 22 },
+      { kind: 'bricks', w: 8, h: 4, mortar: [40, 44, 52], salt: 45, vary: 22, lap: 1.6 },
       { kind: 'grain', salt: 46, amount: [16, 16, 20] },
     ],
   },

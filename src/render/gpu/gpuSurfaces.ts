@@ -7,14 +7,15 @@ import { makeTexture } from './glUtil';
 import { tileMoss } from './gpuMoss';
 import { STATE_SURFACES } from '../stateLooks';
 import { YEAR_SHADER } from './gpuYear';
+import { cutTexel } from './gpuSheetCut';
 import { turnRow } from '../../content/yearClock';
 
 /**
- * How surfaces mix: `blend` texels to either side of a ground tile edge, `cellBlend` for 3D cells (same and different kinds alike),
+ * How surfaces mix: `blend` texels to either side of a ground tile edge,
  * `lods` halvings of detail with distance,
  * soft `patchSize` m patches of `patchShade` brightness and `patchWarm` warmth, gone by `patchFade` m.
  */
-export const SURFACE_MIX = { blend: 5, cellBlend: 2, lods: 4, patchSize: 6, patchShade: 0.12, patchWarm: 0.06, patchFade: [60, 260] } as const;
+export const SURFACE_MIX = { blend: 5, lods: 4, patchSize: 6, patchShade: 0.12, patchWarm: 0.06, patchFade: [60, 260] } as const;
 
 /** Atlas slot of the first surface matter states cover things with (render/stateLooks.ts STATE_SURFACES), after every tile's two. */
 export const STATE_SURFACE_BASE = 512;
@@ -23,8 +24,9 @@ export const STATE_SURFACE_BASE = 512;
 const SLOT_ROWS = (32 + Math.ceil(STATE_SURFACES.length / 16)) * TEX;
 const DRIFT_W = 16 * TEX;
 const SLOTS = STATE_SURFACE_BASE + STATE_SURFACES.length;
-/** Rows of drift texels; a second set of as many rows below holds each surface's gloss (1 - soak) in red, its grass `wave` in green, its tile's moss in blue, and in alpha how it turns with the year (16 x row) and how much snow it holds (0..15). */
+/** Rows of drift texels; a second set of as many rows below holds each surface's gloss (1 - soak) in red, its grass `wave` in green, its tile's moss in blue, and in alpha how it turns with the year (16 x row) and how much snow it holds (0..15); a third set, from SHEET_ROW, how its sheet is cut (gpuSheetCut.ts). */
 const DRIFT_ROWS = Math.ceil(SLOTS / DRIFT_W);
+export const SHEET_ROW = SLOT_ROWS + 2 * DRIFT_ROWS;
 
 /** How shiny the shiniest liquid tile's surface is (far water, which knows no tile of its own). */
 export const LIQUID_SHINE = Math.min(1, Math.max(0, ...Object.values(TILES).filter((t) => t.liquid).map((t) => SURFACES[t.floor]?.shine ?? 0)));
@@ -43,8 +45,8 @@ function driftTexel(id: string): number[] {
 export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
   // Height padded to whole slots: an odd height makes some GPUs (Windows) resample each halving, so slots bleed into the
   // rows above and below them at a distance and the ground shows a line along every tile edge.
-  const atlas = makeTexture(gl, gl.RGBA8, DRIFT_W, SLOT_ROWS + Math.ceil((2 * DRIFT_ROWS) / TEX) * TEX, gl.RGBA, gl.UNSIGNED_BYTE);
-  const drift = new Uint8Array(2 * DRIFT_ROWS * DRIFT_W * 4);
+  const atlas = makeTexture(gl, gl.RGBA8, DRIFT_W, SLOT_ROWS + Math.ceil((3 * DRIFT_ROWS) / TEX) * TEX, gl.RGBA, gl.UNSIGNED_BYTE);
+  const drift = new Uint8Array(3 * DRIFT_ROWS * DRIFT_W * 4);
   const gloss = (id: string, i: number): void => {
     const at = (DRIFT_ROWS * DRIFT_W + i) * 4;
     drift[at] = Math.round(surfaceGloss(id) * 255);
@@ -60,6 +62,7 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
       const i = code * 2 + wall;
       drift.set(driftTexel(id), i * 4);
       gloss(id, i);
+      drift.set(cutTexel(id), (2 * DRIFT_ROWS * DRIFT_W + i) * 4);
       drift[(DRIFT_ROWS * DRIFT_W + i) * 4 + 2] = Math.round(tileMoss(code) * 255);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % 16) * TEX, Math.floor(i / 16) * TEX, TEX, TEX, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(tex.px.buffer, tex.px.byteOffset, tex.px.byteLength));
     }
@@ -119,6 +122,8 @@ float surfShine = 0.0;
 // surf() (neighbour blends after it keep it), or by the pass itself where it has no surface (far land); -1 = not known.
 float surfGloss = -1.0;
 float surfGlossOf(int mat, bool wall){ int idx = mat * 2 + (wall ? 1 : 0); return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).r; }
+float surfShineOf(int idx){ return mod(floor(texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + idx / ${DRIFT_W}), 0).a * 255.0 + 0.5), 128.0) / 127.0; }
+int surfTurnOf(int idx){ return int(texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).a * 255.0 + 0.5) >> 4; }
 float surfMossOf(int mat){ int idx = mat * 2; return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).b; }
 float surfWaveOf(int mat){ int idx = mat * 2; return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).g; }
 // Share of the season's snow this surface holds.
@@ -139,8 +144,8 @@ vec3 surfIdx(int idx, vec2 uv){ return surfMip(idx, ivec2(floor(uv))).rgb; }
 // A crust's picture (snow, ice) broken up so it never repeats: every patch shows another part of it.
 vec3 surfLoose(int idx, vec2 uv){ ivec2 t = ivec2(floor(uv)); vec3 r = surfRand(ivec3((t + ivec2(surfRand(ivec3(t >> 1, 8)).xy * 7.0)) >> 4, 9)); return surfMip(idx, t + ivec2(r.xy * ${TEX}.0)).rgb; }
 // How a floor drawn from the ground's map shines (surf() does this for the rest).
-void surfKind(int mat){ surfGloss = surfGlossOf(mat, false); surfShine = mod(floor(texelFetch(uSurf, ivec2((mat * 2) % ${DRIFT_W}, ${SLOT_ROWS} + (mat * 2) / ${DRIFT_W}), 0).a * 255.0 + 0.5), 128.0) / 127.0; }
-int surfTurn(int mat){ return int(texelFetch(uSurf, ivec2((mat * 2) % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + (mat * 2) / ${DRIFT_W}), 0).a * 255.0 + 0.5) >> 4; }
+void surfKind(int mat){ surfGloss = surfGlossOf(mat, false); surfShine = surfShineOf(mat * 2); }
+int surfTurn(int mat){ return surfTurnOf(mat * 2); }
 // A placed surface at texel uv of the spot 'key' (a cell). A surface that may spin is turned and mirrored per cell; every
 // component (region in alpha) drifts in hue, richness and lightness on its own, by up to the surface's drift, so like
 // cells differ but read as one kind.
@@ -156,7 +161,7 @@ vec3 surf(int mat, bool wall, vec2 uv, ivec3 key){
   if (region > 0.0 && surfLodT > 0.0) r = mix(r, surfRand(ivec3(key.xy, key.z * 64)) - 0.5, surfLodT); // regions merge as detail fades
   float a = radians(r.x * 2.0 * d.x); vec3 k = vec3(0.57735), c = t.rgb * cos(a) + cross(k, t.rgb) * sin(a) + k * dot(k, t.rgb) * (1.0 - cos(a));
   c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + r.y * 2.0 * d.y);
-  int turn = int(texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).a * 255.0 + 0.5) >> 4;
+  int turn = surfTurnOf(idx);
   if (turn > 0) c *= yrTurn(turn, surfLand).rgb;
   return c * (1.0 + r.z * 2.0 * d.z);
 }

@@ -1,4 +1,5 @@
 // Tiles and looks of the distant wonders: bark and leaves of the giant tree, the lamp tower's stone, old bone and iron.
+import { WALL } from './wallLooks';
 import type { SurfaceDef } from '../types';
 import type { TileEntry } from './tiles';
 
@@ -19,6 +20,7 @@ export const WONDER_TILES: Record<string, TileEntry> = {
 export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   // Deep furrowed bark, ridges running up it, lichen in patches.
   greatBark: {
+    relief: { rough: 6 },
     soak: 0.6,
     base: [88, 70, 54],
     layers: [
@@ -30,6 +32,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Leaves as broad as a door, light and dark overlapping.
   greatLeaves: {
+    relief: { rough: 5, fleck: 2.4 }, ground: WALL.foliage,
     turn: 'needle',
     soak: 0.9,
     base: [60, 94, 42],
@@ -43,6 +46,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Huge close-fitted blocks of near-black stone with a cold sheen.
   greatStone: {
+    relief: { rough: 1, seam: 2, round: 0.8 }, ground: WALL.blocks,
     base: [54, 56, 66],
     layers: [
       { kind: 'bricks', w: 16, h: 16, mortar: [30, 31, 38], salt: 409, vary: 14 },
@@ -52,6 +56,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Weathered bone: pale, pitted, cracked along its length.
   oldBone: {
+    relief: { rough: 2.4, fleck: 1 },
     soak: 0.4,
     base: [202, 193, 168],
     layers: [
@@ -63,6 +68,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // The dark inside of a bone, gone to sponge.
   oldMarrow: {
+    relief: { rough: 4, fleck: 2 },
     base: [60, 46, 40],
     spin: true,
     layers: [
@@ -73,6 +79,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Wet dark sinew, corded, a thread of red in it.
   oldSinew: {
+    relief: { rough: 4, fleck: 0.6 },
     soak: 0.9,
     base: [86, 22, 26],
     layers: [
@@ -83,6 +90,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Iron rusted to scales over a dark core.
   oldIron: {
+    relief: { rough: 2.4 }, ground: WALL.rusty,
     soak: 0.3,
     base: [94, 68, 54],
     spin: true,
@@ -94,10 +102,11 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Pale blue-grey rock in thin beds, split clean where it left the ground.
   skyRock: {
+    relief: { rough: 5, fleck: 1.4 },
     soak: 0.6,
     base: [128, 130, 146],
     layers: [
-      { kind: 'waves', freq: 6, warp: { salt: 433, cells: 4, amount: 4 }, amount: [16, 16, 18] },
+      { kind: 'waves', freq: 6, warp: { salt: 433, cells: 4, amount: 2 }, amount: [16, 16, 18] },
       { kind: 'noise', salt: 434, cells: 8, amount: [18, 18, 20] },
       { kind: 'speckle', salt: 435, chance: 0.06, add: [-36, -36, -34] },
       { kind: 'grain', salt: 436, amount: [12, 12, 12] },
@@ -105,6 +114,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Small dark bricks fired again and again till their faces ran.
   kilnBrick: {
+    relief: { rough: 1.2, seam: 1.6, round: 0.8 }, ground: WALL.burnt,
     base: [126, 64, 46],
     layers: [
       { kind: 'bricks', w: 8, h: 4, mortar: [58, 34, 30], salt: 437, vary: 26 },
@@ -114,6 +124,7 @@ export const WONDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // A bed of coals: white and orange, crusted black.
   kilnCoals: {
+    relief: { rough: 5, fleck: 1.6 },
     base: [255, 132, 40],
     spin: true,
     layers: [

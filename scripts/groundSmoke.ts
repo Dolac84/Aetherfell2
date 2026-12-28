@@ -3,8 +3,10 @@ import { SURFACES } from '../src/content/surfaces';
 import { TILE_IDS, TILES } from '../src/content/tiles';
 import { TEX } from '../src/render/materials';
 import { type Box, boxesNew, boxesWrapped, boxNext, GpuGround } from '../src/render/gpu/gpuGround';
+import { SHEET } from '../src/render/gpu/gpuGroundShader';
 import { RECIPE, recipes } from '../src/render/gpu/gpuGroundRecipe';
 import { GPU_RELIEF } from '../src/render/gpu/gpuReliefShader';
+import { cutOf, SHEET_IDS } from '../src/render/gpu/gpuSheetCut';
 import { check, failures } from './smokeKit';
 
 const cells = (b: Box): number => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
@@ -77,5 +79,16 @@ for (const [id, s] of Object.entries(SURFACES)) {
   check(`${id} differs over the land at two sizes or more`, (g.patches?.length ?? 0) + (g.blades ? 1 : 0) + (g.ripples ? 1 : 0) + (g.lay ? 1 : 0) >= 2 && (g.patches?.length ?? 0) <= RECIPE.patches);
 }
 check('cobbles vary in size, some sunken or gone', !!SURFACES.cobble?.ground?.lay?.jitter && !!SURFACES.cobble.ground.lay.missing && !!SURFACES.cobble.ground.lay.sunk);
+
+// Walls, floors and roofs: every surface has a sheet, and its courses can trade places without a seam.
+check('every sheet has a number a texel can hold', SHEET_IDS.length < 256, String(SHEET_IDS.length));
+const two = (v: number, most: number): boolean => v <= most && Number.isInteger(Math.log2(v));
+for (const id of SHEET_IDS) {
+  const s = SURFACES[id];
+  if (!s) { check(`${id} is a surface`, false); continue; }
+  const c = cutOf(s);
+  check(`${id}'s courses fit its sheet over and over`, (c.band === 0 || two(c.band, 32)) && two(c.unit, SHEET.run), `${c.band} by ${c.unit}`);
+}
+for (const id of ['stone', 'brick', 'wood', 'roof', 'halfTimber', 'mineRock', 'hull']) check(`${id} differs over the world`, !!SURFACES[id]?.ground);
 
 failures();
