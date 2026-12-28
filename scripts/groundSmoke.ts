@@ -7,6 +7,10 @@ import { SHEET } from '../src/render/gpu/gpuGroundShader';
 import { RECIPE, recipes } from '../src/render/gpu/gpuGroundRecipe';
 import { GPU_RELIEF } from '../src/render/gpu/gpuReliefShader';
 import { cutOf, SHEET_IDS } from '../src/render/gpu/gpuSheetCut';
+import { sheetLooks } from '../src/render/gpu/gpuSheetShader';
+import { packPieces } from '../src/render/gpu/gpuSolid';
+import { blocksOf, columns } from '../src/render/gpu/gpuStructures';
+import { PIECE_FLOATS, SHAPE_PIECES } from '../src/content/shapes';
 import { check, failures } from './smokeKit';
 
 const cells = (b: Box): number => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
@@ -90,5 +94,22 @@ for (const id of SHEET_IDS) {
   check(`${id}'s courses fit its sheet over and over`, (c.band === 0 || two(c.band, 32)) && two(c.unit, SHEET.run), `${c.band} by ${c.unit}`);
 }
 for (const id of ['stone', 'brick', 'wood', 'roof', 'halfTimber', 'mineRock', 'hull']) check(`${id} differs over the world`, !!SURFACES[id]?.ground);
+
+// What a wall's pixel reads in place of the cells themselves must say the same as they do.
+const brick = new Uint8Array(8192);
+const put: [number, number, number][] = [[0, 0, 0], [15, 0, 3], [3, 9, 4], [12, 15, 15], [7, 7, 11]];
+for (const [x, y, z] of put) brick[(x + (z & 3) * 16 + y * 64 + (z >> 2) * 1024) * 2] = 1;
+const cols = columns(brick), blocks = blocksOf(brick);
+let astray = 0;
+for (let z = 0; z < 16; z++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+  const near = (e: number): boolean => put.some((c) => c[0] >> e === x >> e && c[1] >> e === y >> e && c[2] >> e === z >> e);
+  if ((((cols[y * 16 + x] as number) >> z) & 1) === 1 !== near(0)) astray++;
+  if ((((blocks[z >> 2] as number) >> ((y >> 2) * 4 + (x >> 2))) & 1) === 1 !== near(2)) astray++;
+}
+check("a brick's columns and blocks hold its cells and no others", astray === 0, String(astray));
+check('what every sheet lays over the world fits what any card can hold at hand', sheetLooks().length <= 4096, String(sheetLooks().length));
+const packed = packPieces(SHAPE_PIECES), wide = packed.length / (SHAPE_PIECES.length / PIECE_FLOATS);
+const same = (i: number, k: number): boolean => packed[i * wide + (k < 3 ? k : k < 6 ? k + 1 : k === 6 ? 3 : k + 1)] === SHAPE_PIECES[i * PIECE_FLOATS + k];
+check('every number of every shape is where the shader looks', Array.from({ length: SHAPE_PIECES.length }, (_, j) => same(Math.floor(j / PIECE_FLOATS), j % PIECE_FLOATS)).every(Boolean));
 
 failures();

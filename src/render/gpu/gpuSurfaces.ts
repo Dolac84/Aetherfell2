@@ -122,6 +122,8 @@ float surfShine = 0.0;
 // surf() (neighbour blends after it keep it), or by the pass itself where it has no surface (far land); -1 = not known.
 float surfGloss = -1.0;
 float surfGlossOf(int mat, bool wall){ int idx = mat * 2 + (wall ? 1 : 0); return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).r; }
+// Its gloss, wave, moss and (in one byte) turn with the year and hold on snow.
+vec4 surfMore(int idx){ return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0); }
 float surfShineOf(int idx){ return mod(floor(texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + idx / ${DRIFT_W}), 0).a * 255.0 + 0.5), 128.0) / 127.0; }
 int surfTurnOf(int idx){ return int(texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).a * 255.0 + 0.5) >> 4; }
 float surfMossOf(int mat){ int idx = mat * 2; return texelFetch(uSurf, ivec2(idx % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + idx / ${DRIFT_W}), 0).b; }
@@ -169,10 +171,4 @@ vec3 surf(int mat, bool wall, vec2 uv, ivec3 key){
 // texel leans to its x and y neighbour. Half and half on the edge, 'width' texels to either side (SURFACE_MIX), centres stay pure.
 vec2 edgeLean(vec2 f, vec2 texels, float width){ return max(vec2(0.0), 0.5 - 0.5 * min(f, 1.0 - f) * texels / width); }
 float surfNoise(vec2 p, int salt){ ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(surfRand(ivec3(i, salt)).x, surfRand(ivec3(i + ivec2(1, 0), salt)).x, f.x), mix(surfRand(ivec3(i + ivec2(0, 1), salt)).x, surfRand(ivec3(i + 1, salt)).x, f.x), f.y); }
-// Soft patches across the world (lighter/darker, warmer/cooler) so one surface never repeats the same; fades out far away.
-vec3 surfPatches(vec3 col, vec2 p, float dist){
-  float k = 1.0 - smoothstep(${SURFACE_MIX.patchFade[0].toFixed(1)}, ${SURFACE_MIX.patchFade[1].toFixed(1)}, dist); p /= ${SURFACE_MIX.patchSize.toFixed(1)};
-  float s = surfNoise(p, 1) * 0.65 + surfNoise(p * 2.7, 2) * 0.35, w = surfNoise(p * 0.6, 3);
-  return col * (1.0 + (s - 0.5) * ${(2 * SURFACE_MIX.patchShade).toFixed(3)} * k) * (1.0 + (w - 0.5) * ${(2 * SURFACE_MIX.patchWarm).toFixed(3)} * k * vec3(1.0, 0.3, -1.0));
-}`;
+  return mix(mix(surfRand(ivec3(i, salt)).x, surfRand(ivec3(i + ivec2(1, 0), salt)).x, f.x), mix(surfRand(ivec3(i + ivec2(0, 1), salt)).x, surfRand(ivec3(i + 1, salt)).x, f.x), f.y); }`;

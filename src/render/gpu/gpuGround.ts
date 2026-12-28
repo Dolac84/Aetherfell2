@@ -3,6 +3,7 @@ import { TEX } from '../materials';
 import { compile, loc, makeTexture } from './glUtil';
 import { GROUND_PAINT } from './gpuGroundPaint';
 import { RECIPE, recipes } from './gpuGroundRecipe';
+import { bindNoise } from './gpuNoise';
 import { GPU_RELIEF } from './gpuReliefShader';
 import { GROUND_LODS } from './gpuTerrainPicture';
 
@@ -204,6 +205,7 @@ export class GpuGround {
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.uniform1i(loc(gl, p, name), i);
     });
+    bindNoise(gl, p, 2);
     gl.uniform2i(loc(gl, p, 'uAt'), l.ox, l.oy);
     this.painted[which] += map.paint(boxes, p, this.lean);
     gl.enable(gl.DEPTH_TEST);

@@ -115,18 +115,18 @@ void main(){
   if (uTexOn > 0.5) base = terrainPicture(base, d);
   // Past the pictures the land keeps its lights and darks for as long as they are bigger than a pixel, so no line shows where they end.
   float broad = vA > 0.01 ? 0.0 : smoothstep(uTexFade.x, uTexFade.y, d) * (1.0 - smoothstep(0.6, 2.2, px));
-  if (broad > 0.0) base *= 1.0 + broad * 0.4 * (0.6 * surfNoise(gPos * 0.42, 34) + 0.4 * surfNoise(gPos * 1.1, 35) - 0.5);
+  if (broad > 0.0) base *= 1.0 + broad * 0.4 * (0.6 * shNoise(gPos * 0.42, 34) + 0.4 * shNoise(gPos * 1.1, 35) - 0.5);
   // How much a film shines on this ground: its own surface's, fading to far land's (no surface known there) with the detail.
   surfGloss = mix(surfGloss < 0.0 ? uFarFilm.x : surfGloss, uFarFilm.x, uTexOn > 0.5 ? smoothstep(uTexFade.x, uTexFade.y, d) : 1.0);
   if (uTexOn > 0.5 && vA <= 0.99) base = reliefColour(base); // dark hollows
   // Soft patches across the land (the near ground never looks flat).
-  base = surfPatches(base, vPos.xy, d);
+  base = landPatches(base, vPos.xy, d);
   // Fallen leaves under the woods that shed them: loose texels near, their mean far off; thinned where feet have pressed them.
   if (vWood > 0.02 && vA < 0.01) {
     vec4 lt = yrTurn(${turnRow('litter')}, vLand); float am = lt.a * smoothstep(0.02, 0.6, vWood) * ${LITTER};
     if (am > 0.0) {
       vec2 tx = floor(gPos * 16.0); float r = h2(tx * 0.37 + 3.1), k = smoothstep(uTexFade.x * 0.6, uTexFade.y, d);
-      float on = r < am * (0.45 + 1.1 * surfNoise(vPos.xy * 0.7, 23)) ? 1.0 : 0.0;
+      float on = r < am * (0.45 + 1.1 * shNoise(vPos.xy * 0.7, 23)) ? 1.0 : 0.0;
       base = mix(base, lt.rgb * mix(0.65 + 0.7 * h2(tx * 0.71), 1.0, k), mix(on, am, k));
     }
   }

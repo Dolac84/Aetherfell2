@@ -1,7 +1,10 @@
 // Shader text for sheets: how a wall, floor or any 3D cell's face finds its texels (never the same twice in a row) and how a look sinks into their depth
-import { RECIPE } from './gpuGroundRecipe';
+import { SURFACES } from '../../content/surfaces';
+import type { SurfaceDef } from '../../types';
+import { RECIPE, recipe } from './gpuGroundRecipe';
 import { SHEET } from './gpuGroundShader';
-import { CUT } from './gpuSheetCut';
+import { NOISE, NOISE_SHADER } from './gpuNoise';
+import { CUT, SHEET_IDS } from './gpuSheetCut';
 import { SHEET_ROW } from './gpuSurfaces';
 
 /**
@@ -9,14 +12,27 @@ import { SHEET_ROW } from './gpuSurfaces';
  * depth fades out between `near` and `far` m and where a pixel covers more than `coarse` texels; the facing (light on the bumps) holds on longer.
  * `shade` texels toward the sun or moon are looked at for the bumps' own shadows, up to `shadeFar` m. `crease` darkens hollows `creaseAt` m deep.
  * `ragged`: texels a loose surface creeps over its loose neighbour. `block`: texels (a power of two) before a surface with no courses takes another part of its sheet.
- * `lods`: halvings of detail. `noise`: size of the noise picture (its red a plain grain, its green soft blots `blot` of its texels wide, for the patches).
+ * `lods`: halvings of detail.
  */
-export const GPU_SHEET = { span: 0.1, steps: 9, near: 12, far: 24, coarse: [0.8, 3], shade: 4, shadeFar: 11, crease: 0.3, creaseAt: 0.05, ragged: 3, block: 128, lods: 6, noise: 512, blot: 8 } as const;
+export const GPU_SHEET = { span: 0.1, steps: 9, near: 12, far: 24, coarse: [0.8, 3], shade: 4, shadeFar: 11, crease: 0.3, creaseAt: 0.05, ragged: 3, block: 128, lods: 6 } as const;
 const G = GPU_SHEET;
 const R = RECIPE;
 const S = SHEET;
 const RUN = Math.log2(S.run);
 const f = (v: number): string => v.toFixed(4);
+
+/** What a surface's patches need where it is drawn, kept as plain numbers a shader reads without a texture: its base colour and how many patches, then two rows a patch. */
+const LOOK = 1 + R.patches * 2;
+export function sheetLooks(): Float32Array {
+  const out = new Float32Array(SHEET_IDS.length * LOOK * 4);
+  SHEET_IDS.forEach((id, i) => {
+    const r = recipe(SURFACES[id] as SurfaceDef, 0, false, 1);
+    const [base, many] = [r[0] as number[], r[5] as number[]];
+    out.set([...base.slice(0, 3), many[3] as number], i * LOOK * 4);
+    for (let k = 0; k < R.patches * 2; k++) out.set(r[R.patchAt + (k >> 1) * 3 + (k & 1)] as number[], (i * LOOK + 1 + k) * 4);
+  });
+  return out;
+}
 
 /**
  * GLSL (after SURFACE_SHADER). `sheetFace` measures a face in texels along two ways of its own, `T` (level) and `B` (down it, or south on the flat):
@@ -25,10 +41,7 @@ const f = (v: number): string => v.toFixed(4);
  * `shAt` the texel really seen.
  */
 export const SHEET_SHADER = `
-uniform highp sampler2DArray uSheet, uSheetUp; uniform highp sampler2D uRecipe; uniform sampler2D uNoise; uniform vec3 uSunDir;
-vec4 rcp(int layer, int row){ return texelFetch(uRecipe, ivec2(layer, row), 0); }
-// Soft noise with a value at every whole number, one fetch.
-float shNoise(vec2 p, int salt){ vec2 i = floor(p), k = p - i; k = k * k * (3.0 - 2.0 * k); return textureLod(uNoise, (i + vec2(salt * 37, salt * 71) + k + 0.5) / ${G.noise}.0, 0.0).r; }
+uniform highp sampler2DArray uSheet, uSheetUp; uniform vec3 uSunDir; layout(std140) uniform Looks { vec4 uLook[${SHEET_IDS.length * LOOK}]; };${NOISE_SHADER}
 vec3 shN; float shSun = 1.0; ivec2 shAt;
 int shLayer = 0, shHb = 0, shUnit = 0, shFlags = 0, shKey = 0, shRow, shRun, shShift, shPick; float shUneven = 0.0; ivec2 shOff;
 void sheetFace(vec3 n, ivec3 o, vec3 p, out ivec2 at, out vec2 uv, out vec3 T, out vec3 B, out int key){
@@ -43,8 +56,8 @@ void sheetFace(vec3 n, ivec3 o, vec3 p, out ivec2 at, out vec2 uv, out vec3 T, o
 vec2 sheetPatch(vec3 n, vec3 T, vec3 w){ return abs(n.z) > 0.6 ? w.xy : vec2(dot(T, w) + dot(n.xy, w.xy), w.z); }
 ivec4 sheetCut(int mat, bool wall){ int idx = mat * 2 + (wall ? 1 : 0); return ivec4(texelFetch(uSurf, ivec2(idx & 255, ${SHEET_ROW} + (idx >> 8)), 0) * 255.0 + 0.5); }
 bool sheetLoose(ivec4 cut){ return (cut.g & 15) == 0 && (cut.b & ${CUT.whole}) == 0; }
-void sheetBegin(int mat, bool wall, int key, vec2 uv){
-  ivec4 c = sheetCut(mat, wall); shLayer = c.r; shHb = c.g & 15; shUnit = c.g >> 4; shFlags = c.b; shUneven = float(c.a) / 255.0; shKey = key; shRow = shRun = 1 << 30;
+void sheetBegin(ivec4 c, int key, vec2 uv){
+  shLayer = c.r; shHb = c.g & 15; shUnit = c.g >> 4; shFlags = c.b; shUneven = float(c.a) / 255.0; shKey = key; shRow = shRun = 1 << 30;
   if (shHb > 0) return;
   ivec2 b = ivec2(0); if ((shFlags & ${CUT.whole}) == 0) { uv = floor(uv); b = ivec2(floor((uv + (vec2(shNoise(uv / 5.0, 1), shNoise(uv / 5.0, 2)) - 0.5) * 22.0) / ${f(G.block)})); }
   shOff = ivec2(surfRand(ivec3(b, key)).xy * ${S.size}.0);
@@ -93,19 +106,19 @@ vec3 sheet(int mat, bool wall, ivec2 at, vec2 uv, vec3 w0, vec3 T, vec3 B, vec3 
   int lod = surfLod; if (lod > shHb) shRow = 1 << 30;
   ivec2 s = sheetTexel(c, shHb == 0 ? 0 : max(shHb, lod)); vec4 t = texelFetch(uSheet, ivec3(s >> lod, layer), lod);
   if (surfLodT > 0.0) t = mix(t, texelFetch(uSheet, ivec3(s >> (lod + 1), layer), lod + 1), surfLodT);
-  vec4 bd = rcp(layer, 0), l5 = rcp(layer, 5); vec3 col = t.rgb, base = bd.rgb; float joint = mix(0.25, step(up.g, 0.002), k);
+  int look = layer * ${LOOK}; vec4 bd = uLook[look]; vec3 col = t.rgb, base = bd.rgb; float joint = mix(0.25, step(up.g, 0.002), k);
   // The surface's patches, laid over the world itself: the same from any distance.
-  vec2 p = (vec2(c - at) + 0.5 - uv) / 16.0; p = sheetPatch(n, T, w0 + T * p.x + B * p.y); int many = int(l5.w); float speck = texelFetch(uNoise, c & ${G.noise - 1}, 0).r - 0.5;
+  vec2 p = (vec2(c - at) + 0.5 - uv) / 16.0; p = sheetPatch(n, T, w0 + T * p.x + B * p.y); int many = int(bd.w); float speck = many > 0 ? texelFetch(uNoise, c & ${NOISE.size - 1}, 0).r - 0.5 : 0.0;
   for (int i = 0; i < many; i++){
-    vec4 a = rcp(layer, ${R.patchAt} + i * 3); vec2 m = p / a.x; int salt = int(a.w); float v = textureLod(uNoise, m * ${f(G.blot / G.noise)} + vec2(salt * 37, salt * 71) / 128.0, 0.0).g;
+    vec4 a = uLook[look + 1 + i * 2]; vec2 m = p / a.x; int salt = ${R.patchSalt} + i * 3; float v = textureLod(uNoise, m * ${f(NOISE.blot / NOISE.size)} + vec2(salt * 37, salt * 71) / 128.0, 0.0).g;
     v = smoothstep(a.y - a.z, a.y + a.z, v + speck * a.z * 1.1); if (v <= 0.0) continue;
-    vec4 b = rcp(layer, ${R.patchAt + 1} + i * 3), w = rcp(layer, ${R.patchAt + 2} + i * 3);
-    v *= (w.z == 1.0 ? joint : w.z == 2.0 ? 1.0 - joint : 1.0 - 0.75 * joint);
+    vec4 b = uLook[look + 2 + i * 2]; float on = mod(a.w, 4.0);
+    v *= (on == 1.0 ? joint : on == 2.0 ? 1.0 - joint : 1.0 - 0.75 * joint);
     col = mix(col, b.rgb + (col - base) * b.a + (b.a < 0.7 ? base * 0.2 * speck : vec3(0.0)), v);
   }
   col = max(col, vec3(0.0)) * (1.0 - ${f(G.crease)} * min(1.0, (1.0 - up.r) * ${f(G.span / G.creaseAt)}) * k);
-  if (surfGloss < 0.0) surfGloss = surfGlossOf(mat, wall);
+  vec4 more = surfMore(idx); if (surfGloss < 0.0) surfGloss = more.r;
   surfShine = max(surfShine, surfShineOf(idx));
-  int turn = surfTurnOf(idx); if (turn > 0) col *= mix(vec3(1.0), yrTurn(turn, surfLand).rgb, t.a);
+  int turn = int(more.a * 255.0 + 0.5) >> 4; if (turn > 0) col *= mix(vec3(1.0), yrTurn(turn, surfLand).rgb, t.a);
   return col;
 }`;

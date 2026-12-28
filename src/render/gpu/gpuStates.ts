@@ -15,6 +15,9 @@ const SEASON = SHOWN_STATES.findIndex((s) => MATTER_STATES[s].season);
 export const FROST = SHOWN_STATES.indexOf('frost');
 export const BARED = SHOWN_STATES.findIndex((s) => MATTER_STATES[s].bares);
 
+/** The films that ripple (puddles). */
+const RIPPLES = [...LOOKS.ripple].flatMap((v, i) => (v > 0 ? [i] : []));
+
 export { STATE_COUNT, STATE_LAYERS };
 
 /** GLSL: needs SURFACE_SHADER (surfLoose) before it. `at` is the texel of the spot in uState. */
@@ -39,8 +42,10 @@ vec3 stBlend(vec3 col, int i, float w, vec2 uv, float speck, float flick, inout 
 vec3 blendStates(vec3 col, ivec2 at, vec2 uv, float rain, float lie, float flick, inout vec3 glow){
   if (lie > 0.0) lie = max(0.0, lie - texelFetch(uState, ivec3(at, ${BARED >> 2}), 0)[${BARED & 3}]);
   float speck = stHash(floor(uv * 0.5));
+  vec4 four = vec4(0.0);
   for (int i = 0; i < STATES; i++){
-    float w = min(1.0, texelFetch(uState, ivec3(at, i / 4), 0)[i % 4] + rain * uStRain[i] + (i == ${SEASON} ? lie : 0.0));
+    if ((i & 3) == 0) four = texelFetch(uState, ivec3(at, i >> 2), 0); // a texel holds four of them
+    float w = min(1.0, four[i & 3] + rain * uStRain[i] + (i == ${SEASON} ? lie : 0.0));
     if (w > 0.0) col = stBlend(col, i, w, uv, speck, flick, glow);
   }
   return col;
@@ -48,8 +53,7 @@ vec3 blendStates(vec3 col, ivec2 at, vec2 uv, float rain, float lie, float flick
 // How much of the spot is a film that ripples (puddles): every state's strength there times its ripple.
 float stateRipple(ivec2 at, float rain){
   float s = 0.0;
-  for (int i = 0; i < STATES; i++) if (uStRipple[i] > 0.0) s += min(1.0, texelFetch(uState, ivec3(at, i / 4), 0)[i % 4] + rain * uStRain[i]) * uStRipple[i];
-  return min(1.0, s);
+${RIPPLES.map((i) => `  s += min(1.0, texelFetch(uState, ivec3(at, ${i >> 2}), 0)[${i & 3}] + rain * uStRain[${i}]) * uStRipple[${i}];\n`).join('')}  return min(1.0, s);
 }
 // Films that lie on water (blood) colour it, blended smoothly between cells (q: position in cells) so it clouds, not tiles.
 vec3 waterStains(vec3 col, vec2 q){

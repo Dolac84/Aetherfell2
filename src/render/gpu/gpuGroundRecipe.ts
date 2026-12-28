@@ -9,7 +9,7 @@ import { TEX } from '../materials';
 type V4 = [number, number, number, number];
 
 /** Rows of the recipe picture (a column per tile code): what each holds is in `recipe` below. */
-export const RECIPE = { patches: 4, layers: 5, patchAt: 9, layerAt: 21, topAt: 36, rows: 37 } as const;
+export const RECIPE = { patches: 4, layers: 5, patchAt: 9, patchSalt: 80, layerAt: 21, topAt: 36, rows: 37 } as const;
 const R = RECIPE;
 /** Layer kinds, as the shader's switch knows them. */
 const KIND: Record<SurfaceLayer['kind'], number> = { grain: 1, noise: 2, speckle: 3, waves: 4, lines: 5, bricks: 6, boards: 7, rings: 8, patches: 9, frame: 10 };
@@ -55,8 +55,9 @@ function layer(l: SurfaceLayer, fleck: number, whole: boolean): V4[] {
   }
 }
 
-function patch(p: GroundPatch, salt: number): V4[] {
-  return [[p.size, patchLevel(p.share), p.soft, salt], [...rgb(p.colour), p.keep ?? 0.6], [(p.rise ?? 0) / 100, p.bare ? 1 : 0, ON[p.on ?? 'all'], 0]];
+/** The last number of its first row: where it may lie (ON), and 4 more where nothing grows on it. Its noise is `patchSalt` and three on for each patch before it. */
+function patch(p: GroundPatch): V4[] {
+  return [[p.size, patchLevel(p.share), p.soft, ON[p.on ?? 'all'] + (p.bare ? 4 : 0)], [...rgb(p.colour), p.keep ?? 0.6], [(p.rise ?? 0) / 100, 0, 0, 0]];
 }
 
 /** How far a ground's lights and darks lie apart (share of its own light), for the ground past the painted map. */
@@ -106,7 +107,7 @@ export function recipe(def: SurfaceDef, roots: number, liquid: boolean, reach: n
     [w?.wave ?? 0, (w?.tall ?? 0) / 100, w ? patchLevel(w.share) : 1, b?.hang ? 1 : 0],
     [...rgb(w?.tone ?? 0), mottle(def, d.light)],
   ];
-  (g.patches ?? []).slice(0, R.patches).forEach((p, i) => patch(p, 80 + i * 3).forEach((v, j) => (out[R.patchAt + i * 3 + j] = v)));
+  (g.patches ?? []).slice(0, R.patches).forEach((p, i) => patch(p).forEach((v, j) => (out[R.patchAt + i * 3 + j] = v)));
   def.layers.slice(0, R.layers).forEach((l, i) => layer(l, r.fleck, strapped).forEach((v, j) => (out[R.layerAt + i * 3 + j] = v)));
   out[R.topAt] = [top(def, r, b?.tall ?? 0) / 100, 0, 0, 0];
   return Array.from({ length: R.rows }, (_, i) => out[i] ?? [0, 0, 0, 0]);

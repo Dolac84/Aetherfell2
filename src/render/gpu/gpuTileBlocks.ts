@@ -50,7 +50,7 @@ ${MOSS_SHADER}
 ${DOOR_SHADER}
 ${SURFACE_OUT}
 ${STATE_SHADER}
-uniform vec3 uEye, uFog; uniform float uFogDist, uRainWet, uTime;
+uniform vec3 uEye, uFog; uniform float uFogDist, uRainWet, uTime, uStAny;
 in vec3 vPos, vRest, vLeaf; flat in float fMat; flat in int vInst; layout(location = 0) out vec4 o;
 void main(){
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))), m = normalize(cross(dFdx(vRest), dFdy(vRest))), d = vPos - uEye; float far = length(d); d /= far;
@@ -60,12 +60,12 @@ void main(){
   bool wall = abs(n.z) <= 0.6; vec3 rest = wall ? vRest : vPos; ivec3 o0 = ivec3(floor(rest)); ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(wall ? m : n, o0, rest - vec3(o0), at, uv, T, B, key);
   if (wall) { float c = dot(m.xy, n.xy), s = m.x * n.y - m.y * n.x; T.xy = vec2(c * T.x - s * T.y, s * T.x + c * T.y); B = vec3(0.0, 0.0, -1.0); }
   float lie = wall ? 0.0 : yrLie(vPos.xy, surfLand) * surfHolds(int(fMat), false);
-  sheetBegin(int(fMat), wall, key, vec2(at) + uv);
+  sheetBegin(sheetCut(int(fMat), wall), key, vec2(at) + uv);
   vec3 col = sheet(int(fMat), wall, at, uv, rest, T, B, n, d, far, texels * max(abs(dot(n, d)), 0.2), uSunDir);
   // A pair of leaves has a ring each, either side of where they meet.
   if (wall && vLeaf.z > -5.0) { float u = (abs(m.x) > abs(m.y) ? vLeaf.y : vLeaf.x) - 0.5; col = doorRing(col, vec2(abs(u) * 16.0 - 3.0, vLeaf.z * 16.0)); }
   vec3 glow = vec3(0.0);
-  col = blendStates(col, ivec2(vInst % ${ST_W}, vInst / ${ST_W}), vec2(shAt & 4095) + 0.5, uRainWet, lie, 0.75 + 0.25 * sin(uTime * 40.0 + vPos.x * 1.7 + vPos.y * 2.3), glow);
+  if (uStAny > 0.0 || uRainWet > 0.0 || lie > 0.0) col = blendStates(col, ivec2(vInst % ${ST_W}, vInst / ${ST_W}), vec2(shAt & 4095) + 0.5, uRainWet, lie, 0.75 + 0.25 * sin(uTime * 40.0 + vPos.x * 1.7 + vPos.y * 2.3), glow);
   vec3 moss = mossOn(int(fMat), wall, vPos, far, col);
   surfaceOut(col, normalize(mix(shN, n, 0.7 * lie)), 0.76 + 0.24 * shSun, surfShine);
   float f = min(0.97, 1.0 - exp(-far / uFogDist));
@@ -184,6 +184,7 @@ export class GpuTileBlocks {
     this.sheets.bind(p, 8, [env.lx, env.ly, env.lz]);
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
+    gl.uniform1f(loc(gl, p, 'uStAny'), this.stAny ? 1 : 0);
     moss.bind(gl, p, time);
     gl.uniformMatrix4fv(loc(gl, p, 'uVP'), false, vp);
     gl.uniform3f(loc(gl, p, 'uEye'), eye.x, eye.y, eye.z);

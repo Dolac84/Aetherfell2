@@ -5,8 +5,9 @@ import { compile, loc, makeTexture, makeTextureArray } from './glUtil';
 import { GROUND_PAINT, leanPainter } from './gpuGroundPaint';
 import { RECIPE, recipe } from './gpuGroundRecipe';
 import { SHEET, SHEET_PAINT_SHADER } from './gpuGroundShader';
+import { bindNoise } from './gpuNoise';
 import { SHEET_IDS } from './gpuSheetCut';
-import { GPU_SHEET } from './gpuSheetShader';
+import { GPU_SHEET, sheetLooks } from './gpuSheetShader';
 import { SURFACE_SHADER } from './gpuSurfaces';
 
 const N = SHEET.size;
@@ -23,28 +24,6 @@ void main(){
   oRise = vec4(1.0 - clamp((rcp(uLayer, ${RECIPE.topAt}).x - gRise) / ${GPU_SHEET.span.toFixed(4)}, 0.0, 1.0), gJoint ? 0.0 : 1.0, 0.0, 1.0);
 }`;
 
-/** Red: a grain of its own to every texel. Green: soft blots `blot` texels wide, in three sizes; both wrap. */
-function noisePicture(q: number, blot: number): Uint8Array {
-  const px = new Uint8Array(q * q * 2);
-  let r = 1;
-  for (let i = 0; i < px.length; i += 2) px[i] = (r = Math.imul(r, 1664525) + 1013904223) >>> 24;
-  const sum = new Float32Array(q * q);
-  for (const [times, weight, from] of [[1, 0.55, 0], [2, 0.3, 91], [5, 0.15, 173]] as const) {
-    const many = (q / blot) * times;
-    const at = (x: number, y: number): number => px[(((y % many) + from) * q + (x % many) + from) * 2] as number;
-    for (let y = 0; y < q; y++) {
-      const fy = (y * times) / blot, iy = Math.floor(fy), ky = (fy - iy) ** 2 * (3 - 2 * (fy - iy));
-      for (let x = 0; x < q; x++) {
-        const fx = (x * times) / blot, ix = Math.floor(fx), kx = (fx - ix) ** 2 * (3 - 2 * (fx - ix));
-        const top = at(ix, iy) * (1 - kx) + at(ix + 1, iy) * kx, low = at(ix, iy + 1) * (1 - kx) + at(ix + 1, iy + 1) * kx;
-        sum[y * q + x] = (sum[y * q + x] as number) + weight * (top * (1 - ky) + low * ky);
-      }
-    }
-  }
-  sum.forEach((v, i) => (px[i * 2 + 1] = v));
-  return px;
-}
-
 export class GpuSheets {
   private readonly prog: WebGLProgram;
   private readonly lean: WebGLProgram;
@@ -53,7 +32,7 @@ export class GpuSheets {
   private readonly relief: WebGLTexture;
   private readonly rise: WebGLTexture;
   private readonly recipe: WebGLTexture;
-  private readonly noise: WebGLTexture;
+  private readonly looks: WebGLBuffer;
   private readonly fbo: WebGLFramebuffer;
   private readonly leanFbo: WebGLFramebuffer;
   private done = 0;
@@ -73,10 +52,9 @@ export class GpuSheets {
     SHEET_IDS.forEach((id, i) => recipe(SURFACES[id] as SurfaceDef, 0, false, 1).forEach((v, row) => px.set(v, (row * n + i) * 4)));
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, RECIPE.rows, gl.RGBA, gl.FLOAT, px);
-    const Q = GPU_SHEET.noise;
-    this.noise = makeTexture(gl, gl.RG8, Q, Q, gl.RG, gl.UNSIGNED_BYTE);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, Q, Q, gl.RG, gl.UNSIGNED_BYTE, noisePicture(Q, GPU_SHEET.blot));
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.looks = gl.createBuffer() as WebGLBuffer;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.looks);
+    gl.bufferData(gl.UNIFORM_BUFFER, sheetLooks(), gl.STATIC_DRAW);
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.rise, 0);
@@ -114,18 +92,21 @@ export class GpuSheets {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.DEPTH_TEST);
+    if (!this.settled) return; // the game waits for them all: their smaller sizes are made once
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.colour);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   }
 
-  /** For a program with SHEET_SHADER, on four units from `unit`; `sun`: which way the sun or moon stands. */
+  /** For a program with SHEET_SHADER, on three units from `unit`; `sun`: which way the sun or moon stands. */
   bind(p: WebGLProgram, unit: number, sun: readonly [number, number, number]): void {
     const gl = this.gl;
-    ([['uSheet', this.colour, gl.TEXTURE_2D_ARRAY], ['uSheetUp', this.relief, gl.TEXTURE_2D_ARRAY], ['uRecipe', this.recipe, gl.TEXTURE_2D], ['uNoise', this.noise, gl.TEXTURE_2D]] as const).forEach(([name, t, kind], i) => {
+    ([['uSheet', this.colour], ['uSheetUp', this.relief]] as const).forEach(([name, t], i) => {
       gl.activeTexture(gl.TEXTURE0 + unit + i);
-      gl.bindTexture(kind, t);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
       gl.uniform1i(loc(gl, p, name), unit + i);
     });
+    bindNoise(gl, p, unit + 2);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.looks); // the only block of numbers there is: every program's sits at 0
     const s = Math.hypot(...sun) || 1;
     gl.uniform3f(loc(gl, p, 'uSunDir'), sun[0] / s, sun[1] / s, sun[2] / s);
     gl.activeTexture(gl.TEXTURE0);

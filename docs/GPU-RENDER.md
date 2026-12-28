@@ -69,6 +69,9 @@ Measure with `scripts/passBench.mjs <picture folder> <scenes>` (`OUT=<build>`): 
 - Surface fog: the pressure solve holds four cells a texel, so `FOG_N` must be even.
 - Far lights, motes and far shapes (`gpuFarLights.ts`, `gpuMotes.ts`, `gpuFarForms.ts`) are plain lists of points, never one stamped shape per item: a card draws tiny stamped shapes slowly.
 - Far towns (`gpuFarBuildings.ts` `townOf`): a town's cells and outline are sorted once per print and kept, so a rebuild only packs them.
+- Walls and land (`gpuStructures.ts`, `gpuRenderer.ts`): the nearest bricks are drawn first and the depth so far is copied a few times (`GPU_STRUCT.occlude`). A wall pixel already hidden stops before it looks up any colour, and the land is drawn after the first copy, so what a wall covers is never painted.
+- Finding a wall's cell (`gpuStructShader.ts`): `fB3` says which blocks of a brick are empty, `uCols` holds a column of cells in one number, and a brick looked up once is kept (`slotOf`). States are read only in bricks that have any (`fB2.w`).
+- Soft patches (`gpuNoise.ts`): all noise on land and walls is one small picture, one look-up each. What a sheet's patches need is a uniform block (`sheetLooks`, at most 1024 vec4s on the weakest cards). Never bring back noise made of `surfRand` corners in a surface that fills the screen.
 - `gpuSolid.ts` and `gpuSolidWater.ts` send the ground round the eye again only when a chunk, brick or door in reach has changed.
 - Never ask the page for its size in a frame (a `ResizeObserver` tells it), and never make land for an effect: read only `tiles.loaded` ground.
 - A shader input needs its type in the pattern in `gpuPrograms.ts` `compile`, or `attrib` gives -1 and the draw is silently dropped.

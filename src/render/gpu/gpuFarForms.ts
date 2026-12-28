@@ -66,7 +66,7 @@ void main(){
   surfLodFrom(max(fwidth(vPos.xy), fwidth(vPos.zz)) * 16.0);
   surfLand = yrLand(vPos.z); bool wall = fRoof < 0.5 && abs(n.z) <= 0.6;
   ivec3 o0 = ivec3(floor(vPos)); ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(n, o0, vPos - vec3(o0), at, uv, T, B, key);
-  sheetBegin(int(fMat), wall, key, vec2(at) + uv);
+  sheetBegin(sheetCut(int(fMat), wall), key, vec2(at) + uv);
   vec3 col = sheet(int(fMat), wall, at, uv, vPos, T, B, n, vec3(0.0), 1e4, 1e4, vec3(0.0)); // colours only: its bumps are long gone from sight
   if (n.z > 0.2) col = mix(col, YR_SNOW, 0.95 * yrLie(vPos.xy, surfLand) * smoothstep(0.2, 0.6, n.z));
   surfaceOut(col, n, 1.0, surfShine);

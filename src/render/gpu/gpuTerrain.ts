@@ -4,6 +4,7 @@
  * Heights and colours live in textures; the vertex shader displaces a fixed grid. Each level hides the part the
  * finer one already covers. Fog is depth based. Read-only on the sim.
  */
+import { bindNoise } from './gpuNoise';
 import type { MossRings } from './gpuMoss';
 import { compile, loc, makeTexture, makeTextureArray } from './glUtil';
 import { bindStateLooks, STATE_LAYERS } from './gpuStates';
@@ -240,6 +241,7 @@ export class GpuTerrain {
     this.tracks?.bind(p, 7);
     this.air?.bindAir(p, 8);
     this.ground.bind(p, 9, [env.lx, env.ly, env.lz]);
+    bindNoise(gl, p, 14); // 13 is the water's own waves (gpuWater), 15 the year
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     gl.uniform4fv(loc(gl, p, 'uWave'), sway.wave);

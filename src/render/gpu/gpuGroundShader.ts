@@ -1,6 +1,7 @@
 // Shader text that lays a ground out over the world: any texel's colour, height and growth from its tile's recipe, never a repeating picture
 import { TEX } from '../materials';
 import { RECIPE } from './gpuGroundRecipe';
+import { NOISE_SHADER } from './gpuNoise';
 
 const R = RECIPE;
 
@@ -10,8 +11,8 @@ uniform highp sampler2D uRecipe;
 vec4 rcp(int code, int row){ return texelFetch(uRecipe, ivec2(code, row), 0); }`;
 
 /** GLSL for painter and land alike (after SURFACE_SHADER): the recipes, whose ground a texel is, and the wide patches every distance shows the same. */
-export const GROUND_PATCHES = `${RECIPES}
-float tnoise(ivec2 t, float size, int salt){ return surfNoise((vec2(t) + 0.5) / size, salt); }
+export const GROUND_PATCHES = `${RECIPES}${NOISE_SHADER}
+float tnoise(ivec2 t, float size, int salt){ return shNoise((vec2(t) + 0.5) / size, salt); }
 int codeAt(ivec2 cell); // the tile of a world cell, as the program at hand knows it
 bool loose(int code){ return code != 255 && rcp(code, 3).w == 0.0; }
 // Whose ground a texel is: where two kinds meet, the loose one creeps over the other in tongues, never along the cell's edge. Water and paving keep their line.
@@ -27,18 +28,17 @@ int whose(ivec2 t){
   int k = codeAt(o); return loose(k) ? k : own;
 }
 // The land's soft noise at p (in patch sizes): its two broad octaves, and its fine one near by.
-float patchBroad(vec2 p, int salt){ return 0.55 * surfNoise(p, salt) + 0.3 * surfNoise(p * 2.3 + 17.3, salt + 1); }
-float patchFine(vec2 p, int salt){ return 0.15 * surfNoise(p * 6.1 + 5.7, salt + 2); }
+float patchBroad(vec2 p, int salt){ return 0.55 * shNoise(p, salt) + 0.3 * shNoise(p * 2.3 + 17.3, salt + 1); }
+float patchFine(vec2 p, int salt){ return 0.15 * shNoise(p * 6.1 + 5.7, salt + 2); }
 // A tile's ground at p past the painted map: its mean colour with its broad patches and its lights and darks (a: its leaf share), less of the fine ones the farther off (lod).
 vec4 groundFar(int code, vec2 p, vec3 mean, float lod){
-  vec3 base = rcp(code, 0).rgb, c = mean; int n = int(rcp(code, 5).w); float fine = surfNoise(p * 2.7 + 5.7, 35), leaf = rcp(code, 2).w;
+  vec3 base = rcp(code, 0).rgb, c = mean; int n = int(rcp(code, 5).w); float fine = shNoise(p * 2.7 + 5.7, 35), leaf = rcp(code, 2).w;
   for (int i = 0; i < n; i++){
-    vec4 a = rcp(code, ${R.patchAt} + i * 3), b = rcp(code, ${R.patchAt + 1} + i * 3), w = rcp(code, ${R.patchAt + 2} + i * 3);
-    float k = smoothstep(a.y - a.z, a.y + a.z, patchBroad(p / a.x, int(a.w)) + 0.15 * fine);
-    c += (b.rgb - base) * k * (w.z == 1.0 ? 0.2 : 0.8); leaf *= 1.0 - k * w.y;
+    vec4 a = rcp(code, ${R.patchAt} + i * 3); float k = smoothstep(a.y - a.z, a.y + a.z, patchBroad(p / a.x, ${R.patchSalt} + i * 3) + 0.15 * fine); if (k <= 0.0) continue;
+    c += (rcp(code, ${R.patchAt + 1} + i * 3).rgb - base) * k * (mod(a.w, 4.0) == 1.0 ? 0.2 : 0.8); leaf *= a.w > 3.5 ? 1.0 - k : 1.0;
   }
   float grain = surfRand(ivec3(floor(p * 8.0), 36)).x - 0.5;
-  return vec4(max(c * (1.0 + rcp(code, 8).w * ((surfNoise(p * 1.1, 34) - 0.5) * 0.9 + (fine - 0.5) * 0.9 + grain * 0.7 * clamp(3.0 - lod, 0.0, 1.0))), vec3(0.0)), leaf);
+  return vec4(max(c * (1.0 + rcp(code, 8).w * ((shNoise(p * 1.1, 34) - 0.5) * 0.9 + (fine - 0.5) * 0.9 + grain * 0.7 * clamp(3.0 - lod, 0.0, 1.0))), vec3(0.0)), leaf);
 }`;
 
 /** Texels round a sheet (gpuSheets.ts): it wraps, and every run of `SHEET.run` texels along a course of stones or a board can stand beside any other. */
@@ -54,7 +54,7 @@ interface Laid {
 }
 const WORLD: Laid = { sheet: false, noise: `
 ivec2 wr(ivec2 c, ivec2 each){ return c; }
-float longGrain(ivec2 p, vec2 size, float off, int salt){ return surfNoise(vec2(float(p.x) / size.x, float(p.y) / size.y + off), salt); }` };
+float longGrain(ivec2 p, vec2 size, float off, int salt){ return shNoise(vec2(float(p.x) / size.x, float(p.y) / size.y + off), salt); }` };
 const ON_SHEET: Laid = { sheet: true, noise: `
 ivec2 wr(ivec2 c, ivec2 each){ ivec2 n = ${N} / each; return (c % n + n) % n; } // the number of a thing 'each' texels wide
 float sheetNoise(vec2 p, vec2 size, int salt){
@@ -151,14 +151,14 @@ void ground(int code, ivec2 t){
       else { c += b.rgb * (v * 0.5 + 0.5); h += v * 0.5 * up.x; }
     } else if (kind == 5) {
       int v = s == 0 ? q.x : q.y, m = int(a.z); vec2 along = s == 0 ? vec2(q.x, q.y) : vec2(q.y, q.x);
-      ${on.sheet ? '' : 'if (b.a < 0.5) v += int(floor((surfNoise(along / vec2(40.0, 31.0), 7) - 0.5) * float(m) * 0.9 + (surfNoise(along / vec2(9.0, 7.0), 8) - 0.5) * 2.0));'}
+      ${on.sheet ? '' : 'if (b.a < 0.5) v += int(floor((shNoise(along / vec2(40.0, 31.0), 7) - 0.5) * float(m) * 0.9 + (shNoise(along / vec2(9.0, 7.0), 8) - 0.5) * 2.0));'}
       int at = v - fdiv(v, m) * m;
       if (((int(a.w) >> at) & 1) != 0) {
         if (b.a > 0.5 && e.x > 0.0) { // a strap, a rail, a shelf: it stands out over the rest, studded
           int u = (s == 0 ? q.y : q.x) & 7; bool stud = e.y > 0.5 && u == 3; c = b.rgb * (0.86 + 0.28 * grainAt(q, 25)) * (stud ? 1.45 : 1.0); h = e.x + (stud ? 0.012 : 0.0); own = 1.0; stop = true;
         }
         else if (b.a > 0.5) { c = b.rgb; h = -up.y; joint = stop = true; }
-        else { float k = ${on.sheet ? '0.7 + 0.3 * r1(q, 9)' : 'smoothstep(0.4, 0.62, surfNoise(along / vec2(11.0, 26.0), 9))'}; c += b.rgb * k; h += (e.x != 0.0 ? e.x : fleck) * k; }
+        else { float k = ${on.sheet ? '0.7 + 0.3 * r1(q, 9)' : 'smoothstep(0.4, 0.62, shNoise(along / vec2(11.0, 26.0), 9))'}; c += b.rgb * k; h += (e.x != 0.0 ? e.x : fleck) * k; }
       }
     } else if (kind == 6) {
       if (lay.x < 0.5 || lay.x > 2.5) coursed(q, ivec2(a.zw), lay.z, lay.x < 0.5, s, stone, inside, joint); else if (lay.x < 1.5) scattered(q, lay.y, lay.z, s, stone, inside, joint); else mixedSlabs(q, ivec2(a.zw), lay.z, s, stone, inside, joint);
@@ -205,12 +205,12 @@ void ground(int code, ivec2 t){
 ${on.sheet ? '  float bare = 0.0; gJoint = joint;' : `  // The look: patches, then what grows or ripples where they left it.
   float bare = 0.0; vec2 m = (vec2(t) + 0.5) / ${TEX.toFixed(1)}; int patches = int(l5.w); float speck = r1(t, 104) - 0.5;
   for (int i = 0; i < patches; i++){
-    vec4 a = rcp(code, ${R.patchAt} + i * 3), b = rcp(code, ${R.patchAt + 1} + i * 3), w = rcp(code, ${R.patchAt + 2} + i * 3);
-    if ((w.z == 1.0 && !joint) || (w.z == 2.0 && joint)) continue;
-    float k = patchBroad(m / a.x, int(a.w)) + patchFine(m / a.x, int(a.w)); if (k < a.y - a.z * 1.6) continue;
+    vec4 a = rcp(code, ${R.patchAt} + i * 3), b = rcp(code, ${R.patchAt + 1} + i * 3), w = rcp(code, ${R.patchAt + 2} + i * 3); float on = mod(a.w, 4.0); int salt = ${R.patchSalt} + i * 3;
+    if ((on == 1.0 && !joint) || (on == 2.0 && joint)) continue;
+    float k = patchBroad(m / a.x, salt) + patchFine(m / a.x, salt); if (k < a.y - a.z * 1.6) continue;
     k = smoothstep(a.y - a.z, a.y + a.z, k + speck * a.z * 1.1);
-    vec3 fine = w.z == 1.0 || own > 0.5 && b.a < 0.7 ? base * (0.36 * (grainAt(t, 105) - 0.5) + 0.12 * speck) : vec3(0.0);
-    c = mix(c, b.rgb + (c - (joint ? c : base)) * b.a + fine, k); h += w.x * k; bare = max(bare, w.y * k);
+    vec3 fine = on == 1.0 || own > 0.5 && b.a < 0.7 ? base * (0.36 * (grainAt(t, 105) - 0.5) + 0.12 * speck) : vec3(0.0);
+    c = mix(c, b.rgb + (c - (joint ? c : base)) * b.a + fine, k); h += w.x * k; if (a.w > 3.5) bare = max(bare, k);
   }`}
   vec4 bl = rcp(code, 6);
   if (bl.a > 0.0 && bare < 0.95) {

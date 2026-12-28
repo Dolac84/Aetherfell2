@@ -43,7 +43,7 @@ vec3 landPicture(int code){
   if (a > 0.0) c = sheetAt(uSheet, t, surfLod);
   if (b > 0.0) { vec4 w = surfLod > 0 ? sheetAt(uWide, t >> 1, surfLod - 1) : texelFetch(uWide, (t >> 1) & ${GPU_RELIEF.size - 1}, 0); c = a > 0.0 ? mix(w, c, a) : w; }
   if (a <= 0.0 && b < 1.0) {
-    ivec2 n = ivec2(floor((gPos + (vec2(surfNoise(gPos * 1.3, 31), surfNoise(gPos * 1.3, 32)) - 0.5) * 1.6 - uOrigin) / uCell)); int k = n == gCell ? code : codeNear(n);
+    ivec2 n = ivec2(floor((gPos + (vec2(shNoise(gPos * 1.3, 31), shNoise(gPos * 1.3, 32)) - 0.5) * 1.6 - uOrigin) / uCell)); int k = n == gCell ? code : codeNear(n);
     if (k == 255 || rcp(k, 3).w == 2.0) k = code;
     vec4 far = groundFar(k, gPos, surfAt(k * 2, ivec2(0), ${SURFACE_MIX.lods}).rgb, float(surfLod) + surfLodT); c = mix(far, c, b);
   }
@@ -53,6 +53,12 @@ vec3 landPicture(int code){
   }
   surfKind(code);
   return c.rgb * (1.0 + grassWave(vPos.xy) * surfWaveOf(code) * c.a * (1.0 - trackAt(gPos).y)); // trodden blades lie still
+}
+// Soft patches across the world (lighter/darker, warmer/cooler) so one surface never repeats the same; gone far away.
+vec3 landPatches(vec3 col, vec2 p, float dist){
+  float k = 1.0 - smoothstep(${SURFACE_MIX.patchFade[0].toFixed(1)}, ${SURFACE_MIX.patchFade[1].toFixed(1)}, dist); if (k <= 0.0) return col; p /= ${SURFACE_MIX.patchSize.toFixed(1)};
+  float s = shNoise(p, 1) * 0.65 + shNoise(p * 2.7, 2) * 0.35, w = shNoise(p * 0.6, 3);
+  return col * (1.0 + (s - 0.5) * ${(2 * SURFACE_MIX.patchShade).toFixed(3)} * k) * (1.0 + (w - 0.5) * ${(2 * SURFACE_MIX.patchWarm).toFixed(3)} * k * vec3(1.0, 0.3, -1.0));
 }
 vec3 terrainPicture(vec3 base, float d){
   // The triangle's own cell (gCell, unless the relief moved the spot), so a steep face over a cell edge never takes its neighbour's picture.

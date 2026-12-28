@@ -26,25 +26,40 @@ const SLABS = shapeId('slabs');
 
 const shapeTextures = new WeakMap<WebGL2RenderingContext, [pieces: WebGLTexture, idx: WebGLTexture]>();
 
+/** Texels a piece takes: its low corner and how many planes cut it, its high corner, then a texel a plane. One look-up a corner, not one a number. */
+const PIECE_TEXELS = 2 + (PIECE_FLOATS - 7) / 4;
+/** Rows of the shape table (`PIECE_FLOATS` numbers each) laid out that way. */
+export function packPieces(rows: Float32Array): Float32Array {
+  const n = rows.length / PIECE_FLOATS, out = new Float32Array(n * PIECE_TEXELS * 4);
+  for (let i = 0; i < n; i++) {
+    const s = i * PIECE_FLOATS, o = i * PIECE_TEXELS * 4;
+    out.set(rows.subarray(s, s + 3), o);
+    out[o + 3] = rows[s + 6] ?? 0;
+    out.set(rows.subarray(s + 3, s + 6), o + 4);
+    out.set(rows.subarray(s + 7, s + PIECE_FLOATS), o + 8);
+  }
+  return out;
+}
+
 /** The shape table (content/shapes.ts) as two textures, `uPieces` and `uShapeIdx`, for SHAPE_SHADER, one pair for every pass; its last rows are doors on the move (`sendDoors`). */
 export function makeShapeTextures(gl: WebGL2RenderingContext): [pieces: WebGLTexture, idx: WebGLTexture] {
   const had = shapeTextures.get(gl);
   if (had) return had;
   const n = SHAPE_PIECES.length / PIECE_FLOATS;
   const each = DOOR_PIECES;
-  const pieces = makeTexture(gl, gl.R32F, PIECE_FLOATS, n + DoorSwings.spare.length * each, gl.RED, gl.FLOAT);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PIECE_FLOATS, n, gl.RED, gl.FLOAT, SHAPE_PIECES);
-  const idx = makeTexture(gl, gl.R32F, 256, 2, gl.RED, gl.FLOAT);
+  const pieces = makeTexture(gl, gl.RGBA32F, PIECE_TEXELS, n + DoorSwings.spare.length * each, gl.RGBA, gl.FLOAT);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PIECE_TEXELS, n, gl.RGBA, gl.FLOAT, packPieces(SHAPE_PIECES));
+  const idx = makeTexture(gl, gl.RG32F, 256, 1, gl.RG, gl.FLOAT);
   const v = new Float32Array(512);
   for (let i = 0; i < 256; i++) {
-    v[i] = SHAPE_START[i] ?? 0;
-    v[256 + i] = SHAPE_COUNT[i] ?? 0;
+    v[i * 2] = SHAPE_START[i] ?? 0;
+    v[i * 2 + 1] = SHAPE_COUNT[i] ?? 0;
   }
   DoorSwings.spare.forEach((byte, i) => {
-    v[byte] = n + i * each;
-    v[256 + byte] = each;
+    v[byte * 2] = n + i * each;
+    v[byte * 2 + 1] = each;
   });
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 2, gl.RED, gl.FLOAT, v);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RG, gl.FLOAT, v);
   const made: [WebGLTexture, WebGLTexture] = [pieces, idx];
   shapeTextures.set(gl, made);
   return made;
@@ -55,27 +70,26 @@ export function sendDoors(gl: WebGL2RenderingContext, doors: DoorSwings): void {
   if (!doors.moving) return;
   gl.bindTexture(gl.TEXTURE_2D, makeShapeTextures(gl)[0]);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, SHAPE_PIECES.length / PIECE_FLOATS, PIECE_FLOATS, doors.table.length / PIECE_FLOATS, gl.RED, gl.FLOAT, doors.table);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, SHAPE_PIECES.length / PIECE_FLOATS, PIECE_TEXELS, doors.table.length / PIECE_FLOATS, gl.RGBA, gl.FLOAT, packPieces(doors.table));
 }
 
 /** GLSL, shared by the structure pass and the shadow rays: `pieceSpan` is where a ray (cell's 0..1 coordinates) is inside one piece of a shape. */
 export const SHAPE_SHADER = `
 uniform highp sampler2D uPieces, uShapeIdx;
-float P(int pc, int k){ return texelFetch(uPieces, ivec2(k, pc), 0).r; }
-int shapeStart(int byte){ return int(texelFetch(uShapeIdx, ivec2(byte, 0), 0).r); }
-int shapeCount(int byte){ return int(texelFetch(uShapeIdx, ivec2(byte, 1), 0).r); }
+vec4 pieceAt(int pc, int k){ return texelFetch(uPieces, ivec2(k, pc), 0); }
+ivec2 shapeOf(int byte){ return ivec2(texelFetch(uShapeIdx, ivec2(byte, 0), 0).rg); } // its first piece, how many
 bool pieceSpan(int pc, vec3 o, vec3 d, out float t0, out float t1, out vec3 nn){
-  t0 = -1e9; t1 = 1e9; nn = vec3(0.0);
+  t0 = -1e9; t1 = 1e9; nn = vec3(0.0); vec4 low = pieceAt(pc, 0), high = pieceAt(pc, 1);
   for (int a = 0; a < 3; a++){
-    float oo = o[a], dd = d[a], lo = P(pc, a), hi = P(pc, 3 + a);
+    float oo = o[a], dd = d[a], lo = low[a], hi = high[a];
     if (abs(dd) < 1e-9){ if (oo < lo || oo > hi) return false; continue; }
     float ta = (lo - oo) / dd, tb = (hi - oo) / dd; if (ta > tb){ float x = ta; ta = tb; tb = x; }
     if (ta > t0){ t0 = ta; nn = vec3(0.0); nn[a] = dd > 0.0 ? -1.0 : 1.0; }
     if (tb < t1) t1 = tb;
   }
-  int cuts = int(P(pc, 6));
-  for (int c = 0; c < 4; c++){ if (c >= cuts) break; int b = 7 + c * 4;
-    vec3 cn = vec3(P(pc, b), P(pc, b + 1), P(pc, b + 2)); float cd = P(pc, b + 3);
+  if (t0 > t1) return false; // past the box altogether: its cuts can't bring it back
+  int cuts = int(low.a);
+  for (int c = 0; c < 4; c++){ if (c >= cuts) break; vec4 cut = pieceAt(pc, 2 + c); vec3 cn = cut.xyz; float cd = cut.a;
     float den = dot(cn, d), num = cd - dot(cn, o);
     if (abs(den) < 1e-9){ if (num < 0.0) return false; continue; }
     float t = num / den;
@@ -85,7 +99,7 @@ bool pieceSpan(int pc, vec3 o, vec3 d, out float t0, out float t1, out vec3 nn){
 }
 /** Does the ray o + d*t, t in 0..len, pass through the shape for more than a hair (so a surface never shades itself)? */
 bool shapeBlocks(int byte, vec3 o, vec3 d, float len){
-  int n = shapeCount(byte), s = shapeStart(byte);
+  ivec2 of = shapeOf(byte); int n = of.y, s = of.x;
   for (int k = 0; k < 4; k++){ if (k >= n) break; float t0, t1; vec3 nn;
     if (pieceSpan(s + k, o, d, t0, t1, nn) && min(t1, len) - max(t0, 0.0) > 0.03) return true; }
   return false;

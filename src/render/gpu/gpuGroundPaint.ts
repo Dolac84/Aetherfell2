@@ -19,7 +19,7 @@ const stones = G.stones.map((s, i) => `
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
     ivec2 g = ivec2(floor(t / ${f(s.size)})) + ivec2(i, j); vec3 r = surfRand(ivec3(g, ${60 + i * 2})), s = surfRand(ivec3(g, ${61 + i * 2}));
     vec2 at = (vec2(g) + 0.2 + 0.6 * r.xy) * ${f(s.size)}; float many = rcp(codeAt(ivec2(floor(at / 16.0))), 3).x;
-    if (r.z >= many * ${f(s.many)} * (0.12 + 1.6 * smoothstep(0.42, 0.68, surfNoise(at / ${f(G.gather * 16)}, 66)))) continue;
+    if (r.z >= many * ${f(s.many)} * (0.12 + 1.6 * smoothstep(0.42, 0.68, shNoise(at / ${f(G.gather * 16)}, 66)))) continue;
     float big = mix(${f(s.radius[0])}, ${f(s.radius[1])}, s.x * s.x), an = s.y * 3.1416; vec2 q = t - at;
     q = vec2(q.x * cos(an) + q.y * sin(an), (q.y * cos(an) - q.x * sin(an)) * (1.15 + 0.6 * s.z)) / big; float e = dot(q, q);
     if (e < 1.0) { float up = ${f(s.tall / 100)} * (0.45 + 0.55 * s.x) * sqrt(1.0 - e) ; if (up > h) { h = up; stand = 0.02 + 0.46 * s.z; rim = e; } }
@@ -58,8 +58,8 @@ void main(){
   if (h <= max(g, 0.0) * 0.5) { stand = 0.0; g -= sunk; gCol *= 1.0 - 9.0 * sunk; }
   else {
     // A little of the land it lies in, lit from above: its top pale, its foot dark; lichen on stones, bark along roots.
-    vec3 own = stand > 0.5 ? ${ROOT} * (0.72 + 0.5 * surfNoise(bark, 36)) : mix(${STONE}, gCol * 1.25, 0.18 + 0.3 * tone) * (0.86 + 0.28 * surfNoise(t / 2.3, 37));
-    if (stand < 0.5) own = mix(own, own * vec3(0.92, 1.06, 0.78), smoothstep(0.56, 0.7, surfNoise(t / 3.7, 38)));
+    vec3 own = stand > 0.5 ? ${ROOT} * (0.72 + 0.5 * shNoise(bark, 36)) : mix(${STONE}, gCol * 1.25, 0.18 + 0.3 * tone) * (0.86 + 0.28 * shNoise(t / 2.3, 37));
+    if (stand < 0.5) own = mix(own, own * vec3(0.92, 1.06, 0.78), smoothstep(0.56, 0.7, shNoise(t / 3.7, 38)));
     gCol = mix(own * (1.0 + 0.4 * tone + 0.14 * speck) * (1.1 - 0.34 * rim), gCol, 0.16); gLeaf = 0.0; g = max(g * 0.4, 0.0) + h;
   }
   oCol = vec4(gCol, gLeaf); oRise = vec4((g + ${f(G.down)}) / ${f(SPAN)}, stand, 0.0, 1.0);

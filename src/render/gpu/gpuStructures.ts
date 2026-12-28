@@ -23,8 +23,8 @@ import { brickNear, freshReach } from './gpuBrickPick';
 const UPRIGHT = turnOf(0);
 const ZERO = { x: 0, y: 0, z: 0 };
 /** `occlude`: bricks are drawn nearest first, the depth copied at these shares of them so farther hidden pixels skip their
- * march (only with at least `occludeMin` bricks). */
-export const GPU_STRUCT = { range: 170, fade: 36, slots: 1024, uploadsPerFrame: 24, freshPerFrame: 64, tile: 64, occlude: [0.15, 0.4], occludeMin: 48 } as const;
+ * march (only with at least `occludeMin` bricks). `landAfter`: how many of those copies come before the land is drawn. */
+export const GPU_STRUCT = { range: 170, fade: 36, slots: 1024, uploadsPerFrame: 24, freshPerFrame: 64, tile: 64, occlude: [0.06, 0.15, 0.3, 0.55], occludeMin: 8, landAfter: 1 } as const;
 const GW = GRID.win * 2 + 1;
 const ATLAS = 32 * GPU_STRUCT.tile;
 /** Fine cells of split bricks: each fine slot is 32 layers of 32 × 32 laid 8 × 4 (256 × 128); 16 × 32 slots (towns split many bricks). */
@@ -32,6 +32,8 @@ const FINE_ATLAS = 4096;
 const FINE_SLOTS = 512;
 /** Rows of 16 fine slots the atlas starts with (4 MB); it doubles as towns split more bricks, up to 32 rows (32 MB). */
 const FINE_ROWS = 4;
+/** Numbers per brick drawn. */
+const STRIDE = 16;
 const CORNERS = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1]);
 const INDICES = new Uint8Array([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
 
@@ -43,8 +45,26 @@ interface Resident {
   copy: Uint8Array;
   /** What the state atlas holds for it (every matter state per cell, gpuStates layout), or null while it is all zero there. */
   copyState: Uint8Array | null;
+  /** Whether any cell of it is wet, frosted, burning…: where none is, a pixel looks up no states. */
+  any: boolean;
+  /** Which of its 4 × 4 × 4 blocks of 4 cells hold anything (`blocksOf`): the walk looks nothing up in the empty ones. */
+  blocks: Float32Array;
   /** Its fine slot (-1 = none: it has no split cells, or every fine slot is taken). */
   fslot: number;
+}
+
+/** A brick's tile bytes (atlas order: x, layer in its row of four, y, row of layers) as one number a column, x then y: bit z = a filled cell. */
+export function columns(t: Uint8Array): Uint16Array {
+  const out = new Uint16Array(256);
+  for (let i = 0; i < 4096; i++) if (t[i * 2]) out[((i >> 6) & 15) * 16 + (i & 15)]! |= 1 << ((i >> 10) * 4 + ((i >> 4) & 3));
+  return out;
+}
+
+/** The same bytes as four numbers of 16 bits, one a row of blocks upward: bit y * 4 + x = that block of 4 × 4 × 4 cells holds something. */
+export function blocksOf(t: Uint8Array): Float32Array {
+  const out = [0, 0, 0, 0];
+  for (let i = 0; i < 4096; i++) if (t[i * 2]) out[i >> 10]! |= 1 << (((i >> 8) & 3) * 4 + ((i >> 2) & 3));
+  return new Float32Array(out);
 }
 
 export class GpuStructures {
@@ -53,6 +73,8 @@ export class GpuStructures {
   private readonly inst: WebGLBuffer;
   private readonly atlas: WebGLTexture;
   private readonly stateAtlas: WebGLTexture;
+  /** Which cells of every column of a brick are filled (see `columns`), 16 × 16 a slot. */
+  private readonly cols: WebGLTexture;
   private fineAtlas: WebGLTexture;
   private fineRows = FINE_ROWS;
   private readonly fineFree: number[] = [];
@@ -67,7 +89,7 @@ export class GpuStructures {
   /** What the page table texture holds (re-sent only when a frame's table differs). */
   private readonly pageSent = new Uint16Array(GW * GW * GRID.zCount);
   private readonly tileData = new Uint8Array(4096 * 2);
-  private instData = new Float32Array(12 * 64);
+  private instData = new Float32Array(STRIDE * 64);
   private dist = new Float32Array(64);
   private readonly depth: DepthCopy;
   /** The scene target bricks draw into (its depth is copied between batches); null = no occlusion. */
@@ -96,14 +118,15 @@ export class GpuStructures {
     gl.enableVertexAttribArray(aC);
     gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
-    for (const [i, name] of ['aB0', 'aB1', 'aB2'].entries()) {
+    for (const [i, name] of ['aB0', 'aB1', 'aB2', 'aB3'].entries()) {
       const a = attrib(this.prog, name);
       gl.enableVertexAttribArray(a);
-      gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, i * 16);
+      gl.vertexAttribPointer(a, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
       gl.vertexAttribDivisor(a, 1);
     }
     this.atlas = makeTexture(gl, gl.RG8UI, ATLAS, ATLAS, gl.RG_INTEGER, gl.UNSIGNED_BYTE);
     this.stateAtlas = makeTextureArray(gl, gl.RGBA8, ATLAS, ATLAS, STATE_LAYERS, gl.RGBA, gl.UNSIGNED_BYTE);
+    this.cols = makeTexture(gl, gl.R16UI, 512, 512, gl.RED_INTEGER, gl.UNSIGNED_SHORT);
     this.fineAtlas = makeTexture(gl, gl.RG8UI, FINE_ATLAS, FINE_ROWS * 128, gl.RG_INTEGER, gl.UNSIGNED_BYTE);
     for (let i = FINE_ROWS * 16 - 1; i >= 0; i--) this.fineFree.push(i);
     this.page = makeTexture(gl, gl.R16UI, GW * GW, GRID.zCount, gl.RED_INTEGER, gl.UNSIGNED_SHORT);
@@ -146,18 +169,22 @@ export class GpuStructures {
     });
     const m = b.matter;
     const ts = this.stateData;
+    r.any = false;
     if (m) {
       for (let i = 0; i < 4096; i++) {
-        packStates(m, i, ts, ((i >> 8 >> 2) * 16 + ((i >> 4) & 15)) * 64 + ((i >> 8) & 3) * 16 + (i & 15), 4096);
+        if (packStates(m, i, ts, ((i >> 8 >> 2) * 16 + ((i >> 4) & 15)) * 64 + ((i >> 8) & 3) * 16 + (i & 15), 4096)) r.any = true;
       }
     }
     this.uploadFine(b, r);
     const stateSame = m ? r.copyState !== null && ts.every((v, i) => v === (r.copyState?.[i] ?? 0)) : r.copyState === null;
     if (r.version >= 0 && stateSame && t.every((v, i) => v === r.copy[i])) return false;
     r.copy.set(t);
+    r.blocks = blocksOf(t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.bindTexture(gl.TEXTURE_2D, this.atlas);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, (slot % 32) * 64, Math.floor(slot / 32) * 64, 64, 64, gl.RG_INTEGER, gl.UNSIGNED_BYTE, t);
+    gl.bindTexture(gl.TEXTURE_2D, this.cols);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, (slot % 32) * 16, Math.floor(slot / 32) * 16, 16, 16, gl.RED_INTEGER, gl.UNSIGNED_SHORT, columns(t));
     if (m || r.copyState) {
       if (m) r.copyState = (r.copyState ?? new Uint8Array(ts.length)).fill(0);
       if (m && r.copyState) r.copyState.set(ts);
@@ -224,12 +251,14 @@ export class GpuStructures {
   /**
    * Draws the bricks around the eye, then each moving frame (an airship) from its own point of view: the eye and view are
    * turned into the frame's cells and the projection carries them back, so its bricks march exactly like a building's.
+   * `land` draws the land: once, after the nearest bricks, so it is not painted where they stand and hides what lies behind it.
    */
-  draw(vp: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, near: number, far: number, views: readonly VolumeFrame[], moss: MossRings, doors: DoorSwings): void {
+  draw(vp: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, near: number, far: number, views: readonly VolumeFrame[], moss: MossRings, doors: DoorSwings, land: () => void): void {
     this.moss = moss;
     this.bricks = 0;
     if (vol.bricks.size === 0) {
       this.fresh = 1;
+      land();
       return;
     }
     const seen = new Set<number>();
@@ -246,7 +275,11 @@ export class GpuStructures {
       }
       doors.settle();
     }
-    this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, UPRIGHT);
+    let landed = false;
+    let asked = 0;
+    const once = (): boolean => asked++ >= GPU_STRUCT.landAfter && !landed && ((landed = true), land(), true);
+    this.drawView(vp, viewProj(ZERO, cam, near, far), cam, w, h, time, eye, env, vol, seen, UPRIGHT, undefined, once);
+    if (!landed) land();
     for (const f of views) {
       // A ship out of reach draws nothing (its far picture stands in); one in reach draws only its own slot's bricks.
       if (Math.hypot(f.wx - eye.x, f.wy - eye.y) > GPU_STRUCT.range + Math.hypot(f.x1 - f.x0, f.y1 - f.y0)) continue;
@@ -263,7 +296,7 @@ export class GpuStructures {
   }
 
   /** `vp0` = the view with the eye at 0 (depth from the eye-relative hit, exact however far out the cells are). */
-  private drawView(vp: Float32Array, vp0: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, seen: Set<number>, lie: Lie, clip?: VolumeFrame): void {
+  private drawView(vp: Float32Array, vp0: Float32Array, cam: CamBasis, w: number, h: number, time: number, eye: { x: number; y: number; z: number }, env: Env, vol: ReadonlyVolume, seen: Set<number>, lie: Lie, clip?: VolumeFrame, land?: () => boolean): void {
     const gl = this.gl;
     const gx0 = (Math.floor(eye.x) >> 4) - GRID.win;
     const gy0 = (Math.floor(eye.y) >> 4) - GRID.win;
@@ -283,7 +316,7 @@ export class GpuStructures {
       if (!r) {
         const slot = this.free.pop();
         if (slot === undefined) continue;
-        r = { slot, version: -1, copy: new Uint8Array(4096 * 2), copyState: null, fslot: -1 };
+        r = { slot, version: -1, copy: new Uint8Array(4096 * 2), copyState: null, any: false, blocks: new Float32Array(4), fslot: -1 };
         this.resident.set(key, r);
       }
       // New bricks come first (their own budget); changed ones are re-checked a few a frame, so a busy world never starves new walls.
@@ -297,7 +330,7 @@ export class GpuStructures {
       this.pageData[(gz * GW + gy) * GW + gx] = r.slot + 1;
       const hx = (bx1 - bx0) / 2, hy = (by1 - by0) / 2, hz = (bz1 - bz0) / 2;
       if (!inView(cam, bx0 + hx - eye.x, by0 + hy - eye.y, bz0 + hz - eye.z, Math.hypot(hx, hy, hz))) continue;
-      if ((this.count + 1) * 12 > this.instData.length) {
+      if ((this.count + 1) * STRIDE > this.instData.length) {
         const bigger = new Float32Array(this.instData.length * 2);
         bigger.set(this.instData);
         this.instData = bigger;
@@ -306,52 +339,61 @@ export class GpuStructures {
         this.dist = far;
       }
       this.dist[this.count] = d2;
-      this.instData.set([bx0, by0, bz0, r.slot, bx1, by1, bz1, r.fslot + 1, b.bx * 16, b.by * 16, b.bz * 16, 0], this.count * 12);
+      this.instData.set([bx0, by0, bz0, r.slot, bx1, by1, bz1, r.fslot + 1, b.bx * 16, b.by * 16, b.bz * 16, r.any ? 1 : 0, ...r.blocks], this.count * STRIDE);
       this.count++;
     }
     this.bricks += this.count;
     if (this.count === 0) return;
     const p = this.prog;
-    gl.useProgram(p);
-    gl.bindVertexArray(this.vao);
     gl.bindTexture(gl.TEXTURE_2D, this.page);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     if (copyIfChanged(this.pageData, this.pageSent)) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW * GW, GRID.zCount, gl.RED_INTEGER, gl.UNSIGNED_SHORT, this.pageData);
-    const bind = (unit: number, tex: WebGLTexture, name: string): void => {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.uniform1i(loc(gl, p, name), unit);
+    const ready = (): void => {
+      gl.useProgram(p);
+      gl.bindVertexArray(this.vao);
+      const bind = (unit: number, tex: WebGLTexture, name: string): void => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform1i(loc(gl, p, name), unit);
+      };
+      bind(0, this.atlas, 'uAtlas'); bind(1, this.page, 'uPage'); bind(2, this.pieces, 'uPieces'); bind(3, this.shapeIdx, 'uShapeIdx'); bind(4, this.surf, 'uSurf'); bind(5, this.fineAtlas, 'uFine'); bind(12, this.cols, 'uCols');
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stateAtlas);
+      bindStateLooks(gl, p, 6);
+      this.year.bind(p);
+      this.sheets.bind(p, 8, [env.lx, env.ly, env.lz]);
+      gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
+      gl.uniform1f(loc(gl, p, 'uTime'), time);
+      this.moss?.bind(gl, p, time);
+      gl.uniformMatrix3fv(loc(gl, p, 'uTurn'), false, lie);
+      gl.uniformMatrix4fv(loc(gl, p, 'uVP'), false, vp);
+      gl.uniform3f(loc(gl, p, 'uFwd'), cam.fwd[0], cam.fwd[1], cam.fwd[2]);
+      gl.uniform3f(loc(gl, p, 'uRight'), cam.right[0], cam.right[1], cam.right[2]);
+      gl.uniform3f(loc(gl, p, 'uUp'), cam.up[0], cam.up[1], cam.up[2]);
+      gl.uniform3f(loc(gl, p, 'uRes'), w, h, cam.tanY);
+      gl.uniform3f(loc(gl, p, 'uEye'), eye.x, eye.y, eye.z);
+      const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);
+      gl.uniform3i(loc(gl, p, 'uEyeCell'), ex, ey, ez);
+      gl.uniform3f(loc(gl, p, 'uEyeFrac'), eye.x - ex, eye.y - ey, eye.z - ez);
+      gl.uniformMatrix4fv(loc(gl, p, 'uVP0'), false, vp0);
+      gl.uniform3f(loc(gl, p, 'uFog'), env.fog[0] / 255, env.fog[1] / 255, env.fog[2] / 255);
+      gl.uniform1f(loc(gl, p, 'uFogDist'), env.fogDist);
+      gl.uniform2f(loc(gl, p, 'uFade'), GPU_STRUCT.range - GPU_STRUCT.fade, GPU_STRUCT.range);
+      gl.uniform2i(loc(gl, p, 'uGrid0'), gx0, gy0);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      gl.uniform1i(loc(gl, p, 'uOcc'), 7);
     };
-    bind(0, this.atlas, 'uAtlas'); bind(1, this.page, 'uPage'); bind(2, this.pieces, 'uPieces'); bind(3, this.shapeIdx, 'uShapeIdx'); bind(4, this.surf, 'uSurf'); bind(5, this.fineAtlas, 'uFine');
-    gl.activeTexture(gl.TEXTURE6);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stateAtlas);
-    bindStateLooks(gl, p, 6);
-    this.year.bind(p);
-    this.sheets.bind(p, 8, [env.lx, env.ly, env.lz]);
-    gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
-    gl.uniform1f(loc(gl, p, 'uTime'), time);
-    this.moss?.bind(gl, p, time);
-    gl.uniformMatrix3fv(loc(gl, p, 'uTurn'), false, lie);
-    gl.uniformMatrix4fv(loc(gl, p, 'uVP'), false, vp);
-    gl.uniform3f(loc(gl, p, 'uFwd'), cam.fwd[0], cam.fwd[1], cam.fwd[2]);
-    gl.uniform3f(loc(gl, p, 'uRight'), cam.right[0], cam.right[1], cam.right[2]);
-    gl.uniform3f(loc(gl, p, 'uUp'), cam.up[0], cam.up[1], cam.up[2]);
-    gl.uniform3f(loc(gl, p, 'uRes'), w, h, cam.tanY);
-    gl.uniform3f(loc(gl, p, 'uEye'), eye.x, eye.y, eye.z);
-    const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);
-    gl.uniform3i(loc(gl, p, 'uEyeCell'), ex, ey, ez);
-    gl.uniform3f(loc(gl, p, 'uEyeFrac'), eye.x - ex, eye.y - ey, eye.z - ez);
-    gl.uniformMatrix4fv(loc(gl, p, 'uVP0'), false, vp0);
-    gl.uniform3f(loc(gl, p, 'uFog'), env.fog[0] / 255, env.fog[1] / 255, env.fog[2] / 255);
-    gl.uniform1f(loc(gl, p, 'uFogDist'), env.fogDist);
-    gl.uniform2f(loc(gl, p, 'uFade'), GPU_STRUCT.range - GPU_STRUCT.fade, GPU_STRUCT.range);
-    gl.uniform2i(loc(gl, p, 'uGrid0'), gx0, gy0);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.FRONT);
+    ready();
     const scene = this.scene;
     const occLoc = loc(gl, p, 'uOccOn');
-    gl.uniform1i(loc(gl, p, 'uOcc'), 7);
-    nearFirst(this.instData, this.dist, this.count, 12, scene ? GPU_STRUCT.occlude : [], scene ? GPU_STRUCT.occludeMin : Infinity, () => (scene ? this.depth.copy(scene, w, h) : null), (data, n, occ) => {
+    const depth = (): WebGLTexture | null => {
+      gl.disable(gl.CULL_FACE);
+      if (land?.()) ready();
+      gl.enable(gl.CULL_FACE);
+      return scene ? this.depth.copy(scene, w, h) : null;
+    };
+    nearFirst(this.instData, this.dist, this.count, STRIDE, scene ? GPU_STRUCT.occlude : [], scene ? GPU_STRUCT.occludeMin : Infinity, depth, (data, n, occ) => {
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, occ);
       gl.uniform1f(occLoc, occ ? 1 : 0);
