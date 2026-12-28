@@ -183,6 +183,19 @@ export interface AirWarpDef {
   fill: [number, number];
 }
 
+/** How your eyes get used to light and dark (content/eyes.ts). Brightness in stops, times in seconds. */
+export interface EyesDef {
+  view: number;
+  bright: number;
+  dark: number;
+  ease: number;
+  dazzle: { share: number; most: number };
+  gloom: { share: number; most: number };
+  opened: { from: number; to: number; gain: number };
+  spot: readonly [number, number];
+  crossing: number;
+}
+
 /** How your whole view feels when hurt or freezing (content/screenFeel.ts). */
 export interface ScreenFeelDef {
   wound: { from: number; rise: number; fall: number; drain: number; edge: number; reach: number; bpm: readonly [number, number]; pulse: number; colour: readonly [number, number, number] };

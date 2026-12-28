@@ -231,13 +231,13 @@ class RealmEase {
   /** 0..1: how far the light has come into the current realm's. */
   share = 1;
 
-  step(realm: string, env: Env, now: number): Env {
+  step(realm: string, env: Env, now: number, over = REALM_EASE): Env {
     if (this.realm && realm !== this.realm && this.last) {
       this.from = this.last;
       this.at = now;
     }
     this.realm = realm;
-    this.share = this.from ? Math.min(1, (now - this.at) / REALM_EASE) : 1;
+    this.share = this.from ? Math.min(1, (now - this.at) / over) : 1;
     const out = this.from && this.share < 1 ? blendEnv(this.from, env, this.share) : env;
     if (this.share >= 1) this.from = null;
     this.last = out;

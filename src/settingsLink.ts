@@ -51,6 +51,7 @@ export class SettingsLink {
       fx: {
         bloom: settings.num('bloom') / 100,
         flare: settings.bool('lensFlare'),
+        eyes: settings.bool('eyesAdjust'),
         vignette: settings.num('vignette') / 100,
         grain: settings.num('filmGrain') / 100,
         fringe: settings.num('colourFringe') / 100,

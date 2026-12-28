@@ -242,7 +242,7 @@ export class Renderer {
     // View distance: the coarsest far ground drawn (128 m cells reach about 8 km), and the clear air widens with it.
     const reach = LEVEL_CELL.indexOf(this.options.viewDistance as (typeof LEVEL_CELL)[number]);
     this.lod.reach = reach < 0 ? LEVEL_CELL.indexOf(256) : reach;
-    const lit = realmEase.step(state.realm, computeEnv(state, this.flashLight.level(this.time), cx, cy, (LEVEL_CELL[this.lod.reach] ?? 128) / 128, cz), performance.now() / 1000);
+    const lit = realmEase.step(state.realm, computeEnv(state, this.flashLight.level(this.time), cx, cy, (LEVEL_CELL[this.lod.reach] ?? 128) / 128, cz), performance.now() / 1000, this.options.fx.eyes ? CONTENT.eyes.crossing : undefined);
     const env = this.flashLight.light(lit, this.time, { x: cx, y: cy, z: cz }, tiles);
     // Under a roof no rain falls on you (the streaks and splashes stop). Under rock it still splashes where a skylight lets it in.
     env.snow = snowShare(airChill(tiles.heat(cx, cy), env.night));
@@ -313,7 +313,7 @@ export class Renderer {
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.fov,
       env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes ? { view: f.runes, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
-      post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, feel, levels: this.options.colourLevels, fx: this.options.fx },
+      post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, asleep: !!me?.player?.rest, feel, levels: this.options.colourLevels, fx: this.options.fx },
     });
     this.runeSheet.draw(me ? this.viewModel.runeLayout : null, f.dt);
     return true;

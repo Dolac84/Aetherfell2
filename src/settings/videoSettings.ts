@@ -177,14 +177,15 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: 'custom', label: 'Custom' },
     ],
     sets: {
-      off: { airWarp: 0, bloom: 0, lensFlare: false, vignette: 0, filmGrain: 0, colourFringe: 0, colourGrade: 'natural' },
-      subtle: { airWarp: 60, bloom: 25, lensFlare: true, vignette: 30, filmGrain: 0, colourFringe: 0, colourGrade: 'natural' },
-      pretty: { airWarp: 100, bloom: 40, lensFlare: true, vignette: 40, filmGrain: 15, colourFringe: 0, colourGrade: 'vivid' },
+      off: { airWarp: 0, bloom: 0, lensFlare: false, eyesAdjust: false, vignette: 0, filmGrain: 0, colourFringe: 0, colourGrade: 'natural' },
+      subtle: { airWarp: 60, bloom: 25, lensFlare: true, eyesAdjust: true, vignette: 30, filmGrain: 0, colourFringe: 0, colourGrade: 'natural' },
+      pretty: { airWarp: 100, bloom: 40, lensFlare: true, eyesAdjust: true, vignette: 40, filmGrain: 15, colourFringe: 0, colourGrade: 'vivid' },
     },
   },
   { id: 'pixelFog', group: 'Video', section: 'Effects', label: 'Pixel ground fog', help: 'The fog on the ground drawn in chunky pixels like the ground itself, instead of smooth.', kind: 'toggle', value: true },
   { id: 'bloom', group: 'Video', section: 'Effects', label: 'Bloom', help: 'A soft glow round the brightest things: the sun, lit clouds, fire and spells.', kind: 'slider', min: 0, max: 100, step: 5, value: 40, format: (v) => `${Math.round(v)}%` },
   { id: 'lensFlare', group: 'Video', section: 'Effects', label: 'Lens flare', help: 'The sun throws a glow, a streak and coloured rings across the view, unless land, walls or cloud hide it.', kind: 'toggle', value: true },
+  { id: 'eyesAdjust', group: 'Video', section: 'Effects', label: 'Eyes adjust', help: 'Daylight dazzles as you step out of a cave, and the dark slowly opens up as you go in. Off: the picture is always equally bright.', kind: 'toggle', value: true },
   { id: 'vignette', group: 'Video', section: 'Effects', label: 'Vignette', help: 'Darkens the corners of the view.', kind: 'slider', min: 0, max: 100, step: 5, value: 30, format: (v) => `${Math.round(v)}%` },
   {
     id: 'colourGrade',

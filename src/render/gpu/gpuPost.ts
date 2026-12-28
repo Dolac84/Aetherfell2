@@ -7,6 +7,7 @@
  */
 import { compile, loc, makeTexture } from './glUtil';
 import { TONEMAP_SHADER, TONEMAPS } from './gpuTonemap';
+import type { EyesOut } from './gpuEyes';
 import type { ScreenFeelOut } from '../screenFeel';
 import { sendWarps, WARP_SHADER, type WarpData } from './gpuWarp';
 
@@ -16,14 +17,16 @@ export function sceneFormat(gl: WebGL2RenderingContext): { internal: number; typ
 }
 
 const VS = `#version 300 es
-out vec2 vUv;
-void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+uniform highp sampler2D uEyes; uniform float uEyesK;
+out vec2 vUv; flat out float vEye;
+void main(){ vEye = uEyesK > 0.0 ? mix(1.0, texelFetch(uEyes, ivec2(0), 0).b, uEyesK) : 1.0;
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uScene, uBloom, uDepth, uCl; uniform vec2 uSize; uniform float uLevels, uHurt, uUnder, uDown;
 uniform float uBloomK, uVig, uGrain, uFringe, uTime, uHasCl; uniform vec3 uSun, uSunCol, uTint, uLift, uTone; uniform vec2 uGrade;
 uniform vec3 uWound, uWoundCol, uFrost, uFrostCol;
-in vec2 vUv; out vec4 o;
+in vec2 vUv; flat in float vEye; out vec4 o;
 const float BAYER[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 const vec3 LUM = vec3(0.3, 0.59, 0.11);
 ${TONEMAP_SHADER}
@@ -66,8 +69,10 @@ void main(){
   }
   if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
   if (uTone.x < 0.5) c = min(c, vec3(1.0));
+  // As bright as it looks to eyes used to more or less light (gpuEyes.ts); the glow already is.
+  c *= vEye;
   if (uBloomK > 0.0) c += texture(uBloom, vUv).rgb * uBloomK;
-  if (uSun.z > 0.0) c += flare(vUv);
+  if (uSun.z > 0.0) c += flare(vUv) * vEye;
   if (uTone.x > 0.5) c = tonemap(c, uTone);
   // Colour grading: saturation, contrast round mid grey, a lift for the shadows and a tint.
   float l = dot(c, LUM); c = mix(vec3(l), c, uGrade.x); c = max(vec3(0.0), ((c - 0.5) * uGrade.y + 0.5 + uLift) * uTint);
@@ -128,8 +133,10 @@ export interface PostFx {
   pixelFog: boolean;
   /** Heat shimmer and blast rings bending the air (0 off .. 1). */
   warp: number;
+  /** Eyes get used to light and dark (gpuEyes.ts). */
+  eyes: boolean;
 }
-export const POST_FX_DEFAULT: Readonly<PostFx> = { bloom: 0.4, flare: true, vignette: 0.4, grain: 0.15, fringe: 0, grade: 'vivid', tonemap: 'off', shafts: 0.7, pixelFog: false, warp: 1 };
+export const POST_FX_DEFAULT: Readonly<PostFx> = { bloom: 0.4, flare: true, vignette: 0.4, grain: 0.15, fringe: 0, grade: 'vivid', tonemap: 'off', shafts: 0.7, pixelFog: false, warp: 1, eyes: true };
 
 export interface PostParams {
   hurt: number;
@@ -137,6 +144,8 @@ export interface PostParams {
   downed: number;
   /** Badly hurt and freezing (render/screenFeel.ts); absent = neither. */
   feel?: ScreenFeelOut;
+  /** Eyes shut. */
+  asleep?: boolean;
   levels: number;
   fx: PostFx;
 }
@@ -144,6 +153,8 @@ export interface PostParams {
 /** What the finishing pass reads beside the scene: the glow (null: bloom off), the cloud cover (null: none drawn), the sun on the screen (uv) and its flare strength, the time (grain). */
 export interface PostInputs {
   bloom: WebGLTexture | null;
+  /** Null: eyes do not adjust. */
+  eyes?: EyesOut | null;
   clouds: WebGLTexture | null;
   sun: readonly [number, number, number];
   sunCol: readonly [number, number, number];
@@ -266,6 +277,8 @@ export class GpuPost {
     tex(1, 'uBloom', x.bloom ?? this.tex);
     tex(2, 'uDepth', this.depthTex);
     tex(3, 'uCl', x.clouds ?? this.tex);
+    tex(4, 'uEyes', x.eyes?.state ?? this.tex);
+    gl.uniform1f(loc(gl, pr, 'uEyesK'), x.eyes?.k ?? 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(loc(gl, pr, 'uSize'), this.w, this.h);
     gl.uniform1f(loc(gl, pr, 'uLevels'), p.levels);

@@ -5,6 +5,7 @@
  * under the chunky pixels.
  */
 import { compile, loc, makeTexture } from './glUtil';
+import type { EyesOut } from './gpuEyes';
 
 /** How bright a pixel must be (luminance 0..1) before it starts to glow, and where it glows fully. */
 const KNEE = [0.9, 1.0] as const;
@@ -13,12 +14,13 @@ const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 const BRIGHT_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uScene; uniform ivec2 uMax; uniform float uCap;
+uniform highp sampler2D uScene, uEyes; uniform ivec2 uMax; uniform float uCap, uEyesK;
 out vec4 o;
 void main(){
+  float eye = uEyesK > 0.0 ? mix(1.0, texelFetch(uEyes, ivec2(0), 0).b, uEyesK) : 1.0;
   ivec2 b = ivec2(gl_FragCoord.xy) * 4; vec3 s = vec3(0.0);
   for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++){
-    vec3 c = min(texelFetch(uScene, min(b + ivec2(x, y), uMax), 0).rgb, vec3(uCap));
+    vec3 c = min(texelFetch(uScene, min(b + ivec2(x, y), uMax), 0).rgb * eye, vec3(uCap));
     float k = smoothstep(${KNEE[0].toFixed(3)}, ${KNEE[1].toFixed(3)}, dot(c, vec3(0.3, 0.59, 0.11)));
     s += c * k * k;
   }
@@ -70,9 +72,9 @@ export class GpuBloom {
     });
   }
 
-  /** The glow of `scene` (w x h), at quarter size, read with filtering. */
+  /** The glow of `scene` (w x h), at quarter size, read with filtering. `eyes`: how bright it looks to them (gpuEyes.ts). */
   /** `cap`: the brightest a scene pixel counts (the scene holds light past white when a tonemapper will fold it back). */
-  run(scene: WebGLTexture, w: number, h: number, cap: number): WebGLTexture {
+  run(scene: WebGLTexture, w: number, h: number, cap: number, eyes: EyesOut | null = null): WebGLTexture {
     const gl = this.gl;
     const bw = Math.max(1, Math.ceil(w / 4));
     const bh = Math.max(1, Math.ceil(h / 4));
@@ -84,6 +86,11 @@ export class GpuBloom {
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(this.bright);
     gl.uniform1f(loc(gl, this.bright, 'uCap'), cap);
+    gl.uniform1f(loc(gl, this.bright, 'uEyesK'), eyes?.k ?? 0);
+    gl.uniform1i(loc(gl, this.bright, 'uEyes'), 1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, eyes?.state ?? scene);
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[0] ?? null);
     gl.bindTexture(gl.TEXTURE_2D, scene);
     gl.uniform1i(loc(gl, this.bright, 'uScene'), 0);

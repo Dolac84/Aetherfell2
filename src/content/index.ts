@@ -75,6 +75,7 @@ import { pieceItems } from './pieces';
 import { TILES, TILE_IDS } from './tiles';
 import { VIEWMODEL } from './viewmodel';
 import { VIEW_FEEL } from './viewFeel';
+import { EYES } from './eyes';
 import { SCREEN_FEEL } from './screenFeel';
 import { MINI_MAP } from './miniMap';
 import { MOVES } from './moves';
@@ -189,6 +190,7 @@ export const CONTENT: Content = {
   viewmodel: VIEWMODEL,
   viewFeel: VIEW_FEEL,
   screenFeel: SCREEN_FEEL,
+  eyes: EYES,
   miniMap: MINI_MAP,
   moves: MOVES,
   postures: POSTURES,
