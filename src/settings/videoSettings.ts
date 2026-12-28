@@ -8,7 +8,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Pixel size',
     help: 'Bigger pixels look chunkier and run faster.',
     kind: 'choice',
-    value: '200',
+    value: '270',
     options: [
       { value: '150', label: 'Chunky' },
       { value: '200', label: 'Classic' },
@@ -22,7 +22,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Keep it smooth',
     help: 'Pixels grow chunkier by themselves when the game runs slower than this, and sharpen again when there is room.',
     kind: 'choice',
-    value: '60',
+    value: '0',
     options: [
       { value: '0', label: 'Off' },
       { value: '30', label: 'Aim for 30 fps' },
@@ -43,7 +43,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: '512', label: 'Very far (32 km)' },
     ],
   },
-  { id: 'fieldOfView', group: 'Video', section: 'Screen', label: 'Field of view', help: 'How wide you see, top to bottom.', kind: 'slider', min: 45, max: 90, step: 1, value: 60, format: (v) => `${Math.round(v)}°` },
+  { id: 'fieldOfView', group: 'Video', section: 'Screen', label: 'Field of view', help: 'How wide you see, top to bottom.', kind: 'slider', min: 45, max: 90, step: 1, value: 70, format: (v) => `${Math.round(v)}°` },
   {
     id: 'colours',
     group: 'Video', section: 'Screen',
@@ -67,7 +67,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Lighting quality',
     help: 'Sets every lighting option below at once. Change any of them yourself and this shows Custom.',
     kind: 'choice',
-    value: 'high',
+    value: 'custom',
     options: [
       { value: 'low', label: 'Low (fastest)' },
       { value: 'medium', label: 'Medium' },
@@ -88,7 +88,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Lighting resolution',
     help: 'Light worked out for every pixel, or for fewer and smoothed out across the rest. Smoothed is much faster.',
     kind: 'choice',
-    value: '2',
+    value: '1',
     options: [
       { value: '1', label: 'Every pixel (slow)' },
       { value: '2', label: 'Half, smoothed' },
@@ -114,7 +114,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Sky light',
     help: 'Whether a roof or rock overhead keeps the light of the sky off. Simple lights indoors like outdoors.',
     kind: 'choice',
-    value: 'roof',
+    value: 'flat',
     options: [
       { value: 'flat', label: 'Simple' },
       { value: 'roof', label: 'Blocked by roofs' },
@@ -126,7 +126,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Corner shading',
     help: 'Darkens corners, creases and the ground by walls. More rays are smoother and slower.',
     kind: 'choice',
-    value: '4',
+    value: '8',
     options: [
       { value: '0', label: 'Off' },
       { value: '2', label: '2 rays' },
@@ -140,7 +140,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Lights per pixel',
     help: 'How many nearby lights (torches, fires, spells) light each pixel. More is richer and slower.',
     kind: 'choice',
-    value: '4',
+    value: '8',
     options: [
       { value: '1', label: '1' },
       { value: '2', label: '2' },
@@ -155,7 +155,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Reflections',
     help: 'Wet ground, ice and other shiny stuff mirror what is around them. Screen only mirrors what you can see; traced also knows what is hidden.',
     kind: 'choice',
-    value: 'screen',
+    value: 'traced',
     options: [
       { value: 'off', label: 'Off' },
       { value: 'screen', label: 'Screen space' },
@@ -169,7 +169,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Screen effects',
     help: 'Sets every screen effect below at once. Change any of them yourself and this shows Custom.',
     kind: 'choice',
-    value: 'pretty',
+    value: 'custom',
     options: [
       { value: 'off', label: 'Off' },
       { value: 'subtle', label: 'Subtle' },
@@ -182,10 +182,10 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       pretty: { airWarp: 100, bloom: 40, lensFlare: true, vignette: 40, filmGrain: 15, colourFringe: 0, colourGrade: 'vivid' },
     },
   },
-  { id: 'pixelFog', group: 'Video', section: 'Effects', label: 'Pixel ground fog', help: 'The fog on the ground drawn in chunky pixels like the ground itself, instead of smooth.', kind: 'toggle', value: false },
+  { id: 'pixelFog', group: 'Video', section: 'Effects', label: 'Pixel ground fog', help: 'The fog on the ground drawn in chunky pixels like the ground itself, instead of smooth.', kind: 'toggle', value: true },
   { id: 'bloom', group: 'Video', section: 'Effects', label: 'Bloom', help: 'A soft glow round the brightest things: the sun, lit clouds, fire and spells.', kind: 'slider', min: 0, max: 100, step: 5, value: 40, format: (v) => `${Math.round(v)}%` },
   { id: 'lensFlare', group: 'Video', section: 'Effects', label: 'Lens flare', help: 'The sun throws a glow, a streak and coloured rings across the view, unless land, walls or cloud hide it.', kind: 'toggle', value: true },
-  { id: 'vignette', group: 'Video', section: 'Effects', label: 'Vignette', help: 'Darkens the corners of the view.', kind: 'slider', min: 0, max: 100, step: 5, value: 40, format: (v) => `${Math.round(v)}%` },
+  { id: 'vignette', group: 'Video', section: 'Effects', label: 'Vignette', help: 'Darkens the corners of the view.', kind: 'slider', min: 0, max: 100, step: 5, value: 30, format: (v) => `${Math.round(v)}%` },
   {
     id: 'colourGrade',
     group: 'Video',
@@ -210,7 +210,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     label: 'Tonemapper',
     help: 'How light brighter than white (the sun, fire, lit fog) is folded back into the picture. Off cuts it flat at white; the others roll it off softly like film.',
     kind: 'choice',
-    value: 'off',
+    value: 'aces',
     options: [
       { value: 'off', label: 'Off (clip)' },
       { value: 'uncharted', label: 'Uncharted 2 filmic' },
@@ -221,9 +221,9 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
       { value: 'reinhard', label: 'Reinhard' },
     ],
   },
-  { id: 'lightShafts', group: 'Video', section: 'Effects', label: 'Light shafts', help: 'Sunbeams you can see in the air from the side: through windows, doorways, leaves and gaps in the cloud.', kind: 'slider', min: 0, max: 100, step: 5, value: 70, format: (v) => `${Math.round(v)}%` },
+  { id: 'lightShafts', group: 'Video', section: 'Effects', label: 'Light shafts', help: 'Sunbeams you can see in the air from the side: through windows, doorways, leaves and gaps in the cloud.', kind: 'slider', min: 0, max: 100, step: 5, value: 100, format: (v) => `${Math.round(v)}%` },
   { id: 'airWarp', group: 'Video', section: 'Effects', label: 'Heat haze and blast waves', help: 'Air shimmers over big fires, and a ring of bent air rolls out from spell blasts, crashes and the heaviest blows.', kind: 'slider', min: 0, max: 100, step: 10, value: 100, format: (v) => `${Math.round(v)}%` },
-  { id: 'filmGrain', group: 'Video', section: 'Effects', label: 'Film grain', help: 'A faint flicker of noise over the picture.', kind: 'slider', min: 0, max: 100, step: 5, value: 15, format: (v) => `${Math.round(v)}%` },
-  { id: 'colourFringe', group: 'Video', section: 'Effects', label: 'Colour fringe', help: 'Red and blue drift apart toward the edges of the view, like an old lens.', kind: 'slider', min: 0, max: 100, step: 5, value: 0, format: (v) => `${Math.round(v)}%` },
-  { id: 'showFps', group: 'Video', section: 'Screen', label: 'Show frame rate and details', help: 'The same as pressing F3.', kind: 'toggle', value: false },
+  { id: 'filmGrain', group: 'Video', section: 'Effects', label: 'Film grain', help: 'A faint flicker of noise over the picture.', kind: 'slider', min: 0, max: 100, step: 5, value: 0, format: (v) => `${Math.round(v)}%` },
+  { id: 'colourFringe', group: 'Video', section: 'Effects', label: 'Colour fringe', help: 'Red and blue drift apart toward the edges of the view, like an old lens.', kind: 'slider', min: 0, max: 100, step: 5, value: 30, format: (v) => `${Math.round(v)}%` },
+  { id: 'showFps', group: 'Video', section: 'Screen', label: 'Show frame rate and details', help: 'The same as pressing F3.', kind: 'toggle', value: true },
 ];

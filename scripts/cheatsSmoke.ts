@@ -42,7 +42,7 @@ function cheat(sim: Simulation, id: string, value: CheatValue = null, who = 'loc
   store.set('masterVolume', 250);
   check('sliders are kept in range', store.num('masterVolume') === 100);
   store.set('resolution', 'enormous');
-  check('unknown choices are refused', store.str('resolution') === '200');
+  check('unknown choices are refused', store.str('resolution') === SETTINGS.find((s) => s.id === 'resolution')?.value);
   store.set('invertMouse', true);
   store.reset('Controls');
   check('reset puts a group back', store.bool('invertMouse') === false && store.num('masterVolume') === 100);
