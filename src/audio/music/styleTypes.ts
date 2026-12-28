@@ -66,6 +66,8 @@ export type LayerRole =
 export interface LayerDef {
   role: LayerRole;
   instrument: InstrumentId;
+  /** Others who may have this part for a while (`Company` in casting.ts). */
+  or?: readonly InstrumentId[];
   /** MIDI register. */
   lo: number;
   hi: number;

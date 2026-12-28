@@ -101,7 +101,9 @@
   keep their drums and loudness. New vibe = one row. Check: `vibeSmoke`.
 - Casting (`casting.ts`): nobody is sent for by name. A vibe's `calls`, the rogue guest and the twists ask for a role, range and
   character, and `cast` weighs every instrument's traits against the style's `mood` and the moment's (`MOMENT`: signals
-  to characters). A new instrument is in the running as soon as it has traits. `band.ready` asks for a new player's
+  to characters). A layer's `or` names stand-ins: `Company` hands
+  such parts on now and then (the moment leans on who) and the player keeps it a while, from their own chair (`mixer.channel` glides over);
+  `arrival` picks the hit on a landing. A new instrument is in the running as soon as it has traits. `band.ready` asks for a new player's
   sounds a bar ahead.
 - Players (`players.ts`): each line remembers its last note, so articulation.ts knows what is joined, leaned on or
   breathed before.

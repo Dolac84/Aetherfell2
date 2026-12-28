@@ -22,7 +22,7 @@ import { Arc, activeLayers, layerLevel } from './orchestra';
 import { CuePlayer } from './cuePlayer';
 import type { GridClock } from './cuePlayer';
 import { reactionFor } from './reactions';
-import { cast, momentMoods } from './casting';
+import { Company, arrival, cast, momentMoods } from './casting';
 import { seatOf } from './levels';
 import { CHAOS, TWISTS } from './chaos';
 import { twist } from './twists';
@@ -47,6 +47,7 @@ export class MusicEngine {
   /** Each place's own tune in this world, made the first time it plays. */
   private themes = new Map<StyleId, { deg: number; len: number }[]>();
   private journey = new Journey();
+  private company = new Company();
   /** The section after this one, written while this one's last bar plays. */
   private ahead: Section | null = null;
   private fx: Channel;
@@ -212,7 +213,8 @@ export class MusicEngine {
   }
 
   private write(style: StyleId, own: StyleDef, kind: SectionKind, prev: Section | null, count: number, vibe?: VibeNow): Section {
-    return compose(this.rng, { style, def: vibe ? bend(own, vibe.id) : own, kind, prev, theme: this.themeOf(style), mood: this.mood.current, songbook: this.songbook, arc: this.arc.at(this.rng, count, 0), vibe });
+    const def = this.company.seat(this.rng, style, vibe ? bend(own, vibe.id) : own, this.mood.current);
+    return compose(this.rng, { style, def, kind, prev, theme: this.themeOf(style), mood: this.mood.current, songbook: this.songbook, arc: this.arc.at(this.rng, count, 0), vibe });
   }
 
   private beginStyle(style: StyleId, t: number, from: StyleId | null): void {
@@ -316,7 +318,7 @@ export class MusicEngine {
       this.ahead = null;
       this.sectionCount++;
       this.bar = 0;
-      if (this.lands(this.section)) this.band.play(this.rng.chance(0.75) ? 'crash' : 'gong', this.fx, t, 60, 4, VIBE.crash * this.rng.range(0.8, 1.2), this.rng.chance(0.5) ? PRIORITY.melody : PRIORITY.bass);
+      if (this.lands(this.section)) this.band.play(arrival(this.rng, STYLES[this.style].mood, this.mood.current), this.fx, t, 60, 4, VIBE.crash * this.rng.range(0.8, 1.2), this.rng.chance(0.5) ? PRIORITY.melody : PRIORITY.bass);
       // Metric modulation: one pulse carries over exactly, so the new tempo lands at once.
       if (this.section.pivot) this.bpm = this.section.tempo * this.tempoDial;
     } else if (this.bar > 1 && sec.kind !== 'rest' && this.rng.chance(TWISTS.turn)) {

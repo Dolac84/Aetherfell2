@@ -75,7 +75,7 @@ const capped = new MusicRng(3);
 let misses = 0;
 for (let k = 0; k < 4000; k++) if (!capped.chance(1)) misses++;
 check('nothing in the music is ever certain', misses > 10 && misses < 200, `${misses}`);
-const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.map((l) => l.instrument)));
+const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.flatMap((l) => [l.instrument, ...(l.or ?? [])])));
 for (const c of Object.values(CUE_TABLE)) for (const n of [...c.notes, ...(c.forms ?? []).flat()]) used.add(n.voice);
 for (const id of STYLE_IDS) for (const l of STYLES[id].leads ?? []) used.add(l);
 const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i));

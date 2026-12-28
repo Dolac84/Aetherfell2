@@ -21,6 +21,9 @@ export interface Channel {
   /** The level we last asked for (gain params can't be read back mid-ramp). */
   target: number;
   echo: GainNode;
+  pan?: StereoPannerNode;
+  /** Where it was last asked to sit. */
+  seat?: number;
 }
 
 interface StyleBus {
@@ -204,7 +207,11 @@ export class MusicMixer {
   channel(style: StyleId, layer: number, pan: number, echo: number): Channel {
     const b = this.bus(style);
     let c = b.channels.get(layer);
-    if (c) return c;
+    if (c) {
+      // Someone else has the part: the sound moves over to their chair.
+      if (c.pan && c.seat !== pan) c.pan.pan.setTargetAtTime((c.seat = pan), this.ctx.currentTime, 0.3);
+      return c;
+    }
     const ctx = this.ctx;
     const input = ctx.createGain();
     input.gain.value = 0;
@@ -216,7 +223,7 @@ export class MusicMixer {
     e.gain.value = echo;
     p.connect(e);
     e.connect(b.echo);
-    c = { input, target: 0, echo: e };
+    c = { input, target: 0, echo: e, pan: p, seat: pan };
     b.channels.set(layer, c);
     return c;
   }

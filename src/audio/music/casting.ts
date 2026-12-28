@@ -39,6 +39,10 @@ export const CAST = {
   /** A part must leave its player at least this many semitones of their own range, and this share of what is written. */
   room: 9,
   share: 0.6,
+  /** Per section: chance that a part others could play is dealt out again. */
+  deal: 0.45,
+  /** How much likelier the place's own player is than one stand-in. */
+  own: 1.6,
 };
 
 /** How much of each character the moment has in it. */
@@ -73,11 +77,46 @@ export function cast(r: MusicRng, place: readonly Mood[], p: Part, moment: Parti
     return room >= Math.min(CAST.room, p.hi - p.lo) && room >= (p.hi - p.lo) * CAST.share;
   });
   if (could.length === 0) return null;
-  return r.weighted(could, (id) => {
-    let w = 0;
-    for (const m of INSTRUMENTS[id].mood) w += (place.includes(m) ? 1 : 0) + (p.mood?.includes(m) ? 1.5 : 0) + (moment[m] ?? 0);
-    return CAST.stranger + w * w;
-  });
+  return r.weighted(could, (id) => suits(id, place, moment, p.mood));
+}
+
+/** How well someone's character fits the place, the moment and what was asked for. */
+function suits(id: InstrumentId, place: readonly Mood[], moment: Partial<Record<Mood, number>>, wanted?: readonly Mood[]): number {
+  let w = 0;
+  for (const m of INSTRUMENTS[id].mood) w += (place.includes(m) ? 1 : 0) + (wanted?.includes(m) ? 1.5 : 0) + (moment[m] ?? 0);
+  return CAST.stranger + w * w;
+}
+
+/** What may mark an arrival: the moment picks the hit. */
+const ARRIVALS: readonly InstrumentId[] = ['crash', 'gong', 'cymbal'];
+export const arrival = (r: MusicRng, place: readonly Mood[], m: MoodSignals): InstrumentId => {
+  const moment = momentMoods(m);
+  return r.weighted(ARRIVALS, (id) => suits(id, place, moment));
+};
+
+/** The company of one place: who has each part that others could play too. They keep it a while, then hand it on. */
+export class Company {
+  private of = '';
+  private has = new Map<number, InstrumentId>();
+
+  /** The band with this section's players in their chairs. Layers keep their order. */
+  seat(r: MusicRng, style: string, def: StyleDef, m: MoodSignals): StyleDef {
+    if (style !== this.of) this.has.clear();
+    this.of = style;
+    if (!def.layers.some((l) => l.or)) return def;
+    const moment = momentMoods(m);
+    const layers = [...def.layers];
+    def.layers.forEach((l, i) => {
+      if (!l.or) return;
+      let who = this.has.get(i);
+      if (!who || r.chance(CAST.deal)) {
+        const free = [l.instrument, ...l.or.filter((id) => !layers.some((x) => x.instrument === id))];
+        this.has.set(i, (who = r.weighted(free, (id) => suits(id, def.mood, moment) * (id === l.instrument ? CAST.own : 1))));
+      }
+      if (who !== l.instrument) layers[i] = seated({ ...l, instrument: who, pan: undefined });
+    });
+    return { ...def, layers };
+  }
 }
 
 /** A part moved into the range where its player sounds like themselves. */

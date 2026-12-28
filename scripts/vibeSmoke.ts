@@ -15,7 +15,7 @@ import { MusicRng } from '../src/audio/music/theory';
 import type { Synth } from '../src/audio/music/synth';
 import type { NoteQueue } from '../src/audio/music/noteQueue';
 import type { BarPlan } from '../src/audio/music/band';
-import { callIn, momentMoods } from '../src/audio/music/casting';
+import { Company, callIn, momentMoods } from '../src/audio/music/casting';
 import { Players } from '../src/audio/music/players';
 import { INSTRUMENTS } from '../src/audio/music/instruments';
 import type { Instrument, Mood } from '../src/audio/music/instruments';
@@ -148,6 +148,27 @@ for (const [name, style, signal, vs] of STEERS) {
   const [plain, snowy] = [lean('wander', 'cold', mood()), lean('wander', 'cold', mood({ winter: 1, snow: 1 }))];
   check('winter brings the cold voices in', snowy > plain * 1.3, `${plain.toFixed(2)} -> ${snowy.toFixed(2)}`);
   check('a new moment asks for nobody in particular', Object.keys(momentMoods(mood())).length === 0);
+
+  const misfits: string[] = [];
+  for (const style of STYLE_IDS) for (const l of STYLES[style].layers) for (const o of l.or ?? []) {
+    const i: Instrument = INSTRUMENTS[o];
+    if (!i.parts.includes(l.role) || (i.kind === 'tone' && Math.min(l.hi, i.range[1]) - Math.max(l.lo, i.range[0]) < 12)) misfits.push(`${style}: ${o} for ${l.instrument}`);
+  }
+  check('every stand-in can play the part and reach its notes', misfits.length === 0, misfits.join('; '));
+  const company = new Company();
+  const own = STYLES.village, lead = own.layers.findIndex((l) => l.role === 'melody');
+  const leads = new Set<string>();
+  let kept = 0, was = '', same = true, twins = 0;
+  for (let k = 0; k < 200; k++) {
+    const { layers } = company.seat(r, 'village', own, mood());
+    const now = layers[lead]?.instrument ?? '';
+    same &&= layers.length === own.layers.length && layers.every((l, i) => l.role === own.layers[i]?.role);
+    if (new Set(layers.map((l) => l.instrument)).size < new Set(own.layers.map((l) => l.instrument)).size) twins++;
+    if (now === was) kept++;
+    leads.add((was = now));
+  }
+  check('a place keeps its shape while its tune changes hands, and each player stays a while', same && leads.size >= 3 && kept > 90 && kept < 185, `${[...leads].join(' ')}, kept ${kept}/199`);
+  check('nobody plays two parts at once', twins === 0, `${twins}`);
 
   const sec = compose(r, { style: 'forest', def: STYLES.forest, kind: 'main', prev: null, theme: [], mood: mood() });
   const p = new Players();
