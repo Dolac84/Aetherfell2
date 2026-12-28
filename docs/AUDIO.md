@@ -3,10 +3,12 @@
 **Purpose:** react to sim events and state with WebAudio. No sample files. Never writes sim state.
 **Never:** hard-code a sound per creature/spell id. Sounds derive from traits (material sound class, body, brain, effects).
 
-- `engine.ts`: oscillator + filtered noise + envelope, through the room's echo and a limiter. Output asks for a `balanced`
-  buffer (`OUTPUT.latency`) so a busy main thread doesn't starve it; steered filters and panners use `kRate.ts` (automation
+- `engine.ts`: oscillator + filtered noise + envelope, through the room's echo and a limiter. Output asks for a 40 ms
+  buffer (`OUTPUT.latency`, in seconds: on Windows the named `balanced` is only 10 ms) so a loaded machine doesn't starve it; steered filters and vibratos use `kRate.ts` (automation
   once per 128-sample block, not per sample). `engine.now` is the clock plus one output buffer
-  (`OUTPUT.lead`), so a sound started while the browser renders ahead still plays its attack from silence. `gameAudio.ts` `GameAudio`: listens to
+  (`OUTPUT.lead`), so a sound started while the browser renders ahead still plays its attack from silence.
+  All sound is mixed on one browser thread: past its time it crackles and drops out. `tend()` reads Chrome's `playbackStats` and lets fewer sources in while the output runs dry (`STRAIN`).
+  A sound (`track`) and a music note (`Synth.note`) take their nodes out of the graph when they end; never leave that to the browser's clean-up. `gameAudio.ts` `GameAudio`: listens to
   events (music hookup; `bodySounds.ts` + `worldSounds.ts` play each event's effect; `craftSounds.ts` = airship hum, `hullSounds.ts` = boats, `surfSounds.ts` = waves breaking,
   rigging wind, propeller chop and creaks by speed, gusts and rope thrums aboard, hull bumps on a sudden stop, anchor chain
   rattle while it winds in and a clank when stowed, lever notches, `station`/`call`/`answer` events). Aboard, signal `voyage` picks the
@@ -21,9 +23,9 @@
   (`STEER.firePan`), less as it surrounds you; a downpour (`STEER.rain`) stays under your own steps and nearby voices. Under a roof the rain's hiss drops and dulls and its drops drum overhead (`STEER.roof`). Under rock it is heard only near a skylight, pouring down its shaft (`STEER.shaft` m from its rim, louder nearer), dulled until you stand under the hole. With your head under water
   (as the view shows it) everything is dulled through `engine.muffle` and the water's rumble closes round you (`STEER.under`).
   Thunder (`worldSounds.ts` `THUNDER`) leans toward the side it struck on: the crack clearly, the roll only a little.
-- 3D: `engine.spatial(right, up, ahead, open, prio)` takes one of up to 72 pooled HRTF channels (`emitters.ts`); when all are
+- 3D: `engine.spatial(right, up, ahead, open, prio)` takes one of up to 72 pooled channels (`emitters.ts`), each shared by gains between the 25 still HRTF panners of `speakers.ts` (moving a panner costs ten times a still one, so never move one); when all are
   busy a sound that matters clearly more (loudness x prio, `POOL.worth` times, less as the old one nears its end) takes the least one's, which
-  fades out; the channel glides to its new level and tone, so the fade never clicks. Held channels are re-checked 20 times a second (`follow`), so a sound stays where it happened as you turn and walk, but the HRTF is only re-aimed when the direction moves more than `POOL.turn` (0.05 rad) or the distance more than `POOL.reach` (8%): each re-aim makes the HRTF crossfade, the main cost in a fight. A channel stays taken exactly as long as notes are scheduled into it. `GameAudio.at(x, y, maxD, z?, prio?)`
+  fades out; the channel glides to its new level and tone, so the fade never clicks. Held channels are re-checked 20 times a second (`follow`), so a sound stays where it happened as you turn and walk. A channel stays taken exactly as long as notes are scheduled into it. `GameAudio.at(x, y, maxD, z?, prio?)`
   turns a world point into that frame and asks `soundPaths.ts` `hear()` how it gets to the ear. Blocked: the
   best way out (edges by the blockage, else an A* walk of <=96 1 m cells to the first spot that sees the ear, e.g. the
   door, else a bounce off a traced wall spot) becomes where it is heard from, at the walked distance, duller per detour;
@@ -32,13 +34,13 @@
   hits/deaths 1.3, voices 1.4-1.5. One-shot source budget (`VOICES`): past 280
   only sounds that matter begin, past 480 none; it is asked once, when a sound takes its channel, and every part of a sound let in plays (asked part by part, a
   crowd's doors lost latches and its talk lost syllables).
-  Console `gameMusic.sounds()`.
+  Console `gameMusic.sounds()` (`late` = times the output ran dry).
 - Traced room sound (`acoustics.ts`): 48 rays from the head over a sphere, 120 a second round-robin (all at once after a
   jump), each bouncing 3 times off ground and 3D cells; each surface soaks lows/highs by its material's sound class
   (`SURFACES` data, + `clutter`). Rays that get out = open air (below the world, far rock). Gives enclosure, mean free
   path, echo time per band (Eyring) and early reflections (bounce points that see the ear; one per direction, >=1.5 ms
-  apart, energy capped). `room.ts`: diffuser + 8-line feedback delay network whose per-line loss and high shelf follow
-  the traced echo times, gliding (no pops), + 8 early taps. Music keeps its own fixed hall. Check: `roomSmoke`.
+  apart, energy capped). `echoNet.ts` (used by `room.ts` and the music's hall and cave, `mixer.ts` `HALLS`; no long convolvers): diffuser + 8-line feedback delay network whose per-line loss and high shelf follow
+  the traced echo times, gliding (no pops), + 8 early taps. Music keeps its own fixed hall and cave. Check: `roomSmoke`.
 - `talk()` returns when each part of the line is heard (`SpokenMarks`); `GameAudio.takeSpoken` hands it to the speech
   bubbles so they type in step. A line is voiced whole, a little ahead at a time (`speakLine`); a new one cuts off what that mouth was still saying.
 - `sfx/`: `materials.ts` (strikes: noise thump + inharmonic modes + bouncing debris; steps: heel + roll + `grit` crunches, and `UNDERFOOT` gives grass, peat and ash a feel of their own though they share the `soft` class; a running step lands louder and sharper, a slow one softer (`PACE`, from the walker's speed against its walking speed); doppler swing; `creak()` stick-slip for hinges/lids/strain), `voices.ts` (from body/brain), `spells.ts` (from effects; recipes are data rows in `spellVoices.ts`: per element cast/burst layers + per delivery layers; measured offline, a cast sits near -30 LUFS at the caster and a nova, which blasts right around you, about 6 dB above that),
@@ -86,7 +88,7 @@
   `ARC` over 3 to 6 sections lifts and lowers energy (±`depth`) and its high points may double the melody. Check:
   `orchestraSmoke`.
 - Sustained voices (`ensemble.ts` renders, `ensembleData.ts` data): strings, fiddle, cello, flute, ocarina, horns and
-  the warm pad are rendered once per whole tone (like `models.ts`): a band-limited tone source through body resonances,
+  the warm pad (and the bare `throats`/`saws` behind choir, monks, low choir and dark pad, `sustain`) are rendered once per whole tone (like `models.ts`): a band-limited tone source through body resonances,
   several players with their own detune, drift and delayed vibrato, bow or breath noise with an attack burst, then an
   onset and a crossfaded loop played by one looping buffer source. `LEVEL` in `patchesSustained.ts` keeps each where its
   old oscillator patch sat (measured offline), so `TRIM_DB` holds. A render takes about 2 ms once warm: `EnsembleBank`
@@ -132,7 +134,7 @@
   section may turn mid-way (cue `turn`). The core never twists: first melody layer (or first layer), drums, `key: true` layers.
   Stingers pick among `forms` too.
 - Mix: sliders are squared (perceptual). Music volume sits after its glue compressor (`mixer.vol`); music trim 0.4 under
-  the effects; the master limiter (-8 dB) is a safety net only. Reverb sends settle to exactly 0 (`mixer.settle`) so an unused hall rests. Speech and creature voices were raised to sit above music.
+  the effects; the master limiter (-8 dB) is a safety net only. Reverb sends settle to exactly 0 (`mixer.settle`) so an unused style rests. Speech and creature voices were raised to sit above music.
 - Console: `gameMusic.status()`, `.cue('parry')`.
 
 ## Bodies, places and hands

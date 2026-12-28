@@ -12,7 +12,7 @@ export const shawm: Patch = (s, out, n) => {
   s.osc('sawtooth', n.freq, n.t, end, lp, 6, false);
   o.frequency.setValueAtTime(n.freq * 0.985, n.t);
   o.frequency.setTargetAtTime(n.freq, n.t, 0.03);
-  s.vibrato(o.frequency, n.freq, 0.005, 5.8, n.t, 0.25, end);
+  s.vibrato(o, n.freq, 0.005, 5.8, n.t, 0.25, end);
 };
 
 /** Low whistle: a breathy, hollow tube with a chiff at the start of each note. */
@@ -20,7 +20,7 @@ export const lowWhistle: Patch = (s, out, n) => {
   const g = s.gain(out);
   const end = s.adsr(g.gain, n.t, n.dur, n.vel * 0.09, 0.05, 0.2, 0.8, 0.2);
   const o = s.osc('sine', n.freq, n.t, end, g);
-  s.vibrato(o.frequency, n.freq, 0.006, 5, n.t, 0.45, end);
+  s.vibrato(o, n.freq, 0.006, 5, n.t, 0.45, end);
   const h = s.gain(g);
   h.gain.value = 0.12;
   s.osc('triangle', n.freq * 2, n.t, end, h, 0, false);
@@ -40,7 +40,7 @@ export const gamba: Patch = (s, out, n) => {
   const lp = s.filter('lowpass', Math.min(nyq(s), n.freq * (3 + (n.bright ?? 0.4) * 3)), 0.9, body);
   const o = s.osc('sawtooth', n.freq, n.t, end, lp);
   s.osc('sawtooth', n.freq, n.t, end, lp, -5, false);
-  s.vibrato(o.frequency, n.freq, 0.004, 5.2, n.t, 0.3, end);
+  s.vibrato(o, n.freq, 0.004, 5.2, n.t, 0.3, end);
   const bow = s.gain(out);
   s.adsr(bow.gain, n.t, n.dur, n.vel * 0.012, 0.03, 0.2, 0.4, 0.2);
   s.noiseSrc(n.t, end, s.filter('bandpass', Math.min(nyq(s), n.freq * 6), 2, bow));

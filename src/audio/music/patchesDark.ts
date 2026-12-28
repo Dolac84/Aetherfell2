@@ -1,4 +1,5 @@
 // Dark-fantasy voices: hurdy-gurdy, duduk, bone flute, wraith, monks, war horn, bowed bass, dark pad.
+import { sustain } from './ensemble';
 import { type Patch, nyq } from './synth';
 
 /** Hurdy-gurdy: a buzzing wheel-bowed string over its own fifth drone. */
@@ -7,7 +8,7 @@ export const hurdyGurdy: Patch = (s, out, n) => {
   const end = s.adsr(g.gain, n.t, n.dur, n.vel * 0.05, 0.06, 0.2, 0.85, 0.25);
   const bp = s.filter('bandpass', Math.min(nyq(s), n.freq * 3), 1.2, g);
   const o = s.osc('sawtooth', n.freq, n.t, end, bp);
-  s.vibrato(o.frequency, n.freq, 0.004, 5.5, n.t, 0.2, end);
+  s.vibrato(o, n.freq, 0.004, 5.5, n.t, 0.2, end);
   s.osc('sawtooth', n.freq * 0.75, n.t, end, bp, 3, false);
   // The trompette: a rough rattle of noise that buzzes with the bow.
   const ng = s.gain(out);
@@ -22,7 +23,7 @@ export const duduk: Patch = (s, out, n) => {
   const lp = s.filter('lowpass', Math.min(nyq(s), n.freq * (2 + (n.bright ?? 0.4) * 2)), 1.5, g);
   const o = s.osc('triangle', n.freq * 0.97, n.t, end, lp);
   o.frequency.setTargetAtTime(n.freq, n.t, 0.06);
-  s.vibrato(o.frequency, n.freq, 0.012, 4.2, n.t, 0.35, end);
+  s.vibrato(o, n.freq, 0.012, 4.2, n.t, 0.35, end);
   s.osc('square', n.freq, n.t, end, s.filter('lowpass', n.freq * 1.5, 0.5, lp), 0, false);
 };
 
@@ -31,7 +32,7 @@ export const boneFlute: Patch = (s, out, n) => {
   const g = s.gain(out);
   const end = s.adsr(g.gain, n.t, n.dur, n.vel * 0.07, 0.08, 0.2, 0.7, 0.3);
   const o = s.osc('sine', n.freq, n.t, end, g);
-  s.vibrato(o.frequency, n.freq, 0.009, 3.6, n.t, 0.4, end);
+  s.vibrato(o, n.freq, 0.009, 3.6, n.t, 0.4, end);
   const ng = s.gain(out);
   s.adsr(ng.gain, n.t, n.dur, n.vel * 0.05, 0.05, 0.2, 0.6, 0.3);
   s.noiseSrc(n.t, end, s.filter('bandpass', n.freq, 12, ng));
@@ -43,7 +44,7 @@ export const wraith: Patch = (s, out, n) => {
   const end = s.adsr(g.gain, n.t, n.dur, n.vel * 0.07, Math.min(0.8, n.dur * 0.4), 0.3, 0.8, 0.9);
   const o = s.osc('sine', n.freq * 0.94, n.t, end, g);
   o.frequency.setTargetAtTime(n.freq, n.t, 0.15);
-  s.vibrato(o.frequency, n.freq, 0.018, 5.2, n.t, 0.5, end);
+  s.vibrato(o, n.freq, 0.018, 5.2, n.t, 0.5, end);
   s.osc('sine', n.freq * 2.01, n.t, end, s.filter('lowpass', n.freq * 2.5, 0.5, g), 0, false);
 };
 
@@ -57,10 +58,8 @@ export const monks: Patch = (s, out, n) => {
     fg.gain.value = lvl;
     mix.connect(s.filter('bandpass', f, q, fg));
   }
-  for (const d of [-9, 0, 6, 13]) {
-    const o = s.osc('sawtooth', n.freq, n.t, end, mix, d, d === 0);
-    s.vibrato(o.frequency, n.freq, 0.004, 3.8 + d * 0.03, n.t, 0.6, end);
-  }
+  mix.gain.value = 3;
+  sustain(s, mix, 'throats', n.t, end, n.freq, n.bright ?? 0.5);
 };
 
 /** War horn: a raw, blaring low horn that swells and cuts through the drums. */
@@ -96,5 +95,8 @@ export const darkPad: Patch = (s, out, n) => {
   lp.frequency.setValueAtTime(n.freq * (1.2 + (n.bright ?? 0.3)), n.t);
   lp.frequency.linearRampToValueAtTime(n.freq * (2.5 + (n.bright ?? 0.3) * 2), n.t + Math.max(0.5, n.dur * 0.6));
   lp.frequency.linearRampToValueAtTime(n.freq * 1.3, end);
-  for (const d of [-14, -4, 5, 15]) s.osc('sawtooth', n.freq, n.t, end, lp, d, d === -4);
+  const mix = s.ctx.createGain();
+  mix.gain.value = 3.45;
+  mix.connect(lp);
+  sustain(s, mix, 'saws', n.t, end, n.freq, n.bright ?? 0.3);
 };

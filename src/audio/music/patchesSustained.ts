@@ -3,10 +3,10 @@ import { playEnsemble } from './ensemble';
 import type { EnsembleId } from './ensembleData';
 
 /** Gain per rendered voice so each sits where its old oscillator patch did (measured offline, loudest 400 ms). */
-const LEVEL: Record<EnsembleId, number> = { flute: 0.195, ocarina: 0.176, fiddle: 0.186, horn: 0.18, strings: 0.138, cello: 0.31, warmPad: 0.175 };
+const LEVEL: Record<Exclude<EnsembleId, 'throats' | 'saws'>, number> = { flute: 0.195, ocarina: 0.176, fiddle: 0.186, horn: 0.18, strings: 0.138, cello: 0.31, warmPad: 0.175 };
 
 /** A rendered voice with the swell the old patch had: attack, decay, sustain, release. */
-const voice = (id: EnsembleId, a: (dur: number) => number, d: number, sus: number, r: number, bright = 0.5): Patch => (s, out, n) =>
+const voice = (id: keyof typeof LEVEL, a: (dur: number) => number, d: number, sus: number, r: number, bright = 0.5): Patch => (s, out, n) =>
   playEnsemble(s, out, id, n.t, n.freq, n.dur, n.vel * LEVEL[id], n.bright ?? bright, { a: a(n.dur), d, s: sus, r });
 
 /** Wooden flute: breath around a round tone, a chiff, vibrato that blooms. */

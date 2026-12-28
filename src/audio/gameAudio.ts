@@ -183,9 +183,9 @@ export class GameAudio {
       feed: (name: string, value: number, seconds = 10): void => m.mood.feed(name, value, seconds),
       cue: (id: string): boolean => m.cue(id),
       mood: (): Record<string, number> => ({ ...m.mood.current }),
-      sounds: (): { sources: number; channels: number; dropped: number } => {
+      sounds: (): { sources: number; channels: number; dropped: number; late: number; budget: number } => {
         const e = this.e;
-        return e ? { sources: e.live, channels: e.emitters.busy(), dropped: e.emitters.dropped } : { sources: 0, channels: 0, dropped: 0 };
+        return e ? { sources: e.live, channels: e.emitters.busy(), dropped: e.emitters.dropped, ...e.strain } : { sources: 0, channels: 0, dropped: 0, late: 0, budget: 1 };
       },
       volume: (v: number): void => {
         this.musicVolume = v;
@@ -389,7 +389,7 @@ export class GameAudio {
       const key = this.music ? NOTE_NAMES.indexOf(this.music.status().key) : -1;
       if (key >= 0) this.keyRoot = key;
     }
-    e.emitters.follow();
+    e.tend();
     amb.update(state, tiles, me, dt);
     e.room.update(dt, me, matter, CONTENT.realms[state.realm]?.sky === false);
     this.crafts.update(this, state, me, dt);

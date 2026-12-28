@@ -3,6 +3,8 @@ import { check, failures, find, run, visit, world } from './siteKit';
 import { CONTENT } from '../src/content';
 import { audio, engine, hear, type Heard } from './soundKit';
 import { Emitters } from '../src/audio/emitters';
+import { AudioEngine } from '../src/audio/engine';
+import { shares } from '../src/audio/speakers';
 import { tileCode } from '../src/content/tiles';
 import { StrideSounds } from '../src/audio/strideSounds';
 import { treadOn } from '../src/audio/struck';
@@ -177,5 +179,35 @@ if (v) {
   check('  ... but a great blow beside you is always heard', cut === 1);
   floor = Infinity;
   check('past the budget no new sound begins, and one that has begun still plays whole', at(9) === null && em.has(line as AudioNode));
+}
+// --- Where sounds are heard from ---------------------------------------------------------------------
+{
+  // All round the head and up and down, the shares two neighbours take keep a sound as loud, and a small turn never jumps.
+  let [least, most, jump, taps] = [9, 0, 0, 0];
+  let was = new Map(shares(0, 0, 1));
+  for (let i = 1; i <= 720; i++) {
+    const a = (i / 360) * Math.PI;
+    const now = shares(Math.sin(a), 0, Math.cos(a));
+    const power = Math.hypot(...now.map(([, g]) => g));
+    [least, most, taps] = [Math.min(least, power), Math.max(most, power), Math.max(taps, now.length)];
+    const next = new Map(now);
+    for (const k of new Set([...was.keys(), ...next.keys()])) jump = Math.max(jump, Math.abs((next.get(k) ?? 0) - (was.get(k) ?? 0)));
+    was = next;
+  }
+  check('a sound keeps its loudness as you turn, and glides from one virtual speaker to the next', least > 0.8 && most < 1.1 && jump < 0.15 && taps <= 2, `${least.toFixed(2)} to ${most.toFixed(2)}, step ${jump.toFixed(2)}`);
+  check('one overhead is heard from above, one to the right from the right', shares(0, 5, 0).every(([i]) => i === 24) && shares(5, 0, 0)[0]?.[0] === 6 + 3);
+}
+{
+  // A machine that cannot keep up carries fewer sounds, then gets them back.
+  const stats = { underrunEvents: 0 };
+  const ctx = { currentTime: 0, playbackStats: stats };
+  const e: AudioEngine = Object.assign(Object.create(AudioEngine.prototype), { ctx, capacity: 1, lateSeen: 0, tendAt: 0, emitters: { follow: () => 0 } });
+  const after = (secs: number, late: number): number => {
+    for (let t = 0; t < secs; t += 0.5) { ctx.currentTime += 0.5; stats.underrunEvents += late; e.tend(); }
+    return e.strain.budget;
+  };
+  const strained = after(3, 5);
+  const eased = after(60, 0);
+  check('when the output runs dry fewer sounds are let in, and all of them again once it keeps up', strained < 0.5 && strained >= 0.3 && eased === 1, `${strained.toFixed(2)} then ${eased}`);
 }
 if (failures() > 0) throw new Error(`${failures()} failed`);

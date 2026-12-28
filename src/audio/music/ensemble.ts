@@ -207,7 +207,7 @@ export class EnsembleBank {
   private warm = WARM.length * Object.keys(ENSEMBLES).length;
   constructor(
     private ctx: BaseAudioContext,
-    private cap = 40,
+    private cap = 56,
   ) {}
 
   get(id: EnsembleId, freq: number, bright: number): Rendered & { rate: number } {
@@ -291,15 +291,20 @@ export interface Swell {
   r: number;
 }
 
-/** Plays a rendered voice: one looping buffer source through one gain, a fraction of the cost of an oscillator stack. */
-export function playEnsemble(s: Synth, out: AudioNode, id: EnsembleId, t: number, freq: number, dur: number, peak: number, bright: number, env: Swell): void {
+/** A rendered voice sounding into `dst` from `t` to `end`: one looping buffer source, a fraction of the cost of an oscillator stack. */
+export function sustain(s: Synth, dst: AudioNode, id: EnsembleId, t: number, end: number, freq: number, bright: number): void {
   const { buf, loopStart, loopEnd, rate } = s.ensembles.get(id, freq, bright);
-  const g = s.ctx.createGain();
-  g.connect(out);
-  const end = s.adsr(g.gain, t, dur, peak, env.a, env.d, env.s, env.r);
-  const src = s.buffer(buf, t, end, g);
+  const src = s.buffer(buf, t, end, dst);
   src.loop = true;
   src.loopStart = loopStart;
   src.loopEnd = loopEnd;
   src.playbackRate.value = rate;
+}
+
+/** Plays a rendered voice through one swell. */
+export function playEnsemble(s: Synth, out: AudioNode, id: EnsembleId, t: number, freq: number, dur: number, peak: number, bright: number, env: Swell): void {
+  const g = s.ctx.createGain();
+  g.connect(out);
+  const end = s.adsr(g.gain, t, dur, peak, env.a, env.d, env.s, env.r);
+  sustain(s, g, id, t, end, freq, bright);
 }

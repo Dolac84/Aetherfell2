@@ -3,11 +3,12 @@
  * channel per layer, a shared hall, a long dark cavern reverb and a tempo-synced echo.
  */
 import type { StyleId } from './styles';
+import { EchoNet, type EchoShape } from '../echoNet';
 import { kRate } from '../kRate';
 
 /**
  * Glides a send or level to `v`; one going to nothing lands on exactly 0 after seven time constants (-61 dB), since a
- * glide alone never gets there and a reverb fed even a whisper keeps working: at 0 the long cave and hall rest.
+ * glide alone never gets there and an unused style's whisper would keep every node after it working.
  */
 function settle(p: AudioParam, v: number, t: number, tau: number): void {
   p.cancelScheduledValues(t);
@@ -35,23 +36,20 @@ interface StyleBus {
   target: number;
 }
 
-function impulse(ctx: BaseAudioContext, seconds: number, darkness: number, predelay: number): AudioBuffer {
-  const n = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, n, ctx.sampleRate);
-  const pre = Math.floor(ctx.sampleRate * predelay);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = pre; i < n; i++) {
-      const t = (i - pre) / (n - pre);
-      const k = Math.max(0.02, (1 - darkness) * (1 - t * 0.9));
-      lp += (Math.random() * 2 - 1 - lp) * k;
-      const fadeIn = i - pre < 600 ? (i - pre) / 600 : 1;
-      d[i] = lp * Math.pow(1 - t, 2.2) * fadeIn * 0.5;
-    }
-  }
-  return buf;
+interface Hall extends EchoShape {
+  /** Seconds before the echo answers; how dark what it hears is (Hz); its loudness; seconds its lows and highs ring. */
+  pre: number;
+  tone: number;
+  level: number;
+  t60: number;
+  t60High: number;
 }
+
+/** The music's two spaces, set against the long convolved echoes they replaced: within a few dB in every octave as they fade. */
+const HALLS: Record<'hall' | 'cave', Hall> = {
+  hall: { lines: [0.0311, 0.0397, 0.0473, 0.0541, 0.0613, 0.0709, 0.0797, 0.0887], diffuse: 0.09, split: 2500, pre: 0.02, tone: 12000, level: 0.3 * 0.55, t60: 4.6, t60High: 4.2 },
+  cave: { lines: [0.0731, 0.0859, 0.0977, 0.1093, 0.1213, 0.1361, 0.1493, 0.1657], diffuse: 0.16, split: 1500, pre: 0.06, tone: 3500, level: 0.66 * 0.6, t60: 10.5, t60High: 9.5 },
+};
 
 export class MusicMixer {
   readonly out: GainNode;
@@ -59,8 +57,8 @@ export class MusicMixer {
   readonly vol: GainNode;
   /** Stingers and transitions: not tied to any style bus. */
   readonly fx: GainNode;
-  private hall: ConvolverNode;
-  private cave: ConvolverNode;
+  private hall: AudioNode;
+  private cave: AudioNode;
   private delay: DelayNode;
   private delayIn: GainNode;
   private buses = new Map<StyleId, StyleBus>();
@@ -84,19 +82,8 @@ export class MusicMixer {
     comp.connect(this.vol);
     this.vol.connect(destination);
 
-    this.hall = ctx.createConvolver();
-    this.hall.buffer = impulse(ctx, 3.2, 0.35, 0.02);
-    const hallOut = ctx.createGain();
-    hallOut.gain.value = 0.55;
-    this.hall.connect(hallOut);
-    hallOut.connect(this.out);
-
-    this.cave = ctx.createConvolver();
-    this.cave.buffer = impulse(ctx, 6.5, 0.7, 0.06);
-    const caveOut = ctx.createGain();
-    caveOut.gain.value = 0.6;
-    this.cave.connect(caveOut);
-    caveOut.connect(this.out);
+    this.hall = this.space(HALLS.hall);
+    this.cave = this.space(HALLS.cave);
 
     this.delayIn = ctx.createGain();
     this.delay = ctx.createDelay(2);
@@ -126,6 +113,22 @@ export class MusicMixer {
     fxHall.gain.value = 0.5;
     this.fx.connect(fxHall);
     fxHall.connect(this.hall);
+  }
+
+  /** One of the music's spaces, playing into the mix; returns where to send to it. */
+  private space(h: Hall): AudioNode {
+    const ctx = this.ctx;
+    const input = ctx.createGain();
+    input.gain.value = h.level;
+    const pre = ctx.createDelay(0.2);
+    pre.delayTime.value = h.pre;
+    const lp = ctx.createBiquadFilter();
+    lp.frequency.value = h.tone;
+    lp.Q.value = 0.5;
+    input.connect(pre);
+    pre.connect(lp);
+    new EchoNet(ctx, h, lp, this.out).ring(h.t60, h.t60High, 0, 0);
+    return input;
   }
 
   /** Echo time follows the tempo (a dotted eighth). */

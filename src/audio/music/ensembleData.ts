@@ -46,6 +46,10 @@ export const ENSEMBLES = {
   horn: { source: 'brass', tilt: -3.5, brighter: 4, body: [[450, 1.5, 1], [1100, 1.8, 0.7]], top: 3200, players: 2, spread: 4, width: 0.3, vibrato: [5, 4, 0.35], drift: 2, noise: [0.01, 4, 1, 0.12], scoop: 25 },
   /** A warm pad: soft hollow tones, many players, wide, no vibrato, only drift. */
   warmPad: { source: 'odd', tilt: -4, brighter: 2.5, body: [[700, 0.7, 0.4]], top: 3000, players: 4, spread: 12, width: 1, vibrato: [0.25, 3, 0.2], drift: 6, noise: [0, 1, 1, 0] },
+  /** Bare throats, four to a note: no body of their own, the patch sings them through its vowels (choir, monks, low choir). */
+  throats: { source: 'saw', tilt: 0, brighter: 0.5, body: [], top: 9000, players: 4, spread: 10, width: 0, vibrato: [4.8, 8, 0.33], drift: 3, noise: [0, 1, 1, 0] },
+  /** Bare detuned saws that beat slowly together, for a pad's own filter to shape. */
+  saws: { source: 'saw', tilt: 0, brighter: 0.5, body: [], top: 9000, players: 4, spread: 15, width: 0, vibrato: [0.2, 2, 0.2], drift: 3, noise: [0, 1, 1, 0] },
 } as const satisfies Record<string, Ensemble>;
 
 export type EnsembleId = keyof typeof ENSEMBLES;

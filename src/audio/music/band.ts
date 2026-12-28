@@ -54,7 +54,7 @@ export class Band {
     const freq = mtof(midi);
     if (!(freq > 15) || freq > this.synth.ctx.sampleRate * 0.4) return;
     try {
-      INSTRUMENTS[inst].patch(this.synth, this.trims.into(ch.input, inst), { t, freq, dur, vel: Math.max(0, Math.min(1, vel)), bright });
+      this.synth.note(INSTRUMENTS[inst].patch, this.trims.into(ch.input, inst), { t, freq, dur, vel: Math.max(0, Math.min(1, vel)), bright });
     } catch {
       // A broken patch must not stop the rest of the band.
     }

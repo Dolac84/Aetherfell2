@@ -16,7 +16,7 @@ export const panpipe: Patch = (s, out, n) => {
   const g = s.gain(out);
   const end = s.adsr(g.gain, n.t, n.dur, n.vel * 0.12, 0.05, 0.2, 0.7, 0.2);
   const o = s.osc('sine', n.freq, n.t, end, g);
-  s.vibrato(o.frequency, n.freq, 0.006, 4.5, n.t, 0.25, end);
+  s.vibrato(o, n.freq, 0.006, 4.5, n.t, 0.25, end);
   const ng = s.gain(out);
   s.adsr(ng.gain, n.t, n.dur, n.vel * 0.035, 0.02, 0.1, 0.4, 0.1);
   s.noiseSrc(n.t, end, s.filter('bandpass', n.freq * 2, 3, ng));
@@ -29,7 +29,7 @@ export const reed: Patch = (s, out, n) => {
   const bp = s.filter('bandpass', Math.min(nyq(s), n.freq * 3), 1.4, g);
   const o = s.osc('sawtooth', n.freq, n.t, end, bp);
   s.osc('square', n.freq, n.t, end, bp, 9, false);
-  s.vibrato(o.frequency, n.freq, 0.008, 6, n.t, 0.15, end);
+  s.vibrato(o, n.freq, 0.008, 6, n.t, 0.15, end);
 };
 
 /** Low brass (tuba, sackbut): warm, slow to open. */

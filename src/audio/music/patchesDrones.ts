@@ -1,4 +1,5 @@
 // Drones that fill the air between sparse notes: tuned wind, a hollow cave moan and a low choir, each fading slowly in and out.
+import { sustain } from './ensemble';
 import { type Patch, type Synth, nyq } from './synth';
 
 /** Slow swell in, long fade out, so one chord's drone melts into the next. */
@@ -45,7 +46,7 @@ export const hollowWind: Patch = (s, out, n) => {
   const end = swell(s, g.gain, n.t, n.dur, n.vel * 0.07);
   const lp = s.filter('lowpass', n.freq * (2 + (n.bright ?? 0.2) * 3), 0.7, g);
   const o = s.osc('sine', n.freq, n.t, end, lp);
-  s.vibrato(o.frequency, n.freq, 0.003, 0.3, n.t, 1, end);
+  s.vibrato(o, n.freq, 0.003, 0.3, n.t, 1, end);
   s.osc('triangle', n.freq * 1.5, n.t, end, s.filter('lowpass', n.freq * 2, 0.5, lp), 4, false);
   const air = s.gain(out);
   swell(s, air.gain, n.t, n.dur, n.vel * 0.035);
@@ -66,10 +67,8 @@ export const lowChoir: Patch = (s, out, n) => {
     f.frequency.linearRampToValueAtTime(to, Math.max(n.t + 0.5, end - 1));
     mix.connect(f);
   }
-  for (const d of [-11, -3, 4, 12]) {
-    const o = s.osc('sawtooth', n.freq, n.t, end, mix, d, d === -3);
-    s.vibrato(o.frequency, n.freq, 0.003, 3.2 + d * 0.04, n.t, 1, end);
-  }
+  mix.gain.value = 2.55;
+  sustain(s, mix, 'throats', n.t, end, n.freq, n.bright ?? 0.2);
   const breath = s.gain(out);
   swell(s, breath.gain, n.t, n.dur, n.vel * 0.012);
   band(s, 600, 2, 1, n.t, end, breath);

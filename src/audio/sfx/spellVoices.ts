@@ -190,8 +190,8 @@ export const ELEMENT_SOUNDS: Record<Element, ElementSound> = {
   // A soft swelling glow.
   warmth: {
     cast: [
-      { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.4, level: 0.04, dur: 1.4, hold: 0.5, attack: 0.08 },
-      { src: 'noise', filter: 'lowpass', hz: [580, 620], level: 0.07, dur: 1.4, attack: 0.1 },
+      { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.4, level: 0.036, dur: 1.4, hold: 0.2, attack: 0.08 },
+      { src: 'noise', filter: 'lowpass', hz: [1000, 1100], level: 0.1, dur: 1.4, attack: 0.1 },
     ],
     burst: [
       { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.3, level: 0.04, dur: 1.4, hold: 0.5, attack: 0.05 },

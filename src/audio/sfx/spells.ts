@@ -273,7 +273,7 @@ export function runeMotif(e: AudioEngine, out: AudioNode, t: number, c: Content,
   runes.forEach((id, i) => {
     const f = base * Math.pow(2, runeSemitone(c, id) / 12);
     const tt = t + i * jit(0.075, 0.25);
-    e.tone(out, 'sine', f, tt, jit(1.1, 0.15), level * jit(1, 0.15), { attack: 0.01, detune: rnd(-6, 6) });
+    e.tone(out, 'sine', f, tt, jit(0.8, 0.15), level * jit(1, 0.15), { attack: 0.01, detune: rnd(-6, 6) });
     e.tone(out, 'triangle', f * 2, tt, 0.4, level * 0.2, { attack: 0.005 });
   });
 }

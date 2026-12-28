@@ -69,8 +69,7 @@ function vowel(e: AudioEngine, out: AudioNode, t: number, dur: number, f: number
   const glide = lead === 'r' ? 1300 : lead === 'l' ? 1000 : lead === 'w' ? 700 : 0;
   const rasp = clamp(pv.rasp + heat * 0.3, 0, 1);
   const opt = { to: fTo, vibrato: 0.006, vibratoRate: rnd(4.5, 6.5), tremolo: rasp * 0.7, tremoloRate: rnd(28, 55), attack: 0.018 };
-  e.tone(out, 'sawtooth', f, t, dur, level, { ...opt, band: { freq: a[0] * k * (1 - pv.nasal * 0.25), q: 4 + pv.nasal * 6, to: b[0] * k } });
-  e.tone(out, 'sawtooth', f, t, dur, level * (0.55 - pv.nasal * 0.2), { ...opt, band: { freq: (glide || a[1]) * k, q: 7, to: b[1] * k } });
+  e.tone(out, 'sawtooth', f, t, dur, level, { ...opt, band: { freq: a[0] * k * (1 - pv.nasal * 0.25), q: 4 + pv.nasal * 6, to: b[0] * k }, also: { freq: (glide || a[1]) * k, q: 7, to: b[1] * k, share: 0.55 - pv.nasal * 0.2 } });
   if (pv.breath > 0.08) e.burst(out, t, dur, level * pv.breath * 0.7, 'bandpass', a[1] * k, { q: 1.6, attack: 0.02 });
 }
 
@@ -207,8 +206,7 @@ export function murmur(e: AudioEngine, out: AudioNode, t: number, v: VoiceProfil
     const f = v.pitch * contour * rnd(0.96, 1.06);
     const dur = rnd(0.06, 0.11) * (last ? 1.5 : 1);
     const vowel = MURMUR_VOWELS[Math.floor(Math.random() * MURMUR_VOWELS.length)] ?? [500, 1500];
-    e.tone(out, 'sawtooth', f, tt, dur, level * 0.03, { band: { freq: vowel[0] * scale, q: 4 }, attack: 0.012, to: last ? f * (question ? 1.1 : 0.9) : undefined });
-    e.tone(out, 'sawtooth', f, tt, dur, level * 0.015, { band: { freq: vowel[1] * scale, q: 6 }, attack: 0.012 });
+    e.tone(out, 'sawtooth', f, tt, dur, level * 0.03, { band: { freq: vowel[0] * scale, q: 4 }, also: { freq: vowel[1] * scale, q: 6, share: 0.5 }, attack: 0.012, to: last ? f * (question ? 1.1 : 0.9) : undefined });
     if (Math.random() < 0.3) e.burst(out, tt, 0.03, level * 0.02, 'highpass', rnd(3000, 5000), { q: 1 });
     tt += dur + rnd(0.02, 0.05) + (Math.random() < 0.12 ? 0.08 : 0);
   }

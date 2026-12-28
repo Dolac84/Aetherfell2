@@ -7,6 +7,12 @@ import { Emitters } from './emitters';
 import type { Placement } from './emitters';
 import { RoomVerb } from './room';
 import { kRate } from './kRate';
+interface Band {
+  freq: number;
+  q: number;
+  to?: number;
+}
+
 export interface ToneOpts {
   attack?: number;
   /** Start frequency to glide from. */
@@ -24,7 +30,9 @@ export interface ToneOpts {
   tremolo?: number;
   tremoloRate?: number;
   /** Shapes the tone through a resonant band (a mouth or a body): centre Hz and Q. */
-  band?: { freq: number; q: number; to?: number };
+  band?: Band;
+  /** A second band beside it (a mouth's other resonance), at this share of the level. */
+  also?: Band & { share: number };
 }
 
 export interface NoiseOpts {
@@ -40,18 +48,27 @@ export interface NoiseOpts {
  * so a huge brawl can never choke the browser.
  */
 const VOICES = { soft: 280, hard: 480, matters: 0.2 };
+/** When the browser reports it ran out of sound, fewer sources are let in (`cut` of the budget, never under `least`), easing back while it keeps up. */
+const STRAIN = { every: 0.5, cut: 0.7, least: 0.3, back: 0.01 };
+
 /** Seconds a source runs on past its envelope, which has reached silence by then. */
 const TAIL = 0.02;
+/** A slide longer than this (s) is steered per block, not per sample: the steps are too small to hear. */
+const SLOW = 0.15;
 
 /**
- * How far ahead the browser renders sound. 'interactive' (the default, ~10 ms) leaves no slack: a busy frame on a
- * loaded machine starves it and the output crackles. 'balanced' (~20-40 ms) keeps it fed; still fine for footsteps and hits.
+ * How far ahead the browser renders sound (s). Asked for in seconds: on Windows the named 'balanced' is the same 10 ms as
+ * 'interactive', so one late slice of a loaded machine is a crackle. 40 ms keeps it fed; still fine for footsteps and hits.
  */
-const OUTPUT: { latency: AudioContextLatencyCategory; lead: [number, number] } = { latency: 'balanced', lead: [0.005, 0.03] };
+const OUTPUT: { latency: number; lead: [number, number] } = { latency: 0.04, lead: [0.005, 0.03] };
 
 export class AudioEngine {
   /** Live one-shot sources. */
   private voices = 0;
+  /** Share of the source budget this machine can carry now. */
+  private capacity = 1;
+  private lateSeen = 0;
+  private tendAt = 0;
   /** Positioned outputs, shared by importance. */
   readonly emitters: Emitters;
   readonly ctx: AudioContext;
@@ -105,15 +122,31 @@ export class AudioEngine {
     this.emitters = new Emitters(ctx, this.sfx, this.sfxEcho, this.lead, () => this.floor());
   }
 
+  /** Call every frame: placed sounds keep their place, and the budget follows how well the machine keeps up (Chrome's `playbackStats`; elsewhere it stays full). */
+  tend(): void {
+    this.emitters.follow();
+    const now = this.ctx.currentTime;
+    if (now < this.tendAt) return;
+    this.tendAt = now + STRAIN.every;
+    const late = (this.ctx as { playbackStats?: { underrunEvents?: number } }).playbackStats?.underrunEvents ?? 0;
+    this.capacity = late > this.lateSeen ? Math.max(STRAIN.least, this.capacity * STRAIN.cut) : Math.min(1, this.capacity + STRAIN.back);
+    this.lateSeen = late;
+  }
+
+  /** Times the output ran dry since it began, and the share of the budget now, for the console. */
+  get strain(): { late: number; budget: number } {
+    return { late: this.lateSeen, budget: this.capacity };
+  }
+
   /** How much a new sound must matter to begin now: nothing while there is room, more in a crowd of sounds. */
   private floor(): number {
-    const n = this.live;
+    const n = this.live / this.capacity;
     return n >= VOICES.hard ? Infinity : n >= VOICES.soft ? VOICES.matters : 0;
   }
 
   /** May a source start into `dst` ending at `end`? Keeps its positioned channel taken till then; a sound let in plays all its parts. */
   private admit(dst: AudioNode, end: number): boolean {
-    if (!this.emitters.has(dst) && this.live >= VOICES.hard) return false;
+    if (!this.emitters.has(dst) && this.live >= VOICES.hard * this.capacity) return false;
     this.emitters.hold(dst, end);
     return true;
   }
@@ -183,6 +216,15 @@ export class AudioEngine {
     }
   }
 
+  /** Counts a source while it runs, then takes its nodes out of the graph: left in, they keep being worked through until the browser happens to clean up. */
+  private track(src: AudioScheduledSourceNode, last: AudioNode): void {
+    this.voices++;
+    src.onended = () => {
+      this.voices--;
+      last.disconnect();
+    };
+  }
+
   tone(dst: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, level: number, o: ToneOpts = {}): void {
     if (!(level > 0) || !(freq > 10) || !this.admit(dst, t + dur + TAIL)) return;
     const ctx = this.ctx;
@@ -193,6 +235,7 @@ export class AudioEngine {
     if (o.from) osc.frequency.exponentialRampToValueAtTime(freq, t + (o.glide ?? 0.05));
     if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
     if (o.detune) osc.detune.value = o.detune;
+    if (o.vibrato || (o.to && dur > SLOW)) kRate(osc);
     if (o.vibrato) {
       const lfo = ctx.createOscillator();
       const lg = ctx.createGain();
@@ -207,17 +250,21 @@ export class AudioEngine {
     this.envelope(g, t, o.attack ?? 0.005, Math.min(0.25, level), dur, o.hold);
     let head: AudioNode = osc;
     if (o.band) {
-      const bf = kRate(ctx.createBiquadFilter());
-      bf.type = 'bandpass';
-      bf.frequency.setValueAtTime(o.band.freq, t);
-      if (o.band.to) bf.frequency.exponentialRampToValueAtTime(o.band.to, t + dur);
-      bf.Q.value = o.band.q;
-      // A band filter eats level; give some back so shaped voices stay audible.
-      const makeup = ctx.createGain();
-      makeup.gain.value = 1 + Math.min(4, o.band.q * 0.5);
-      osc.connect(bf);
-      bf.connect(makeup);
-      head = makeup;
+      const mouth = ctx.createGain();
+      for (const b of o.also ? [o.band, o.also] : [o.band]) {
+        const bf = kRate(ctx.createBiquadFilter());
+        bf.type = 'bandpass';
+        bf.frequency.setValueAtTime(b.freq, t);
+        if (b.to) bf.frequency.exponentialRampToValueAtTime(b.to, t + dur);
+        bf.Q.value = b.q;
+        // A band filter eats level; give some back so shaped voices stay audible.
+        const makeup = ctx.createGain();
+        makeup.gain.value = (1 + Math.min(4, b.q * 0.5)) * (b === o.also ? o.also.share : 1);
+        osc.connect(bf);
+        bf.connect(makeup);
+        makeup.connect(mouth);
+      }
+      head = mouth;
     }
     if (o.tremolo) {
       const am = ctx.createGain();
@@ -238,8 +285,7 @@ export class AudioEngine {
     g.connect(dst);
     osc.start(t);
     osc.stop(t + dur + TAIL);
-    this.voices++;
-    osc.onended = () => { this.voices--; };
+    this.track(osc, g);
   }
 
   burst(dst: AudioNode, t: number, dur: number, level: number, type: BiquadFilterType, freq: number, o: NoiseOpts = {}): void {
@@ -259,8 +305,7 @@ export class AudioEngine {
     src.connect(f);
     f.connect(g);
     g.connect(dst);
-    this.voices++;
-    src.onended = () => { this.voices--; };
+    this.track(src, g);
     src.start(t, Math.random() * 2, dur + TAIL);
   }
 

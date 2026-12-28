@@ -1,5 +1,6 @@
+// Positioned sound outputs: a fixed pool of 3D channels shared by importance, each muffled by distance and walls and aimed between the virtual speakers.
 import { kRate } from './kRate';
-// Positioned sound outputs: a fixed pool of 3D channels (HRTF) shared by importance, each muffled by distance and walls.
+import { Aim, Speakers } from './speakers';
 
 /** Where a sound is and how it reaches the ear: metres in the listener's frame, `open` 0 walled off .. 1 clear, `prio` its weight. */
 export interface Placement {
@@ -22,7 +23,7 @@ export interface Spot {
 }
 
 const POOL = {
-  /** Channels at most; each keeps its own panner so none is built per sound. An idle one costs nothing. */
+  /** Channels at most; each keeps its own filter and gains so none is built per sound. An idle one costs nothing. */
   size: 72,
   /** Seconds a channel stays taken even if no note was scheduled into it. */
   minHold: 0.4,
@@ -41,21 +42,17 @@ const POOL = {
   wallEcho: 0.3,
   /** Seconds between re-aiming held channels as the listener moves. */
   followEvery: 0.05,
-  /**
-   * A held channel is re-aimed only once its direction has turned this far (radians, ~3 degrees) or its distance changed
-   * by this fraction: every new direction makes the 3D panner blend two ear filters, which costs double while it lasts.
-   */
-  turn: 0.05,
-  reach: 0.08,
+  /** A held channel is re-aimed only once its direction has turned this far (radians, ~2 degrees). */
+  turn: 0.03,
 };
 
 interface Slot {
   lp: BiquadFilterNode;
   level: GainNode;
-  panner: PannerNode;
+  aim: Aim;
   echo: GainNode;
   use: Use | null;
-  /** Where the panner was last pointed (listener frame), so small moves can be skipped. */
+  /** Where it was last pointed (listener frame), so small moves can be skipped. */
   aimed: [number, number, number] | null;
 }
 
@@ -74,16 +71,18 @@ export class Emitters {
   /** Sounds dropped because every channel held something more important (console: gameMusic.sounds()). */
   dropped = 0;
   private followAt = 0;
+  private readonly speakers: Speakers;
 
   constructor(
     private readonly ctx: AudioContext,
-    private readonly out: AudioNode,
+    out: AudioNode,
     private readonly echoOut: AudioNode,
     /** Seconds the browser may already have rendered past its clock: fades start after them, or they would be skipped and click. */
     private readonly lead: number,
     /** The least a new sound must matter to be begun now; past it every part of it plays (engine.ts `floor`). */
     private readonly floor: () => number,
   ) {
+    this.speakers = new Speakers(ctx, out);
     while (this.slots.length < POOL.ready) this.make();
   }
 
@@ -160,25 +159,23 @@ export class Emitters {
     set(slot.level.gain, level);
     set(slot.echo.gain, echo);
     slot.aimed = null;
-    this.point(slot, p, d, now);
+    this.point(slot, p, d, now, glide);
   }
 
-  /** Points the panner; a step, not a glide: the HRTF panner blends between directions itself, and a glide would keep it blending. */
-  private point(slot: Slot, p: Spot, d: number, now: number): void {
+  /** Points the channel, unless it already points there. */
+  private point(slot: Slot, p: Spot, d: number, now: number, glide = true): void {
     // Right on top of the listener a direction means nothing: ease toward straight ahead.
     const near = Math.min(1, d / 1.5);
-    const v: [number, number, number] = [p.right * near, p.up * near, -(p.ahead * near + (1 - near))];
+    const v: [number, number, number] = [p.right * near, p.up * near, p.ahead * near + (1 - near)];
     const a = slot.aimed;
     if (a) {
       const la = Math.hypot(a[0], a[1], a[2]);
       const lv = Math.hypot(v[0], v[1], v[2]);
       const cos = (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) / Math.max(1e-6, la * lv);
-      if (cos > Math.cos(POOL.turn) && Math.abs(lv - la) <= POOL.reach * la) return;
+      if (cos > Math.cos(POOL.turn)) return;
     }
     slot.aimed = v;
-    slot.panner.positionX.setValueAtTime(v[0], now);
-    slot.panner.positionY.setValueAtTime(v[1], now);
-    slot.panner.positionZ.setValueAtTime(v[2], now);
+    slot.aim.to(v[0], v[1], v[2], now, glide);
   }
 
   /** Call every frame: sounds still playing keep their place in the world as the listener turns and walks. */
@@ -231,17 +228,11 @@ export class Emitters {
     lp.type = 'lowpass';
     lp.Q.value = 0.5;
     const level = ctx.createGain();
-    const panner = kRate(ctx.createPanner());
-    panner.panningModel = 'HRTF';
-    // Loudness by distance is ours (level), so the panner only places the sound.
-    panner.rolloffFactor = 0;
     const echo = ctx.createGain();
     lp.connect(level);
-    level.connect(panner);
-    panner.connect(this.out);
     level.connect(echo);
     echo.connect(this.echoOut);
-    const s: Slot = { lp, level, panner, echo, use: null, aimed: null };
+    const s: Slot = { lp, level, aim: new Aim(this.speakers, level), echo, use: null, aimed: null };
     this.slots.push(s);
     return s;
   }

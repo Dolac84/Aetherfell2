@@ -1,6 +1,7 @@
 // Room sound: the traced space (acoustics.ts) drives one echo network and early reflections off the real walls
 import type { Entity } from '../types';
 import { Acoustics, type Space, type SoundWorld } from './acoustics';
+import { EchoNet } from './echoNet';
 import { kRate } from './kRate';
 
 /** The echo: a diffuser, then eight delay lines fed back through a lossless mix; each line loses per pass what the traced echo time asks. */
@@ -37,7 +38,7 @@ export class RoomVerb {
   private readonly acoustics = new Acoustics();
   private readonly pre: DelayNode;
   private readonly wet: GainNode;
-  private readonly fb: { gain: GainNode; shelf: BiquadFilterNode }[] = [];
+  private readonly net: EchoNet;
   private readonly taps: Tap[] = [];
   private timer = 0;
   private last: Space | null = null;
@@ -48,42 +49,10 @@ export class RoomVerb {
     this.input = ctx.createGain();
     this.pre = ctx.createDelay(0.2);
     this.pre.delayTime.value = 0.01;
-    const diffuser = ctx.createConvolver();
-    diffuser.channelCount = 1;
-    diffuser.channelCountMode = 'explicit';
-    diffuser.normalize = false;
-    diffuser.buffer = this.burst();
     this.wet = ctx.createGain();
     this.wet.gain.value = 0;
-    const lr = ctx.createChannelMerger(2);
-    const sum = ctx.createGain();
-    const mix = ctx.createGain();
-    // Householder feedback: every line gets its own output minus 2/N of all of them (lossless, dense).
-    mix.gain.value = -2 / REVERB.lines.length;
     this.input.connect(this.pre);
-    this.pre.connect(diffuser);
-    sum.connect(mix);
-    REVERB.lines.forEach((sec, i) => {
-      const delay = ctx.createDelay(0.1);
-      delay.delayTime.value = sec;
-      const shelf = kRate(ctx.createBiquadFilter());
-      shelf.type = 'highshelf';
-      shelf.frequency.value = REVERB.split;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      const inject = ctx.createGain();
-      inject.gain.value = i % 2 ? -0.5 : 0.5;
-      diffuser.connect(inject);
-      inject.connect(delay);
-      delay.connect(shelf);
-      shelf.connect(gain);
-      gain.connect(delay);
-      gain.connect(sum);
-      mix.connect(delay);
-      gain.connect(lr, 0, i % 2);
-      this.fb.push({ gain, shelf });
-    });
-    lr.connect(this.wet);
+    this.net = new EchoNet(ctx, REVERB, this.pre, this.wet);
     this.wet.connect(out);
     for (let i = 0; i < 8; i++) {
       const delay = ctx.createDelay(0.5);
@@ -121,12 +90,7 @@ export class RoomVerb {
     const g = REVERB.glide;
     this.pre.delayTime.setTargetAtTime(Math.max(0.004, Math.min(0.09, s.size / 343)), t, g);
     this.wet.gain.setTargetAtTime(REVERB.level * s.enclosed * (REVERB.base + (1 - REVERB.base) * Math.min(1, s.t60 / REVERB.full)), t, g);
-    REVERB.lines.forEach((sec, i) => {
-      const f = this.fb[i];
-      if (!f) return;
-      f.gain.gain.setTargetAtTime(Math.pow(10, (-3 * sec) / s.t60), t, g);
-      f.shelf.gain.setTargetAtTime(Math.max(-30, -60 * sec * (1 / s.t60High - 1 / s.t60)), t, g);
-    });
+    this.net.ring(s.t60, s.t60High, t, g);
     this.taps.forEach((tap, i) => {
       const e = s.early[i];
       if (!e) {
@@ -148,22 +112,5 @@ export class RoomVerb {
       const right = Math.sin(Math.atan2(e.dir.y, e.dir.x) - me.angle) * Math.hypot(e.dir.x, e.dir.y);
       tap.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, right)), t, REFLECT.glide);
     });
-  }
-
-  /** A short burst of decaying noise, sparse at first then dense, with unit energy. */
-  private burst(): AudioBuffer {
-    const rate = this.ctx.sampleRate;
-    const n = Math.floor(rate * REVERB.diffuse);
-    const buf = this.ctx.createBuffer(1, n, rate);
-    const d = buf.getChannelData(0);
-    let e = 0;
-    for (let i = 0; i < n; i++) {
-      const v = (Math.random() * 2 - 1) * Math.exp((-4 * i) / n);
-      d[i] = v;
-      e += v * v;
-    }
-    const k = 1 / Math.sqrt(Math.max(1e-9, e));
-    for (let i = 0; i < n; i++) d[i] = (d[i] ?? 0) * k;
-    return buf;
   }
 }

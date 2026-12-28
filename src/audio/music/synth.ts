@@ -52,10 +52,28 @@ export class Synth {
     return priority >= 1;
   }
 
+  /** The note being built, and how many of its sources still run. */
+  private sounding: { out: GainNode; left: number } | null = null;
+
+  /** Plays one note of `patch` into `dst`; once its last source ends the whole note leaves the graph, instead of being worked through until the browser cleans up. */
+  note(patch: Patch, dst: AudioNode, n: Note): void {
+    const out = this.ctx.createGain();
+    out.connect(dst);
+    this.sounding = { out, left: 0 };
+    try {
+      patch(this, out, n);
+    } finally {
+      this.sounding = null;
+    }
+  }
+
   private track(src: AudioScheduledSourceNode): void {
     this.active++;
+    const n = this.sounding;
+    if (n) n.left++;
     src.onended = () => {
       this.active = Math.max(0, this.active - 1);
+      if (n && --n.left === 0) n.out.disconnect();
     };
   }
 
@@ -113,14 +131,14 @@ export class Synth {
   }
 
   /** Vibrato that fades in after `delay`. */
-  vibrato(target: AudioParam, freq: number, depth: number, rate: number, t: number, delay: number, end: number): void {
+  vibrato(o: OscillatorNode, freq: number, depth: number, rate: number, t: number, delay: number, end: number): void {
     const lfo = this.ctx.createOscillator();
     lfo.frequency.value = rate;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(freq * depth, t + delay + 0.3);
     lfo.connect(g);
-    g.connect(target);
+    g.connect(kRate(o).frequency);
     lfo.start(t);
     lfo.stop(end + 0.05);
   }
