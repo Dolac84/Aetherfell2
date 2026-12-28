@@ -256,8 +256,12 @@ export class BagArea {
     this.label.innerHTML = `<b>${esc(titleOf(id, def))}${n}</b>${describe(def, id).map((l) => `<div>${esc(l)}</div>`).join('')}`;
     const x = spot.x * (AREA_W - ICON) + ICON / 2;
     this.label.style.left = `${Math.round(Math.max(90, Math.min(AREA_W - 90, x)))}px`;
-    this.label.style.top = `${Math.round(spot.y * (AREA_H - ICON))}px`;
     this.label.classList.remove('hidden');
     this.el.appendChild(this.label);
+    // No room above a thing near the bag's mouth: the card hangs under it.
+    const top = Math.round(spot.y * (AREA_H - ICON));
+    const under = this.label.offsetHeight > top;
+    this.label.classList.toggle('under', under);
+    this.label.style.top = `${under ? top + ICON : top}px`;
   }
 }

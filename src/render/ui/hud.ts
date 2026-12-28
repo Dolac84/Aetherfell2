@@ -228,6 +228,6 @@ export class Hud {
       .sort((p, q) => p.d - q.d);
     for (const { l, d } of places) label(Math.atan2(l.pos.y - e.pos.y, l.pos.x - e.pos.x), 'loc', `◆${esc(l.name)} ${distText(d)}`, `◆${l.name} ${distText(d)}`, '◆');
     // Rewriting the strip every frame re-lays out the page; most frames it reads the same.
-    setHtml(this.compass, parts.join(''));
+    setHtml(this.compass, `<div class="strip">${parts.join('')}</div>`);
   }
 }

@@ -31,15 +31,15 @@ function pickedSlot(n: number): number {
 }
 
 /** Fills the title menu panel and wires its buttons. `slots`: each save slot's line, null where empty. */
-export function buildTitleMenu(menuEl: HTMLElement, slots: readonly (string | null)[], openSettings: () => void, onMenu: (a: MenuAction, name: string, code: string, making?: Making) => void, preview: (m: Making) => Entity): void {
+export function buildTitleMenu(menuEl: HTMLElement, slots: readonly (string | null)[], openSettings: () => void, onMenu: (a: MenuAction, name: string, code: string, making?: Making) => void, preview: (m: Making) => Entity, typed?: { name: string; code: string }): void {
   const params = new URLSearchParams(location.search);
-  const code = params.get('join') ?? '';
+  const code = typed?.code ?? params.get('join') ?? '';
   const picked = pickedSlot(slots.length);
   const hasSave = slots[picked - 1] != null;
   const slotRow = slots.map((s, i) => `<button data-slot="${i + 1}" class="${i + 1 === picked ? 'on' : ''}">${i + 1}: ${esc(s ?? 'empty')}</button>`).join('');
   menuEl.innerHTML = `
     <h1>No Grave but the Road</h1><div class="sub">— the second journey —</div>
-    <div class="row">Name <input id="ng-name" maxlength="16" value="${esc(localStorage.getItem('no-grave-but-the-road.name') ?? 'Wanderer')}"></div>
+    <div class="row">Name <input id="ng-name" maxlength="16" value="${esc(typed?.name ?? localStorage.getItem('no-grave-but-the-road.name') ?? 'Wanderer')}"></div>
     <div class="row">World ${slotRow}</div>
     <div class="row"><button data-a="solo">New journey</button>${hasSave ? '<button data-a="continue">Continue</button>' : ''}<button data-a="host">Host co-op</button><button data-settings>Settings</button></div>
     <div class="row">Friend's code <input id="ng-code" maxlength="8" value="${esc(code)}" placeholder="ABCD12"> <button data-a="join">Join</button></div>
@@ -58,7 +58,8 @@ export function buildTitleMenu(menuEl: HTMLElement, slots: readonly (string | nu
     } catch {
       /* storage may be blocked */
     }
-    buildTitleMenu(menuEl, slots, openSettings, onMenu, preview);
+    const field = (id: string): string => menuEl.querySelector<HTMLInputElement>(id)?.value ?? '';
+    buildTitleMenu(menuEl, slots, openSettings, onMenu, preview, { name: field('#ng-name'), code: field('#ng-code') });
   }));
   menuEl.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -82,7 +83,7 @@ export function buildTitleMenu(menuEl: HTMLElement, slots: readonly (string | nu
       }
       // A new traveller is made first; continuing goes straight on.
       if (a === 'continue') onMenu(a, name, c);
-      else buildMaking(menuEl, name, preview, (m) => (m ? onMenu(a, name, c, m) : buildTitleMenu(menuEl, slots, openSettings, onMenu, preview)));
+      else buildMaking(menuEl, name, preview, (m) => (m ? onMenu(a, name, c, m) : buildTitleMenu(menuEl, slots, openSettings, onMenu, preview, { name, code: c })));
     });
   });
 }

@@ -76,6 +76,7 @@ export const LAYOUT_CSS = `
 #ui .bag-ghost { position: fixed; z-index: 50; pointer-events: none; cursor: grabbing; }
 #ui .bag-ghost .tag { position: absolute; left: 50%; top: calc(var(--icon, 40px) + 4px); transform: translateX(-50%); font-size: 11px; color: var(--gold); white-space: nowrap; }
 #ui .bag-label { position: absolute; z-index: 5; transform: translate(-50%, -100%); width: 180px; font-size: 11px; pointer-events: none; }
+#ui .bag-label.under { transform: translate(-50%, 0); }
 #ui .bag-label b { display: block; color: var(--gold); font-weight: normal; font-size: 12px; }
 #ui .bag .bag-foot { margin-top: 6px; font-size: 11px; }
 #ui .bag .bag-foot .heavy { color: var(--warn); }
@@ -103,7 +104,8 @@ export const LAYOUT_CSS = `
 #ui .doll .doll-status { display: inline-block; margin: 0 4px 2px 0; padding: 0 5px; background: var(--ink); border: 1px solid var(--brass-faint); }
 #ui .doll .doll-status small { color: var(--dim); }
 #ui .doll .heavy { color: var(--warn); }
-#ui .compass { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: min(440px, 70cqw); height: 26px; overflow: hidden; box-sizing: border-box; }
+#ui .compass { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); width: clamp(200px, calc(100cqw - 580px), 440px); height: 26px; overflow: hidden; box-sizing: border-box; }
+#ui .compass .strip { position: absolute; inset: 0; mask-image: linear-gradient(90deg, #0000 6px, #000 60px calc(100% - 60px), #0000 calc(100% - 6px)); }
 #ui .compass span { position: absolute; top: 5px; transform: translateX(-50%); font-size: 12px; white-space: nowrap; }
 #ui .compass .cardinal { color: var(--gold); font-weight: bold; }
 #ui .compass .loc { color: var(--place); font-size: 10px; top: 4px; }
@@ -113,7 +115,7 @@ export const LAYOUT_CSS = `
 #ui .compass .tick { color: var(--dim); }
 #ui .info { position: absolute; left: 14px; top: 8px; font-size: 12px; white-space: pre; }
 #ui .net { position: absolute; right: 14px; top: 8px; font-size: 12px; text-align: right; white-space: pre; }
-#ui .prompt { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-size: 14px; }
+#ui .prompt { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-size: 14px; color: var(--bright); text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 5px #000; }
 #ui .work { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); padding: 3px 12px; font-size: 13px; white-space: nowrap; }
 #ui .work .fill { display: inline-block; width: 120px; height: 7px; margin: 0 6px; vertical-align: middle; border: 1px solid var(--edge); background: var(--ink-soft); }
 #ui .work .fill i { display: block; height: 100%; background: linear-gradient(var(--brass-lit), var(--brass)); transition: width .2s linear; }
@@ -232,7 +234,7 @@ export const LAYOUT_CSS = `
 #ui .menu input.want { outline: 2px solid var(--warn); outline-offset: 1px; animation: ng-want .32s ease-in-out 2; }
 @keyframes ng-want { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 #ui .debug { position: absolute; left: 14px; top: 60px; font-size: 11px; white-space: pre; background: #0008; padding: 4px 6px; }
-#ui .resting { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 20px var(--serif); color: var(--ink, #d8cfb8); text-shadow: 0 1px 2px #000; }
+#ui .resting { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 20px var(--serif); color: var(--bright); text-shadow: 0 1px 2px #000; }
 #ui .downed { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 28px var(--serif); color: var(--warn); }
 #ui .says { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #ui .say { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); font-size: 12px; white-space: nowrap; will-change: transform; }

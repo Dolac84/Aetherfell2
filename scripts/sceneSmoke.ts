@@ -154,7 +154,9 @@ function play(where: string, cells: boolean): void {
   const guard = g.ctx.spawn('guard', g.spot.x + 6, g.spot.y, { z: g.high, prevZ: g.high });
   guard.ai!.arrest = { who: me.id, fine: 7, place: 0, until: sim.state.tick + 2000 } as NonNullable<typeof guard.ai>['arrest'];
   check(`${where}: the watch stops you and names the fine`, g.scene('arrest', 300) && !!me.player?.dialogue?.text.includes('7'), `${guard.ai?.mode}/${guard.ai?.doing} ${me.player?.scene?.kind}`);
-  g.answer((o) => o.action === 'farewell');
+  delete guard.ai!.arrest;
+  g.step(1);
+  check(`${where}: let off (a friend paid), the watch's words are over`, !me.player?.dialogue && !me.player?.scene, `${me.player?.scene?.kind}`);
 
   // Struck down: they stand over you, and may be bought.
   g.clear();

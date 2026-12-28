@@ -193,6 +193,8 @@ function closed(ctx: SimContext, kind: SceneKind, e: Entity, pl: Entity): void {
 function broken(kind: SceneKind, e: Entity, pl: Entity): boolean {
   if (kind === 'holdUp') return !e.ai?.demand;
   if (kind === 'mercy') return !e.ai?.yielded && !e.ai?.bound;
+  // Paid by a friend, or out of patience.
+  if (kind === 'arrest') return e.ai?.arrest?.who !== pl.id;
   return kind === 'rivalMet' && !scoreWith(e, pl)?.stand && !scoreWith(e, pl)?.settled;
 }
 

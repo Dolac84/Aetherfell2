@@ -380,6 +380,7 @@ export class SpriteRenderer {
     s.turn += (def.spin ? Math.hypot(c?.vel.x ?? 0, c?.vel.y ?? 0) * def.spin.turn : strokes) * Math.max(0, Math.min(0.25, time - s.at));
     s.at = time;
     this.spins.set(e.id, s);
+    if (this.spins.size > 400) for (const [k, o] of this.spins) if (time - o.at > 2) this.spins.delete(k);
     return Math.floor(s.turn);
   }
 
