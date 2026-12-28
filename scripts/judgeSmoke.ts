@@ -80,6 +80,7 @@ check('  ... stood straight up at rest it is square to the frame', says(but(cut,
 check('a bow over the mark while you aim covers the crosshair', says(but(shot, (s) => (s.phase === 'hold' ? { mark: 0.3 } : {})), 'covers the crosshair'));
 check('  ... its arrow turned aside points off the mark', says(but(shot, (s) => ({ line: [s.line[0], { x: s.line[1].x + 0.2, y: s.line[1].y }] })), 'the arrow points off'));
 check('  ... the string hardly back, the draw hardly shows', says(but(shot, (s) => ({ line: [between(s.hand, s.line[0], 0.3), s.line[1]] })), 'the draw hardly shows'));
+check('  ... a whole arm across the view walls it off', says(but(cut, (s) => (inBlow(s) ? { area: 0.25 } : {})), 'walls off'));
 check('  ... a new picture of the hand every frame turns like a model', says(but(cut, (_, i) => ({ pics: { '1g': String(i) } })), 'a hand turns like a model'));
 check('  ... going to and fro between two it flickers', says(but(cut, (_, i) => ({ pics: { '1g': String(i % 40 < 6 ? i % 2 : 2) } })), 'a hand flickers'));
 const craft = filmView('bow', 'craft');

@@ -87,6 +87,6 @@ export function drawHeld(vp: Surface, sprite: HeldSprite, warp: Warp, pts: WarpP
     if (m > 1e-3) axis = { x: m * ux + ax * dz, y: -m * uy + ay * dz, z: dz };
   }
   heldCover.on = true;
-  drawHand(vp, { at: pose, sx: h.x, sy: h.y, side: 1, look, r: warp.r, g: warp.g, b: warp.b, fade: vm.hands.arm.held, grip: { axis, def: gd, held, dt }, shape: vm.hands.shapes[gd.shape], cover: heldCover });
+  drawHand(vp, { at: pose, sx: h.x, sy: h.y, side: 1, look, r: warp.r, g: warp.g, b: warp.b, grip: { axis, def: gd, held, dt }, shape: vm.hands.shapes[gd.shape], cover: heldCover });
   heldCover.on = false;
 }

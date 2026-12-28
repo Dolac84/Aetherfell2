@@ -60,7 +60,7 @@ export const VIEWMODEL: ViewmodelDef = {
   work: { place: { x: -0.07, y: -0.03, z: 0.04 }, lift: 0.09, back: 0.03, tip: 0.5, rise: 0.72, ring: 0.3, stir: 0.035, ease: 7, pause: 0.25 },
   hands: {
     size: 0.045,
-    arm: { shoulder: { x: 0.19, y: -0.26, z: -0.02 }, upper: 0.3, fore: 0.27, elbowAt: { x: 0.24, y: -0.4, z: 0.05 }, past: 1.7, bend: { x: 0.5, y: -1, z: -0.2 }, wrist: 0.033, elbow: 0.045, inHand: 0, near: 0.14, ulnar: 0.6, radial: 0.3, fade: { from: 0.04, to: 0.3 }, held: { from: 6.2, to: 7.2, ulnar: 0.4, radial: 0.25, level: 0.05 }, sleeve: 'sleeve', glove: { rgb: 0xa47e56, surface: 'skin' }, cuff: 0.3, steps: 20, curls: 4, pixel: 0.75, tones: [0.5, 0.8, 1.1], region: 'arms' },
+    arm: { shoulder: { x: 0.19, y: -0.26, z: -0.02 }, upper: 0.3, fore: 0.27, elbowAt: { x: 0.24, y: -0.4, z: 0.05 }, bend: { x: 0.5, y: -1, z: -0.2 }, wrist: 0.033, elbow: 0.045, inHand: 0, near: 0.14, ulnar: 0.6, radial: 0.3, fade: { from: 0.12, to: 0.48 }, held: { ulnar: 0.4, radial: 0.25, level: 0.05 }, sleeve: 'sleeve', glove: { rgb: 0xa47e56, surface: 'skin' }, cuff: 0.3, steps: 20, curls: 4, pixel: 0.75, tones: [0.5, 0.8, 1.1], region: 'arms' },
     work: { x: -0.17, y: -0.2, z: 0.52 },
     cast: { x: -0.17, y: -0.15, z: 0.46 },
     away: { x: -0.3, y: -0.75, z: 0.5 },
@@ -159,7 +159,6 @@ export const VIEWMODEL: ViewmodelDef = {
       back: { x: 1, y: 0.35, z: 0 },
       fore: { x: 0.45, y: -0.6, z: -0.65 },
       hook: { y: -0.45, z: -0.5 },
-      fade: { from: 0.7, to: 1.6 },
       flick: 0.35,
       drop: 0.5,
     },

@@ -211,7 +211,7 @@ export class ViewBow {
     // The bow hand keeps a loose grip and is thrown open a little by the shot.
     const loose = this.loosed < 0.3 ? this.from * Math.sin(Math.PI * Math.min(1, this.loosed / 0.3)) * 0.35 : 0;
     mixShape(this.shape, hands.shapes.grip, hands.shapes.rest, loose);
-    drawHand(vp, { ...common, at: G, ...on(G), side: -1, fade: h.fade, grip: { axis: U, def: hands.grips.bow ?? hands.grips.default }, shape: this.shape });
+    drawHand(vp, { ...common, at: G, ...on(G), side: -1, grip: { axis: U, def: hands.grips.bow ?? hands.grips.default }, shape: this.shape });
     if (hand) {
       seen.hand = hand;
       const fingers = norm(mixV(aim, norm(h.carry), turn));

@@ -88,11 +88,10 @@ export function showHand(vp: { width: number; height: number; pixels: Uint32Arra
   last.set(who, { ray: R, fore: E, axis: A, light });
   const q = (v: number): number => Math.round(v * def.curls) / def.curls;
   const shape: HandShape = { curl: [q(hold.shape.curl[0] ?? 0), q(hold.shape.curl[1] ?? 0), q(hold.shape.curl[2] ?? 0), q(hold.shape.curl[3] ?? 0)], spread: q(hold.shape.spread), thumb: q(hold.shape.thumb) };
-  const fade = hold.fade ?? def.fade;
   // Where the hand's middle is off the point held, in its own axes (the same for every frame of one way of holding).
   const off = inHand(o);
   const cell = (vm.warp.side / VIEW_ART) * def.pixel * (hold.scale ?? 1);
-  const id = `${who}|${key(R)}|${key(E)}|${key(A)}|${light}|${shape.curl.join()},${shape.spread},${shape.thumb}|${fade.to}|${hold.bar ?? ''}|${[off.x, off.y, off.z].map((v) => Math.round((v * 100) / h)).join()}|${h.toFixed(4)}`;
+  const id = `${who}|${key(R)}|${key(E)}|${key(A)}|${light}|${shape.curl.join()},${shape.spread},${shape.thumb}|${hold.bar ?? ''}|${[off.x, off.y, off.z].map((v) => Math.round((v * 100) / h)).join()}|${h.toFixed(4)}`;
   let album = albums.get(hold.look);
   if (!album) albums.set(hold.look, (album = new Map()));
   let pic = album.get(id);
@@ -110,7 +109,7 @@ export function showHand(vp: { width: number; height: number; pixels: Uint32Arra
     const an = (light / LIGHTS) * Math.PI * 2;
     const lx = LIGHT.x * Math.cos(an) - LIGHT.y * Math.sin(an);
     const ly = LIGHT.x * Math.sin(an) + LIGHT.y * Math.cos(an);
-    pic = paintHand({ z: FAR, s, parts, n, h, ...(hold.bar !== undefined ? { bar: hold.bar } : {}), light: [lx, -ly, LIGHT.z], arm: spans, arms: m }, hold.look, { ...def, fade });
+    pic = paintHand({ z: FAR, s, parts, n, h, ...(hold.bar !== undefined ? { bar: hold.bar } : {}), light: [lx, -ly, LIGHT.z], arm: spans, arms: m }, hold.look, def);
     if (album.size >= MOST) for (const k of [...album.keys()].slice(0, MOST / 4)) album.delete(k);
     album.set(id, pic);
   }

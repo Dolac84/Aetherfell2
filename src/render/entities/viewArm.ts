@@ -88,7 +88,7 @@ export function elbowOf(hand: Pt, side: number, def: ViewmodelDef['hands']['arm'
 }
 
 /**
- * The forearm behind a wrist at `hand` toward `E`, running straight on past it (no elbow shown): both stretches projected (cut where they come nearer the eye than
+ * The forearm behind a wrist at `hand` toward `E`, projected (cut where they come nearer the eye than
  * `near` m), moved so the wrist lands on the screen point (`hx`, `hy`). Writes into `out`; returns how many.
  */
 export function armSpans(hand: Pt, E: Pt, hx: number, hy: number, W: number, H: number, focal: number, def: ViewmodelDef['hands']['arm'], out: ArmSpan[]): number {
@@ -117,9 +117,7 @@ export function armSpans(hand: Pt, E: Pt, hx: number, hy: number, W: number, H: 
     n++;
     return cut === 1;
   };
-  const upper = 1 + def.past / def.fore;
-  const L = len(sub(E, hand)) || 1;
-  if (span(hand, E, def.wrist, def.elbow, -def.inHand, 1)) span(E, along(E, sub(E, hand), def.past / L), def.elbow, def.elbow * 1.15, 1, upper);
+  span(hand, E, def.wrist, def.elbow, -def.inHand, 1);
   return n;
 }
 
@@ -146,8 +144,6 @@ export interface HandHold {
   gesture?: HandGestureDef;
   /** A free hand's `at` is this point of it instead (hand sizes from the knuckles, as `hold`): the crook of its fingers on a string. */
   hook?: { y: number; z: number };
-  /** Where its forearm thins away, instead of the arm's own (an arm held out straight shows longer). */
-  fade?: { from: number; to: number };
   shape: HandShape;
   /** The forearm's way (unit, from the wrist), `k` (0..1) of it over where the shoulder puts the elbow: a blow holding the wrist. */
   fore?: { x: number; y: number; z: number; k: number };

@@ -116,7 +116,7 @@ export class ViewHands {
       const sc = (focal * H) / Math.max(0.15, p.z);
       return { x: W / 2 + p.x * sc, y: H / 2 - p.y * sc, s: def.size * sc, p };
     };
-    const paint = (h: { x: number; y: number; s: number; p: Point }, side: number, how: Pick<HandHold, 'grip' | 'gesture' | 'shape' | 'fade'>): void => drawHand(vp, { at: h.p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, ...how });
+    const paint = (h: { x: number; y: number; s: number; p: Point }, side: number, how: Pick<HandHold, 'grip' | 'gesture' | 'shape'>): void => drawHand(vp, { at: h.p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, ...how });
     // The other hand's gesture: open and reaching for a spell (curling as it gathers), flung open to let it go, clenched on a fizzle.
     const gest = def.gestures;
     const g = cast ? gest.cast : this.freed ? gest.release : this.fizzled > 0 ? gest.fizzle : f.guard ? gest.guard : f.work > 0.5 ? gest.work : gest.rest;
@@ -178,7 +178,7 @@ export class ViewHands {
       // Driven straight behind the knuckles while they go across the view; pointing ahead, or once past, the elbow hangs from the shoulder.
       const past = Math.max(-p.x * side / 0.35, (-0.14 - p.y) / 0.2);
       const drive = pd.behind * smooth((0.92 - p.dz) / 0.3) * (1 - smooth(past));
-      drawHand(vp, { at: p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, gesture: { fingers: { x: p.dx * side, y: p.dy, z: p.dz }, back, shape: 'fist' }, shape: def.shapes.fist, fade: def.arm.held, fore: { x: -p.dx, y: -p.dy, z: -p.dz, k: drive } });
+      drawHand(vp, { at: p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, gesture: { fingers: { x: p.dx * side, y: p.dy, z: p.dz }, back, shape: 'fist' }, shape: def.shapes.fist, fore: { x: -p.dx, y: -p.dy, z: -p.dz, k: drive } });
     }
     this.eat.draw(vp, f.dt, def, focal, f.r, f.g, f.b, f.moved, f.look, m);
   }

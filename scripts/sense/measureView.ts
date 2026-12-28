@@ -9,7 +9,7 @@ export const VIEW_MARKS = {
   rest: { area: [0.02, 0.2], low: 0.12, side: 0.08, lean: [0.2, 1.4] },
   /** The most of the crosshair's circle covered while you wait or aim, and the most of the view painted at any time. */
   mark: 0.05,
-  most: 0.38,
+  most: 0.16,
   /** How near the crosshair a set arrow's line runs on to. */
   lead: 0.12,
   /** Wound up full, the tip starts at least this far back from where it hits, near the view's edge (`tap`: a quick one); it runs on at least this far after. */
