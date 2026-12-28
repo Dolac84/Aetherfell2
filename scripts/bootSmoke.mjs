@@ -2,7 +2,7 @@
  * Boots the BUNDLED game in a real browser (run `npm run build:vite` first, or use `npm run check:boot`):
  * no page errors on load, a new journey stays covered (its world standing still) until it is drawn, and swapping the world
  * (save, then load, which makes a fresh Renderer like joining a friend does) keeps the one canvas and builds no shader again.
- * Without WebGL2 the player is told so.
+ * No sprite shows through something nearer (a wall right before the eye). Without WebGL2 the player is told so.
  */
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -13,9 +13,12 @@ const { chromium } = req(req.resolve('playwright', { paths: [process.cwd(), exec
 
 const PORT = 4179;
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+// A page that hangs answers nothing, so no wait inside it ends: say where it stood instead of running into the job's limit.
+let at = 'the menu';
+setTimeout(() => { console.log('FAIL stuck at:', at); server.kill(); process.exit(1); }, 12 * 60000).unref();
 const fail = async (msg, b) => {
   console.log('FAIL', msg);
-  await b?.close();
+  await Promise.race([b?.close(), new Promise((r) => setTimeout(r, 5000))]);
   server.kill();
   process.exit(1);
 };
@@ -36,6 +39,47 @@ try {
     const link = G.linkProgram;
     window.links = 0;
     G.linkProgram = function (x) { window.links++; return link.call(this, x); };
+    // While `wall` is set, the next frame's sprites are drawn behind a wall that fills the view, and what still shows is
+    // counted: 'solid' as the game draws them, 'glass' with the depth test off (proves sprites were there to be seen).
+    window.wall = null;
+    window.shown = {};
+    const draw = G.drawArraysInstanced;
+    G.drawArraysInstanced = function (...a) {
+      const kind = window.wall;
+      const p = kind && this.getParameter(this.CURRENT_PROGRAM);
+      if (!p || this.getAttribLocation(p, 'aLean') < 0) return draw.apply(this, a);
+      window.wall = null;
+      // Drawn once more, unseen: the frame's own depth is set aside and put back, so the rest of the frame is as ever.
+      const g = this;
+      const [scene, from] = [g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), g.getParameter(g.READ_FRAMEBUFFER_BINDING)];
+      const [w, h, tex, aside] = [g.drawingBufferWidth, g.drawingBufferHeight, g.createRenderbuffer(), g.createFramebuffer()];
+      const copy = (a, b) => { g.bindFramebuffer(g.READ_FRAMEBUFFER, a); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, b); g.blitFramebuffer(0, 0, w, h, 0, 0, w, h, g.DEPTH_BUFFER_BIT, g.NEAREST); };
+      g.bindRenderbuffer(g.RENDERBUFFER, tex);
+      g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, w, h);
+      g.bindFramebuffer(g.FRAMEBUFFER, aside);
+      g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, tex);
+      copy(scene, aside);
+      g.bindFramebuffer(g.DRAW_FRAMEBUFFER, scene);
+      const [tested, writes] = [g.isEnabled(g.DEPTH_TEST), g.getParameter(g.DEPTH_WRITEMASK)];
+      g.depthMask(true);
+      g.clearBufferfv(g.DEPTH, 0, [0]);
+      g.depthMask(writes);
+      if (kind === 'glass') g.disable(g.DEPTH_TEST);
+      g.colorMask(false, false, false, false);
+      const q = g.createQuery();
+      g.beginQuery(g.ANY_SAMPLES_PASSED, q);
+      draw.apply(g, a);
+      g.endQuery(g.ANY_SAMPLES_PASSED);
+      g.colorMask(true, true, true, true);
+      if (tested) g.enable(g.DEPTH_TEST);
+      copy(aside, scene);
+      g.bindFramebuffer(g.READ_FRAMEBUFFER, from);
+      g.deleteFramebuffer(aside);
+      g.deleteRenderbuffer(tex);
+      draw.apply(g, a);
+      const read = () => { if (g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE)) window.shown[kind] = g.getQueryParameter(q, g.QUERY_RESULT) > 0; else setTimeout(read, 20); };
+      setTimeout(read, 20);
+    };
   });
   await p.goto(`http://localhost:${PORT}/`);
   await p.waitForSelector('[data-a=solo]', { timeout: 90000 }).catch(() => fail('menu did not appear', b));
@@ -61,11 +105,23 @@ try {
   };
   await p.click('[data-a=solo]', { noWaitAfter: true });
   await p.click('[data-m=go]', { noWaitAfter: true });
+  at = 'the first world';
   const seen = await goneIn(1);
   if (seen > 25) await fail(`the world ran ${seen} steps unseen`, b);
   await frames(3); // shaders are checked on the first drawn frames; more frames only cost minutes on CI's software GPU
   const before = await now();
   if (before.tick <= seen) await fail('the world does not run once the cover has lifted', b);
+  at = 'the wall before the eye';
+  // A crate two steps ahead, so there is a sprite in view; then the wall before the eye, seen through and solid.
+  await p.evaluate(() => { const s = window.noGrave.sim(); s.enqueue({ type: 'cheat', playerId: Object.keys(s.state.players)[0], cheat: 'placeThing', value: 'crate' }); });
+  await frames(3);
+  const behindWall = async (kind) => {
+    await p.evaluate((k) => { window.wall = k; }, kind);
+    return p.waitForFunction((k) => window.shown[k] !== undefined, kind, { timeout: 60000 }).then(() => p.evaluate((k) => window.shown[k], kind), () => fail(`no sprites were drawn to look for behind a wall (${kind})`, b));
+  };
+  if (!(await behindWall('glass'))) await fail('no sprite was in view, so the wall check proves nothing', b);
+  if (await behindWall('solid')) await fail('sprites show through a wall right before the eye', b);
+  at = 'save and load';
   await p.keyboard.press('F5');
   await p.waitForTimeout(500);
   await p.keyboard.press('F9');
@@ -76,6 +132,7 @@ try {
   if (after.canvases !== before.canvases) await fail(`canvas count changed ${before.canvases} -> ${after.canvases} (a world swap left an old view behind)`, b);
   if (after.links !== before.links) await fail(`a world swap built ${after.links - before.links} shader programs again`, b);
   await p.close(); // it keeps the software GPU busy, starving the next page
+  at = 'no graphics';
   // Without WebGL2 the player is told, and the world does not run.
   const q = await b.newPage({ viewport: { width: 400, height: 225 } });
   await q.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === 'webgl2' ? null : get.call(this, k, ...a); }; });
@@ -86,7 +143,7 @@ try {
   await q.waitForTimeout(500);
   const told = await q.evaluate(() => ({ line: document.querySelector('.cover-line')?.textContent ?? '', covered: document.getElementById('ui').classList.contains('covered'), tick: window.noGrave.sim().state.tick }));
   if (!told.covered || !told.line.includes('WebGL2') || told.tick > 0) await fail(`no graphics: ${JSON.stringify(told)}`, b);
-  console.log('PASS boot: bundle loads, journey starts once seen, world swap builds nothing again, no graphics is said');
+  console.log('PASS boot: bundle loads, journey starts once seen, no sprite shows through a wall, world swap builds nothing again, no graphics is said');
   await b.close();
 } finally {
   server.kill();
