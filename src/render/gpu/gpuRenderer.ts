@@ -14,6 +14,8 @@ import type { Billboard } from '../entities/spriteRenderer';
 import type { LightMap } from '../lighting';
 import type { Surface } from '../vfx/glow';
 import { GpuAir } from './gpuAir';
+import { GpuRuneCircle } from './gpuRuneCircle';
+import type { GroundCircle } from '../vfx/runeCircles';
 import { GpuSpeedLines } from './gpuSpeedLines';
 import { GpuMiniMap } from './gpuMiniMap';
 import type { MiniLabel, MiniMapFrame } from '../miniMap';
@@ -106,6 +108,7 @@ export interface GpuFrame {
   miniMap: MiniMapFrame | null;
   /** Air bent by heat and blasts (post pass). */
   airWarps?: WarpData;
+  runeCircles?: readonly GroundCircle[];
   post: PostParams;
 }
 
@@ -164,6 +167,7 @@ export class GpuRenderer {
   private readonly surfaceFog: Follower<GpuSurfaceFog>;
   private readonly rays: Follower<GpuGodRays>;
   private readonly air: GpuAir;
+  private readonly runeCircle: Follower<GpuRuneCircle>;
   private readonly speedLines: Follower<GpuSpeedLines>;
   private readonly miniMap: Follower<GpuMiniMap>;
   private readonly post: GpuPost;
@@ -219,6 +223,7 @@ export class GpuRenderer {
     this.bloom = later(() => new GpuBloom(gl));
     this.light.program(quality);
     if (quality.reflections !== 'off') following(gl, () => this.reflect.warm(quality.reflections === 'traced'));
+    this.runeCircle = later(() => new GpuRuneCircle(gl));
     this.speedLines = later(() => new GpuSpeedLines(gl));
     this.miniMap = later(() => new GpuMiniMap(gl, this.terrain, this.year));
     this.miniMap.pass.setClouds(this.clouds.map);
@@ -318,6 +323,11 @@ export class GpuRenderer {
     // Shiny surfaces (wet, ice, polished stuff) mirror the lit scene: from the screen or by a ray through the solid field.
     const mirror = f.light.reflections === 'off' ? null : this.reflect.kind(f.light.reflections === 'traced');
     if (mirror !== null) this.reflect.draw(mirror, Math.min(1, (f.time - (this.reflectSince ??= f.time)) / GROW), cam, vp, f.eye, f.env, s.alb, s.nrm, this.post.depthTexture, this.post.sceneTarget, this.post.litTarget, this.solid, this.casters, w, h, NEAR, FAR);
+    if (f.runeCircles?.length && this.runeCircle.grown(f.time) > 0) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.litTarget);
+      gl.viewport(0, 0, w, h);
+      this.runeCircle.pass.draw(f.runeCircles, cam, f.eye, this.post.depthTexture, w, h, NEAR, FAR);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.sceneTarget);
     gl.viewport(0, 0, w, h);
     this.farLights.draw(vp, cam, f.eye, f.env, h, f.lightmap.far, f.lightmap.farCount, f.hearts);

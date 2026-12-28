@@ -10,7 +10,7 @@ import type { WarpPoints } from './spriteWarp';
 import { ViewKick } from './viewKick';
 import { ViewInertia } from './viewInertia';
 import { ViewHands } from './viewHands';
-import { ViewRunes } from './viewRunes';
+import { ViewRunes, type RuneLayout } from './viewRunes';
 import { armLook } from './viewArm';
 import { ViewSwap } from './viewSwap';
 import { ViewWork } from './viewWork';
@@ -257,7 +257,7 @@ export class ViewModel {
     // Changing what is held: down to the hip and the new thing back up.
     const low = f.swim && !sw && !c && !a.guard ? vm.swim.low : 0;
     this.swimMix += (low - this.swimMix) * (1 - Math.exp(-(low < this.swimMix ? vm.swim.up : vm.swim.ease) * dt));
-    const dip = Math.max(this.swap.dip, smooth(this.hands.climb), this.swimMix, 0);
+    const dip = Math.max(this.swap.dip, smooth(this.hands.climb), this.swimMix, smooth(this.runes.hand01));
     // The bow goes down out of both hands' way for a craft or the runebook; the right hand's own place does not.
     const bowDip = Math.max(dip, smooth(Math.max(this.runes.up01, this.work.mix)));
     const down = bare ? poseOf(vm.punch.low) : fromHand(vm.stow.pose);
@@ -365,8 +365,13 @@ export class ViewModel {
     const idle = fists.idle;
     const aside = idle ? { ...idle, x: idle.x + moved.x, y: idle.y + moved.y - dip * 0.5, z: idle.z + moved.z } : null;
     this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: !!bow && this.work.mix < 0.4, guard: !!a.guard, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
-    this.runes.draw(vp, e, f, vm.hands.book, vm.focal, warp, moved, look);
+    this.runes.draw(vp, e, f, vm.hands, vm.focal, warp, moved, look);
     this.motes.fx(vp, dt, H);
+  }
+
+  /** The runes drawn in the air this frame, for vfx/runeSheet.ts. */
+  get runeLayout(): RuneLayout | null {
+    return this.runes.layout;
   }
 
   /** Back to `rest` after a blow, round under the view (going back along the cut would read as the arm bouncing), or simply to it. */

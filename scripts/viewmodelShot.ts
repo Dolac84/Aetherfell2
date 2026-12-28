@@ -282,15 +282,14 @@ for (const w of [null, 'gear:axe:iron:common']) {
   }
   if (dir) fs.writeFileSync(`${dir}/book_up.png`, png(W, H, surface.pixels, 3));
   let book = 0;
-  let runes = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (bare[i] === surface.pixels[i]) continue;
     if (x < W * 0.45 && y > H * 0.55) book++;
-    else if (y < H * 0.5) runes++;
   }
   check('the raised runebook shows in the other hand, low on the left', book > 300, `${book} pixels`);
-  check('and the runes float round the middle of the view, linked by a glowing line', runes > 150, `${runes} pixels`);
+  const l = vm.runeLayout;
+  check('and the runes float round the middle of the view, linked by a glowing line', !!l && l.runes.length === ring.spots.length && l.runes.every((r) => r.k > 0.95) && l.line.length === 2);
 }
 console.log(failed === 0 ? 'viewmodelShot: all passed' : `viewmodelShot: ${failed} failed`);
 if (failed) throw new Error('viewmodel checks failed');

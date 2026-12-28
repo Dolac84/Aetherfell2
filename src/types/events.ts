@@ -46,6 +46,9 @@ export type SimEvent =
   | { type: 'spellBeam'; spell: SpellId; x: number; y: number; z: number; tx: number; ty: number; tz: number }
   | { type: 'fizzle'; entity: number }
   | { type: 'runeLinked'; entity: number; rune: RuneId; x: number; y: number; z: number }
+  /** A runebook thrust open to draw in, and clapped shut on `runes` drawn. */
+  | { type: 'bookRaised'; entity: number; x: number; y: number; z: number }
+  | { type: 'bookShut'; entity: number; runes: number; x: number; y: number; z: number }
   | { type: 'spellPrepared'; entity: number; spell: SpellId }
   | { type: 'runeLearned'; player: number; rune: RuneId }
   /** A door starts to swing (`secs` long, see ShapeMove; the way is open or shut at once). */

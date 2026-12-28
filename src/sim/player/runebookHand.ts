@@ -13,6 +13,7 @@ export function runebookHand(ctx: SimContext, e: Entity): void {
   const drawing = input.drawing;
   if (drawing && book && p.downed <= 0) {
     const runes = drawing.filter((r) => a.sheet.runes.includes(r)).slice(0, 24);
+    if (!a.sheet.drawing) ctx.emit({ type: 'bookRaised', entity: e.id, x: e.pos.x, y: e.pos.y, z: e.z + 1.2 });
     const was = a.sheet.drawing ?? [];
     let same = 0;
     while (same < was.length && same < runes.length && was[same] === runes[same]) same++;
@@ -22,7 +23,10 @@ export function runebookHand(ctx: SimContext, e: Entity): void {
       if (rune) ctx.emit({ type: 'runeLinked', entity: e.id, rune, x: e.pos.x, y: e.pos.y, z: e.z + 1.3 });
     }
     a.sheet.drawing = runes;
-  } else delete a.sheet.drawing;
+  } else if (a.sheet.drawing) {
+    ctx.emit({ type: 'bookShut', entity: e.id, runes: a.sheet.drawing.length, x: e.pos.x, y: e.pos.y, z: e.z + 1.2 });
+    delete a.sheet.drawing;
+  }
 
   if (input.prepare === null) return;
   const runes = input.prepare;

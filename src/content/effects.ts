@@ -36,6 +36,7 @@ export const EFFECTS: Record<string, BurstDef> = {
   regrowGlow: { kind: 'magic', count: 26, speed: 0.8, colour: 0xa8f0b0, colourTo: 0xf4ffe0, glow: true, life: 1.5, size: 0.06 },
   skillRise: { kind: 'magic', count: 20, speed: 0.7, colour: 0xffdc78, colourTo: 0xfff8dc, glow: true, life: 1.4, size: 0.05 },
   runeRise: { kind: 'magic', count: 24, speed: 0.8, colour: 0x78c8ff, colourTo: 0xd8a8ff, glow: true, life: 1.6, size: 0.05 },
+  pageSnap: { kind: 'dust', count: 9, speed: 1.6, colour: 0xd8c49a, colourTo: 0xb8a482, life: 0.5, size: 0.05 },
   tuneMote: { kind: 'magic', count: 5, speed: 0.4, colour: 0xffd890, colourTo: 0xb8d8ff, glow: true, life: 1.8, size: 0.065 },
   coinGlint: { kind: 'spark', count: 4, speed: 0.9, colour: 0xf4f0e0, colourTo: 0xffe08c, glow: true, life: 0.25, size: 0.03 },
   voiceRing: { kind: 'magic', count: 14, speed: 1.6, colour: 0xfff0d0, colourTo: 0xc08a58, glow: true, life: 0.8, size: 0.05 },
@@ -124,6 +125,9 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   { on: 'heart', burst: 'heartActs', acts: ['act'], z: 0, spread: 0.9, tall: 0.6, lit: true },
   // Hands, health and craft
   { on: 'spellPrepared', burst: 'runeRise', z: 1.1, hand: 0.45, count: 0.4, speed: 0.6 },
+  { on: 'bookRaised', burst: 'runeRise', z: 1, hand: 0.5, count: 0.7, speed: 1.4 },
+  { on: 'bookShut', burst: 'pageSnap', z: 1, hand: 0.5 },
+  { on: 'runeLinked', burst: 'runeRise', z: -1.25, spread: 4.4, count: 0.8, speed: 0.7 },
   { on: 'healed', burst: 'mendGlow', z: 0.3, spread: 0.7, tall: 1.2 },
   { on: 'regrown', burst: 'regrowGlow', z: 0.2, spread: 0.6, tall: 1.4 },
   { on: 'skillUp', burst: 'skillRise', z: 0.1, spread: 1.4, tall: 0.8 },

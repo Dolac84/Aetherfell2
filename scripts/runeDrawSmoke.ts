@@ -94,11 +94,13 @@ for (const onCell of [false, true]) {
   const sh = sheetOf(me);
   check(`${where}: drawing in a raised runebook is seen on you`, spellKey(sh.drawing ?? []) === 'fire+nova', `${(sh.drawing ?? []).join('+')} downed ${me.player?.downed} dead ${me.dead} hp ${me.hp} ${types(ev).join(',')}`);
   check(`${where}: each rune linked rings out once (heard, and its motes shown)`, ev.filter((e) => e.type === 'runeLinked').length === 2 && (CONTENT.rules.senses.loud.runeLinked ?? 0) > 0);
+  check(`${where}: the book is heard and seen thrust open once`, ev.filter((e) => e.type === 'bookRaised').length === 1);
   const L = heldLight(CONTENT, me);
   const lit = lightAt(ctx, me.pos.x + 1, me.pos.y, me.z);
   check(`${where}: the runes drawn glow in your hand and light the dark round you`, !!L && !L.flame && lit > dark + 0.05, `${dark.toFixed(2)} -> ${lit.toFixed(2)}`);
   check(`${where}: you walk slower with the book up`, bodyPace(CONTENT, me, { held: null, swimming: false }) < walk * 0.95);
-  go(1, () => ({ drawing: null, prepare: ['fire', 'nova'] }));
+  const shut = go(1, () => ({ drawing: null, prepare: ['fire', 'nova'] }));
+  check(`${where}: and clapped shut on the runes drawn`, shut.some((e) => e.type === 'bookShut' && e.runes === 2));
   check(`${where}: lowering it prepares what was drawn`, spellKey(sh.prepared) === 'fire+nova' && !sh.drawing);
   go(1, () => ({ cast: true }));
   check(`${where}: a spell being gathered slows you more`, !!sh.channel && bodyPace(CONTENT, me, { held: null, swimming: false }) < walk * 0.7);

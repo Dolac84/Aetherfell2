@@ -6,6 +6,7 @@ import { CONTENT, itemDef, rainAt, thingDef, spellFor } from '../content';
 import { burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, nockArrow, personVoice, pluck, rustle, rint, rnd, runeMotif, speak, speciesVoice, step, strike, swing, twang } from './sfx';
 
 import type { Struck, SwingOpts } from './sfx';
+import { bookOpens, bookShuts } from './bookSounds';
 import { clink } from './poseSounds';
 import { asGround, asItem, asStuff, asWall, treadOn } from './struck';
 import { gaitOf } from './gait';
@@ -69,6 +70,16 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       const out = a.at(ev.x, ev.y, 34, ev.z);
       const secs = CONTENT.rules.tunes.phrase / TICK_RATE;
       if (out) lutePhrase(e, out, t, a.keyRoot, Math.floor(state.tick / CONTENT.rules.tunes.phrase), ev.entity, secs, ev.entity === localId ? 0.06 : 0.075);
+      break;
+    }
+    case 'bookRaised': {
+      const out = a.at(ev.x, ev.y, 14, ev.z);
+      if (out) bookOpens(e, out, t, ev.entity === localId ? 0.15 : 0.11);
+      break;
+    }
+    case 'bookShut': {
+      const out = a.at(ev.x, ev.y, 20, ev.z);
+      if (out) bookShuts(e, out, t, ev.runes, ev.entity === localId ? 0.3 : 0.22);
       break;
     }
     case 'runeLinked': {

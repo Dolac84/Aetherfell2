@@ -41,6 +41,8 @@ export const SURFACE_FOG: SurfaceFogDef = {
     { from: 'hit', push: 3, radius: 0.9, burst: true, last: 0.2, gust: 2.5 },
     { from: 'spellCast', push: 4, radius: 1.4, ahead: 1.2, last: 0.35, spread: 0.4, gust: 3.5, height: 1.3 },
     { from: 'spellBurst', push: 10, radius: 3.5, burst: true, last: 0.5, gust: 8 },
+    { from: 'runeLinked', push: 3, radius: 2.4, burst: true, last: 0.4, gust: 0.8 },
+    { from: 'bookShut', push: 3, radius: 1.6, burst: true, last: 0.25, gust: 1.5 },
     { from: 'voiceThrown', push: 3, radius: 2.5, burst: true, last: 0.5, gust: 2 },
     { from: 'spellBeam', push: 6, radius: 1.5, last: 0.4, spread: 0.3, gust: 4 },
     { from: 'impact', push: 4, radius: 1.4, burst: true, last: 0.3, gust: 3 },

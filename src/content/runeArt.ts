@@ -1,7 +1,7 @@
 // Rune stones as art pieces: each carved with its own letter, the one the runebook shows (content/runes.ts glyph)
 import type { ArtDef, ArtId, ArtPart, Content } from '../types';
 
-type Stroke = readonly [x0: number, y0: number, x1: number, y1: number];
+export type Stroke = readonly [x0: number, y0: number, x1: number, y1: number];
 /** Every letter's cuts, in a box 0..1 across and up. */
 const CUTS: Readonly<Record<string, readonly Stroke[]>> = {
   ᚲ: [[0.8, 1, 0.2, 0.5], [0.2, 0.5, 0.8, 0]],
@@ -30,6 +30,8 @@ const CUTS: Readonly<Record<string, readonly Stroke[]>> = {
   ᛇ: [[0.5, 0, 0.5, 1], [0.5, 1, 0.95, 0.7], [0.5, 0, 0.05, 0.3]],
   ᛦ: [[0.5, 0, 0.5, 1], [0.5, 0.55, 0.05, 0], [0.5, 0.55, 0.95, 0]],
 };
+/** A letter's cuts (none for a letter not carved here), for whatever draws runes. */
+export const runeCuts = (glyph: string): readonly Stroke[] => CUTS[glyph] ?? [];
 /** The letter's size on the stone (m either side of its middle), and half the width of a cut. */
 const LETTER = { wide: 0.12, tall: 0.17, up: 0.32, cut: 0.02 } as const;
 

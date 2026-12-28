@@ -156,6 +156,7 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints,
   const along = Math.abs(w.along) < 0.12 ? (w.along < 0 ? -0.12 : 0.12) : w.along;
   const across = Math.abs(w.across) < 0.12 ? (w.across < 0 ? -0.12 : 0.12) : w.across;
   const flare = w.flare * 70;
+  const side = Math.round(Math.sqrt(s.px.length));
   if (vp.warped) {
     if (bx1 >= bx0 && by1 >= by0) vp.warped.push({ s, w: { ...w, along, across }, box: [bx0, by0, bx1, by1] });
     return;
@@ -186,7 +187,7 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints,
           const u = GRIP_U + (a + c) * R2;
           const v = GRIP_V + (c - a) * R2;
           if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
-          const t = s.px[Math.floor(v * VIEW_ART) * VIEW_ART + Math.floor(u * VIEW_ART)] as number;
+          const t = s.px[Math.floor(v * side) * side + Math.floor(u * side)] as number;
           if (t >>> 24 < 128) continue;
           n++;
           sr += t & 255;

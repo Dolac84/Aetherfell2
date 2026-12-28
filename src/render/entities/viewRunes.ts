@@ -1,177 +1,253 @@
-// Your runebook raised in the other hand: the book held up, the runes you know floating round where you looked, the line drawn between them
-import type { BringDef, Entity, RuneId } from '../../types';
-import { CONTENT, composeSpell, itemDef } from '../../content';
+// Your runebook in the view: the book thrust open in the other hand, the hand that draws, and where every rune, line and circle is this frame (vfx/runeSheet.ts paints those)
+import type { Entity, RuneId, ViewmodelDef } from '../../types';
+import { CONTENT, composeSpell, spellKey } from '../../content';
+import { RUNE_SHOW as S } from '../../content/runeShow';
 import { camBasis } from '../gpu/glUtil';
-import { addPixel, glowDisc, glowLine, type Surface } from '../vfx/glow';
-import { heldCover } from './heldCover';
-import { blitWarped, heldSprite } from './spriteWarp';
-import type { WarpPoints } from './spriteWarp';
+import { glowDisc, type Surface } from '../vfx/glow';
+import { INK, WARN, legible, runeColour, type Rgb } from '../vfx/runeColour';
+import { LEAF, bookArt } from './bookArt';
+import { gestureFrame, mixShape } from './handRig';
+import { RuneShow } from './runeShow';
+import { blitWarped, type HeldSprite, type WarpPoints } from './spriteWarp';
 import { drawHand, type ArmLook } from './viewArm';
-import { smooth } from './viewPose';
 import type { ViewFrame } from './viewFrame';
 
-type Point = { x: number; y: number; z: number };
-type Rgb = { r: number; g: number; b: number };
-/** Runes with no colour of their own (forms, augments) glow in the runebook's own ink. */
-const INK: Rgb = { r: 159, g: 232, b: 220 };
-const WARN: Rgb = { r: 255, g: 110, b: 80 };
+type P2 = { x: number; y: number };
+type P3 = { x: number; y: number; z: number };
 
-/** A rune's glyph (or a spell's name) as a pixel mask, made once from the page's own lettering. */
-const masks = new Map<string, { w: number; h: number; on: Uint8Array } | null>();
-function maskOf(text: string, px: number): { w: number; h: number; on: Uint8Array } | null {
-  const key = `${px}|${text}`;
-  const got = masks.get(key);
-  if (got !== undefined) return got;
-  let out: { w: number; h: number; on: Uint8Array } | null = null;
-  if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas');
-    const g = cv.getContext('2d');
-    if (g) {
-      g.font = `${px}px serif`;
-      const w = Math.max(1, Math.ceil(g.measureText(text).width) + 2);
-      const h = Math.ceil(px * 1.3);
-      cv.width = w;
-      cv.height = h;
-      g.font = `${px}px serif`;
-      g.textBaseline = 'middle';
-      g.fillStyle = '#fff';
-      g.fillText(text, 1, h / 2);
-      const d = g.getImageData(0, 0, w, h).data;
-      const on = new Uint8Array(w * h);
-      // Hard pixels, like everything else drawn: lit or not.
-      for (let i = 0; i < w * h; i++) on[i] = (d[i * 4 + 3] ?? 0) > 110 ? 1 : 0;
-      out = { w, h, on };
-    }
+/** One rune as it hangs in the view: places in screen heights from the middle (x right, y down). */
+export interface RuneSeen extends P2 {
+  rune: RuneId;
+  glyph: string;
+  name: string;
+  c: Rgb;
+  /** Its size and strength: 0 in the book, 1 in its place. */
+  k: number;
+  linked: boolean;
+  over: boolean;
+  /** 1 as it joins the line, fading. */
+  flash: number;
+}
+
+/** All of the drawing in the air this frame. */
+export interface RuneLayout {
+  runes: RuneSeen[];
+  /** The line's corners in the order drawn, and the pen (null once the book shuts). */
+  line: P2[];
+  pen: P2 | null;
+  ring: P2 & { r: number; k: number; spin: number };
+  pulse: number;
+  /** 0..1 how brightly the pages flash as the covers meet (0 when they have not). */
+  slam: number;
+  book: P2;
+  core: Rgb;
+  edge: Rgb;
+  title: string;
+  note: string;
+  low: boolean;
+  time: number;
+  dt: number;
+}
+
+const clamp = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
+
+/** What the runes linked make so far, in words and colours. */
+interface Made {
+  title: string;
+  note: string;
+  cost: number;
+  core: Rgb;
+  edge: Rgb;
+}
+function madeOf(links: readonly RuneId[]): Made {
+  const first = links[0];
+  const got = links.length ? composeSpell(CONTENT, links) : null;
+  if (got?.ok) {
+    const s = got.spell;
+    return { title: s.name, note: `${s.cost} aether · ${(s.channel / 20).toFixed(1)} s to cast`, cost: s.cost, core: s.look.motes.core, edge: s.look.motes.edge };
   }
-  masks.set(key, out);
-  return out;
+  const c = first ? runeColour(first) : INK;
+  return { title: '', note: got ? got.problem : '', cost: 0, core: c, edge: c };
 }
 
-function stamp(vp: Surface, text: string, px: number, cx: number, cy: number, c: Rgb, k: number): void {
-  const m = maskOf(text, px);
-  if (!m) {
-    glowDisc(vp, cx, cy, px * 0.35, c.r, c.g, c.b, k, 0.6);
-    return;
-  }
-  const x0 = Math.round(cx - m.w / 2);
-  const y0 = Math.round(cy - m.h / 2);
-  for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) if (m.on[j * m.w + i]) addPixel(vp, x0 + i, y0 + j, c.r, c.g, c.b, k);
-}
-
-function runeColour(id: RuneId): Rgb {
-  return CONTENT.runes[id]?.essence?.color ?? INK;
-}
-
-/**
- * The book rises into the other hand while held up and sinks away after. Each rune you know hangs where it was set round
- * your gaze (it stays put in the world if you are turned, by a ship or a blow); the line runs rune to rune and on to the
- * pen, in the colours of the spell it makes so far, whose name shows under the ring as it takes shape.
- */
 export class ViewRunes {
-  private up = 0;
-  private last: ViewFrame['runes'] = null;
+  private readonly show = new RuneShow();
+  private lens = { fov: 60, aspect: 1.6 };
+  private made: Made = madeOf([]);
+  private madeKey = '';
   private readonly pts: WarpPoints = { tip: { x: 0, y: 0 }, mid: { x: 0, y: 0 } };
-  private readonly shape = { curl: [0.9, 0.93, 0.95, 0.97], spread: 0, thumb: 0.9 };
+  private readonly grip = { curl: [0.9, 0.93, 0.95, 0.97], spread: 0, thumb: 0.9 };
+  private readonly drawing = { curl: [0, 0, 0, 0], spread: 0, thumb: 0 };
+  private lean = { x: 0, y: 0 };
+  private penAt = { x: 0, y: 0 };
+  private penV = { x: 0, y: 0 };
+  private hand = 0;
+  /** This frame's drawing in the air, or null with the book down. */
+  layout: RuneLayout | null = null;
 
   /** How far up the book is (0..1). */
   get up01(): number {
-    return this.up > 0.02 ? this.up : 0;
+    return this.show.busy ? Math.max(0, Math.min(1, this.show.up)) : 0;
   }
-
+  /** How far up the hand that draws is (0..1): what it held is out of its way. */
+  get hand01(): number {
+    return this.hand > 0.02 ? this.hand : 0;
+  }
   /** True while the book is in the other hand (that hand does nothing else). */
   get busy(): boolean {
-    return this.up > 0.02;
+    return this.show.busy;
   }
 
-  draw(vp: Surface, e: Entity, f: ViewFrame, def: BringDef, focal: number, light: Rgb, moved: Point, look: ArmLook): void {
-    if (f.runes) this.last = f.runes;
-    this.up += ((f.runes ? 1 : 0) - this.up) * (1 - Math.exp(-f.dt / Math.max(0.02, def.time * def.rise)));
-    if (this.up < 0.02 || !this.last) return;
-    const u = smooth(this.up);
-    this.book(vp, def, focal, u, light, moved, look);
-    if (f.runes) this.ring(vp, e, f, f.runes, u);
+  draw(vp: Surface, e: Entity, f: ViewFrame, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook): void {
+    const show = this.show;
+    if (f.runes) this.lens = { fov: f.runes.fov, aspect: f.runes.aspect };
+    show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel);
+    const drawing = show.phase === 'open';
+    this.hand += ((drawing ? 1 : 0) - this.hand) * (1 - Math.exp(-f.dt * (drawing ? S.hand.in : S.hand.out)));
+    const v = show.view;
+    if (!show.busy || !v) {
+      this.layout = null;
+      this.lean = { x: 0, y: 0 };
+      return;
+    }
+    const key = spellKey(v.links);
+    if (key !== this.madeKey) {
+      this.madeKey = key;
+      this.made = madeOf(v.links);
+    }
+    // The book leans after the pen, a little late.
+    const want = drawing ? v.pen : { x: 0, y: 0 };
+    const late = 1 - Math.exp(-f.dt * S.lean.rate);
+    this.lean.x += (clamp(want.x * S.lean.by, S.lean.most) - this.lean.x) * late;
+    this.lean.y += (clamp(want.y * S.lean.by, S.lean.most) - this.lean.y) * late;
+    const book = this.book(vp, hands, focal, light, moved, look);
+    this.layout = this.place(e, f, book);
+    this.pen(vp, hands, focal, light, look, f.dt);
   }
 
-  private book(vp: Surface, def: BringDef, focal: number, u: number, light: Rgb, moved: Point, look: ArmLook): void {
-    const id = 'runebook';
-    const d = itemDef(CONTENT, id);
-    if (!d) return;
+  /** Covers and leaves swung on the spine, and the hand that holds it. Returns the pages' middle (screen heights from the middle of the view). */
+  private book(vp: Surface, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook): P2 {
+    const { show } = this;
+    const def = hands.book;
+    const u = show.up;
+    const back = show.recoil;
     const H = vp.height;
-    const p = { x: def.from.x + (def.to.x - def.from.x) * u + moved.x, y: def.from.y + (def.to.y - def.from.y) * u + moved.y, z: def.from.z + (def.to.z - def.from.z) * u + moved.z };
-    const sc = (focal * H) / Math.max(0.15, p.z);
-    const x = vp.width / 2 + p.x * sc;
-    const y = H / 2 - p.y * sc;
-    if (y - def.size * sc > H) return;
-    const angle = def.lean + u * def.tip;
-    blitWarped(vp, heldSprite(id, d), { x, y, side: def.size * sc, angle, along: 1, across: 1, shear: 0.25 * u, taper: 0, r: light.r, g: light.g, b: light.b, flare: 0 }, this.pts, heldCover);
-    heldCover.z0 = Math.max(CONTENT.viewmodel.hands.arm.near, p.z);
-    heldCover.zx = 0;
-    heldCover.zy = 0;
-    heldCover.on = true;
-    const m = this.pts.mid;
-    const hx = m.x * 0.5 + x * 0.5;
-    const hy = m.y * 0.5 + y * 0.5 + def.size * sc * 0.2;
-    const hands = CONTENT.viewmodel.hands;
-    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -1, look, r: light.r, g: light.g, b: light.b, grip: { axis: { x: Math.sin(angle), y: Math.cos(angle), z: 0 }, def: hands.grips.default }, shape: this.shape, scale: 0.85, cover: heldCover });
-    heldCover.on = false;
-  }
-
-  private ring(vp: Surface, e: Entity, f: ViewFrame, r: NonNullable<ViewFrame['runes']>, u: number): void {
-    const W = vp.width;
-    const H = vp.height;
-    const v = r.view;
-    const from = camBasis(v.yaw, v.pitch, r.fov, r.aspect);
-    const cam = camBasis(f.yaw, f.pitch, r.fov, r.aspect);
-    const place = (ox: number, oy: number): { x: number; y: number } | null => {
-      const tx = Math.tan(ox);
-      const ty = Math.tan(oy);
-      const dx = from.fwd[0] + from.right[0] * tx + from.up[0] * ty;
-      const dy = from.fwd[1] + from.right[1] * tx + from.up[1] * ty;
-      const dz = from.fwd[2] + from.right[2] * tx + from.up[2] * ty;
-      const cz = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
-      if (cz < 0.05) return null;
-      const cx = dx * cam.right[0] + dy * cam.right[1] + dz * cam.right[2];
-      const cy = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
-      return { x: W / 2 + (cx / cz / (cam.tanY * cam.aspect)) * (W / 2), y: H / 2 - (cy / cz / cam.tanY) * (H / 2) };
+    const at = (a: number, b: number): number => a + (b - a) * u;
+    const p = { x: at(def.from.x, def.to.x) + moved.x + this.lean.x, y: at(def.from.y, def.to.y) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, def.to.z) - back) };
+    const sc = (focal * H) / p.z;
+    const side = def.size * sc;
+    const angle = def.lean + u * def.tip + this.lean.x * 3 - back * 2.5;
+    const [s, c] = [Math.sin(angle), Math.cos(angle)];
+    const mid = (LEAF.foot + LEAF.head) / 2;
+    const mx = vp.width / 2 + p.x * sc;
+    const my = H / 2 - p.y * sc;
+    const middle = { x: (mx - vp.width / 2) / H, y: (my - H / 2) / H };
+    // Shut, all of it lies to the right of the spine: the spine moves over so the book stays where it is.
+    const over = (side * LEAF.wide * (1 - Math.max(0, Math.min(1, show.open)))) / 2;
+    const cx = mx - c * over;
+    const cy = my - s * over;
+    if (cy - side > H) return middle;
+    const { cover, leaf } = bookArt();
+    const glow = this.made.core;
+    const lit = 0.18 * Math.min(1, Math.max(0, show.open)) + 0.5 * show.pulse;
+    // `turn` 0 lies on the right, 1 has swung over to the left; edge on (a half) it stands toward you, so it looks taller.
+    const page = (art: HeldSprite, turn: number, shade: number): void => {
+      const a = (0.12 + turn * 0.76) * Math.PI;
+      const near = 1 + 0.16 * Math.sin(a);
+      const foot = mid * near;
+      const k = shade * (0.72 + 0.28 * Math.abs(Math.cos(a)));
+      const shine = art === leaf ? lit : 0;
+      blitWarped(vp, art, { x: cx - s * side * foot, y: cy + c * side * foot, side, angle, along: near, across: Math.cos(a) * near, shear: 0, taper: 0, r: light.r * k + (glow.r / 255) * shine, g: light.g * k + (glow.g / 255) * shine, b: light.b * k + (glow.b / 255) * shine, flare: 0 }, this.pts);
     };
-    const made = v.links.length ? composeSpell(CONTENT, v.links) : null;
-    const spell = made?.ok ? made.spell : null;
-    const line: Rgb = spell ? spell.look.motes.core : v.links[0] ? runeColour(v.links[0]) : INK;
-    const edge: Rgb = spell ? spell.look.motes.edge : line;
-    const px = Math.max(7, Math.round(H * 0.045));
-    const pulse = 0.85 + Math.sin(f.time * 6) * 0.15;
-    const at = new Map<RuneId, { x: number; y: number }>();
-    for (const s of v.spots) {
-      const q = place(s.x * u, s.y * u);
-      if (!q) continue;
-      at.set(s.rune, q);
-      const linked = v.links.includes(s.rune);
-      const c = runeColour(s.rune);
-      const k = (linked ? 1 : s.rune === v.over ? 0.85 : 0.45) * u;
-      if (linked || s.rune === v.over) glowDisc(vp, q.x, q.y, px * 0.9, c.r, c.g, c.b, 0.22 * k * pulse);
-      stamp(vp, CONTENT.runes[s.rune]?.glyph ?? '?', px, q.x, q.y, c, k);
-    }
-    // The line, rune to rune and on to the pen, brightening toward its newest end.
-    const pen = place(v.pen.x, v.pen.y);
-    let prev: { x: number; y: number } | null = null;
-    const n = v.links.length;
-    for (let i = 0; i < n; i++) {
-      const q = at.get(v.links[i] ?? '');
-      if (!q) continue;
-      if (prev) {
-        const k0 = 0.35 + (0.5 * i) / Math.max(1, n);
-        glowLine(vp, prev.x, prev.y, q.x, q.y, edge.r, edge.g, edge.b, k0 * 0.6, k0 * 0.8);
-        glowLine(vp, prev.x, prev.y + 1, q.x, q.y + 1, line.r, line.g, line.b, k0 * 0.5, k0 * 0.7);
-      }
-      prev = q;
-    }
-    if (prev && pen) glowLine(vp, prev.x, prev.y, pen.x, pen.y, line.r, line.g, line.b, 0.7 * pulse, 0.25);
+    const open = Math.max(0, Math.min(1.06, show.open));
+    page(leaf, 0, 1);
+    // The cover goes first and the leaves flutter after it.
+    const turns = [open, ...[0.16, 0.34, 0.52].map((late) => Math.max(0, Math.min(1, (open - late) / (1 - late))) * (0.96 - late * 0.12))];
+    for (let i = turns.length - 1; i >= 0; i--) if ((turns[i] as number) < 0.5) page(i ? leaf : cover, turns[i] as number, 0.95);
+    turns.forEach((t, i) => t >= 0.5 && page(i || open > 0.98 ? leaf : cover, t, 0.95));
+    if (open > 0.3) glowDisc(vp, cx, cy - side * 0.06, side * (0.3 + 0.12 * show.pulse), glow.r, glow.g, glow.b, 0.2 * open + 0.45 * show.pulse);
+    // The hand closes round the spine's foot, thumb over the pages.
+    const down = side * (mid - LEAF.foot - 0.05);
+    const [hx, hy] = [cx - s * down, cy + c * down];
+    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -1, look, r: light.r, g: light.g, b: light.b, grip: { axis: { x: s, y: c, z: 0 }, def: hands.grips.default }, shape: this.grip, scale: S.hand.scale });
+    return middle;
+  }
+
+  /** The right hand with its finger on the pen, leaning into the stroke; it curls shut and drops as the book closes. */
+  private pen(vp: Surface, hands: ViewmodelDef['hands'], focal: number, light: Rgb, look: ArmLook, dt: number): void {
+    const pen = this.layout?.pen;
     if (pen) {
-      glowDisc(vp, pen.x, pen.y, px * 0.5, edge.r, edge.g, edge.b, 0.5 * u);
-      glowDisc(vp, pen.x, pen.y, px * 0.2, 255, 255, 255, 0.9 * u, 0.5);
+      const k = 1 - Math.exp(-dt * 14);
+      const rate = 1 / Math.max(dt, 1 / 240);
+      this.penV.x += ((this.hand > 0.5 ? (pen.x - this.penAt.x) * rate : 0) - this.penV.x) * k;
+      this.penV.y += ((this.hand > 0.5 ? (pen.y - this.penAt.y) * rate : 0) - this.penV.y) * k;
+      this.penAt = { x: pen.x, y: pen.y };
     }
-    // The spell taking shape, named under the ring: red when you hold too little aether for it.
-    const mid = place(0, -v.radius * 1.32 * u);
-    if (spell && mid) stamp(vp, spell.name, Math.max(7, Math.round(px * 0.7)), mid.x, mid.y, (e.actor?.sheet.mana ?? 0) < spell.cost ? WARN : line, 0.9 * u);
+    const u = this.hand01;
+    if (!u) return;
+    const H = vp.height;
+    const z = S.hand.z - 0.1 * (1 - u);
+    const h = hands.size * S.hand.scale;
+    const lean = (v: number): number => clamp(v * S.hand.drag, S.hand.most);
+    const g = hands.gestures.draw;
+    const fingers = { x: g.fingers.x + lean(this.penV.x), y: g.fingers.y - lean(this.penV.y), z: g.fingers.z };
+    mixShape(this.drawing, hands.shapes.fist, hands.shapes.point, Math.min(1, u * 1.2));
+    // `at` is the knuckles' middle for drawHand; the index finger stands off to its side.
+    const f = gestureFrame(fingers, g.back, 1);
+    const off = 0.62 * h;
+    const tip = { x: (this.penAt.x / focal) * z + 0.12 * (1 - u), y: (-this.penAt.y / focal) * z - 0.5 * (1 - u) };
+    const at = { x: tip.x - f.x.x * off, y: tip.y - f.x.y * off, z: z - f.x.z * off };
+    const sc = (focal * H) / at.z;
+    drawHand(vp, { at, sx: vp.width / 2 + at.x * sc, sy: H / 2 - at.y * sc, side: 1, look, r: light.r, g: light.g, b: light.b, gesture: { ...g, fingers }, hook: { y: -2, z: 0 }, shape: this.drawing, scale: S.hand.scale });
+    if (pen) glowDisc(vp, vp.width / 2 + pen.x * H, H / 2 + pen.y * H, H * 0.05, this.made.core.r, this.made.core.g, this.made.core.b, 0.5 * u);
+  }
+
+  /** Each rune hangs where it was set round your gaze (it stays put in the world if you are turned), or is on its way out of the book or home. */
+  private place(e: Entity, f: ViewFrame, book: P2): RuneLayout {
+    const show = this.show;
+    const v = show.view as NonNullable<typeof show.view>;
+    const { fov, aspect } = this.lens;
+    const from = camBasis(v.yaw, v.pitch, fov, aspect);
+    const cam = camBasis(f.yaw, f.pitch, fov, aspect);
+    const at = (ox: number, oy: number): P2 => {
+      const [tx, ty] = [Math.tan(ox), Math.tan(oy)];
+      const d = [0, 1, 2].map((i) => (from.fwd[i] as number) + (from.right[i] as number) * tx + (from.up[i] as number) * ty);
+      const dot = (b: readonly number[]): number => (d[0] as number) * (b[0] as number) + (d[1] as number) * (b[1] as number) + (d[2] as number) * (b[2] as number);
+      const z = Math.max(0.05, dot(cam.fwd));
+      return { x: dot(cam.right) / z / cam.tanY / 2, y: -dot(cam.up) / z / cam.tanY / 2 };
+    };
+    const n = v.spots.length;
+    const where = new Map<RuneId, P2>();
+    const runes = v.spots.map((s, i): RuneSeen => {
+      const { k, turn } = show.out(i, n, s.rune);
+      const [c, sn] = [Math.cos(turn), Math.sin(turn)];
+      const q = at(s.x * c - s.y * sn, s.x * sn + s.y * c);
+      const p = { x: book.x + (q.x - book.x) * k, y: book.y + (q.y - book.y) * k };
+      where.set(s.rune, p);
+      const join = v.links.lastIndexOf(s.rune);
+      const def = CONTENT.runes[s.rune];
+      return { ...p, rune: s.rune, glyph: def?.glyph ?? '', name: def?.name ?? s.rune, c: legible(runeColour(s.rune)), k: Math.max(0, k), linked: join >= 0, over: show.phase === 'open' && s.rune === v.over, flash: join >= 0 ? Math.max(0, 1 - (show.joined[join] ?? 1) / S.ring.pulse) : 0 };
+    });
+    const spread = show.spread;
+    const mid = at(0, 0);
+    const m = this.made;
+    const low = m.cost > (e.actor?.sheet.mana ?? 0);
+    const open = show.phase === 'open';
+    return {
+      runes,
+      line: v.links.map((id) => where.get(id)).filter((p): p is P2 => !!p),
+      pen: open ? at(v.pen.x, v.pen.y) : null,
+      ring: { x: book.x + (mid.x - book.x) * spread, y: book.y + (mid.y - book.y) * spread, r: (Math.tan(v.radius) / cam.tanY / 2) * spread, k: Math.max(0, Math.min(1, spread)), spin: show.spin },
+      pulse: show.pulse,
+      slam: show.slammed >= 0 ? Math.max(0, 1 - show.slammed / 0.22) : 0,
+      book,
+      core: legible(low ? WARN : m.core),
+      edge: low ? WARN : m.edge,
+      title: open ? m.title : '',
+      note: open ? (low ? `${m.note}, you hold too little` : m.note) : '',
+      low,
+      time: f.time,
+      dt: f.dt,
+    };
   }
 }

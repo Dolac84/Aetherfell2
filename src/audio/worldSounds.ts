@@ -59,7 +59,7 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       }
       break;
     case 'spellPrepared':
-      // The runes settle into place, each singing its own note: every spell has its own little tune.
+      // The runes rush home into the book, each singing its own note: every spell has its own little tune.
       if (ev.entity === localId) runeMotif(e, e.sfx, t, CONTENT, spellFor(CONTENT, ev.spell)?.runes ?? [], a.keyRoot, 0.035);
       break;
     case 'runeLearned':

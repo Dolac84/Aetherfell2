@@ -74,14 +74,14 @@ export interface HandShape {
   spread: number;
   thumb: number;
 }
-export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup' | 'hook';
+export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup' | 'hook' | 'point';
 /** A free hand's way of being held: `fingers` the way the knuckles point from the wrist, `back` the way the back of the hand faces (the right hand's, mirrored for the left), and its shape. */
 export interface HandGestureDef {
   fingers: { x: number; y: number; z: number };
   back: { x: number; y: number; z: number };
   shape: HandShapeId;
 }
-export type HandGesture = 'rest' | 'guard' | 'cast' | 'release' | 'fizzle' | 'work' | 'reach' | 'hold';
+export type HandGesture = 'rest' | 'guard' | 'cast' | 'release' | 'fizzle' | 'work' | 'reach' | 'hold' | 'draw';
 /** How a hand closes round a thing held: square across the palm, or diagonally (at most `slant` rad) when it points on along the forearm; the wrist bends at most `bend` rad toward the palm or the back of the hand; closed as `shape`. */
 export interface HandGripDef {
   slant: number;
@@ -202,8 +202,8 @@ export interface ViewmodelDef {
      */
     eat: BringDef;
     take: BringDef;
-    /** The runebook raised (render/entities/viewRunes.ts): `time` x `rise` s to come up or go down, tipped `tip` rad open toward you. */
-    book: BringDef;
+    /** The runebook raised (render/entities/viewRunes.ts), thrust from `from` to `to`, `size` m a picture width, leaning `lean` rad and `tip` more when up; its timing is content/runeShow.ts. */
+    book: Omit<BringDef, 'time' | 'rise' | 'fall'>;
     follow: number;
     glow: number;
     shiver: number;
