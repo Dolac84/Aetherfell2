@@ -212,17 +212,27 @@ export class GpuGround {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  /** The colours alone (GROUND_COLOUR), on two units from `unit`. */
+  bindColours(p: WebGLProgram, unit: number): void {
+    const gl = this.gl;
+    ([['uSheet', 'uReliefBox', this.near], ['uWide', 'uWideBox', this.wide]] as const).forEach(([name, box, m], i) => {
+      gl.activeTexture(gl.TEXTURE0 + unit + i);
+      gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.uniform1i(loc(gl, p, name), unit + i);
+      const b = m.had;
+      gl.uniform4f(loc(gl, p, box), b?.[0] ?? 0, b?.[1] ?? 0, b?.[2] ?? 0, b?.[3] ?? 0);
+    });
+  }
+
   /** For the land's program (RELIEF_SHADER, TERRAIN_PICTURE), on four units from `unit`; `sun`: which way the sun or moon stands. */
   bind(p: WebGLProgram, unit: number, sun: readonly [number, number, number]): void {
     const gl = this.gl;
-    ([['uRelief', this.near.relief], ['uSheet', this.near.tex], ['uWide', this.wide.tex], ['uRecipe', this.recipe]] as const).forEach(([name, t], i) => {
+    ([['uRelief', this.near.relief], ['uRecipe', this.recipe]] as const).forEach(([name, t], i) => {
       gl.activeTexture(gl.TEXTURE0 + unit + i);
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.uniform1i(loc(gl, p, name), unit + i);
     });
-    const box = (name: string, b: Box | null): void => gl.uniform4f(loc(gl, p, name), b?.[0] ?? 0, b?.[1] ?? 0, b?.[2] ?? 0, b?.[3] ?? 0);
-    box('uReliefBox', this.near.had);
-    box('uWideBox', this.wide.had);
+    this.bindColours(p, unit + 2);
     const s = Math.hypot(...sun) || 1;
     gl.uniform3f(loc(gl, p, 'uSunDir'), sun[0] / s, sun[1] / s, sun[2] / s);
   }

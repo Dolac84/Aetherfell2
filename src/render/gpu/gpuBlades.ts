@@ -1,16 +1,20 @@
 // Standing grass: every blade a ribbon one ground pixel wide on a ground pixel of its own, thick at the feet and thinning out into the distance; the card is sent tiles, and only when they change
 import type { ReadonlyTiles } from '../../types';
-import { BLADE_IDS, BLADE_KINDS, BLADES as B } from '../../content/tallGrass';
+import { BLADE_IDS, BLADE_KINDS, BLADES as B, bladeShade } from '../../content/tallGrass';
+import { SURFACES } from '../../content/surfaces';
+import { TILES } from '../../content/tiles';
 import { SURFACE_FOG } from '../../content/surfaceFog';
 import { turnRow } from '../../content/yearClock';
 import type { Env } from '../lighting';
+import { surfaceTexture } from '../materials';
+import { unpackRGB } from '../raycaster/lodLooks';
 import type { NearBody } from '../vfx/wakes';
 import { BladePlots, STRIDE } from './gpuBladePlots';
 import { BLADES_FS, BLADES_VS } from './gpuBladesShader';
 import type { GpuSurfaceFog } from './gpuSurfaceFog';
 import type { WindSway } from './gpuSway';
+import { type GpuTerrain, rainWet } from './gpuTerrain';
 import { viewSides } from './gpuTerrainTiles';
-import type { GpuTracks } from './gpuTracks';
 import type { GpuYear } from './gpuYear';
 import { attrib, compile, loc } from './glUtil';
 import type { CamBasis } from './glUtil';
@@ -51,7 +55,7 @@ export class GpuBlades {
   private readonly vao: WebGLVertexArrayObject;
   private readonly plots: BladePlots;
   private readonly from: Partial<Record<number, number>> = {};
-  private readonly kinds = new Float32Array(BLADE_IDS.length * 12);
+  private readonly kinds = new Float32Array(BLADE_IDS.length * 16);
   private readonly bodies = new Float32Array(B.body.most * 4);
   private readonly sides = new Float32Array(16);
   private readonly names: number[];
@@ -96,13 +100,15 @@ export class GpuBlades {
     BLADE_IDS.forEach((id, i) => {
       const k = BLADE_KINDS[id];
       if (!k) return;
+      const tile = Object.values(TILES).find((t) => t.blades === id);
+      const floor = tile?.floor ?? 'grass';
       const c = (v: readonly number[]): number[] => v.map((n) => n / 255);
-      this.kinds.set([k.tall[0], k.tall[1], k.gives, k.drier, ...c(k.colour), turnRow(k.turn), ...c(k.dry), 0], i * 12);
+      this.kinds.set([k.tall[0], k.tall[1], k.gives, k.drier, ...c(k.colour), turnRow(k.turn), ...c(k.dry), (tile ? bladeShade(tile.code) : 0) * (k.blunt ? -1 : 1), ...c(unpackRGB(surfaceTexture(floor).avg)), turnRow(SURFACES[floor]?.turn)], i * 16);
     });
   }
 
   /** Drawn while the surface targets are bound: the light pass lights every blade pixel like any other. Nothing standing in sight: no call at all. */
-  draw(vp: Float32Array, cam: CamBasis, h: number, eye: { x: number; y: number; z: number }, env: Env, tiles: ReadonlyTiles, near: readonly NearBody[], time: number, sway: WindSway, year: GpuYear, tracks: GpuTracks | null, air: GpuSurfaceFog): void {
+  draw(vp: Float32Array, cam: CamBasis, h: number, eye: { x: number; y: number; z: number }, env: Env, tiles: ReadonlyTiles, near: readonly NearBody[], time: number, sway: WindSway, year: GpuYear, terrain: GpuTerrain, air: GpuSurfaceFog): void {
     this.plots.update(eye, tiles, time);
     viewSides(vp, this.sides);
     const seen = this.plots.view(eye, this.sides);
@@ -128,8 +134,10 @@ export class GpuBlades {
     }
     gl.uniform4fv(loc(gl, pg, 'uBody'), this.bodies);
     year.bind(pg);
-    tracks?.bind(pg, 0);
+    terrain.tracks?.bind(pg, 0);
     air.bindAir(pg, 1);
+    terrain.bindUnder(pg, 2);
+    gl.uniform1f(loc(gl, pg, 'uRainWet'), rainWet(env));
     gl.bindVertexArray(this.vao);
     let bodies = -2;
     for (const p of seen) {

@@ -3,6 +3,7 @@ import { BARED, FROST, STATE_SHADER } from './gpuStates';
 import { CANOPY_SHADER, GPU_CANOPY } from './gpuCanopy';
 import { GPU_WATER, WATER_SHADER } from './gpuWater';
 import { GPU_SWELL } from './gpuSwell';
+import { GRASS_DEEP, GRASS_SHADE } from './gpuBladeShade';
 import { GPU_SURF } from './gpuSurf';
 import { TERRAIN_PICTURE } from './gpuTerrainPicture';
 import { TRACKS_SHADER } from './gpuTracks';
@@ -24,10 +25,13 @@ const LITTER = 0.6;
 export const terrainShaders = (v: number): { vs: string; fs: string } => ({ vs: VS(v), fs: FS });
 
 const VS = (V: number): string => `#version 300 es
+precision highp usampler2D;
+uniform usampler2D uCode; uniform float uTexOn;
 uniform mat4 uVP; uniform sampler2D uH; uniform sampler2D uC; uniform vec3 uEye; uniform vec2 uCanopy; uniform vec2 uLift; uniform vec2 uOrigin; uniform float uCell; uniform float uSink;
 ${YEAR_SHADER}
 ${WATER_SHADER}
-out float vLand; out float vWood; out vec3 vPos; out vec3 vRel; out vec3 vCol; out float vCov; out vec2 vFlow; out float vRush; out float vHold; out float vSwell; out vec4 vShore; flat out ivec2 vCell;
+${GRASS_DEEP}
+out float vGrass; out float vLand; out float vWood; out vec3 vPos; out vec3 vRel; out vec3 vCol; out float vCov; out vec2 vFlow; out float vRush; out float vHold; out float vSwell; out vec4 vShore; flat out ivec2 vCell;
 void main(){
   int i = gl_VertexID % ${V}; int j = gl_VertexID / ${V};
   vec4 hc = texelFetch(uH, ivec2(i, j), 0);
@@ -72,6 +76,7 @@ void main(){
     }
   }
   if (inner) h += waterLift(xy, vFlow, dd) * (1.0 - froze); // rivers run downhill, steep water rushes; waves (gpuWater)
+  vGrass = uTexOn > 0.5 ? grassDeep(ivec2(i, j)) : 0.0;
   vec3 p = vec3(xy, h);
   vPos = p; vRel = p - uEye; gl_Position = uVP * vec4(p, 1.0);
 }`;
@@ -84,12 +89,13 @@ ${STATE_SHADER}
 ${CANOPY_SHADER}
 ${WATER_SHADER}
 ${TRACKS_SHADER}
+${GRASS_SHADE}
 uniform vec3 uEye; uniform vec3 uFog; uniform float uFogDist;
 uniform vec4 uHole; uniform usampler2D uCode; uniform vec2 uOrigin; uniform float uCell; uniform float uTexOn; uniform vec2 uTexFade;
 uniform vec3 uHearts[${HEARTS_DRAWN}]; uniform vec3 uHeartCol[${HEARTS_DRAWN}];
 uniform float uRainWet; uniform vec3 uHorizon; uniform float uDay; uniform vec2 uFarFilm;
 uniform sampler2D uC;
-in float vLand; in float vWood; in vec3 vPos; in vec3 vRel; in vec3 vCol; in float vCov; in vec2 vFlow; in float vRush; in float vHold; in float vSwell; in vec4 vShore; flat in ivec2 vCell; layout(location = 0) out vec4 o;
+in float vGrass; in float vLand; in float vWood; in vec3 vPos; in vec3 vRel; in vec3 vCol; in float vCov; in vec2 vFlow; in float vRush; in float vHold; in float vSwell; in vec4 vShore; flat in ivec2 vCell; layout(location = 0) out vec4 o;
 float vA; // this pixel's cell: water (1) or glow, set first in main (terrainPicture reads it)
 ${GROUND_PATCHES}
 ${RELIEF_SHADER}
@@ -214,6 +220,7 @@ void main(){
   }
   // Where a wonder's heart stops reaching: a line of its own light over the land, never thinner than two pixels.
   for (int i = 0; i < ${HEARTS_DRAWN}; i++) { vec3 h = uHearts[i]; if (h.z <= 0.0) break; float off = abs(distance(vPos.xy, h.xy) - h.z), wide = max(0.45, px * 2.0); emit += uHeartCol[i] * (0.75 * smoothstep(wide, wide * 0.4, off) + 0.12 * smoothstep(wide * 5.0, 0.0, off)) * (0.85 + 0.15 * sin(uTime * 2.0)); }
+  if (vGrass > 0.0 && vA <= 0.99) base = underGrass(base, vGrass, d); // under standing grass
   surfaceOut(base, n, 0.76 + 0.24 * gSun, surfShine);
   float f = min(0.97, 1.0 - exp(-d / uFogDist));
   o = vec4(emit * (1.0 - f) + uFog * f, 1.0);

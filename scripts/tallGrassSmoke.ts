@@ -1,6 +1,6 @@
 // TALL GRASS: patches stand where the land puts them; an edge mows them, a fist or a floor above does not; the cut stays low, grows back, burns and comes back; coin is rare; it hides who crouches
 import { CONTENT, gather } from '../src/content';
-import { BLADES, BLADE_KINDS, bladeShare, bladesOn } from '../src/content/tallGrass';
+import { BLADES, BLADE_KINDS, bladeShade, bladeShare, bladesOn } from '../src/content/tallGrass';
 import { BladePlots } from '../src/render/gpu/gpuBladePlots';
 import { bladeLayout } from '../src/render/gpu/gpuBlades';
 import { TILES, tileCode } from '../src/content/tiles';
@@ -30,6 +30,7 @@ const layout = bladeLayout();
 check('no two blades of a tile share a ground pixel', layout.length === BLADES.count && new Set(layout.map((b) => b.y * BLADES.texels + b.x)).size === BLADES.count);
 const shares = Array.from({ length: BLADES.range + 1 }, (_, d) => bladeShare(d));
 check('grass is thickest at the feet and thins out all the way to nothing', shares[1] === 1 && shares.every((v, d) => d === 0 || v <= (shares[d - 1] ?? 0)) && shares.every((v, d) => d === 0 || (shares[d - 1] ?? 0) - v < 0.25) && shares[BLADES.range] === 0);
+check('the ground is darkest under tall grass, lifts where it is mown, and open ground is left alone', bladeShade(TALL) === 1 && bladeShade(CUT) > 0 && bladeShade(CUT) < bladeShade(TALL) / 2 && bladeShade(GRASS) === 0, `${bladeShade(TALL)} tall, ${bladeShade(CUT).toFixed(2)} cut`);
 
 let sends = 0;
 const card = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? () => void sends++ : () => ({})) }) as WebGL2RenderingContext;

@@ -342,7 +342,7 @@ export class GpuRenderer {
     this.structures.scene = this.post.sceneTarget;
     const land = (): void => {
       // Standing grass before the ground it hides.
-      if (this.blades.grown(f.time) > 0) this.blades.pass.draw(vp, cam, h, f.eye, f.env, f.tiles, f.bodies ?? NONE_NEAR, f.time, this.sway, this.year, this.terrain.tracks, this.surfaceFog.pass);
+      if (this.blades.grown(f.time) > 0) this.blades.pass.draw(vp, cam, h, f.eye, f.env, f.tiles, f.bodies ?? NONE_NEAR, f.time, this.sway, this.year, this.terrain, this.surfaceFog.pass);
       this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples, this.sway, f.moss, f.hearts);
     };
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames ?? [], f.moss, f.doors, land);

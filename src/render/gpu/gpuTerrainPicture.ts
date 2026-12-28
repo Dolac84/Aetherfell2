@@ -6,6 +6,15 @@ import { SWAY_GROUND } from './gpuSway';
 /** Halvings of detail the ground's maps keep: down to one texel a metre near, and as far out. */
 export const GROUND_LODS = 4;
 
+/** GLSL, after NOISE_SHADER. */
+export const LAND_PATCHES = `// Soft patches across the world (lighter/darker, warmer/cooler) so one surface never repeats the same; gone far away.
+vec3 landPatches(vec3 col, vec2 p, float dist){
+  float k = 1.0 - smoothstep(${SURFACE_MIX.patchFade[0].toFixed(1)}, ${SURFACE_MIX.patchFade[1].toFixed(1)}, dist); if (k <= 0.0) return col; p /= ${SURFACE_MIX.patchSize.toFixed(1)};
+  float s = shNoise(p, 1) * 0.65 + shNoise(p * 2.7, 2) * 0.35, w = shNoise(p * 0.6, 3);
+  return col * (1.0 + (s - 0.5) * ${(2 * SURFACE_MIX.patchShade).toFixed(3)} * k) * (1.0 + (w - 0.5) * ${(2 * SURFACE_MIX.patchWarm).toFixed(3)} * k * vec3(1.0, 0.3, -1.0));
+}
+`;
+
 /**
  * GLSL for the terrain fragment shader, after its uniforms (uCode, uOrigin, uCell, uTexFade) and inputs (vPos, vFlow,
  * vA: the triangle's own cell) and the relief's (gPos, gCell: the spot seen) and the surface, state and water shaders. `terrainPicture` mixes the tiles' picture into the far colour by distance.
@@ -54,13 +63,7 @@ vec3 landPicture(int code){
   surfKind(code);
   return c.rgb * (1.0 + grassWave(vPos.xy) * surfWaveOf(code) * c.a * (1.0 - trackAt(gPos).y)); // trodden blades lie still
 }
-// Soft patches across the world (lighter/darker, warmer/cooler) so one surface never repeats the same; gone far away.
-vec3 landPatches(vec3 col, vec2 p, float dist){
-  float k = 1.0 - smoothstep(${SURFACE_MIX.patchFade[0].toFixed(1)}, ${SURFACE_MIX.patchFade[1].toFixed(1)}, dist); if (k <= 0.0) return col; p /= ${SURFACE_MIX.patchSize.toFixed(1)};
-  float s = shNoise(p, 1) * 0.65 + shNoise(p * 2.7, 2) * 0.35, w = shNoise(p * 0.6, 3);
-  return col * (1.0 + (s - 0.5) * ${(2 * SURFACE_MIX.patchShade).toFixed(3)} * k) * (1.0 + (w - 0.5) * ${(2 * SURFACE_MIX.patchWarm).toFixed(3)} * k * vec3(1.0, 0.3, -1.0));
-}
-vec3 terrainPicture(vec3 base, float d){
+${LAND_PATCHES}vec3 terrainPicture(vec3 base, float d){
   // The triangle's own cell (gCell, unless the relief moved the spot), so a steep face over a cell edge never takes its neighbour's picture.
   vec2 uv = gPos * 16.0, cf = ((floor(uv) + 0.5) / 16.0 - uOrigin) / uCell, f = clamp(cf - vec2(gCell), 0.0, 1.0);
   ivec2 ci = gCell; uint code = texelFetch(uCode, ci, 0).r;

@@ -67,6 +67,9 @@ interface Level {
   recolour: boolean;
 }
 
+/** How wet rain has open ground that no puddle lies on. */
+export const rainWet = (env: Env): number => (env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
+
 const NO_HEARTS = new Float32Array(HEARTS_DRAWN * 3);
 
 export class GpuTerrain {
@@ -109,6 +112,18 @@ export class GpuTerrain {
         codeTex: makeTexture(gl, gl.R8UI, V, V, gl.RED_INTEGER, gl.UNSIGNED_BYTE),
       });
     }
+  }
+
+  /** The ground's own colours where something grows out of it (gpuBladeShade.ts GROUND_UNDER), on four units from `unit`. */
+  bindUnder(p: WebGLProgram, unit: number): void {
+    const gl = this.gl;
+    const l = this.levels[0];
+    this.ground.bindColours(p, unit);
+    bindNoise(gl, p, unit + 2);
+    gl.activeTexture(gl.TEXTURE0 + unit + 3);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, l?.stTex ?? null);
+    gl.uniform1i(loc(gl, p, 'uState'), unit + 3);
+    gl.uniform2f(loc(gl, p, 'uStateAt'), l?.valid ? l.ox : 1e9, l?.oy ?? 0);
   }
 
   /** A level's heights (r ground, g canopy x0.1, b buildings x0.1, a how it turns + its warmth) and colours (a: water) for passes that walk the land (sun shadows far away, the map's miniature). */
@@ -243,7 +258,7 @@ export class GpuTerrain {
     this.air?.bindAir(p, 8);
     this.ground.bind(p, 9, [env.lx, env.ly, env.lz]);
     bindNoise(gl, p, 14); // 13 is the water's own waves (gpuWater), 15 the year
-    gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
+    gl.uniform1f(loc(gl, p, 'uRainWet'), rainWet(env));
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     gl.uniform4fv(loc(gl, p, 'uWave'), sway.wave);
     ripples.bind(gl, p);
