@@ -94,6 +94,19 @@ function shoot(sim: Simulation, ticks: number, after: number, pitch = 0): SimEve
 const arrowsOf = (e: Entity): number => e.actor?.inventory.filter((s) => itemDef(CONTENT, s.id)?.ammo === 'arrow').reduce((n, s) => n + s.count, 0) ?? 0;
 const flying = (sim: Simulation, by?: number): Entity[] => [...sim.state.entities.values()].filter((o) => !o.dead && o.item && itemDef(CONTENT, o.item.id)?.flies && (by === undefined || o.thrownBy === by || o.stuck));
 
+// A quick click still brings the arrow to the string before it flies.
+{
+  const { sim, me } = world();
+  level(sim, me);
+  if (me.actor) {
+    me.actor.weapon = BOW;
+    addItem(me.actor.inventory, ARROW, 5);
+  }
+  const set = itemDef(CONTENT, BOW)?.weapon?.shoots?.set ?? 0;
+  const soon = shoot(sim, 1, set - 3).some((e) => e.type === 'loose');
+  check('a clicked bow looses only once the arrow is on the string', set > 3 && !soon && shoot(sim, 0, 6).some((e) => e.type === 'loose' && e.ammo));
+}
+
 for (const raised of [false, true]) {
   const where = raised ? 'on a 3D floor' : 'on the ground';
 

@@ -12,27 +12,32 @@ export const VIEW_MARKS = {
   most: 0.38,
   /** How near the crosshair a set arrow's line runs on to. */
   lead: 0.12,
-  /** The tip goes back at least this far against the blow, and on at least this far after it. */
-  back: 0.06,
+  /** Wound up full, the tip starts at least this far back from where it hits, near the view's edge (`tap`: a quick one); it runs on at least this far after. */
+  back: 0.4,
+  tap: 0.06,
   on: 0.1,
   /** The blow's fastest frame against its mean (weight gathers), and frames of it in view. */
-  snap: 1.6,
+  snap: 1.4,
   seen: 2,
-  /** How far the blow's path bows off a straight line, a share of its length. */
-  arc: 0.015,
+  /** The most the blow's path bows off the straight line across the view, a share of its length. */
+  bow: 0.1,
+  /** What meets something keeps no more than this share of the speed it struck with, and is left in view. */
+  met: 0.4,
   /** One frame's step against the steps either side (a pop), from this long; places it doubles back while easing. */
   pop: { from: 0.09, times: 3.2 },
-  jitter: 5,
+  jitter: 6,
+  /** At a craft: the most of the view that comes or goes in one frame, and the least painted on each side of it at once. */
+  blink: 0.016,
+  hands: 0.006,
   /** Rad a wrist is bent, and rad hand or forearm turns in one frame beyond the blade's own turn (a snapped wrist). */
   bent: 0.95,
   snapped: 0.35,
   /** Rad the cut may run off the way it was asked for. */
-  way: 0.6,
+  way: 0.35,
   /** From one frame to the next a swing slows to no less than this share of its speed once it is this fast a share of its fastest (weight carries on). */
   stop: { from: 0.4, to: 0.2 },
-  /** Frames on the way home the hand may run back along the cut, this near its path; share of the follow-through with nothing in view. */
+  /** Frames on the way home the hand may run back along the cut, this near its path. */
   bounce: { near: 0.03, frames: 3 },
-  empty: 0.4,
   /** The way into a move starts gently: its first frame against its fastest. */
   start: 0.75,
 } as const;
@@ -71,13 +76,23 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
   if (Math.abs(rest.mid.x) < M.rest.side) bad.push('rests in the middle');
   if (lean < M.rest.lean[0] || lean > M.rest.lean[1]) bad.push('rests square to the frame');
   // A bow coming up may sweep past it; from then on you aim by it.
-  const wait = bow ? [...of(s, 'rest', 'hold'), ...of(s, 'wind').slice(15)] : of(s, 'rest');
+  const wait = bow ? [...of(s, 'rest', 'hold'), ...of(s, 'wind').slice(34)] : of(s, 'rest');
   const mark = Math.max(...wait.map((q) => q.mark));
   num('mark', mark);
-  if (mark > M.mark) bad.push('covers the crosshair');
+  if (m.move !== 'craft' && mark > M.mark) bad.push('covers the crosshair');
   const most = Math.max(...s.map((q) => q.area));
   num('most', most);
   if (most > M.most) bad.push('walls off the view');
+  if (m.move === 'craft') {
+    // Hands and what they hold rise and sink: nothing blinks in or out, and both hands are at it.
+    const blink = Math.max(...s.map((q, i) => (i ? Math.abs(q.area - (s[i - 1] as ViewShot).area) : 0)));
+    num('blink', blink, 3);
+    if (blink > M.blink) bad.push('something blinks in or out');
+    const sides = Math.max(...s.map((q) => Math.min(q.left, q.right)));
+    num('both hands', sides, 3);
+    if (sides < M.hands) bad.push('works with one hand');
+    return { bad, numbers: n.join(', ') };
+  }
   if (m.move === 'rest') return { bad, numbers: n.join(', ') };
 
   // --- How it moves.
@@ -88,6 +103,8 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
     const three = [s[i - 1], s[i]] as ViewShot[];
     // A bow springs back when let go: that jump is the shot.
     if (bow && (s[i] as ViewShot).phase === 'through' && (s[i - 2] as ViewShot).phase !== 'through') continue;
+    // So does the ring of a blow that landed.
+    if (m.hit && (s[i] as ViewShot).phase === 'through') continue;
     for (const k of ['tip', 'hand'] as const) {
       if (!three.every((q) => inView(q[k]))) continue;
       const st = (steps[i] as (typeof steps)[number])[k];
@@ -156,13 +173,14 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
   const along = (p: P2): number => ((p.x - rest.tip.x) * way.x + (p.y - rest.tip.y) * way.y) / wl;
   const thrust = m.way === 'thrust';
   const wound = of(s, 'wind', 'hold', 'strike');
-  const anticip = thrust ? Math.max(0, ...wound.map((q) => q.hand.y - (blow.at(-1) as ViewShot).hand.y), ...wound.map((q) => d(q.hand, rest.hand))) : -Math.min(0, ...wound.map((q) => along(q.tip)));
+  const anticip = thrust ? Math.max(0, ...wound.map((q) => q.hand.y - (blow.at(-1) as ViewShot).hand.y), ...wound.map((q) => d(q.hand, rest.hand))) : along((of(s, 'through')[0] ?? (blow[0] as ViewShot)).tip) - Math.min(...wound.map((q) => along(q.tip)));
   num('wind-up', anticip);
-  if (anticip < M.back) bad.push('no wind-up');
+  // One that lands the moment it is asked for has no time for any.
+  if (!(m.tap && strike.length <= 3) && anticip < (thrust || m.tap ? M.tap : M.back)) bad.push('no wind-up');
   const hit = strike.at(-1) ?? blow[0];
   const on = hit ? Math.max(0, ...of(s, 'through').map((q) => along(q.tip) - along(hit.tip))) : 0;
   num('follow-through', on);
-  if (!thrust && on < M.on) bad.push('no follow-through');
+  if (!thrust && !m.hit && on < M.on) bad.push('no follow-through');
   const bs = blow.map((q) => (steps[s.indexOf(q)] as { tip: number }).tip);
   const snap = Math.max(...bs) / Math.max(1e-6, bs.reduce((a, b) => a + b, 0) / bs.length);
   num('snap', snap, 1);
@@ -178,8 +196,8 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
   const top = Math.max(...bs);
   // Counted from the hit: between wind-up and blow it rightly turns about.
   const from = strike.length;
-  const dead = bs.some((v, i) => i > from && (bs[i - 1] as number) > top * M.stop.from && v < (bs[i - 1] as number) * M.stop.to);
-  if (dead) bad.push('stops dead');
+  const dead = bs.some((v, i) => i > from && (bs[i - 1] as number) > top * M.stop.from && v < (bs[i - 1] as number) * M.stop.to * (thrust ? 0.5 : 1));
+  if (dead && !m.hit) bad.push('stops dead');
   // Its first quarter second: after that it is rising to rest, wherever that lies.
   const home = of(s, 'home').slice(0, 15);
   let back2 = 0;
@@ -190,18 +208,24 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
     if (blow.some((b, j) => j > 0 && d(b.hand, q.hand) < M.bounce.near && (b.hand.x - (blow[j - 1] as ViewShot).hand.x) * u.x + (b.hand.y - (blow[j - 1] as ViewShot).hand.y) * u.y < 0)) back2++;
   });
   num('back along', back2, 0);
-  if (back2 > M.bounce.frames) bad.push('bounces back along the cut');
+  if (back2 > M.bounce.frames && m.hit !== 'hard') bad.push('bounces back along the cut');
   const thru = of(s, 'through');
-  const empty = thru.filter((q) => q.area < 0.002).length / Math.max(1, thru.length);
-  num('empty', empty);
-  if (empty > M.empty) bad.push('leaves the view empty');
-  const shown = blow.filter((q) => inView(q.tip)).map((q) => q.tip);
-  if (!thrust && shown.length > 2) {
+  const end = thru.at(-1);
+  if (m.hit) {
+    // The hold is the sim's own; then what is left of its speed.
+    const before = Math.max(...strike.map((q) => (steps[s.indexOf(q)] as { tip: number }).tip));
+    const after = Math.max(0, ...thru.slice(-8).map((q) => (steps[s.indexOf(q)] as { tip: number }).tip));
+    num('speed kept', after / Math.max(1e-6, before));
+    if (after > before * M.met) bad.push('goes through it as through air');
+    if (end && !inView(end.hand) && !inView(end.tip)) bad.push('leaves the view though it met something');
+  } else if (!thrust && end && (inView(end.hand) || inView(end.tip))) bad.push('ends inside the view');
+  const shown = (m.hit ? strike : blow).filter((q) => inView(q.tip)).map((q) => q.tip);
+  if (!thrust && !m.tap && shown.length > 2) {
     const [a, b] = [shown[0] as P2, shown.at(-1) as P2];
     const L = Math.max(1e-6, d(a, b));
     const bow2 = Math.max(...shown.map((p) => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L)) / L;
-    num('arc', bow2, 3);
-    if (bow2 < M.arc) bad.push('cuts in a straight line');
+    num('bowed', bow2, 3);
+    if (bow2 > M.bow) bad.push('goes round a bend');
   }
   return { bad, numbers: n.join(', ') };
 }

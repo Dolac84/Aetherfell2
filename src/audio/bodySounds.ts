@@ -63,13 +63,6 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
     case 'loose': {
       const out = a.at(ev.x, ev.y, 40, ev.z);
       if (out) twang(e, out, t, ev.power, ev.ammo, ev.entity === localId ? 0.09 : 0.07);
-      // The next one is heard as the hands do it, while there is one to set.
-      const who = state.entities.get(ev.entity)?.actor;
-      const kind = who?.weapon ? itemDef(CONTENT, who.weapon)?.weapon?.shoots?.ammo : undefined;
-      if (out && who?.swing && kind && who.inventory.some((st) => st.count > 0 && itemDef(CONTENT, st.id)?.ammo === kind)) {
-        const [span, beats] = [who.swing.recover / TICK_RATE, CONTENT.viewmodel.shoot.beats];
-        nockArrow(e, out, t, span * beats.reach, span * beats.set, ev.entity === localId ? 0.035 : 0.02);
-      }
       break;
     }
     case 'tune': {
@@ -94,8 +87,11 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
         // A caster gathering a spell hums the spell's own notes, quietly.
         if (ev.stage === 'start') runeMotif(e, out, t, CONTENT, spell.runes, a.keyRoot, 0.025);
       } else if (ev.stage === 'start' && ent?.actor?.weapon && itemDef(CONTENT, ent.actor.weapon)?.weapon?.shoots) {
-        // A stave drawn: the wood and string creak, slowing as it bends.
-        creak(e, out, t, jit(0.7, 0.2), 0.022, jit(70, 0.2), 0.6);
+        // The arrow is heard as the hand brings it and sets it; then the stave is drawn, wood and string creaking, slowing as it bends.
+        const { ammo, set } = itemDef(CONTENT, ent.actor.weapon)?.weapon?.shoots ?? { ammo: '', set: 0 };
+        const on = set / TICK_RATE;
+        if (ent.actor.inventory.some((st) => st.count > 0 && itemDef(CONTENT, st.id)?.ammo === ammo)) nockArrow(e, out, t, 0.02, on * CONTENT.viewmodel.shoot.beats.seat, ev.entity === localId ? 0.035 : 0.02);
+        creak(e, out, t + on, jit(0.7, 0.2), 0.022, jit(70, 0.2), 0.6);
       } else if (ev.stage === 'full') {
         // Fully wound: grip and leather creak under the strain.
         creak(e, out, t, jit(0.18, 0.2), 0.03, jit(90, 0.2), 1.3);

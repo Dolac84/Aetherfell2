@@ -99,6 +99,8 @@ export interface ShootDef {
   tap: number;
   /** Ticks to set the next one to the string (times the weapon's `speed`). */
   nock: number;
+  /** Ticks from beginning to draw till the shaft is on the string: it is not let go sooner. */
+  set: number;
 }
 
 /** Flies point-first (an arrow): drawn along its flight, and striking at `stick` m/s or more it lodges there (wall, ground or body) instead of bouncing. */

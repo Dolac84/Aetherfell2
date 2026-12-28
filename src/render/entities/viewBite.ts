@@ -22,9 +22,12 @@ function lookOf(bite: ViewmodelDef['bite'], hard: number, colour: number | null)
     sink: mixN(s.sink, h.sink, t),
     shake: mixN(s.shake, h.shake, t),
     drag: mixN(s.drag, h.drag, t),
+    keep: mixN(s.keep, h.keep, t),
     ring: mixN(s.ring, h.ring, t),
   };
 }
+
+const FREE = { drag: 0, keep: 1 };
 
 /** The last blow you landed: what it met, how long ago (s, counted once the blade moves on), and whether its drops have flown. */
 export class ViewBite {
@@ -83,9 +86,16 @@ export class ViewBite {
     return this.smear() > 0 || (this.look && this.look.smear > 0 && this.age < this.look.time) ? this.rgb : undefined;
   }
 
-  /** How much the follow-through drags, cutting on through what it met (0..1), for the swing it was struck in. */
-  drag(): number {
-    return this.look && this.cut ? this.look.drag : 0;
+  /** The swing under way has met something. */
+  get landed(): boolean {
+    return this.cut;
+  }
+
+  /** What the thing met took from the swing it was struck in, wound up `power` (0..1): its speed, and how much of the follow-through is left it. */
+  met(power: number): { drag: number; keep: number } {
+    const l = this.cut ? this.look : null;
+    if (!l) return FREE;
+    return { drag: l.drag, keep: l.keep > 0 ? Math.min(1, l.keep + CONTENT.viewmodel.bite.drive * power) : l.keep * (0.6 + 0.4 * power) };
   }
 
   /** The swing is done with: its blow no longer slows the next. */

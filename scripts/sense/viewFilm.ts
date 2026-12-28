@@ -1,6 +1,7 @@
 // Films a first-person move the way it is played (real input through the real sim, 60 drawn frames a second): where hand, tip and painted cells lie in every frame, and sheets of it to look at
 import { CONTENT, dragLook, itemDef } from '../../src/content';
 import { addItem } from '../../src/types';
+import { throughShare } from '../../src/render/entities/viewCut';
 import { ViewModel } from '../../src/render/entities/viewModel';
 import { handSeen } from '../../src/render/entities/viewArm';
 import { LightMap, computeEnv } from '../../src/render/lighting';
@@ -21,8 +22,10 @@ export interface ViewShot {
   tip: P2;
   /** The line that should lead the eye: the blade, or a set arrow. */
   line: [P2, P2];
-  /** Share of the view painted, share of the crosshair's own circle painted, and the painted part's middle. */
+  /** Share of the view painted (and of it left and right of the middle), share of the crosshair's own circle painted, and the painted part's middle. */
   area: number;
+  left: number;
+  right: number;
   mark: number;
   mid: P2;
   /** Rad the wrist on the weapon is bent, and rad its hand, its forearm and the blade turned since the frame before. */
@@ -32,7 +35,7 @@ export interface ViewShot {
   bladeTurn: number;
 }
 /** `way`: the way the weapon really swung (a spear only stabs and chops), or the move asked for. */
-export interface ViewMove { weapon: string; move: string; way: string; shots: ViewShot[]; pictures: Uint32Array[] }
+export interface ViewMove { weapon: string; move: string; way: string; tap?: boolean; hit?: 'flesh' | 'hard'; shots: ViewShot[]; pictures: Uint32Array[] }
 
 /** The filmed view's size: full for looking at, half for measuring only (places are measured from the pose, not the pixels). */
 const FULL = { w: 480, h: 270 };
@@ -44,9 +47,9 @@ let stage: { sim: Simulation; me: Entity } | null = null;
 let seq = 1;
 
 /** The held weapon of `form` for filming. */
-export const weaponOf = (form: string): string => (form.includes(':') || CONTENT.items[form] ? form : `gear:${form}:${form === 'bow' || form === 'staff' ? 'yew' : 'iron'}:common`);
+export const weaponOf = (form: string): string | null => (form === 'fists' ? null : form.includes(':') || CONTENT.items[form] ? form : `gear:${form}:${form === 'bow' || form === 'staff' ? 'yew' : 'iron'}:common`);
 
-export function filmView(form: string, move: string, o: { tap?: boolean; pictures?: boolean } = {}): ViewMove {
+export function filmView(form: string, move: string, o: { tap?: boolean; pictures?: boolean; hit?: 'flesh' | 'hard' } = {}): ViewMove {
   if (!stage) {
     stage = world();
     arena(stage.sim, stage.me);
@@ -55,12 +58,12 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
   const a = me.actor;
   if (!a) throw new Error('nobody to film');
   const id = weaponOf(form);
-  const bow = !!itemDef(CONTENT, id)?.weapon?.shoots;
+  const bow = !!id && !!itemDef(CONTENT, id)?.weapon?.shoots;
   a.weapon = id;
   a.swing = a.charge = null;
   a.guard = null;
   a.inventory.length = 0;
-  addItem(a.inventory, id, 1);
+  if (id) addItem(a.inventory, id, 1);
   if (bow) addItem(a.inventory, 'gear:arrow:iron:common', 20);
   const [VW, VH] = o.pictures ? [FULL.w, FULL.h] : [FULL.w / 2, FULL.h / 2];
   const vm = new ViewModel();
@@ -83,10 +86,11 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
       const sw = a.swing;
       const c = a.charge;
       const at = sw ? sw.t + k : 0;
-      const phase: Phase = sw ? (at < sw.strikeAt ? 'strike' : (at - sw.strikeAt) / Math.max(1, sw.recover - sw.strikeAt) < CONTENT.viewmodel.motion.through ? 'through' : 'home') : c ? (c.full || hold ? 'hold' : 'wind') : shots.some((s) => s.phase === 'strike' || s.phase === 'through') ? 'home' : 'rest';
+      const phase: Phase = sw ? (at < sw.strikeAt ? 'strike' : (at - sw.strikeAt) / Math.max(1, sw.recover - sw.strikeAt) < (bow ? CONTENT.viewmodel.motion.through : throughShare(CONTENT.viewmodel, sw, !!o.hit)) ? 'through' : 'home') : c ? (c.full || hold ? 'hold' : 'wind') : shots.some((s) => s.phase === 'strike' || s.phase === 'through') ? 'home' : 'rest';
       const put = (p: P2): P2 => ({ x: (p.x - VW / 2) / VH, y: (p.y - VH / 2) / VH });
       const tr = vm.trace;
       let n = 0;
+      let lefts = 0;
       let mark = 0;
       let marks = 0;
       let sx = 0;
@@ -98,6 +102,7 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
           if (near) marks++;
           if ((vp.pixels[y * VW + x] as number) >>> 24 < 200) continue;
           n++;
+          if (x < VW / 2) lefts++;
           sx += x;
           sy += y;
           if (near) mark++;
@@ -108,7 +113,7 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
       const turn = (p: readonly number[], r: readonly number[]): number => Math.acos(Math.max(-1, Math.min(1, (p[0] ?? 0) * (r[0] ?? 0) + (p[1] ?? 0) * (r[1] ?? 0) + (p[2] ?? 0) * (r[2] ?? 0))));
       const now = { x: [hx.x, hx.y, hx.z] as [number, number, number], b: [bl.x, bl.y, bl.z] as [number, number, number], f: [handSeen.fore.x, handSeen.fore.y, handSeen.fore.z] as [number, number, number] };
       if (keep) {
-        shots.push({ phase, t: frame / 60, hand: put(tr.hand), tip: put(tr.tip), line: [put(tr.line[0]), put(tr.line[1])], area: n / (VW * VH), mark: mark / Math.max(1, marks), mid: n ? put({ x: sx / n, y: sy / n }) : { x: 0, y: 0 }, bent: handSeen.drawn ? handSeen.bent : 0, foreTurn: last && handSeen.drawn ? turn(last.f, now.f) : 0, handTurn: last && handSeen.drawn ? turn(now.x, last.x) : 0, bladeTurn: last ? turn(now.b, last.b) : 0 });
+        shots.push({ phase, t: frame / 60, hand: put(tr.hand), tip: put(tr.tip), line: [put(tr.line[0]), put(tr.line[1])], area: n / (VW * VH), left: lefts / (VW * VH), right: (n - lefts) / (VW * VH), mark: mark / Math.max(1, marks), mid: n ? put({ x: sx / n, y: sy / n }) : { x: 0, y: 0 }, bent: handSeen.drawn ? handSeen.bent : 0, foreTurn: last && handSeen.drawn ? turn(last.f, now.f) : 0, handTurn: last && handSeen.drawn ? turn(now.x, last.x) : 0, bladeTurn: last ? turn(now.b, last.b) : 0 });
         if (o.pictures) pictures.push(vp.pixels.slice());
       }
       last = handSeen.drawn ? now : null;
@@ -116,13 +121,21 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
     was = look;
   };
   let way = move;
+  let landed = false;
   const step = (attack: boolean, guard = false): void => {
     const sw = a.swing;
     sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(seq++, look.yaw), pitch: look.pitch, attack, ...(guard ? { guard: true } : {}) } });
-    for (const e of sim.step()) vm.onEvent(e, sim.state, me.id);
+    for (const e of sim.step()) if (e.type !== 'strike' && e.type !== 'hit') vm.onEvent(e, sim.state, me.id);
     a.sheet.stamina = a.sheet.maxStamina;
     // Only the move is filmed: what a long blow strikes on the way (the ground) neither stops nor holds it.
-    me.freeze = 0;
+    if (a.swing?.struck && !landed) {
+      landed = true;
+      if (o.hit) {
+        vm.onEvent(o.hit === 'hard' ? { type: 'strike', source: me.id, x: 0, y: 0, z: 0, tile: 0, material: 'stone', weapon: 'cut', power: 1, recoil: true } : { type: 'hit', source: me.id, target: me.id, damage: 12, kind: 'cut', dir: a.swing.dir, power: 1, x: 0, y: 0, z: 0 } as never, sim.state, me.id);
+        me.freeze = 4;
+      }
+    }
+    if (!o.hit) me.freeze = 0;
     me.status = {};
     if (sw && !a.swing && sw.t < sw.recover - 1) a.swing = sw;
     if (a.swing) way = a.swing.dir;
@@ -132,7 +145,16 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
     step(false);
     drawTick(i >= 34, false);
   }
-  if (move !== 'rest') {
+  if (move === 'craft') {
+    // At work on a recipe for a while, then done.
+    const recipe = Object.keys(CONTENT.recipes)[0] ?? '';
+    for (let i = 0; i < 56; i++) {
+      step(false);
+      if (i < 32) a.working = { recipe, t: i, x: me.pos.x, y: me.pos.y, hp: 1 };
+      else delete a.working;
+      drawTick(true, false);
+    }
+  } else if (move !== 'rest') {
     // The look is dragged across over a few ticks, as a hand on the mouse does it, held till wound full, then let go.
     const to = bow || move === 'thrust' ? look : dragLook(0, 0, dirAngle(move as 'left'), 0.45);
     const drag = o.tap ? 2 : 9;
@@ -151,7 +173,7 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
   }
   look = { yaw: 0, pitch: 0 };
   for (let i = 0; i < 3; i++) step(false);
-  return { weapon: form, move, way, shots, pictures };
+  return { weapon: form, move, way, ...(o.tap ? { tap: true } : {}), ...(o.hit ? { hit: o.hit } : {}), shots, pictures };
 }
 
 const COLOURS: Record<Phase, number> = { rest: 0xffffffff, wind: 0xff40d0ff, hold: 0xff20ffb0, strike: 0xff3030ff, through: 0xffff50ff, home: 0xffffb040 };

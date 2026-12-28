@@ -17,8 +17,8 @@ const fs = (await import(/* @vite-ignore */ fsName)) as { writeFileSync(p: strin
 const { createRequire } = (await import(/* @vite-ignore */ modName)) as { createRequire(u: string): { (id: string): { chromium: { launch(o: object): Promise<Browser> } }; resolve(id: string, o: { paths: string[] }): string } };
 const { execSync } = (await import(/* @vite-ignore */ cpName)) as { execSync(c: string): { toString(): string } };
 /** Held things whose moves are judged, each its own way of handling. */
-const VIEW_FORMS = ['sword', 'dagger', 'axe', 'hammer', 'spear', 'halberd', 'staff', 'torch', 'bow'];
-const viewAsks = (forms: readonly string[], moves: readonly string[]): [string, string][] => forms.flatMap((f) => (f === 'bow' ? ['shoot'] : [...VIEW_MOVES]).filter((m) => !moves.length || moves.includes(m) || f === 'bow').map((m): [string, string] => [f, m]));
+const VIEW_FORMS = ['sword', 'dagger', 'axe', 'hammer', 'spear', 'halberd', 'staff', 'torch', 'fists', 'bow'];
+const viewAsks = (forms: readonly string[], moves: readonly string[]): [string, string][] => forms.flatMap((f) => [...(f === 'bow' ? ['shoot'] : VIEW_MOVES), 'craft'].filter((m) => !moves.length || moves.includes(m)).map((m): [string, string] => [f, m]));
 const KNOWN = 'scripts/sense/known.txt';
 
 // `view [form..] [move..] [tap] [sheet=dir]`: held things in first person, filmed and measured (wound up full, or a quick `tap`).
@@ -26,11 +26,11 @@ if (process.argv[2] === 'view') {
   const all = process.argv.slice(3);
   const dir = all.find((w) => w.startsWith('sheet='))?.slice(6);
   const ask = all.filter((w) => !w.includes('='));
-  const moves = [...VIEW_MOVES, 'rest', 'shoot'].filter((v) => ask.includes(v));
-  const forms = ask.filter((w) => w !== 'tap' && !(moves as string[]).includes(w));
+  const moves = [...VIEW_MOVES, 'rest', 'shoot', 'craft'].filter((v) => ask.includes(v));
+  const forms = ask.filter((w) => !['tap', 'flesh', 'hard'].includes(w) && !(moves as string[]).includes(w));
   const wanted = viewAsks(forms.length ? forms : VIEW_FORMS, moves);
   for (const [form, move] of wanted) {
-    const film = filmView(form, move, { pictures: !!dir, tap: ask.includes('tap') });
+    const film = filmView(form, move, { pictures: !!dir, tap: ask.includes('tap'), ...(ask.includes('hard') ? { hit: 'hard' as const } : ask.includes('flesh') ? { hit: 'flesh' as const } : {}) });
     const v = judgeView(film);
     console.log(`${v.bad.length ? 'FAIL' : 'ok  '} view ${form} ${move}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
     if (dir) fs.writeFileSync(`${dir}/${form}_${move}.png`, sheetOf(film, 5));
@@ -179,7 +179,7 @@ if (sounds.length) {
 }
 
 // Every way with a sword; the others, which share its paths, by a cut, a chop and a stab.
-if (whole) for (const [form, move] of [...viewAsks(['sword', 'bow'], []), ...viewAsks(VIEW_FORMS.filter((f) => f !== 'sword' && f !== 'bow'), ['left', 'overhead', 'thrust'])]) {
+if (whole) for (const [form, move] of [...viewAsks(['sword', 'bow'], []), ...viewAsks(VIEW_FORMS.filter((f) => f !== 'sword' && f !== 'bow'), ['left', 'overhead', 'thrust', 'upRight'])]) {
   const v = judgeView(filmView(form, move));
   say(`view ${form} ${move}`, v.bad, v.numbers);
 }

@@ -67,15 +67,21 @@ check('  ... never drawn back it has no wind-up', says(but(cut, (s) => (s.phase 
 check('  ... held where it hits it has no follow-through', says(but(cut, (s) => (s.phase === 'through' ? { tip: landed.tip, hand: landed.hand } : {})), 'no follow-through'));
 check('  ... stopped short in full flight it stops dead', says(but(cut, (s, i, all) => (s.phase === 'through' && i > hitAt + 1 ? { tip: (all[hitAt + 1] as ViewShot).tip } : {})), 'stops dead'));
 check('  ... at an even pace it moves at one speed', says(but(cut, (s) => (inBlow(s) ? { tip: between(b0.tip, b1.tip, share(s)) } : {})), 'moves at one speed'));
-check('  ... the tip on a ruled line it cuts straight', says(but(cut, (s) => (inBlow(s) ? { tip: between(b0.tip, b1.tip, share(s)) } : {})), 'cuts in a straight line'));
+check('  ... its tip swung round in a curve it goes round a bend', says(but(cut, (s) => (inBlow(s) ? { tip: { x: s.tip.x, y: s.tip.y - 0.4 * s.tip.x * s.tip.x } } : {})), 'goes round a bend'));
 check('  ... thrown up against the look it cuts the wrong way', says(but(cut, (s) => (inBlow(s) ? { tip: { x: -s.tip.y, y: s.tip.x } } : {})), 'cuts the wrong way'));
 check('  ... with half the way home left out it jumps', says(but(cut, (s, i, all) => (s.phase === 'home' && all[i + 8]?.phase === 'home' && all[i - 5]?.phase === 'home' ? { tip: { x: rested.tip.x - 0.4, y: rested.tip.y }, hand: rested.hand } : {})), 'jumps'));
-check('  ... going home the way it came it bounces back', says(but(cut, (s, i, all) => { const n = i - all.findIndex((q) => q.phase === 'home'); const b = blows[blows.length - 1 - n * 2]; return s.phase === 'home' && b ? { hand: b.hand, tip: b.tip } : {}; }), 'bounces back'));
-check('  ... gone from sight after the hit it leaves the view empty', says(but(cut, (s) => (s.phase === 'through' ? { area: 0 } : {})), 'leaves the view empty'));
+check('  ... going home the way it came it bounces back', says(but(cut, (s, i, all) => { const n = i - all.findIndex((q) => q.phase === 'home'); const b = blows[blows.length - 1 - n]; return s.phase === 'home' && b ? { hand: b.hand, tip: b.tip } : {}; }), 'bounces back'));
+check('  ... stopping short of the edge it ends inside the view', says(but(cut, (s) => (s.phase === 'through' ? { tip: { x: Math.max(-0.7, s.tip.x), y: s.tip.y } } : {})), 'ends inside the view'));
+check('  ... begun by the crosshair it has no wind-up', says(but(cut, (s) => (s.phase === 'wind' || s.phase === 'hold' || s.phase === 'strike' ? { tip: { x: Math.min(0.2, s.tip.x), y: s.tip.y } } : {})), 'no wind-up'));
+for (const hit of ['flesh', 'hard'] as const) check(`a cut that meets ${hit === 'hard' ? 'stone' : 'a body'} loses its speed there and stays in view`, !judgeView(filmView('sword', 'left', { hit })).bad.length, judgeView(filmView('sword', 'left', { hit })).bad.join());
+check('  ... one that sails on as if it met nothing goes through as through air', says({ ...cut, hit: 'flesh' }, 'goes through it') || says({ ...cut, hit: 'flesh' }, 'leaves the view though'));
 check('  ... trembling hard it shakes about', says(but(cut, (s, i) => (s.phase === 'wind' ? { hand: { x: s.hand.x + (i % 2 ? 0.02 : -0.02), y: s.hand.y } } : {})), 'shakes about'));
 check('  ... stood straight up at rest it is square to the frame', says(but(cut, (s) => (s.phase === 'rest' ? { tip: { x: s.hand.x, y: s.hand.y - 0.6 } } : {})), 'rests square'));
 check('a bow over the mark while you aim covers the crosshair', says(but(shot, (s) => (s.phase === 'hold' ? { mark: 0.3 } : {})), 'covers the crosshair'));
 check('  ... its arrow turned aside points off the mark', says(but(shot, (s) => ({ line: [s.line[0], { x: s.line[1].x + 0.2, y: s.line[1].y }] })), 'the arrow points off'));
 check('  ... the string hardly back, the draw hardly shows', says(but(shot, (s) => ({ line: [between(s.hand, s.line[0], 0.3), s.line[1]] })), 'the draw hardly shows'));
+const craft = filmView('bow', 'craft');
+check('crafting with a bow in hand passes', !judgeView(craft).bad.length, judgeView(craft).bad.join());
+check('  ... with the bow gone in one frame something blinks', says(but(craft, (_, i) => (i > 20 && i < 90 ? { area: 0 } : {})), 'something blinks'));
 
 if (failures()) throw new Error(`${failures()} judge check(s) failed`);

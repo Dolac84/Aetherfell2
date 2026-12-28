@@ -1,4 +1,4 @@
-// A bow in first person: held out in the left hand, the right hand hooks the string, draws, lets go and brings the next arrow; stave and arrow are their own pictures laid along the bent bow
+// A bow in first person: held out in the left hand, the right hand brings an arrow to the string as you draw, pulls and lets go; stave and arrow are their own pictures laid along the bent bow
 import type { BowPose, ItemId, ViewmodelDef } from '../../types';
 import type { Surface } from '../vfx/glow';
 import { bendBow, bentBow } from './bowBend';
@@ -9,14 +9,14 @@ import { drawHand, type ArmLook } from './viewArm';
 import { ViewCells } from './viewCells';
 import { smooth } from './viewPose';
 
-/** What the bow is told each frame. `drawn` 0..1 while it is being drawn (null = not), `strain` how long past full (0..1); `since` s since it was let go with `span` s to set the next arrow (null = not). */
+/** What the bow is told each frame. `set` 0..1 while the arrow is brought to the string, then `drawn` 0..1 the string back (both null = not drawing), `strain` how long past full (0..1); `loosed` = the string was just let go. */
 export interface BowFrame {
   bow: ItemId;
   arrow: ItemId | null;
+  set: number | null;
   drawn: number | null;
   strain: number;
-  since: number | null;
-  span: number;
+  loosed: boolean;
   guard: boolean;
   /** The right hand is wanted elsewhere (a spell, a bite to eat). */
   busy: boolean;
@@ -54,16 +54,14 @@ export class ViewBow {
   private p: BowPose | null = null;
   private readonly v: BowPose = { x: 0, y: 0, z: 0, toX: 0, toY: 0, cant: 0, tip: 0 };
   private pull = 0;
-  /** How far the right hand has come to the string (0..1). */
-  private hook = 0;
   /** What the string was let go at, and seconds since. */
   private from = 0;
   private loosed = 9;
   private wasDrawn = false;
-  /** Setting an arrow: 0..1 through it (1 = done), and how long it takes (s). */
-  private set = 1;
-  private span = 0.6;
-  private had: ItemId | null | undefined = undefined;
+  /** How far the arrow has been brought to the string (0 = in the quiver, 1 = on it); taken back the same way when the shot is not made. */
+  private set = 0;
+  /** The hand's way back down after a shot, 0..1. */
+  private gone = 1;
   private letAt: V3 = { x: 0.1, y: -0.1, z: 0.3 };
   private readonly shape = { curl: [0, 0, 0, 0], spread: 0, thumb: 0 };
   /** Where things were drawn (m from the eye; `held` = the string hand is on it), for motes and for the checks. */
@@ -73,10 +71,9 @@ export class ViewBow {
   reset(): void {
     this.seen.arrow = false;
     this.p = null;
-    this.had = undefined;
-    this.pull = this.hook = 0;
+    this.pull = this.set = 0;
     this.loosed = 9;
-    this.set = 1;
+    this.gone = 1;
     this.wasDrawn = false;
   }
 
@@ -86,38 +83,31 @@ export class ViewBow {
 
   private step(f: BowFrame, d: ViewmodelDef['shoot']): BowPose {
     const dt = f.dt;
-    if (this.had === undefined) this.had = f.arrow;
     // Let go: the limbs throw the string, and the whole bow jumps on toward the shot and tips over its grip.
-    if (f.since !== null && this.wasDrawn) {
-      this.from = this.pull;
+    if (f.loosed && this.wasDrawn) {
+      this.from = Math.max(0.3, this.pull);
       this.loosed = 0;
-      this.set = 0;
-      this.span = Math.max(0.3, f.span);
+      this.gone = this.set = this.pull = 0;
       const k = d.jump;
-      for (const a of KEYS) this.v[a] += k[a] * (0.35 + 0.65 * this.pull);
-    } else if (f.arrow !== null && this.had === null && this.set >= 1) {
-      // Arrows come to hand: one is set as after a shot, its reach for the quiver first.
-      this.set = d.beats.reach;
-      this.span = d.quick;
-    }
-    this.had = f.arrow;
-    this.wasDrawn = f.drawn !== null;
-    this.loosed += dt;
-    if (this.set < 1) {
-      this.set = Math.min(1, this.set + dt / this.span);
-      if (f.drawn !== null) this.set = 1;
+      for (const a of KEYS) this.v[a] += k[a] * (0.35 + 0.65 * this.from);
     }
     const drawn = f.drawn;
-    const goal: BowPose = { ...(f.guard ? d.guard : drawn !== null ? d.drawn : this.set < d.beats.back ? d.drawn : this.set < 1 && f.arrow ? d.nock : d.rest) };
+    this.wasDrawn = drawn !== null;
+    this.loosed += dt;
+    this.gone = drawn !== null ? 1 : Math.min(1, this.gone + dt / d.away);
+    if (f.set !== null) this.set = Math.max(this.set, f.set);
+    else if (this.pull < 0.03) this.set = Math.max(0, this.set - dt / d.away);
+    const kicked = this.gone < d.beats.back;
+    const goal: BowPose = { ...(f.guard ? d.guard : (drawn !== null && this.set > d.beats.rise) || kicked ? d.drawn : this.set > 0.02 ? d.nock : d.rest) };
     if (drawn !== null) {
       // First a small sink and lean in (the breath before the pull), then up on to the mark ahead of the string coming back.
-      const w = Math.sin(Math.PI * part(drawn, 0, d.lead * 2));
+      const w = Math.sin(Math.PI * part(this.set, d.beats.rise, 1));
       goal.y -= d.gather.y * w;
       goal.z -= d.gather.z * w;
       goal.cant += d.gather.cant * w;
     }
     const p = this.p ?? (this.p = { ...goal });
-    const sp = drawn !== null ? d.spring.raise : this.set < d.beats.back ? d.spring.jump : d.spring.home;
+    const sp = drawn !== null ? d.spring.raise : kicked ? d.spring.jump : d.spring.home;
     for (let left = dt; left > 1e-6; left -= 1 / 240) {
       const h = Math.min(left, 1 / 240);
       for (const a of KEYS) {
@@ -125,12 +115,10 @@ export class ViewBow {
         p[a] += this.v[a] * h;
       }
     }
-    const hook = drawn !== null ? 1 : 0;
-    this.hook += (hook - this.hook) * (1 - Math.exp(-(hook ? d.hand.come : d.hand.go) * dt));
-    // The string starts back once the fingers are on it; the last of it comes slowest, as the stave stacks up.
-    const u = drawn === null ? 0 : part(drawn, d.lead, 1);
+    // The last of the string comes slowest, as the stave stacks up.
+    const u = drawn ?? 0;
     const to = drawn === null ? 0 : 1 - Math.pow(1 - u, d.stack) * (1 - u * 0.25);
-    this.pull = f.since !== null && this.loosed < 0.5 ? 0 : this.pull + (to - this.pull) * (1 - Math.exp(-d.follow * dt));
+    if (!f.loosed && this.loosed > 0.3) this.pull += (to - this.pull) * (1 - Math.exp(-d.follow * dt));
     return p;
   }
 
@@ -175,47 +163,35 @@ export class ViewBow {
     const b = d.beats;
     const s = this.set;
     const h = d.hand;
-    const setting = s < 1 && !f.busy;
     let hand: V3 | null = null;
     let line = aim;
-    let onString = s >= b.set;
     let open = 0;
     let turn = 0;
-    if (setting && s < b.back) {
+    if (!f.busy && s > 0) {
+      // Up from the quiver on an arc with the arrow in the fingers, slowing as the nock finds the string; then pressed home on it.
+      const k = smooth(part(s, 0, b.seat));
+      hand = s < b.seat ? arcTo(h.quiver, h.up, N, k) : add(N, A, -0.012 * Math.sin(Math.PI * part(s, b.seat, 1)));
+      turn = 1 - smooth(part(s, b.seat * 0.35, b.seat));
+      line = norm(mixV(aim, norm(h.carry), turn));
+    } else if (!f.busy && this.gone < b.back) {
       // Fingers fly open and the hand carries on back past the cheek, slowing.
-      const k = 1 - Math.pow(1 - part(s, 0, b.back), 3);
+      const k = 1 - Math.pow(1 - part(this.gone, 0, b.back), 3);
       hand = add(this.letAt, h.recoil, k * (0.3 + 0.7 * this.from));
-      open = Math.min(h.flick, s / (b.back * 0.35));
-    } else if (setting && s < b.reach) {
-      const k = part(s, b.back, b.reach);
+      open = Math.min(h.flick, this.gone / (b.back * 0.35));
+    } else if (!f.busy && this.gone < 1) {
+      const k = part(this.gone, b.back, 1);
       hand = arcTo(add(this.letAt, h.recoil, 0.3 + 0.7 * this.from), h.over, h.quiver, k * k);
       open = h.flick * (1 - k);
       turn = k;
-    } else if (setting && f.arrow) {
-      // Up from the quiver on an arc, slowing as the nock finds the string; pressed home; then away.
-      const k = smooth(part(s, b.reach, b.set));
-      const seat = add(N, A, -0.012 * Math.sin(Math.PI * part(s, b.set, b.press)));
-      hand = s < b.set ? arcTo(h.quiver, h.up, N, k) : s < b.press ? seat : arcTo(N, h.over, h.quiver, Math.pow(part(s, b.press, 1), 2));
-      turn = 1 - smooth(part(s, b.reach + (b.set - b.reach) * 0.35, b.set));
-      line = norm(mixV(aim, norm(h.carry), turn));
-      open = 0.35 * part(s, b.press, 1);
-    } else if (!f.busy && this.hook > 0.01) {
-      const k = smooth(this.hook);
-      hand = f.drawn !== null ? arcTo(h.quiver, h.up, N, this.hook) : arcTo(h.quiver, h.over, N, k);
-      turn = 1 - k;
-      open = f.drawn !== null ? 0.5 * (1 - k) : 0.3;
     }
     if (f.drawn !== null) this.letAt = N;
-    if (s >= 1) onString = true;
     const seen = this.seen;
-    // On the string it lies past the grip on the side of the bow hand's knuckle; in the hand it points where the hand does.
-    const show = f.arrow !== null && (onString || (hand !== null && s >= b.reach));
-    // At rest the whole shaft lies along the shot, off the string by the shelf's width; drawn, it runs from the fingers.
-    const tail = onString ? add(N, R, -d.shelf.side * (1 - Math.min(1, this.pull * 4))) : (hand ?? N);
-    if (show && f.arrow) {
+    // In the hand it points where the hand does; as the nock finds the string it comes to lie past the grip on the side of the bow hand's knuckle.
+    const show = f.arrow !== null && s > 0 && hand !== null;
+    if (show && f.arrow && hand) {
       const rest = add(add(G, U, d.shelf.up), R, -d.shelf.side);
-      const way = onString ? norm(add(rest, tail, -1)) : line;
-      seen.point = this.arrow(f.arrow, tail, way, U, size * d.arrow);
+      const way = norm(mixV(line, norm(add(rest, hand, -1)), smooth(part(s, b.seat * 0.6, b.seat))));
+      seen.point = this.arrow(f.arrow, hand, way, U, size * d.arrow);
     }
     seen.arrow = show;
     seen.grip = G;

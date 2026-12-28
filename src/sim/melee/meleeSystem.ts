@@ -123,7 +123,7 @@ export const meleeSystem: SimSystem = (ctx: SimContext) => {
         }
       } else if (want !== null && a.sheet.stamina >= ch.begin) {
         const ang = aimAngle(want, weapon?.swings);
-        a.charge = { dir: nearestDir(ang), angle: ang, t: 0, hold: Math.max(0, Math.round(a.wantCharge ?? 0)), full: false };
+        a.charge = { dir: nearestDir(ang), angle: ang, t: 0, hold: Math.max(weapon?.shoots?.set ?? 0, Math.round(a.wantCharge ?? 0)), full: false };
         if (a.charge.hold > 0) ctx.emit({ type: 'charge', entity: e.id, stage: 'start', x: e.pos.x, y: e.pos.y });
       }
     }
@@ -138,7 +138,8 @@ export const meleeSystem: SimSystem = (ctx: SimContext) => {
         if (c.look) aim = aimAngle(dragAngle(lookDrag(c.look.yaw, c.look.pitch, p.input.yaw, p.input.pitch), ch.aimRadius), weapon?.swings);
         c.angle = aim;
         c.dir = nearestDir(aim);
-        if (held) {
+        // A shaft on its way to the string is set to it before it can be let go.
+        if (held || c.t < (weapon?.shoots?.set ?? 0)) {
           if (c.t >= ch.tap && !p.cheats?.endless) a.sheet.stamina = Math.max(0, a.sheet.stamina - ch.stamina * (hd?.stamina ?? 1));
           c.t++;
           if (a.sheet.stamina <= 0 && c.t > ch.tap) release = true;

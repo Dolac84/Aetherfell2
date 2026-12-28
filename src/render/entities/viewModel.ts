@@ -1,6 +1,6 @@
 // The held item in first person: its picture warped along the swing paths, sheathing, trail, impact flash and flame.
-import { TICK_RATE, type Entity, type HandPose, type SimEvent, type SimState, type SwingDir, type ViewmodelDef } from '../../types';
-import { CONTENT, actorHandling, aimAngle, chargeTicks, heldLight, itemDef, lookDrag, spellFor, thingDef } from '../../content';
+import { type Entity, type HandPose, type SimEvent, type SimState, type SwingDir, type ViewmodelDef } from '../../types';
+import { CONTENT, actorHandling, aimAngle, chargeTicks, dirAngle, heldLight, itemDef, lookDrag, spellFor, thingDef, thrustShare } from '../../content';
 import type { Env, LightMap } from '../lighting';
 import type { Surface } from '../vfx/glow';
 import { VIEW_ART, heldSprite, warpPoints } from './spriteWarp';
@@ -21,9 +21,10 @@ import { ViewBow } from './viewBow';
 import { ViewMotes } from './viewFx';
 import { ViewFlame } from './viewFlame';
 import { fromHand, mix, smooth, toHand, type Pose3 } from './viewPose';
-import { PoseMover, arcAt, arcFor, edgeAt, strikePose, throughPose, type SwingStart } from './viewCut';
+import { PoseMover, arcAt, arcFor, edgeAt, strikePose, throughPose, throughShare, type SwingStart } from './viewCut';
 import { ViewGrip } from './viewGrip';
 import { ViewBite } from './viewBite';
+import { ViewFists, mirrored, poseOf } from './viewFists';
 import type { ViewFrame } from './viewFrame';
 
 /**
@@ -44,7 +45,9 @@ export class ViewModel {
   private readonly motes = new ViewMotes();
   private readonly fire = new ViewFlame();
   /** The pose being shown (settles toward where the hand should be), and where the current swing set off from. */
-  private readonly mover = new PoseMover();
+  private readonly armed = new PoseMover();
+  private readonly fists = new ViewFists();
+  private mover = this.armed;
   private start: SwingStart | null = null;
   private swingAngle: number | null = null;
   private swingT = 0;
@@ -159,7 +162,23 @@ export class ViewModel {
     const bow = item?.weapon?.shoots;
     const ga = a.guardAngle;
     const gp = a.guard && ga !== null && ga !== undefined ? { ...vm.guard, x: vm.guard.x + Math.cos(ga) * vm.guardSide.x, y: vm.guard.y - Math.sin(ga) * vm.guardSide.y, roll: vm.guard.roll + Math.cos(ga) * vm.guardSide.roll } : vm.guard;
-    const rest = fromHand(a.guard && !bow ? gp : item?.look?.hangs ? vm.hangs : vm.rest);
+    const bare = !item;
+    const sw = a.swing;
+    const c = a.charge;
+    // The way the look has been dragged since a blow began to be wound up.
+    const d = c?.look ? lookDrag(c.look.yaw, c.look.pitch, f.yaw, f.pitch) : null;
+    const wind = d ? Math.max(0, Math.min(1, (d.dist - ch.aimRadius) / Math.max(1e-3, mo.windReach))) : 0;
+    const fists = this.fists;
+    if (fists.pick(!bare ? null : sw ? sw.angle : c ? (d && wind > 0 ? d.angle : c.angle) : null, vm.punch)) {
+      this.homeT = 9;
+      this.start = null;
+    }
+    this.mover = bare ? fists.mover : this.armed;
+    const moves = bare ? vm.punch : vm;
+    const stand = poseOf(a.guard ? vm.punch.guard : vm.punch.rest);
+    if (bare) fists.wait(vm.punch, stand, vm, dt);
+    const rest = bare ? (fists.left ? poseOf(vm.punch.low) : stand) : fromHand(a.guard && !bow ? gp : item?.look?.hangs ? vm.hangs : vm.rest);
+    let set: number | null = null;
     let drawn: number | null = null;
     let strain = 0;
     const move = this.mover;
@@ -168,20 +187,18 @@ export class ViewModel {
     const slow = clamp(item?.weapon?.speed ?? 1, 0.8, 1.6);
     let shake = 0;
     let glow = 0;
-    const sw = a.swing;
-    const c = a.charge;
     if (bow && (sw || c)) {
       this.start = null;
       this.aimS = 0;
       if (c) {
         const full = chargeTicks(CONTENT, actorHandling(CONTENT, thingDef(CONTENT, e.def), a.weapon), c.angle);
-        const frac = Math.min(1, (c.t + al) / Math.max(1, full));
-        drawn = frac;
+        set = Math.min(1, (c.t + al) / Math.max(1, bow.set));
+        drawn = Math.max(0, Math.min(1, (c.t + al - bow.set) / Math.max(1, full - bow.set)));
         strain = c.full ? Math.min(1, 0.25 + (c.t + al - full) / 50) : 0;
       }
       move.pull(rest, mo.rest, 1, dt);
     } else if (sw) {
-      const arc = arcFor(vm, sw.angle);
+      const arc = arcFor(moves, bare ? fists.own(sw.angle) : sw.angle);
       // A new swing sets off from wherever the hand was.
       if (!this.start || sw.angle !== this.swingAngle || sw.t < this.swingT) {
         this.start = { pose: { ...(move.cur ?? rest) }, s0: mo.tap + (this.aimS - mo.tap) * this.drawn, drawn: this.drawn, u0: Math.min(0.9, (sw.t + al) / Math.max(1, sw.strikeAt)), t: 0 };
@@ -197,20 +214,20 @@ export class ViewModel {
         this.fx.release(vm);
       }
       const st = this.start;
+      // A thrust, or a blow that met something, ends in view: it is given time to be seen; one gone past the edge comes home at once.
+      const span = throughShare(vm, sw, this.bite.landed);
       st.t += frozen ? 0 : dt;
       if (at < sw.strikeAt) {
         const p1 = strikePose(vm, arc, st, at / Math.max(1, sw.strikeAt));
         move.lead(p1.pose, dt);
         edge = edgeAt(vm, arc, p1.sb);
         this.homeT = 0;
-      } else if (after < mo.through) {
-        // Cutting on through what it met drags the first of the follow-through.
-        const f1 = Math.pow(after / mo.through, 1 + this.bite.drag());
-        const p1 = throughPose(vm, arc, st, f1 * mo.through * Math.max(1, sw.recover - sw.strikeAt), f1, sw.strikeAt);
+      } else if (after < span) {
+        const p1 = throughPose(vm, arc, st, at - sw.strikeAt, after / span, sw.strikeAt, this.bite.met(sw.power));
         move.lead(p1.pose, dt);
         edge = edgeAt(vm, arc, p1.sb);
         this.homeT = 0;
-      } else this.comeHome(rest, vm, slow, dt, !item);
+      } else this.comeHome(rest, vm, slow, dt, bare);
       glow = sw.power * (1 - Math.min(1, sw.t / Math.max(1, sw.recover)));
     } else {
       this.bite.done();
@@ -221,10 +238,9 @@ export class ViewModel {
         // Winding up: the item stays pointed where the view looked when the blow began, so turning the view away
         // draws it back into the cut that turn will make (drawn further the longer it is held). Near the start look
         // (or turned straight up) it is the thrust's wind-up; turned further it leans all the way into the cut.
-        const d = c.look ? lookDrag(c.look.yaw, c.look.pitch, f.yaw, f.pitch) : null;
-        const wind = d ? Math.max(0, Math.min(1, (d.dist - ch.aimRadius) / Math.max(1e-3, mo.windReach))) : 0;
         // Toward a way it can really swing: a spear turned aside still stabs, and winds up to.
-        const arc = arcFor(vm, d && wind > 0 ? aimAngle(d.angle, item?.weapon?.swings) : c.angle, wind);
+        const way = d && wind > 0 ? aimAngle(d.angle, item?.weapon?.swings) : c.angle;
+        const arc = arcFor(moves, bare ? fists.own(way) : way, thrustShare(aimAngle(dirAngle('thrust'), item?.weapon?.swings)) > 0.5 ? wind : 1);
         const hd = actorHandling(CONTENT, thingDef(CONTENT, e.def), a.weapon);
         const full = chargeTicks(CONTENT, hd, c.angle);
         const frac = c.t <= ch.tap ? 0 : Math.min(1, (c.t + al - ch.tap) / Math.max(1, full - ch.tap));
@@ -235,17 +251,20 @@ export class ViewModel {
         shake = mo.tremble * (frac * frac + (c.full ? 0.6 : 0));
         glow = c.full ? 0.6 + 0.4 * Math.sin((c.t + al) * 0.9) : frac * 0.35;
       } else {
-        this.comeHome(rest, vm, slow, dt, !item, !!a.guard);
+        this.comeHome(rest, vm, slow, dt, bare, !!a.guard);
       }
     }
     // Changing what is held: down to the hip and the new thing back up.
     const low = f.swim && !sw && !c && !a.guard ? vm.swim.low : 0;
     this.swimMix += (low - this.swimMix) * (1 - Math.exp(-(low < this.swimMix ? vm.swim.up : vm.swim.ease) * dt));
-    const dip = Math.max(this.swap.dip, smooth(this.hands.climb), this.swimMix, bow ? smooth(Math.max(this.runes.up01, this.work.mix)) : 0);
-    const cur = move.cur ?? rest;
-    const pose: HandPose = toHand(dip > 0 ? mix(cur, fromHand(vm.stow.pose), dip) : cur);
-    const plain = { ...pose };
+    const dip = Math.max(this.swap.dip, smooth(this.hands.climb), this.swimMix, 0);
+    // The bow goes down out of both hands' way for a craft or the runebook; the right hand's own place does not.
+    const bowDip = Math.max(dip, smooth(Math.max(this.runes.up01, this.work.mix)));
+    const down = bare ? poseOf(vm.punch.low) : fromHand(vm.stow.pose);
+    const lowered = dip > 0 && !bow ? mix(move.cur ?? rest, down, dip) : { ...(move.cur ?? rest) };
+    const pose: HandPose = toHand(bare && fists.left ? mirrored(lowered) : lowered);
     if (this.work.apply(pose, e, al, dt, vm.work)) this.kick.knock(vm.work.ring);
+    const plain = { ...pose };
     this.swap.fling(pose, vm.fling);
     const base = { x: pose.x, y: pose.y, z: pose.z };
     const walk = Math.abs(Math.sin(f.bob));
@@ -285,6 +304,13 @@ export class ViewModel {
     const pts = this.pts;
     pts.tip.x = pts.mid.x = gx;
     pts.tip.y = pts.mid.y = gy;
+    if (bare) {
+      // The knuckles stand for a point.
+      const z = Math.max(0.1, pose.z + line.dz * vm.hands.size);
+      if (pts.hand) Object.assign(pts.hand, pts.mid);
+      pts.tip.x = W / 2 + ((pose.x + line.dx * vm.hands.size) * vm.focal * H) / z;
+      pts.tip.y = H / 2 - ((pose.y + line.dy * vm.hands.size) * vm.focal * H) / z;
+    }
     this.stains.step(shown, dt, env.rain * (1 - env.snow) > 0 && env.open, !!f.swim);
     const sprite = item && shown !== null && !bow ? this.stains.sprite(shown, heldSprite(shown, item)) : null;
     if (sprite) projectWarp(warp, sprite, pose, vm, H, metres, this.grip);
@@ -315,8 +341,8 @@ export class ViewModel {
     else this.grip.reset();
     if (bow && shown !== null) {
       const arrow = a.inventory.find((st) => st.count > 0 && itemDef(CONTENT, st.id)?.ammo === bow.ammo)?.id ?? null;
-      const w = this.work.mix > 0.01 ? { x: 0, y: 0, z: 0, roll: 0 } : { x: pose.x - plain.x, y: pose.y - plain.y, z: pose.z - plain.z, roll: pose.roll - plain.roll };
-      this.bow.draw(vp, { bow: shown, arrow, drawn, strain, since: sw ? (sw.t + al) / TICK_RATE : null, span: sw ? sw.recover / TICK_RATE : 0, guard: !!a.guard, busy: !!a.sheet.channel || this.hands.busy, moved: w, dip, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm);
+      const w = { x: pose.x - plain.x, y: pose.y - plain.y, z: pose.z - plain.z, roll: pose.roll - plain.roll };
+      this.bow.draw(vp, { bow: shown, arrow, set, drawn, strain, loosed: !!sw, guard: !!a.guard, busy: !!a.sheet.channel || this.hands.busy, moved: w, dip: bowDip, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm);
       const seen = this.bow.seen;
       Object.assign(pts.mid, this.bow.place(seen.grip));
       if (pts.hand) Object.assign(pts.hand, pts.mid);
@@ -332,8 +358,13 @@ export class ViewModel {
     if (sprite || flash > 0) this.fx.over(vp, pts.tip, pts.hand ?? pts.mid, sprite ? glow : 0, flash, kick.flashPower, colours, vm, dt);
     kick.flash = Math.max(0, kick.flash - dt);
     // Bare hands (nothing held, not hauling something in both arms), and the other hand raised to gather a spell.
-    const bare = shown === null && a.holding == null;
-    this.hands.draw(vp, { main: bare || (bow && this.work.mix > 0.5) ? pose : null, swapped: !!bow, guard: !!a.guard, still: !a.swing && !a.guard && !a.charge, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
+    const free = bare && a.holding == null;
+    const here = fromHand(pose);
+    // At a craft the bow is out of the way and the right hand comes up to work in its stead.
+    const crafting = bow && this.work.mix > 0.05 ? { ...stand, x: here.x, y: here.y - 0.5 * (1 - smooth((this.work.mix - 0.05) / 0.85)), z: here.z } : null;
+    const idle = fists.idle;
+    const aside = idle ? { ...idle, x: idle.x + moved.x, y: idle.y + moved.y - dip * 0.5, z: idle.z + moved.z } : null;
+    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: !!bow && this.work.mix < 0.4, guard: !!a.guard, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
     this.runes.draw(vp, e, f, vm.hands.book, vm.focal, warp, moved, look);
     this.motes.fx(vp, dt, H);
   }
