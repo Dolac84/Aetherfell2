@@ -17,7 +17,7 @@ export const BARED = SHOWN_STATES.findIndex((s) => MATTER_STATES[s].bares);
 
 export { STATE_COUNT, STATE_LAYERS };
 
-/** GLSL: needs SURFACE_SHADER (surfIdx) before it. `at` is the texel of the spot in uState. */
+/** GLSL: needs SURFACE_SHADER (surfLoose) before it. `at` is the texel of the spot in uState. */
 export const STATE_SHADER = `
 #define STATES ${STATE_COUNT}
 uniform highp sampler2DArray uState;
@@ -26,7 +26,7 @@ float stHash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 // One state at weight w over col. A film's shine shows only as far as the surface lets it lie on top (surfGloss); a
 // cover surface (ice) is a crust on top, so it shines as itself.
 vec3 stBlend(vec3 col, int i, float w, vec2 uv, float speck, float flick, inout vec3 glow){
-  if (uStCover[i].a > 0.0) col = mix(col, uStSurf[i] >= 0 ? surfIdx(${STATE_SURFACE_BASE} + uStSurf[i], uv) : uStCover[i].rgb, w * uStCover[i].a);
+  if (uStCover[i].a > 0.0) col = mix(col, uStSurf[i] >= 0 ? surfLoose(${STATE_SURFACE_BASE} + uStSurf[i], uv) : uStCover[i].rgb, w * uStCover[i].a);
   col *= mix(vec3(1.0), uStShade[i], w); // after the cover, so a shade can stain a crust (red ice)
   if (speck > 1.0 - uStGlint[i].x) col += uStGlint[i].y * w;
   glow += uStGlow[i] * w * flick;

@@ -18,7 +18,7 @@ import { shoreField } from './gpuShore';
 import { TILE, tileBounds, tiledIndices, tilesSeen, treeCells, viewSides } from './gpuTerrainTiles';
 import type { Ripples } from './gpuWater';
 import type { GpuTracks } from './gpuTracks';
-import { GpuRelief } from './gpuRelief';
+import { GpuGround } from './gpuGround';
 import type { GpuSurfaceFog } from './gpuSurfaceFog';
 import { terrainShaders } from './gpuTerrainShader';
 import { LIQUID_SHINE } from './gpuSurfaces';
@@ -27,7 +27,7 @@ import { HEARTS_DRAWN, type HeartView } from '../heartView';
 import type { GpuYear } from './gpuYear';
 
 /** All numbers live here. */
-export const GPU_TERRAIN = { cells: 128, snapCells: 16, levels: LEVEL_CELL.length, refillEvery: 10, recolourEvery: 15, texLevels: 2, surfLevels: 4, texFade: [30, 90], sink: 0.03, farSoak: 0.75, settle: 3, hold: 32 } as const;
+export const GPU_TERRAIN = { cells: 128, snapCells: 16, levels: LEVEL_CELL.length, refillEvery: 10, recolourEvery: 15, texLevels: 2, surfLevels: 4, texFade: [70, 95], sink: 0.03, farSoak: 0.75, settle: 3, hold: 32 } as const;
 const N = GPU_TERRAIN.cells;
 const V = N + 1;
 const SQ = N / TILE;
@@ -82,13 +82,13 @@ export class GpuTerrain {
   /** The footprint map, read by the near levels. */
   tracks: GpuTracks | null = null;
   air: GpuSurfaceFog | null = null;
-  private readonly relief: GpuRelief;
+  private readonly ground: GpuGround;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly lod: TerrainLod, private readonly tiles: ReadonlyTiles, private readonly surf: WebGLTexture, private readonly year: GpuYear) {
     const sh = terrainShaders(V);
     this.prog = compile(gl, sh.vs, sh.fs);
     this.trees = new FarTrees(gl, N, year);
-    this.relief = new GpuRelief(gl);
+    this.ground = new GpuGround(gl);
     const idx = tiledIndices(N);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
@@ -149,10 +149,10 @@ export class GpuTerrain {
     }
   }
 
-  /** Paints the near ground's bumps where the eye came or the ground changed (its shaders must be built). */
+  /** Lays the ground out where the eye came or the ground changed (its shaders must be built). */
   carve(ex: number, ey: number): void {
     const l = this.levels[0];
-    this.relief.step(ex, ey, l?.valid ? l : null, N);
+    this.ground.step(ex, ey, l?.valid ? l : null, N);
   }
 
   private fill(l: Level, ox: number, oy: number): void {
@@ -239,7 +239,7 @@ export class GpuTerrain {
     gl.uniform3fv(loc(gl, p, 'uHeartCol'), hearts?.edgeCols ?? NO_HEARTS);
     this.tracks?.bind(p, 7);
     this.air?.bindAir(p, 8);
-    this.relief.bind(p, 9, [env.lx, env.ly, env.lz]);
+    this.ground.bind(p, 9, [env.lx, env.ly, env.lz]);
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     gl.uniform4fv(loc(gl, p, 'uWave'), sway.wave);

@@ -1,5 +1,6 @@
 import type { RGB } from './tiles';
 import type { AirDef } from './sky';
+import type { GroundLook } from './ground';
 
 
 /**
@@ -33,8 +34,8 @@ export type SurfaceLayerKind =
   | { kind: 'patches'; salt: number; cells: number; above: number; colour: RGB; keep?: number | RGB };
 
 /**
- * A procedural surface: a base colour and layers (the components any surface can reuse). Painted once into a small
- * tiling texture; each placed cell then drifts every component's colour on its own by up to `drift` (hue in degrees,
+ * A procedural surface: a base colour and layers (the components any surface can reuse). Walls and far
+ * things show it from a small tiling picture painted once; the ground lays it out over the world itself (render/gpu/gpuGround.ts). Each placed cell drifts every component's colour on its own by up to `drift` (hue in degrees,
  * sat and light as fractions; content/surfaces.ts SURFACE_DRIFT when unset), so like cells vary but stay one kind.
  */
 export interface SurfaceDef {
@@ -56,11 +57,13 @@ export interface SurfaceDef {
   readonly turn?: string;
   /** How it stands up and sinks seen close, in cm (content/surfaces.ts SURFACE_RELIEF for what it leaves out). */
   readonly relief?: Partial<SurfaceRelief>;
+  /** How it varies over the land where it is walked on (content/groundLooks.ts; from its own colours when unset). */
+  readonly ground?: GroundLook;
   /** 0..1: bands of blades laid over by the wind roll across it (grass, brush, sedge; content/sway.ts). */
   readonly wave?: number;
 }
 
-/** A ground's bumps (render/gpu/gpuRelief.ts), painted from its own layers: `rough` cm between the grain's lows and highs; `seam` cm its mortar,
+/** A ground's bumps (render/gpu/gpuGround.ts), laid from its own layers: `rough` cm between the grain's lows and highs; `seam` cm its mortar,
  * joints and lines lie under it; `fleck` cm light specks and patches stand over it and dark ones sink; `round` cm a laid stone's middle
  * stands over its edges; `stones` 0..1 how many loose stones lie in it; `roots` 0..1 how much of a tree's roots shows through it. */
 export interface SurfaceRelief {

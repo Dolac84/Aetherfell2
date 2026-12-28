@@ -1,4 +1,5 @@
 // Underworld surfaces: tomb stone, grave slabs, hewn rock, ore, flowstone, books, iron-bound boards, great paving (merged into SURFACES)
+import { GROUND } from './groundLooks';
 import type { SurfaceDef } from '../types';
 
 /** Looks for the tiles of content/tilesUnder.ts. */
@@ -14,7 +15,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Big slabs worn smooth by feet, cracked here and there.
   cryptFloor: {
-    base: [82, 78, 72],
+    base: [82, 78, 72], ground: GROUND.slabs,
     layers: [
       { kind: 'bricks', w: 16, h: 16, mortar: [44, 40, 38], salt: 304, vary: 20 },
       { kind: 'waves', freq: 3, warp: { salt: 305, cells: 4, amount: 6 }, amount: 10, line: 0.04 },
@@ -73,7 +74,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // The old roads below: great square slabs.
   greatPaving: {
-    base: [96, 92, 86],
+    base: [96, 92, 86], ground: GROUND.slabs,
     layers: [
       { kind: 'bricks', w: 16, h: 16, mortar: [58, 54, 50], salt: 319, vary: 12 },
       { kind: 'noise', salt: 320, cells: 8, amount: 10 },

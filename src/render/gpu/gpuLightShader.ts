@@ -109,7 +109,7 @@ void main(){
   // Under rock (uSealed) only down a skylight's shaft, so only the near field: none when sun shadows are off.
   vec3 sd = normalize(uSunDir); bool sealed = uSealed > 0.5;
   float ndl = sprite ? 0.25 + 0.55 * max(0.0, sd.z) : max(0.0, dot(n, sd));
-  if (!sprite) ndl *= clamp((al.a - 0.76) / 0.24, 0.0, 1.0); // the ground's own bumps in the way (gpuRelief)
+  if (!sprite) ndl *= clamp((al.a - 0.76) / 0.24, 0.0, 1.0); // the ground's own bumps in the way (gpuReliefShader)
   if (shaped) ndl *= facingLit(dot(n, sd)) * mix(1.0, open, ${GPU_SPRITE_LIGHT.openSun.toFixed(2)});
   bool sunOn = ndl > 0.0 && (!sealed || (SUN > 0 && uSealed < 1.5 && sd.z > 0.0 && nearW > 0.0));
   bool sunRay = SUN > 0 && sunOn && sd.z > 0.0 && nearW > 0.0;

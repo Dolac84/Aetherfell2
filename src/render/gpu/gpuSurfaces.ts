@@ -81,7 +81,7 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
 
 /**
  * GLSL for solid passes. They do no lighting: each writes what its pixel is (`surfaceOut(albedo, normal, kind)`, kind 1 =
- * surface, down to 0.76 where its own bumps keep the sun off (gpuRelief); sprites use `spriteOut(albedo, instance)`, lit from all sides and known by number to their own shadow, or
+ * surface, down to 0.76 where its own bumps keep the sun off (gpuReliefShader); sprites use `spriteOut(albedo, instance)`, lit from all sides and known by number to their own shadow, or
  * `spriteFacing(albedo, instance, n, open)` with the painted facing and openness, which the light pass lights by and
  * `spriteNormal` reads back) and puts only what glows plus the fog in the colour. The one light pass (`gpuLight.ts`) lights every pixel.
  * A sprite's normal bytes (b, a) are 0 when it has none; with one they are its facing folded onto a square (1..255).
@@ -136,6 +136,11 @@ ivec2 surfSpin(ivec2 p, ivec3 key){ uint b = surfPcg(uvec3(key + 7)).x; if ((b &
 vec4 surfAt(int idx, ivec2 p, int lod){ int n = ${TEX} >> lod; return texelFetch(uSurf, ivec2(idx % 16, idx / 16) * n + ((p >> lod) & (n - 1)), lod); }
 vec4 surfMip(int idx, ivec2 p){ vec4 a = surfAt(idx, p, surfLod); return surfLodT > 0.0 ? mix(a, surfAt(idx, p, surfLod + 1), surfLodT) : a; }
 vec3 surfIdx(int idx, vec2 uv){ return surfMip(idx, ivec2(floor(uv))).rgb; }
+// A crust's picture (snow, ice) broken up so it never repeats: every patch shows another part of it.
+vec3 surfLoose(int idx, vec2 uv){ ivec2 t = ivec2(floor(uv)); vec3 r = surfRand(ivec3((t + ivec2(surfRand(ivec3(t >> 1, 8)).xy * 7.0)) >> 4, 9)); return surfMip(idx, t + ivec2(r.xy * ${TEX}.0)).rgb; }
+// How a floor drawn from the ground's map shines (surf() does this for the rest).
+void surfKind(int mat){ surfGloss = surfGlossOf(mat, false); surfShine = mod(floor(texelFetch(uSurf, ivec2((mat * 2) % ${DRIFT_W}, ${SLOT_ROWS} + (mat * 2) / ${DRIFT_W}), 0).a * 255.0 + 0.5), 128.0) / 127.0; }
+int surfTurn(int mat){ return int(texelFetch(uSurf, ivec2((mat * 2) % ${DRIFT_W}, ${SLOT_ROWS} + ${DRIFT_ROWS} + (mat * 2) / ${DRIFT_W}), 0).a * 255.0 + 0.5) >> 4; }
 // A placed surface at texel uv of the spot 'key' (a cell). A surface that may spin is turned and mirrored per cell; every
 // component (region in alpha) drifts in hue, richness and lightness on its own, by up to the surface's drift, so like
 // cells differ but read as one kind.

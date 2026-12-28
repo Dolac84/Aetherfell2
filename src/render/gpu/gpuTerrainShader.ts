@@ -6,6 +6,7 @@ import { GPU_SWELL } from './gpuSwell';
 import { GPU_SURF } from './gpuSurf';
 import { TERRAIN_PICTURE } from './gpuTerrainPicture';
 import { TRACKS_SHADER } from './gpuTracks';
+import { GROUND_PATCHES } from './gpuGroundShader';
 import { GPU_RELIEF, RELIEF_SHADER } from './gpuReliefShader';
 import { SURFACE_MIX, SURFACE_OUT, SURFACE_SHADER } from './gpuSurfaces';
 import { MOSS_SHADER } from './gpuMoss';
@@ -90,6 +91,7 @@ uniform float uRainWet; uniform vec3 uHorizon; uniform float uDay; uniform vec2 
 uniform sampler2D uC;
 in float vLand; in float vWood; in vec3 vPos; in vec3 vRel; in vec3 vCol; in float vCov; in vec2 vFlow; in float vRush; in float vHold; in float vSwell; in vec4 vShore; flat in ivec2 vCell; layout(location = 0) out vec4 o;
 float vA; // this pixel's cell: water (1) or glow, set first in main (terrainPicture reads it)
+${GROUND_PATCHES}
 ${RELIEF_SHADER}
 ${TERRAIN_PICTURE}
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -106,14 +108,17 @@ void main(){
   surfLand = vLand;
   // The season's snow: less on steep faces, and what a trodden or paved surface holds of it.
   float lie = vA > 0.99 ? 0.0 : yrLie(vPos.xy, vLand) * smoothstep(0.45, 0.75, n.z);
-  // The spot really seen, down in the ground's bumps or up on a stone (gpuRelief): from here on the land is drawn there.
+  // The spot really seen, down in the ground's bumps or up on a stone (gpuReliefShader): from here on the land is drawn there.
   vec3 lay = n; n = reliefLook(n, d, max(tpp.x, tpp.y), lie);
   float near = 1.0 - smoothstep(${GPU_RELIEF.near.toFixed(1)}, ${GPU_RELIEF.far.toFixed(1)}, d);
   vec3 base = vCol;
   if (uTexOn > 0.5) base = terrainPicture(base, d);
+  // Past the pictures the land keeps its lights and darks for as long as they are bigger than a pixel, so no line shows where they end.
+  float broad = vA > 0.01 ? 0.0 : smoothstep(uTexFade.x, uTexFade.y, d) * (1.0 - smoothstep(0.6, 2.2, px));
+  if (broad > 0.0) base *= 1.0 + broad * 0.4 * (0.6 * surfNoise(gPos * 0.42, 34) + 0.4 * surfNoise(gPos * 1.1, 35) - 0.5);
   // How much a film shines on this ground: its own surface's, fading to far land's (no surface known there) with the detail.
   surfGloss = mix(surfGloss < 0.0 ? uFarFilm.x : surfGloss, uFarFilm.x, uTexOn > 0.5 ? smoothstep(uTexFade.x, uTexFade.y, d) : 1.0);
-  if (uTexOn > 0.5 && vA <= 0.99) base = reliefColour(base, near); // stones, roots, dark hollows
+  if (uTexOn > 0.5 && vA <= 0.99) base = reliefColour(base); // dark hollows
   // Soft patches across the land (the near ground never looks flat).
   base = surfPatches(base, vPos.xy, d);
   // Fallen leaves under the woods that shed them: loose texels near, their mean far off; thinned where feet have pressed them.

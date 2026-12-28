@@ -1,4 +1,5 @@
 // Building surfaces: brick, dressed stone, timber frame, daub, washes, roofs, floors and street paving (merged into SURFACES).
+import { GROUND } from './groundLooks';
 import type { SurfaceDef } from '../types';
 
 /** Looks for the materials towns are built of; each is named by a tile's `wall`/`floor` in content/tiles.ts. */
@@ -130,7 +131,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Sods of turf on a roof: grass with earth showing through.
   turf: {
-    relief: { rough: 2.6, stones: 0.15, roots: 0.8 },
+    relief: { rough: 2.6, stones: 0.15, roots: 0.8 }, ground: GROUND.meadow,
     turn: 'grass',
     soak: 0.85,
     base: [72, 98, 48],
@@ -160,7 +161,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Beaten earth strewn with rushes.
   rushes: {
-    relief: { rough: 2.4 },
+    relief: { rough: 2.4 }, ground: GROUND.straw,
     soak: 0.85,
     base: [138, 116, 74],
     spin: true,
@@ -172,7 +173,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Small square granite setts.
   setts: {
-    relief: { rough: 0.8, seam: 2.8, round: 2 },
+    relief: { rough: 0.8, seam: 2.8, round: 2 }, ground: GROUND.setts,
     holds: 0.5,
     base: [112, 110, 112],
     layers: [
@@ -182,7 +183,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Loose grey gravel.
   gravel: {
-    relief: { rough: 2.4, fleck: 1.8, stones: 0.9, roots: 0.5 },
+    relief: { rough: 2.4, fleck: 1.8, stones: 0.9, roots: 0.5 }, ground: GROUND.shingle,
     holds: 0.7,
     soak: 0.45,
     base: [140, 134, 122],
@@ -195,7 +196,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   },
   // Trodden mud with puddles.
   mud: {
-    relief: { rough: 2.6, fleck: 1.6, stones: 0.25, roots: 1 },
+    relief: { rough: 2.6, fleck: 1.6, stones: 0.25, roots: 1 }, ground: GROUND.mire,
     holds: 0.6,
     print: { dent: 0.8, dark: 0.35 },
     soak: 0.4,
