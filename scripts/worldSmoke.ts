@@ -6,7 +6,7 @@ import { Simulation, createState } from '../src/sim';
 import { CONTENT, validateContent } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { CHUNK_SIZE } from '../src/types';
-import { BLOCK, TerrainLod } from '../src/render/raycaster/terrainLod';
+import { BLOCK, slopeIn, TerrainLod } from '../src/render/raycaster/terrainLod';
 import { JobPool } from '../src/jobs/jobPool';
 
 const jobs = new JobPool(null);
@@ -232,6 +232,20 @@ else {
   for (let j = 0; j < 8; j++) for (let i = 0; i < CHUNK_SIZE; i++) tiles.setFire(cx * CHUNK_SIZE + i, cy * CHUNK_SIZE + j, 0);
   const out = stats(frames(8));
   check('the glow fades once the fire is out', out.glow === 0, `glow ${out.glow.toFixed(1)}`);
+}
+
+// 3b. Land not built yet is stood in for by the coarse horizon: it slopes between that block's corners, no steps with cliffs.
+{
+  const b = new TerrainLod(terrain, tiles, jobs).get(4, 0, 0);
+  const step = 16;
+  let corner = 0;
+  for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
+      const k = j * (BLOCK + 1) + i;
+      corner = Math.max(corner, Math.abs((b.h[k + 1] ?? 0) - (b.h[k] ?? 0)));
+    }
+  let worst = 0;
+  for (let j = 0; j < BLOCK; j += 4) for (let d = step; d <= BLOCK * b.cs; d += step) worst = Math.max(worst, Math.abs(slopeIn(b, b.ox + d, b.oy + j * b.cs) - slopeIn(b, b.ox + d - step, b.oy + j * b.cs)));
+  check('land standing in for unbuilt far hills has no cliffs', b.level > 4 && corner > 20 && worst <= (corner * step) / b.cs + 0.01, `corners ${corner.toFixed(0)} m apart in height, steps of ${worst.toFixed(2)} m`);
 }
 
 // 4. Tree pictures fade out with distance instead of stopping dead.

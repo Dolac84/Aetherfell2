@@ -9,7 +9,7 @@ import type { MossRings } from './gpuMoss';
 import { compile, loc, makeTexture, makeTextureArray } from './glUtil';
 import { bindStateLooks, STATE_LAYERS } from './gpuStates';
 import type { Env } from '../lighting';
-import { BLOCK, LEVEL_CELL, TerrainLod } from '../raycaster/terrainLod';
+import { BLOCK, LEVEL_CELL, slopeIn, TerrainLod } from '../raycaster/terrainLod';
 import type { ReadonlyTiles } from '../../types';
 import { refreshGroundState, type StateLevel } from './gpuTerrainState';
 import { CANOPY_FULL, FLORA_FADE } from '../raycaster/tileBillboards';
@@ -170,7 +170,8 @@ export class GpuTerrain {
         const i0 = Math.max(0, (bx * span - ox) / l.cs);
         const i1 = Math.min(V, ((bx + 1) * span - ox) / l.cs);
         const b = this.lod.get(L, bx * span, by * span);
-        if (b.level !== L) coarse = true;
+        const standIn = b.level !== L;
+        if (standIn) coarse = true;
         for (let j = j0; j < j1; j++) {
           const iy = Math.max(0, Math.min(BLOCK, Math.round((oy + j * l.cs - b.oy) / b.cs)));
           const hy = iy * (BLOCK + 1);
@@ -180,7 +181,7 @@ export class GpuTerrain {
             const k = j * V + i;
             const q = qy + Math.min(BLOCK - 1, ix);
             // Far away, buildings and walls (lift) and treetops (canopy) stand up from the ground; near the eye real tiles and billboards do that.
-            h[k * 4] = b.h[hy + ix] as number;
+            h[k * 4] = standIn ? slopeIn(b, ox + i * l.cs, oy + j * l.cs) : (b.h[hy + ix] as number);
             h[k * 4 + 1] = (b.canopy[q] as number) * 0.1;
             h[k * 4 + 2] = textured ? 0 : (b.lift[q] as number) * 0.1;
             // How the ground and its trees turn with the year (whole part) and the land's own warmth (fraction).

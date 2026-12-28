@@ -22,6 +22,19 @@ const AHEAD = { secs: 4, most: 128, edge: 16, every: 4 };
 /** Coarser levels wait this many metres longer than finer ones at the same distance. */
 const LEVEL_WAIT = 2000;
 
+/** A block's ground at (x, y), sloping between its corners: a coarse block standing in for finer land shows hills, not steps with cliffs. */
+export function slopeIn(b: LodBlock, x: number, y: number): number {
+  const fx = Math.max(0, Math.min(BLOCK, (x - b.ox) / b.cs));
+  const fy = Math.max(0, Math.min(BLOCK, (y - b.oy) / b.cs));
+  const i = Math.min(BLOCK - 1, Math.floor(fx));
+  const j = Math.min(BLOCK - 1, Math.floor(fy));
+  const k = j * (BLOCK + 1) + i;
+  const u = fx - i;
+  const v = fy - j;
+  const [a, c, d, e] = [b.h[k] ?? 0, b.h[k + 1] ?? 0, b.h[k + BLOCK + 1] ?? 0, b.h[k + BLOCK + 2] ?? 0];
+  return (a + (c - a) * u) * (1 - v) + (d + (e - d) * u) * v;
+}
+
 /**
  * Distant land as a pyramid of 64×64 height/colour blocks, coarser with distance. A missing block is wanted,
  * then built as a background job (`src/jobs`: on another core, or a row at a time here without workers), nearest

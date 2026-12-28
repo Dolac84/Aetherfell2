@@ -14,7 +14,7 @@ sim never sees GPU types. The old CPU (Classic) renderer is gone. F3 shows `gpu`
 | Data | GPU form | Update |
 | --- | --- | --- |
 | Live chunk ground + water level + tile kind | R32F height tile + RG8 material/wet tile per 32x32 chunk, in one array texture | on `tileChanged` / chunk load only |
-| Far land (LOD pyramid, `terrainLod.ts`) | coarser height/colour mips, same mesh path | when cache block built |
+| Far land (LOD pyramid, `terrainLod.ts`) | coarser height/colour mips, same mesh path; until a block is built a coarser one stands in, sloped between its corners (`slopeIn`) | when cache block built |
 | 3D bricks (`state.volume`, 16^3) | 3D texture pages (shape byte + material byte), page table texture | on `volumeChanged` per brick |
 | Sprites (creatures, props, items, tile billboards) | one RGBA atlas (+ palette-region mask for `@palette` fill) | when a sprite is first built |
 | Lights (`LightMap.lights`: thing/spell/held light, realm lamp, `fire` state light) | RGBA32F list per 4 m square, nearest 16 | per frame |
