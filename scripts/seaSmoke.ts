@@ -153,7 +153,9 @@ const clear = (): void => {
   const g = company('seaWolves');
   send(g, 'shoreRaid', grounds(beach.at), beach.at, haven.id, 0.88);
   const inland = (): number => { const e = shipOf(g); return e ? handsOf(ctx, e).filter((h) => h.aboard === undefined && Math.hypot(h.pos.x - e.pos.x, h.pos.y - e.pos.y) > 12).length : 0; };
-  check('raiders run up the beach and go inland', until(5000, () => inland() >= 2), `${inland()} ashore`);
+  // (Nobody else about: a trader or a shark on the sand would keep them fighting by their boat.)
+  const alone = (): void => { const e = shipOf(g); const ours = e ? handsOf(ctx, e) : []; for (const o of [...s.entities.values()]) if (o.actor && !o.player && !ours.includes(o) && Math.hypot(o.pos.x - beach.at.x, o.pos.y - beach.at.y) < 80) s.entities.delete(o.id); };
+  check('raiders run up the beach and go inland', until(5000, () => inland() >= 2, alone), `${inland()} ashore`);
 }
 console.log(failures() ? `${failures()} FAILED` : 'sea checks pass');
 if (failures()) throw new Error('sea checks failed');

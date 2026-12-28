@@ -1,4 +1,4 @@
-// How people look at brief deeds as data rows (Actor.act, by stance): digging, dousing, sowing, hammering, reaching in, eating, holding each other, mourning, clapping, dancing, playing, stretching; each with the beat its sound and motes fall on
+// How people look at brief deeds as data rows (Actor.act, by stance): digging, dousing, sowing, hammering, reaching in, eating, holding each other, mourning, binding a wound, begging, squaring up to speak, clapping, dancing, playing, stretching; each with the beat its sound and motes fall on
 import type { PostureDef, Turn } from '../types';
 
 const STILL = ['moving', 'fighting', 'swimming', 'airborne', 'climbing', 'reeling'] as const;
@@ -319,6 +319,69 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     rise: [0, 0.05, 0, 0.04],
     beat: { at: 0.25, voice: 'gasp', every: 3 },
   }),
+  // Feet planted, the weapon levelled at you, the free hand jabbing as each point is made.
+  challenge: {
+    when: ['manning'],
+    unless: ['moving', 'swimming', 'airborne', 'climbing', 'reeling', 'yielding', 'riding'],
+    stance: 'challenge',
+    drive: 'time',
+    frames: 6,
+    pace: 2.4,
+    roles: {
+      arm: [[-30, 0, 10], [-76, 0, 2], [-84, 0, 0], [-80, 0, 4], [-84, 0, -2], [-60, 0, 8]],
+      fore: [[-40, 0, 0], [-12, 0, 0], [-6, 0, 0], [-10, 0, 0], [-6, 0, 0], [-22, 0, 0]],
+      off: [[-10, 0, -14], [-14, 0, -18], [-40, 0, -22], [-16, 0, -18], [-46, 0, -20], [-14, 0, -16]],
+      offFore: [[-24, 0, 0], [-30, 0, 0], [-58, 0, 0], [-34, 0, 0], [-62, 0, 0], [-28, 0, 0]],
+      torso: [[0, 0, 0], [8, 8, 0], [10, 12, 0], [8, 8, 0], [10, 12, 0], [4, 4, 0]],
+      head: [[-4, 0, 0], [2, -6, 0], [6, -10, 0], [0, -6, 3], [6, -10, -3], [0, -2, 0]],
+      leg: [[-10, 0, -9]],
+      shin: [[12, 0, 0]],
+    },
+    rise: [0, -0.02, -0.03, -0.02, -0.03, -0.01],
+    beat: { at: 0.2, every: 3, sound: { hit: 'cloth', strength: 0.35, mass: 8 } },
+  },
+  // Begging: on their knees, face turned up, clasped hands lifted and shaken, sinking back between.
+  plead: {
+    when: ['manning', 'yielding'],
+    unless: ['moving', 'swimming', 'airborne', 'climbing'],
+    stance: 'plead',
+    drive: 'time',
+    frames: 6,
+    pace: 2,
+    roles: {
+      leg: [[-6, 0, -7], [-3, 0, -7]],
+      shin: [[92, 0, 0], [90, 0, 0]],
+      torso: [[14, 0, 0], [2, 0, 0], [0, 0, 3], [2, 0, -3], [0, 0, 2], [10, 0, 0]],
+      head: [[10, 0, 0], [-18, 0, 0], [-20, 0, 6], [-16, 0, -6], [-20, 0, 4], [-4, 0, 0]],
+      arm: [[-46, 0, -12], [-74, 0, -14], [-80, 0, -14], [-72, 0, -14], [-80, 0, -14], [-60, 0, -12]],
+      fore: [[-66, 0, -22], [-58, 0, -24], [-52, 0, -24], [-60, 0, -24], [-52, 0, -24], [-62, 0, -22]],
+      off: [[-46, 0, 12], [-74, 0, 14], [-80, 0, 14], [-72, 0, 14], [-80, 0, 14], [-60, 0, 12]],
+      offFore: [[-66, 0, 22], [-58, 0, 24], [-52, 0, 24], [-60, 0, 24], [-52, 0, 24], [-62, 0, 22]],
+    },
+    rise: [-0.48, -0.45, -0.44, -0.45, -0.44, -0.47],
+    beat: { at: 0.25, every: 2, voice: 'sob' },
+  },
+  // Hurt and out of reach: down on their knees, a strip of cloth wound round the wound and pulled tight with a jerk.
+  bind: {
+    when: ['manning'],
+    unless: ['moving', 'swimming', 'airborne', 'climbing', 'reeling', 'yielding', 'riding'],
+    stance: 'bind',
+    drive: 'time',
+    frames: 6,
+    pace: 1.1,
+    roles: {
+      leg: [[-10, 0, -7]],
+      shin: [[96, 0, 0]],
+      torso: [[24, 0, 0], [28, 6, 0], [26, 10, 0], [28, 4, 0], [22, -6, 0], [14, -8, 0]],
+      head: [[34, 0, 0], [36, 6, 0], [36, 8, 0], [36, 4, 0], [30, 0, 6], [20, 0, 10]],
+      arm: [[-30, 0, -10], [-44, 0, 4], [-52, 0, 10], [-36, 0, -6], [-26, 0, 14], [-16, 0, 40]],
+      fore: [[-70, 0, -30], [-60, 0, -24], [-46, 0, -14], [-64, 0, -34], [-62, 0, 0], [-70, 0, 14]],
+      off: [[-26, 0, 6], [-28, 0, 6], [-30, 0, 6], [-28, 0, 4], [-28, 0, 0], [-24, 0, -6]],
+      offFore: [[-64, 0, 26], [-66, 0, 28], [-66, 0, 28], [-66, 0, 26], [-60, 0, 22], [-50, 0, 14]],
+    },
+    rise: [-0.4],
+    beat: { at: 0.83, sound: { hit: 'cloth', strength: 0.6, mass: 5 }, motes: { burst: 'clothShred', ahead: 0.3, up: 0.7 } },
+  },
   // Something dear had back: held in both arms against the chest, the head bent over it, rocking a little.
   cherish: deed('cherish', {
     frames: 6,

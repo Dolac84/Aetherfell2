@@ -1,5 +1,5 @@
 // Someone with a score gets away: out of a fight near a traveller into the land's life as a travelling group of one, wounds, gear, name and all
-import type { Entity, Group, SimContext } from '../types';
+import type { Entity, Group, Score, SimContext } from '../types';
 import { addItem, bagOf } from '../types';
 import { canHold, fillText, itemDef, ticksPerHour } from '../content';
 import { fileAway } from './world/placeSleep';
@@ -112,6 +112,7 @@ export function stow(e: Entity, band: number): void {
   e.vel = { x: 0, y: 0 };
   delete e.kb;
   delete e.site;
+  for (const s of e.scores ?? []) delete s.said;
   if (e.actor) {
     e.actor.swing = null;
     e.actor.charge = null;
@@ -123,7 +124,7 @@ export function stow(e: Entity, band: number): void {
   const ai = e.ai;
   if (!ai) return;
   Object.assign(ai, { mode: 'idle', target: null, goal: null, think: 0, band });
-  for (const k of ['path', 'aim', 'raid', 'trek', 'yielded', 'bound', 'swag', 'terms', 'beaten', 'routed', 'defiant', 'heard', 'trail', 'aware', 'chat', 'tend', 'balk', 'stuck'] as const) delete ai[k];
+  for (const k of ['path', 'aim', 'raid', 'trek', 'yielded', 'bound', 'swag', 'terms', 'beaten', 'routed', 'defiant', 'heard', 'trail', 'aware', 'chat', 'tend', 'balk', 'stuck', 'speaks', 'demand'] as const) delete ai[k];
 }
 
 /** A group of one, making off to lie low well away from whoever is nearest. */
@@ -151,14 +152,16 @@ function keepAs(ctx: SimContext, e: Entity): Group {
   return g;
 }
 
-/** Whoever laid a traveller low helps themselves to the best thing in the bag that fell there: out of that bag, into their hands. */
+const latest = (s: Score, what: string): number => s.marks.map((m) => m.what).lastIndexOf(what);
+
+/** Whoever laid a traveller low and was not bought off helps themselves to the best thing in the bag that fell there: out of that bag, into their hands. */
 function rob(ctx: SimContext, e: Entity): void {
   const { state, content } = ctx;
   const R = content.scores;
   for (const s of e.scores ?? []) {
     const p = travellerNamed(state, s.with);
     const f = p?.player?.fell;
-    if (!p || !f || f.realm !== state.realm || !s.marks.some((m) => m.what === R.felled) || Math.hypot(f.x - e.pos.x, f.y - e.pos.y) > R.loot) continue;
+    if (!p || !f || f.realm !== state.realm || latest(s, R.felled) <= latest(s, content.scenes.felled.marks.buy) || Math.hypot(f.x - e.pos.x, f.y - e.pos.y) > R.loot) continue;
     const bag = [...state.entities.values()].find((o) => o.def === content.rules.items.fallenBag && !o.dead && Math.hypot(o.pos.x - f.x, o.pos.y - f.y) < 3);
     const best = bag?.stored?.filter((x) => itemDef(content, x.id)?.weapon || itemDef(content, x.id)?.armour).sort((a, b) => (itemDef(content, b.id)?.value ?? 0) - (itemDef(content, a.id)?.value ?? 0))[0];
     if (!bag?.stored || !best || !e.actor) continue;

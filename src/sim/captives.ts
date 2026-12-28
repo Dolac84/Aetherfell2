@@ -19,7 +19,7 @@ export function bind(ctx: SimContext, e: Creature, by: Entity): void {
     if (g?.live) g.live = g.live.filter((id) => id !== e.id);
     delete ai.band;
   }
-  for (const k of ['yielded', 'raid', 'trek', 'path', 'aim', 'terms', 'tend', 'routed', 'trail', 'heard'] as const) delete ai[k];
+  for (const k of ['yielded', 'raid', 'trek', 'path', 'aim', 'terms', 'tend', 'routed', 'trail', 'heard', 'demand', 'speaks'] as const) delete ai[k];
   delete e.crew;
   ai.beaten = true;
   ai.target = null;
@@ -57,9 +57,9 @@ export function letOff(ctx: SimContext, e: Creature, from: Entity): void {
 }
 
 /** What it was making off with falls at its feet. */
-export function dropSwag(ctx: SimContext, e: Creature): boolean {
-  const swag = e.ai.swag;
-  delete e.ai.swag;
+export function dropSwag(ctx: SimContext, e: Entity): boolean {
+  const swag = e.ai?.swag;
+  delete e.ai?.swag;
   const fall = [];
   for (const s of swag ?? []) {
     const n = Math.min(s.count, countItem(bagOf(e), s.id));

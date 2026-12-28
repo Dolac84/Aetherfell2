@@ -98,6 +98,7 @@ for (const raised of [false, true]) {
     if (who === 'raider') e.hp = e.maxHp * 0.3;
     else bag(e).castCooldown = 1e6;
     // Its rolled likes may put hunting over cover (a close call by design): this checks how it hides, not the roll.
+    if (e.ai?.likes) e.ai.likes.retreat = 0;
     if (e.ai?.likes) e.ai.likes.cover = Math.max(e.ai.likes.cover ?? 0, (e.ai.likes.hunt ?? 0) + 0.5);
     let hid = 0;
     for (let t = 0; t < 200; t++) {
@@ -114,6 +115,7 @@ for (const raised of [false, true]) {
   const h = make('raider', 7, 1.5);
   h.angle = Math.PI;
   bag(h).inventory = [];
+  if (h.ai?.likes) h.ai.likes.retreat = 0;
   h.hp = h.maxHp * 0.3;
   let behind = 0;
   for (let t = 0; t < 200; t++) {

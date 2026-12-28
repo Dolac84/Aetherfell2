@@ -10,6 +10,7 @@ import { handWords, partyChoice, partyOptions, postChoice, payHands } from './pa
 import { friendChoice, friendDeal, friendView } from './friendTrade';
 import { barter, tradeView } from './trade';
 import { visitDeals } from './visits';
+import { sceneChoice } from './sceneTalk';
 import { coverFor, coverOptions, parleyChoice, parleyView, parleys, scoreOptions } from './parley';
 import { serviceAnswer, serviceOptions } from './services';
 import { placeMood } from './placeTalk';
@@ -78,17 +79,30 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
     npc.angle = Math.atan2(pl.pos.y - npc.pos.y, pl.pos.x - npc.pos.x);
   }
 
+  talk(ctx);
+  taleStep(ctx);
+  keepsakeStep(ctx);
+  visitDeals(ctx);
+  giveStep(ctx);
+  payHands(ctx);
+};
+
+/** Every open conversation answered, also while the world stands still for one (sim/scenes.ts). */
+export function talk(ctx: SimContext): void {
+  const { state } = ctx;
   for (const id of Object.values(state.players)) {
     const pl = state.entities.get(id);
     const p = pl?.player;
     if (!pl || !p?.dialogue) continue;
+    // A key already on its way down when they began to speak is no answer.
+    if (p.scene && state.tick - p.scene.since < 8) p.input.choice = null;
     if (p.dialogue.speaker === pl.id) {
       const c = p.input.choice;
       p.dialogue = pickPlace(ctx, pl, c === null ? undefined : p.dialogue.options[c]);
       continue;
     }
     const npc = state.entities.get(p.dialogue.speaker);
-    if (!npc || npc.dead || Math.hypot(npc.pos.x - pl.pos.x, npc.pos.y - pl.pos.y) > 4.5) {
+    if (!npc || npc.dead || Math.hypot(npc.pos.x - pl.pos.x, npc.pos.y - pl.pos.y) > (p.scene ? ctx.content.scenes.part : 4.5)) {
       p.dialogue = null;
       continue;
     }
@@ -112,16 +126,12 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
     const opt = p.dialogue.options[c];
     if (!opt) continue;
     const said = p.dialogue.log;
-    const next = choose(ctx, npc, pl, opt);
+    // A price paid or a friend named to the watch that stopped you ends it there.
+    const next = p.scene?.kind === 'arrest' ? (choose(ctx, npc, pl, opt), null) : choose(ctx, npc, pl, opt);
     if (next) next.log = [...said, `You: ${opt.label}`, ...(next.text && next.text !== ctx.content.talk.prompt ? [`${next.speakerName}: ${next.text}`] : [])].slice(-LOG);
     p.dialogue = next;
   }
-  taleStep(ctx);
-  keepsakeStep(ctx);
-  visitDeals(ctx);
-  giveStep(ctx);
-  payHands(ctx);
-};
+}
 
 /** Lines of the conversation kept for the window. */
 const LOG = 6;
@@ -212,6 +222,7 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
   let text = '';
   switch (opt.action) {
     case 'farewell':
+      if (p.scene) return null;
       ctx.emit({ type: 'say', speaker: npc.id, text: npc.npc ? 'Safe travels.' : ctx.content.scores.parley.leave });
       return null;
     case 'where':
@@ -283,6 +294,11 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       if (!npc.npc || folkMood(ctx, npc, pl) < -0.5) return parleyView(ctx, npc, pl, said);
       text = said;
       return view(ctx, npc, pl, text, optionsFor(ctx, npc, pl));
+    }
+    case 'scene': {
+      const said = sceneChoice(ctx, npc, pl, opt.arg);
+      if (said) ctx.emit({ type: 'say', speaker: npc.id, text: said });
+      return null;
     }
     case 'cover':
       text = coverFor(ctx, npc, pl, opt.arg);

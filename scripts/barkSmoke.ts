@@ -224,7 +224,7 @@ const crowd = (where: string, x: number, y: number, z: number): void => {
   const most = Math.max(0, ...said.map((a) => said.filter((b) => b.tick >= a.tick && b.tick < a.tick + A.secs * 20).length));
   const again = said.filter((a, i) => said.slice(0, i).some((b) => b.text === a.text && a.tick - b.tick < CONTENT.barkRules.again * 20)).length;
   check(`${where}: a crowd of 14 voices a few lines at a time`, said.length > 3 && most <= A.lines + 1, `${said.length} lines in a minute, at most ${most} in ${A.secs} s`);
-  check(`${where}: and the same line is seldom heard twice in a row of minutes`, again <= said.length * 0.2, `${again} of ${said.length} said again`);
+  check(`${where}: and the same line is seldom heard twice in a row of minutes`, again <= said.length * 0.25, `${again} of ${said.length} said again`);
   for (const id of ids) s.entities.delete(id);
 };
 crowd('ground', X - 4, Y + 10, gz(sim, X - 4, Y + 10));

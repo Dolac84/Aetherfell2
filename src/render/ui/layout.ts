@@ -129,6 +129,21 @@ export const LAYOUT_CSS = `
 #ui .cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #fff8; box-shadow: 0 0 2px #000; }
 #ui .toast { position: absolute; left: 0; right: 0; top: 20%; text-align: center; font-size: clamp(26px, 5cqw, 48px); color: var(--gold); letter-spacing: .04em; opacity: 0; transition: opacity 1s; padding: 0 16px; font-family: var(--serif); text-shadow: 2px 2px 0 #000, 0 0 18px #000; }
 #ui .toast small { display: block; font-size: 13px; letter-spacing: .2em; color: var(--text); text-transform: uppercase; }
+#ui .scene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#ui .scene i { position: absolute; left: 0; right: 0; height: 11%; background: #000; transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+#ui .scene i:first-child { top: 0; transform: translateY(-101%); }
+#ui .scene i:last-child { bottom: 0; transform: translateY(101%); }
+#ui .scene.on i { transform: none; }
+#ui .scene div { position: absolute; left: 4%; max-width: 32%; top: 15%; text-align: left; transform-origin: 0 0; font-family: var(--serif); text-shadow: 2px 2px 0 #000, 0 0 18px #000; opacity: 0; transform: scale(1.12); transition: opacity .35s, transform .5s cubic-bezier(.2, .8, .3, 1); }
+#ui .scene.on div { opacity: 1; transform: none; transition-delay: .15s; }
+#ui .scene b { display: block; font-size: clamp(26px, 5cqw, 48px); font-weight: normal; line-height: 1.1; color: var(--gold); letter-spacing: .04em; }
+#ui .scene small { font-size: 13px; letter-spacing: .2em; color: var(--text); text-transform: uppercase; }
+#ui .scene em { font-size: 15px; color: var(--text); }
+#ui .scene.on ~ .says { display: none; }
+#ui .scene.on ~ .dialogue { bottom: 14px; }
+#ui .scene.on ~ .dialogue h2 { display: none; }
+#ui .scene.on ~ .dialogue .talk { height: auto; min-height: 0; }
+#ui .scene.on ~ .dialogue .talk .line:not(.now), #ui .scene.on ~ .dialogue .talk .line i { display: none; }
 #ui .log { position: absolute; left: 14px; bottom: 132px; width: min(440px, 60cqw); font-size: 13px; pointer-events: auto; }
 #ui .log:empty { display: none; }
 #ui .log div { opacity: .95; transition: opacity .6s; }

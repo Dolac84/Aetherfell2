@@ -1,8 +1,9 @@
 // The watch: keepers tend their doors (tile `watch`: a city gate and its guards) and go to stop whoever their place is owed by (rules.law)
 import type { BehaviourDef, Creature, SimContext } from '../../types';
-import { KEEPERS, coloursOf, fillText, isNight, keptDoorNear, sway } from '../../content';
+import { KEEPERS, coloursOf, isNight, keptDoorNear, sway } from '../../content';
 import { type Senses, go, goVia } from './senses';
 import { knowFace } from '../looks';
+import { speakTo } from '../scenes';
 
 /** How far (m) from a kept door another keeper's hold on it, or their use of it, counts as the same door. */
 const HOLD_REACH = 10;
@@ -65,7 +66,7 @@ export function arrest(s: Senses, b: Extract<BehaviourDef, { do: 'arrest' }>): b
     a.said = true;
     knowFace(me, who);
     if (a.colours) return ctx.emit({ type: 'say', speaker: me.id, text: T.strip[me.id % T.strip.length] ?? '' }), go(s, 'idle', null);
-    ctx.emit({ type: 'say', speaker: me.id, text: fillText(T.stop[me.id % T.stop.length] ?? '', { fine: a.fine }) });
+    speakTo(me, 'arrest', who.id);
   }
   return go(s, 'idle', null);
 }

@@ -33,6 +33,8 @@ export interface Score {
   ready?: DamageKind;
   /** Face to face: until this tick they hold off and hear the traveller out. */
   stand?: number;
+  /** They have had their say this time. */
+  said?: true;
   /** An agreed fight: until when, and the health each began with (over once either is down to half of it). */
   duel?: { until: number; mine: number; theirs: number };
   /** Let go or made good: nothing more is wanted (until something new happens). */
@@ -101,6 +103,8 @@ export interface ScoreRules {
   /** Metres they make the traveller out from while waiting for them, and are recognised from. */
   spot: number;
   greet: number;
+  /** Out of every traveller's sight and this far (m) from them, someone with a score is away. */
+  slip: number;
   /** Ticks before they have words again. */
   regreet: number;
   /** Traces a traveller's journal keeps for each. */

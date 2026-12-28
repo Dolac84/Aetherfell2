@@ -5,7 +5,7 @@ import type { Entity } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { shapeByte } from '../src/types';
-import { check, failures, hit, spawner, world } from './smokeKit';
+import { check, failures, hearOut, hit, spawner, world } from './smokeKit';
 
 // Creatures wear armour through the same rule, and may drop it.
 {
@@ -81,6 +81,7 @@ for (const raised of [false, true]) {
   if (r.actor) r.actor.weapon = 'gear:sword:iron:common';
   for (let i = 0; i < 300 && me.hp > 0; i++) {
     sim.step();
+    hearOut(sim);
     me.hp = Math.max(me.hp, 30);
   }
   const w = r.actor?.weapon ?? '';

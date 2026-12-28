@@ -3,7 +3,7 @@ import { drawOn, stopDrawing } from './spellDrawing';
 import { rideStep } from './mounted';
 import { GROUND_Z } from '../../types';
 import { SWING_DIRS } from '../../types';
-import { bodyOf, bodyPace, dirAngle, isCreature, isDark, isDisabled, isPanicking, swims, thingDef, weaponStats } from '../../content';
+import { bodyOf, bodyPace, burdenCost, dirAngle, isCreature, isDark, isDisabled, isPanicking, swims, thingDef, weaponStats } from '../../content';
 import { decide } from './behaviours';
 import { sense } from './senses';
 import { tendDoors } from './watch';
@@ -126,6 +126,12 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       case 'flee':
         goal = ai.goal;
         speed = sw && level !== null ? sw.dash : base * 1.1;
+        // People run for their lives as a traveller sprints: flat out while their breath lasts.
+        if (def.mind && level === null && a.sheet.stamina > 1) {
+          const S = ctx.content.rules.sprint;
+          speed = base * S.pace;
+          a.sheet.stamina = Math.max(0, a.sheet.stamina - S.cost * (1 + burdenCost(ctx.content, e, ctx.content.rules.burden.rest)) * ctx.dt);
+        }
         break;
       case 'ram':
         goal = level === null ? null : ramGoal(ctx, e);
@@ -157,7 +163,9 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
     }
     // Busy with its hands: it sees that through where it stands, unless it must run or fight.
     if (a.act) {
-      if (ai.mode !== 'idle' && ai.mode !== 'goto' && ai.mode !== 'wander' && ai.mode !== 'graze') delete a.act;
+      const busy = ai.mode === 'idle' || ai.mode === 'goto' || ai.mode === 'wander' || ai.mode === 'graze';
+      // Talk needs no hands: on the road they talk as they walk, or a party leaves its talker behind.
+      if (!busy || (a.act.stance === 'talk' && e.errand && ai.mode === 'goto')) delete a.act;
       else {
         goal = null;
         speed = 0;

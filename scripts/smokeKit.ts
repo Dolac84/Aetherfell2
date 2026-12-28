@@ -1,6 +1,6 @@
 // Shared helpers for the headless smoke checks: seeded rng, flat arena, a joined traveller, PASS/FAIL counting
 import { Simulation, createState } from '../src/sim';
-import type { Entity, InputSnapshot, Rng, Sheet, SimContext } from '../src/types';
+import type { Entity, InputSnapshot, Rng, Sheet, SimContext, SimEvent } from '../src/types';
 import { fold } from '../src/sim/craft/company';
 import { newGroup } from '../src/sim/groupClock';
 import { Tile, emptyInput } from '../src/types';
@@ -74,10 +74,18 @@ let seq = 0;
 export function nextSeq(): number {
   return ++seq;
 }
+/** Whoever stops the traveller for words is left unanswered at once, outside the ticks a check counts (sceneSmoke.ts checks the talk itself). */
+export function hearOut(sim: Simulation): SimEvent[] {
+  const p = sim.state.entities.get(sim.state.players['local'] ?? -1)?.player;
+  if (!p?.scene) return [];
+  p.dialogue = null;
+  return sim.step();
+}
 export function run(sim: Simulation, ticks: number, input?: Partial<InputSnapshot>): void {
   for (let i = 0; i < ticks; i++) {
     sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(nextSeq(), 0), ...(input ?? {}) } });
     sim.step();
+    hearOut(sim);
   }
 }
 export function hit(sim: Simulation, target: Entity, amount: number, kind: 'cut' | 'blunt' | 'fire' | 'cold' = 'cut', swing: 'left' | 'right' | 'thrust' | 'overhead' | null = null): void {

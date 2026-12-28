@@ -94,7 +94,10 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
   for (const e of state.entities.values()) {
     const own = thingDef(ctx.content, e.def).despawn;
     if (own === undefined || e.heldBy !== null || e.site !== undefined || e.took || e.crew || isFollower(ctx.content, e) || (e.ai?.raid && state.tick < e.ai.raid.until) || kept(state, e) || (e.item && laidBy(state, e))) continue;
-    if (players.some((p) => Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < own)) continue;
+    // Someone a traveller has a score with is gone as soon as they are well out of everyone's sight.
+    const slips = !!e.scores?.length && !e.ai?.yielded && !e.ai?.bound && e.ai?.target == null && !players.some((p) => ctx.matter.clearLine(p.pos.x, p.pos.y, p.z + 1.6, e.pos.x, e.pos.y, e.z + 1.2));
+    const reach = slips ? Math.min(own, ctx.content.scores.slip) : own;
+    if (players.some((p) => Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y) < reach)) continue;
     if (!isFollower(ctx.content, e) && getAway(ctx, e)) continue;
     e.dead = true;
     // What it carried stays where it was last seen, never gone with it.

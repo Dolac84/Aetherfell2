@@ -28,6 +28,7 @@ export * from './tales';
 export * from './crew';
 export * from './groups';
 export * from './scores';
+export * from './scenes';
 export * from './places';
 export * from './hearts';
 export * from './families';

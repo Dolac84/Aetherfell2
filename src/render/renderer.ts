@@ -53,6 +53,8 @@ export interface FrameInput {
   yaw: number;
   pitch: number;
   dt: number;
+  /** Times the view is magnified (sceneLook.ts). */
+  zoom?: number;
   /** Your runebook raised and the runes being drawn in it (local, like the look). */
   runes?: RuneDrawView | null;
 }
@@ -105,6 +107,8 @@ export class Renderer {
   private readonly jolt = new CameraJolt();
   private readonly eye = new CameraEye();
   /** The walk's phase (a footfall each half turn) and strength, for your hands. */
+  /** The view's width now, drawn in or not (degrees). */
+  private fov = 60;
   private bob = 0;
   private bobAmp = 0;
   private readonly steadyEye = { x: 0, y: 0, z: 0 };
@@ -222,16 +226,18 @@ export class Renderer {
     this.lean += (want - this.lean) * (1 - Math.exp(-f.dt * LEAN.rate));
     // A dazed or giddy body cannot hold its head still: the view wanders where the blows will really go.
     const sway = me ? unsteady(CONTENT, me, state.tick + sa) : 0;
+    // Drawn in on a face (sceneLook.ts): the same slope up or down looks steeper, as the look allows for.
+    this.fov = (Math.atan(Math.tan((this.options.fovDegrees * Math.PI) / 360) / (f.zoom ?? 1)) * 360) / Math.PI;
     const cam: Camera = {
       x: cx,
       y: cy,
       z: cz,
       yaw: f.yaw + jolt.yaw + sway,
       // The look's up/down is a slope on screen (camBasis), not an angle: near level, a radian is 1 / (1.24 tan(fov/2)) of it.
-      pitch: f.pitch + jolt.pitch / (1.24 * Math.tan((this.options.fovDegrees * Math.PI) / 360)),
+      pitch: f.pitch * (f.zoom ?? 1) + jolt.pitch / (1.24 * Math.tan((this.fov * Math.PI) / 360)),
       roll: this.lean + jolt.roll + this.downRoll + sway * 0.8,
     };
-    const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.options.fovDegrees * Math.PI) / 360));
+    const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.fov * Math.PI) / 360));
     this.lastProjection = p;
     // View distance: the coarsest far ground drawn (128 m cells reach about 8 km), and the clear air widens with it.
     const reach = LEVEL_CELL.indexOf(this.options.viewDistance as (typeof LEVEL_CELL)[number]);
@@ -302,11 +308,11 @@ export class Renderer {
     const mx = me ? lerp(me.prev.x, me.pos.x, f.selfAlpha ?? f.alpha) : cx;
     const my = me ? lerp(me.prev.y, me.pos.y, f.selfAlpha ?? f.alpha) : cy;
     const miniMap = this.miniMap.step(f.dt, state, me, mx, my, me ? lerp(me.prevZ, me.z, f.selfAlpha ?? f.alpha) : cz, tiles.ground(mx, my));
-    this.miniMap.aim(miniMap, cam, camBasis(cam.yaw, cam.pitch, this.options.fovDegrees, 1).fwd);
+    this.miniMap.aim(miniMap, cam, camBasis(cam.yaw, cam.pitch, this.fov, 1).fwd);
     const feel = this.feel.step(f.dt, state, tiles, env, me ?? undefined);
     this.gpu.draw({
-      eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.options.fovDegrees,
-      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes ? { view: f.runes, fov: this.options.fovDegrees, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
+      eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.fov,
+      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes ? { view: f.runes, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, feel, levels: this.options.colourLevels, fx: this.options.fx },
     });
     this.runeSheet.draw(me ? this.viewModel.runeLayout : null, f.dt);

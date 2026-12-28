@@ -1,4 +1,5 @@
 // The character sheet every actor has (stats, skills, stamina, aether, runes) and what only a player at the keys has
+import type { SceneKind, SceneView } from './scenes';
 import type { Grave } from './places';
 import type { RivalNote } from './scores';
 import type { DamageKind } from './effects';
@@ -62,7 +63,7 @@ export interface Sheet {
 export interface DialogueOption {
   label: string;
   /** What the option does — resolved by the social system. */
-  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinions' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'cover' | 'passage' | 'keepsake' | 'thank';
+  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'places' | 'people' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinions' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'scene' | 'cover' | 'passage' | 'keepsake' | 'thank';
   /** Which place (a landmark key) or person (an entity id) a 'place'/'person'/'opinion' topic asks about. */
   arg?: string;
 }
@@ -118,6 +119,9 @@ export interface PlayerData {
   /** Where the view looked as the guard went up: it is held toward the way the view has been dragged since. */
   guardLook?: { yaw: number; pitch: number };
   dialogue: DialogueView | null;
+  /** A moment that stops the fight for words, theirs or a friend's near by; and the tick each kind last did. */
+  scene?: SceneView;
+  scenes?: Partial<Record<SceneKind, number>>;
   /** A friend's swap waiting on your answer (sim/social/friendTrade.ts): what they give and what they ask of you. */
   offer?: { from: number; give: ItemStack[]; take: ItemStack[] };
   /** Ticks until the next interact is allowed. */

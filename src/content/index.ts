@@ -54,6 +54,7 @@ import { SEA_ART, SEA_BRAINS, SEA_CREATURES, SEA_HABITATS, SEA_ITEMS, SEA_LOOT, 
 import { SITES } from './sites';
 import { NAME_STYLES } from './names';
 import { SCORES } from './scores';
+import { SCENES } from './scenes';
 import { SEEN } from './looksSeen';
 import { SKY } from './sky';
 import { SURFACE_FOG } from './surfaceFog';
@@ -170,6 +171,7 @@ export const CONTENT: Content = {
   seen: SEEN,
   nameStyles: NAME_STYLES,
   scores: SCORES,
+  scenes: SCENES,
   tales: TALES,
   rules: RULES,
   making: MAKING,

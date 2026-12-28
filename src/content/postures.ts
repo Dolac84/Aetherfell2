@@ -136,7 +136,9 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
     tilt: [8, 10, 8, 6],
     rise: [-0.05, -0.02, -0.05, -0.08],
   },
-  // Given up the fight: down on one knee, head bowed, both hands open and held out low, away from the body.
+  // Begging goes before the plain kneel (content/posturesDeeds.ts).
+  plead: DEED_POSTURES.plead as PostureDef,
+  // Given up the fight: down on both knees, head bowed, both hands open and held out low, away from the body.
   kneel: {
     when: ['yielding'],
     unless: ['moving', 'swimming', 'airborne', 'climbing', 'gliding'],
@@ -144,8 +146,8 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
     drive: 'time',
     pace: 2.2,
     roles: {
-      leg: [[-84, 0, -8], [-82, 0, -8]],
-      shin: [[96, 0, 0], [94, 0, 0]],
+      leg: [[-6, 0, -7], [-3, 0, -7]],
+      shin: [[92, 0, 0], [90, 0, 0]],
       torso: [[16, 0, 0], [18, 0, 0]],
       head: [[24, 0, 0], [26, 0, 0]],
       arm: [[-34, 0, 26], [-36, 0, 28]],

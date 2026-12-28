@@ -278,6 +278,7 @@ export function worldOfPack(p: RealmPack, regen: Regen, makeVolume: () => Volume
     entities.delete(id);
     if (e.actor) e.actor.holding = null;
     e.player.dialogue = null;
+    delete e.player.scene;
     absent[pid] = e;
   }
   for (const e of Object.values(absent)) if (e.player) e.player.leftIn = p.realm;

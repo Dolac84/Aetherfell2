@@ -4,7 +4,7 @@ import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import type { Entity, InputSnapshot, SimEvent } from '../src/types';
 import { emptyInput, shapeByte } from '../src/types';
-import { calmSkies } from './smokeKit';
+import { calmSkies, hearOut } from './smokeKit';
 import { countryAt } from '../src/sim/world/countries';
 
 let failed = 0;
@@ -46,7 +46,7 @@ export function run(sim: Simulation, ticks: number, input?: (i: number) => Parti
   const seen: SimEvent[] = [];
   for (let i = 0; i < ticks; i++) {
     sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), ...(input ? input(i) : {}) } });
-    for (const e of sim.step()) seen.push(e);
+    seen.push(...sim.step(), ...hearOut(sim));
   }
   return seen;
 }

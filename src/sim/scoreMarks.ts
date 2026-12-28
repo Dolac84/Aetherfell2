@@ -80,25 +80,30 @@ function callThem(ctx: SimContext, e: Entity): void {
   if (lost && !e.called.includes(' ')) e.called = `${e.called} ${lost}`;
 }
 
-/** Says one of these lines aloud at once (whatever else they were muttering). */
-export function sayOf(ctx: SimContext, e: Entity, s: Score, m: ScoreMark, key: 'vows' | 'meets'): void {
+/** One of a mark's lines, in their words. */
+export function lineOf(ctx: SimContext, e: Entity, s: Score, m: ScoreMark, key: 'vows' | 'meets'): string {
   const lines = ctx.content.scores.marks[m.what]?.[key] ?? [];
-  const line = lines[(e.id + m.tick) % Math.max(1, lines.length)];
-  if (!line) return;
-  if (e.ai?.bark) e.ai.bark.at = ctx.state.tick;
-  ctx.emit({ type: 'say', speaker: e.id, text: fillText(line, wordsOf(ctx, e, s, m)) });
+  return fillText(lines[(e.id + m.tick) % Math.max(1, lines.length)] ?? '', wordsOf(ctx, e, s, m));
 }
 
-/** Something passed between `e` and a traveller: remembered by `e` alone (once a fight), said aloud, and written in the traveller's own notes if they know of them. */
-export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, extra: Pick<ScoreMark, 'part' | 'item' | 'harm'> = {}): void {
+/** Says one of these lines aloud at once (whatever else they were muttering). */
+export function sayOf(ctx: SimContext, e: Entity, s: Score, m: ScoreMark, key: 'vows' | 'meets'): void {
+  const text = lineOf(ctx, e, s, m, key);
+  if (!text) return;
+  if (e.ai?.bark) e.ai.bark.at = ctx.state.tick;
+  ctx.emit({ type: 'say', speaker: e.id, text });
+}
+
+/** Something passed between `e` and a traveller: remembered by `e` alone (once a fight), said aloud (unless `quiet`), and written in the traveller's own notes if they know of them. Whether it was news. */
+export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, extra: Pick<ScoreMark, 'part' | 'item' | 'harm'> = {}, quiet = false): boolean {
   const { state, content } = ctx;
   const name = by.player?.name;
-  if (name === undefined || !holds(ctx, e) || !content.scores.marks[what]) return;
+  if (name === undefined || !holds(ctx, e) || !content.scores.marks[what]) return false;
   const list = (e.scores ??= []);
   let s = list.find((x) => x.with === name);
   // Wounds given in a fight they agreed to are no new grievance.
-  if (s?.duel && (content.scores.marks[what]?.heat ?? 0) > 0) return;
-  if (s?.marks.some((m) => m.what === what && m.part === extra.part && state.tick - m.tick < content.scores.again)) return;
+  if (s?.duel && (content.scores.marks[what]?.heat ?? 0) > 0) return false;
+  if (s?.marks.some((m) => m.what === what && m.part === extra.part && state.tick - m.tick < content.scores.again)) return false;
   if (!s) list.push((s = { with: name, marks: [] }));
   callThem(ctx, e);
   const m: ScoreMark = { what, tick: state.tick, day: state.weather.day, place: placeBy(ctx, e.pos), ...extra };
@@ -110,10 +115,11 @@ export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, 
   if (heat > 0) for (const k of ['settled', 'stand', 'duel'] as const) delete s[k];
   if (heat > 0 && e.ai) (e.ai.feels ??= {})[by.id] = -1;
   if (heat < 0 && e.ai && heatOf(ctx, e, s) <= 0) (e.ai.feels ??= {})[by.id] = content.scores.parley.peace;
-  sayOf(ctx, e, s, m, 'vows');
+  if (!quiet) sayOf(ctx, e, s, m, 'vows');
   const g = state.groups?.list.find((x) => x.id === e.ai?.band && x.person === undefined && content.groups[x.kind]?.lone);
   if (g) Object.assign(g.needs, { grudge: heatOf(ctx, e, s), ready: 1 });
   if (by.player?.rivals?.[e.id]) know(ctx, by, e);
+  return true;
 }
 
 /** The traveller's own page on someone, brought up to date with what the two of them went through. */

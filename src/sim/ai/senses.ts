@@ -235,6 +235,8 @@ export function isEnemy(s: Senses, o: Seen): boolean {
   if (o.e.ai?.yielded || o.e.ai?.bound) return false;
   // Boarders and boarded keep to the terms while neither strikes the other (sim/craft/seaChase.ts).
   if (!o.provoked && ((s.me.ai.terms !== undefined && o.e.aboard === s.me.ai.terms) || (o.e.ai?.terms !== undefined && s.me.aboard === o.e.ai.terms))) return false;
+  // Robbers who have named their price let the traveller answer (sim/ai/demanding.ts).
+  if (!o.provoked && s.me.ai.demand?.who === o.e.id) return false;
   // Robbers come for goods, not blood: on their way they start nothing with townsfolk, and on a raid they cut down who stands to them, not who runs, hides or only happens to be there, and nobody once laden or off home.
   const me = s.me.ai;
   if ((me.band !== undefined || me.raid) && o.e.npc && o.e.site !== undefined && !o.provoked) {

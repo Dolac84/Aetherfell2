@@ -14,8 +14,18 @@ export type BehaviourDef =
   | { do: 'panic' }
   /** Runs away from fire it can see. `chance` 0..1 is how strongly fire scares it. */
   | { do: 'fleeFire'; chance: number; distance: number }
-  /** Runs from enemies once its health drops below `below` (a fraction of full health). */
-  | { do: 'retreat'; below: number; distance: number }
+  /**
+   * Runs from enemies once its health drops below `below` (a fraction of full health). With `nerve` it first judges its
+   * chance of getting clear (sim/ai/nerve.ts): it turns its back only when that is over `sure` (`gap` m of room is even odds,
+   * `spread` m more is certain; a foe that shoots takes off `shot`) and the fight is not going its way (`winning`), and
+   * turns to fight again once it is under `caught`. Past `bind` m it sees to its bleeding.
+   */
+  | { do: 'retreat'; below: number; distance: number; nerve?: { sure: number; caught: number; winning: number; gap: number; spread: number; shot: number; bind: number } }
+  /**
+   * Robs by words first: sure enough of its side (`dares`, sim/odds.ts) and unhurt (`fresh`), with chance `chance` a traveller,
+   * one walks up and names a price while the rest stand round within `ring` m; struck, or after `ticks` unanswered, they fight.
+   */
+  | { do: 'demand'; within: number; ring: number; chance: number; dares: number; fresh: number; ticks: number }
   /**
    * Keeps its distance from anything that looks dangerous (players and creatures that hunt) whose
    * side it does not trust. `within` is a fraction of its senses. With `untilProvoked` it stops
@@ -152,9 +162,10 @@ export type BehaviourDef =
   | { do: 'march'; near: number }
   /**
    * Below `below` of its health: drinks or eats something from its bag that heals (the player's own use of it), else,
-   * with no enemy in sight (fled, or hidden in cover), rests and gets back `rest` health a second.
+   * with no enemy in sight (fled, or hidden in cover), rests and gets back `rest` health a second. Bleeding with no enemy
+   * within `bind.clear` m, it stops and binds the wound (`bind.secs`).
    */
-  | { do: 'mend'; below: number; rest: number }
+  | { do: 'mend'; below: number; rest: number; bind?: { clear: number; secs: number } }
   /**
    * Below `below` of its health with an enemy near: gives up, once a fight, with chance `chance` (plus `alone` times the
    * share of its own side near it that have fallen or fled): throws down what it holds and `purse` of its silver, kneels

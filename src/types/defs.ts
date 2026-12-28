@@ -1,5 +1,6 @@
 // Content type + re-exports of defs/*
 import type { ScoreRules } from './scores';
+import type { SceneRules } from './scenes';
 import type { TaleRules } from './tales';
 import type { SeenRules } from './looks';
 import type { BiomeDef, SurfaceDef, TileInfo, TileKind, WorldGenDef } from './tiles';
@@ -124,6 +125,7 @@ export interface Content {
   nameStyles: Readonly<Record<string, NameStyle>>;
   /** What lies between people and travellers, and what they make of it (content/scores.ts). */
   scores: ScoreRules;
+  scenes: SceneRules;
   tales: TaleRules;
   rules: RulesDef;
   making: MakingRules;

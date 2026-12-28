@@ -86,7 +86,7 @@ export const playerSystem: SimSystem = (ctx: SimContext) => {
     let speed = (def.actor?.speed ?? 4) * bodyPace(content, e, { held: heldDef, swimming, tow, feather: !!p.cheats?.feather || !!light, ground: feet?.step });
     const winding = a.charge != null;
     const sprinting = !seated && input.sprint && !a.crouch && a.sheet.stamina > 1 && len > 0.1 && !swimming && !winding;
-    if (sprinting) speed *= 1.7;
+    if (sprinting) speed *= content.rules.sprint.pace;
     if ((towed || load > limit / 2) && len > 0.1) a.sheet.skills.labour.xp += cr.xp;
     speed *= p.cheats?.speed ?? 1;
 
@@ -125,7 +125,7 @@ export const playerSystem: SimSystem = (ctx: SimContext) => {
     }
 
     // Worn plate shortens a sprint as much as it slows getting the wind back.
-    if (sprinting) a.sheet.stamina = Math.max(0, a.sheet.stamina - 18 * (1 + burdenCost(content, e, content.rules.burden.rest)) * dt);
+    if (sprinting) a.sheet.stamina = Math.max(0, a.sheet.stamina - content.rules.sprint.cost * (1 + burdenCost(content, e, content.rules.burden.rest)) * dt);
     else restStamina(content, a, dt, burdenOf(content, e));
 
     if (input.jump && seated) a.wantRide = -1;

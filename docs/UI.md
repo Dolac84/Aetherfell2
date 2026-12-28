@@ -27,6 +27,7 @@
 - New key/action: `types/input.ts` field + `input.ts` + the system that reads it.
 - Video settings are staged in `settingsMenu.ts` and only stored when the Apply button is pressed (other tabs apply at once).
 
+- A scene (docs/RPG.md) shows as dark bars and a name card (`ui/sceneCard.ts`), and turns and draws in the view (`render/sceneLook.ts`).
 - Dialogue (`pages.ts`): header (name, trade, mood), a chat transcript (their lines left, yours right, newest bright), answers in two columns, leave/farewell on their own row. Its history is `.talk`, not `.log` (that class is the HUD message log, absolutely placed).
 
 ## Checks

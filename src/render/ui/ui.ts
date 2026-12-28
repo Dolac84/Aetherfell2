@@ -7,6 +7,7 @@ import { LAYOUT_CSS } from './layout';
 import { dressPieces, el, piecesCss, setHtml, setText, themeCss } from './pieces';
 import { Hud } from './hud';
 import { News } from './news';
+import { SceneCard } from './sceneCard';
 import { drawDialogue, drawJournal } from './pages';
 import { buildTitleMenu } from './titleMenu';
 import { Runebook } from './runebook';
@@ -38,6 +39,7 @@ export class GameUI {
   private map: MapLabels;
   private prompt: HTMLElement;
   private readonly news: News;
+  private readonly scene: SceneCard;
   private dialogue: HTMLElement;
   private side: HTMLElement;
   private menuEl: HTMLElement;
@@ -79,6 +81,7 @@ export class GameUI {
     this.hud = new Hud(host);
     this.prompt = el('div', 'prompt', host);
     el('div', 'cross', host);
+    this.scene = new SceneCard(host);
     this.news = new News(host);
     this.says = new SpeechBubbles(el('div', 'says', host));
     this.dialogue = el('div', 'panel page dialogue hidden', host);
@@ -286,6 +289,7 @@ export class GameUI {
   update(f: UiFrame): void {
     const now = performance.now();
     this.news.update(now);
+    this.scene.update(f.local);
     setTales(f.state.ledger?.tales);
     const e = f.local;
     const p = e?.player;

@@ -1,10 +1,12 @@
 // Brain behaviours for living through a fight: mending (a healing draught from the bag, or rest), taking cover out of sight, luring a foe over a trap, giving up
-import { dropSwag } from '../captives';
-import { beaten, quit } from '../routed';
-import { alight } from '../heldReact';
+import { quit } from '../routed';
+import { surrender } from '../surrender';
+import { act, actingFor } from '../acting';
+import { draining } from '../odds';
+import { wayOut } from './nerve';
 import { markScore } from '../scoreMarks';
 import type { BehaviourDef, Entity, Vec2 } from '../../types';
-import { bagOf, countItem, removeItem } from '../../types';
+import { TICK_RATE } from '../../types';
 import { bodyOf, itemDef, sway, thingDef, tooFull } from '../../content';
 import { type Senses, go, goVia, isEnemy } from './senses';
 
@@ -51,7 +53,14 @@ function head(s: Senses, to: Vec2, foe: Entity): true {
 export function mend(s: Senses, b: Def<'mend'>): boolean {
   const { me, ctx } = s;
   // (Down on their knees they stay there till they are let go: resting would hold them on the spot.)
-  if (me.hp >= me.maxHp * b.below || me.ai.yielded) return false;
+  if (me.ai.yielded) return false;
+  if (b.bind && draining(ctx, me) > 0 && !s.seen.some((o) => isEnemy(s, o) && o.d < (b.bind?.clear ?? 0))) {
+    // Off their feet and out of reach, a hand to the wound: tied off, it stops.
+    if (actingFor(ctx.state, me, 'bind') >= b.bind.secs * TICK_RATE) for (const id of Object.keys(me.status)) if (ctx.content.statuses[id]?.tags.includes('wound') && ctx.content.statuses[id]?.every.length) delete me.status[id];
+    if (draining(ctx, me) > 0) act(ctx.state, me, 'bind', b.bind.secs + 1);
+    return go(s, 'idle', null);
+  }
+  if (me.hp >= me.maxHp * b.below) return false;
   // One that has had enough leaves the field before it rests (sim/routed.ts).
   if (me.ai.beaten && me.ai.trek && Math.hypot(me.ai.trek.x - me.pos.x, me.ai.trek.y - me.pos.y) > 10) return false;
   // Not what a full belly would refuse: they would stand with it in their hand until they bled out.
@@ -169,7 +178,7 @@ export function giveUp(s: Senses, b: Def<'yield'>): boolean {
   const tick = ctx.state.tick;
   const y = ai.yielded;
   if (y) {
-    if (s.seen.some((o) => isEnemy(s, o) && o.d < b.clear)) y.last = tick;
+    if (s.seen.some((o) => o.e.faction !== me.faction && isEnemy(s, o) && o.d < b.clear)) y.last = tick;
     const to = ctx.state.entities.get(y.to);
     if (tick - y.last < b.ticks) {
       me.actor.crouch = true;
@@ -196,31 +205,13 @@ export function giveUp(s: Senses, b: Def<'yield'>): boolean {
   const own = s.seen.filter((o) => o.e.faction === me.faction && o.e.actor);
   const standing = own.filter((o) => !o.e.ai?.yielded && o.e.ai?.mode !== 'flee' && o.e.hp >= o.e.maxHp * b.below).length;
   const alone = own.length === 0 ? 1 : 1 - standing / own.length;
+  // Nobody kneels who could still get away.
+  const N = s.brain.behaviours.find((x) => x.do === 'retreat');
+  if (N?.do === 'retreat' && N.nerve && wayOut(s, foe, N.nerve) > N.nerve.sure) return false;
   if (!ctx.rng.chance(b.chance + b.alone * alone)) {
     ai.defiant = true;
     return false;
   }
-  const a = me.actor;
-  const drop = [];
-  if (a.weapon) drop.push({ id: a.weapon, count: 1, ...alight(ctx, me, a.weapon) });
-  if (a.weapon) ai.lost = a.weapon;
-  a.weapon = null;
-  // The torch was in hand and the weapon away: that goes down too.
-  if (ai.bears && a.sheathed) {
-    drop.push({ id: a.sheathed, count: 1 });
-    ai.lost = a.sheathed;
-    a.sheathed = null;
-  }
-  delete ai.bears;
-  const coin = ctx.content.rules.currency;
-  const purse = Math.floor(countItem(bagOf(me), coin) * b.purse);
-  if (purse > 0 && removeItem(bagOf(me), coin, purse)) drop.push({ id: coin, count: purse });
-  if (drop.length) ctx.dropItems(me.pos.x + Math.cos(me.angle) * 0.5, me.pos.y + Math.sin(me.angle) * 0.5, me.z + 0.4, drop);
-  dropSwag(ctx, me);
-  a.charge = null;
-  a.wantGuard = false;
-  a.crouch = true;
-  ai.yielded = { at: tick, to: foe.e.id, last: tick };
-  beaten(ctx, me, foe.e.id, 'yielded');
+  surrender(ctx, me, foe.e, b.purse);
   return go(s, 'idle', null);
 }

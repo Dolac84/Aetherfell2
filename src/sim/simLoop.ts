@@ -31,7 +31,7 @@ import { craftSystem, seaWay, skyWay } from './craft';
 import { groundWay, placeSystem } from './places';
 import { groupSystem } from './groupSystem';
 import { foresee } from './foresight';
-import { barkSystem, newsSystem, scoreSystem, socialSystem, tuneSystem } from './social';
+import { barkSystem, newsSystem, sceneStep, scoreSystem, socialSystem, talk, tuneSystem } from './social';
 import { statusSystem } from './statuses';
 import { pressTrails } from './trails';
 import { burnHeld } from './heldReact';
@@ -39,6 +39,7 @@ import { endActs } from './acting';
 import { rescues } from './rescue';
 import { burnWood } from './hearthwood';
 import { weatherSystem } from './weather';
+import { standsStill } from './scenes';
 
 export { createState } from './simState';
 
@@ -145,6 +146,7 @@ export class Simulation {
       tuneSystem,
       newsSystem,
       scoreSystem,
+      sceneStep,
       placeSystem,
       barkSystem,
       turnSystem,
@@ -170,12 +172,23 @@ export class Simulation {
     this.playInputs();
     this.query.rebuild(state.entities.values(), state.tick, CONTENT.rules.lod.rest);
     this.tiles.peek = true;
+    // Somebody has stopped the fight for words: nothing moves but the talk.
+    if (standsStill(state)) {
+      talk(this.ctx);
+      sceneStep(this.ctx);
+      this.tiles.peek = false;
+      return this.takeEvents();
+    }
     for (const sys of this.systems) sys(this.ctx);
     this.tiles.peek = false;
     checkWipe(this.ctx);
     travel(this.ctx, this.tiles, this.query, this.crossing, this.departures);
 
-    endTick(state, this.tiles, this.events);
+    return this.takeEvents();
+  }
+
+  private takeEvents(): SimEvent[] {
+    endTick(this.state, this.tiles, this.events);
     const out = this.events;
     this.events = [];
     return out;

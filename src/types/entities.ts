@@ -1,4 +1,5 @@
 // Entity and its components
+import type { SceneKind } from './scenes';
 import type { Score } from './scores';
 import type { Vec2 } from './math';
 import type { ItemStack } from './items';
@@ -199,6 +200,11 @@ export interface AiData {
   easing?: string;
   /** Work done by hand (sim/ai/chores.ts): reaping a crop at `x`,`y`, hauling `item` to the store `store`, fetching `n` of it from there back to the rack, or a portion of it to eat (feed). */
   chore?: { job: 'reap' | 'haul' | 'fetch' | 'feed' | 'angle' | 'make' | 'bank' | 'nurse' | 'arm' | 'stoke' | 'chop'; /** Stoke: the fire. */ to?: number; /** Chop: the tree is down, back with the wood. */ home?: true; x: number; y: number; item?: ItemId; n?: number; store?: number; got?: true; until: number };
+  /** Something to say that should stop a traveller (sim/scenes.ts), begun or only said the same tick. */
+  speaks?: { kind: SceneKind; to: number };
+  /** Standing over traveller `who` for a toll until tick `until`; the `lead` does the talking (sim/ai/demanding.ts). Those it has weighed doing so to. */
+  demand?: { who: number; until: number; lead?: true; said?: true };
+  asked?: number[];
   /** The watch: come to traveller `who`, who owes their place `fine` silver, until tick `until` (then fight them); `said` once it has told them. */
   arrest?: { who: number; fine: number; until: number; said?: true; /** For the colours they wear, not a deed. */ colours?: true; /** Taken for this one, whom they look like. */ as?: string };
   /** Faces they would know whatever they wear (entity ids, sim/looks.ts). */

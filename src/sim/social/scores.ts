@@ -4,8 +4,9 @@ import { fillText, itemDef } from '../../content';
 import { fearOf } from '../rivalArms';
 import { ended } from '../rivalKeep';
 import { makeGood } from './parley';
-import { heatOf, holds, know, learn, markScore, placeBy, sayOf, travellerNamed } from '../scoreMarks';
+import { heatOf, holds, know, learn, markScore, placeBy, travellerNamed } from '../scoreMarks';
 import { sees, sightRange } from '../witness';
+import { speakTo } from '../scenes';
 
 /** Where a traveller's blows told most on them, and by what: they carry the mark of it when they come back. */
 function wound(e: Entity, by: Entity): Pick<ScoreMark, 'part' | 'harm'> {
@@ -32,7 +33,7 @@ export const scoreSystem: SimSystem = (ctx: SimContext) => {
       const by = state.entities.get(ev.source);
       struck(ctx, state.entities.get(ev.target), by, ev.kind);
       if (!down?.player || down.player.downed <= 0 || !by || by.dead || !holds(ctx, by)) continue;
-      markScore(ctx, by, down, R.felled);
+      if (markScore(ctx, by, down, R.felled, {}, true)) speakTo(by, 'felled', down.id);
       know(ctx, down, by);
     }
   }
@@ -44,7 +45,7 @@ export const scoreSystem: SimSystem = (ctx: SimContext) => {
     if (e.scores) standOff(ctx, e);
     if ((state.tick + e.id) % 20 !== 0 || e.dead || !e.ai || !holds(ctx, e)) continue;
     const by = traveller(e.actor?.lastAttacker);
-    if (by && e.ai.mode === 'flee' && e.hp < e.maxHp * R.hurt) markScore(ctx, e, by, R.fled, wound(e, by));
+    if (by && e.ai.mode === 'flee' && e.hp < e.maxHp * R.hurt && markScore(ctx, e, by, R.fled, wound(e, by), true)) speakTo(e, 'rivalMade', by.id);
     if (e.scores) meet(ctx, e);
   }
   if (state.tick % R.look === 0) seenAbout(ctx);
@@ -66,10 +67,9 @@ function meet(ctx: SimContext, e: Entity): void {
     if (wants) e.ai.trek = { x: p.pos.x, y: p.pos.y };
     if (d > R.greet || state.tick - (s.met ?? -R.regreet) < R.regreet) continue;
     s.met = state.tick;
-    const m = [...s.marks].reverse().find((x) => (R.marks[x.what]?.meets.length ?? 0) > 0);
-    if (m) sayOf(ctx, e, s, m, 'meets');
-    // Words before blows: they hold off a while to hear what the traveller has to say.
-    if (wants) s.stand = state.tick + R.parley.ticks;
+    // Words before blows: they walk up, say theirs, and hold off a while to hear what the traveller has to say.
+    s.stand = state.tick + R.parley.ticks;
+    delete s.said;
     know(ctx, p, e);
     learn(ctx, p, e.id, fillText(R.metAgain, { place: placeBy(ctx, e.pos) }));
   }
@@ -141,13 +141,21 @@ function standOff(ctx: SimContext, e: Entity): void {
     // Still talking: they do not cut anyone off.
     if (p?.player?.dialogue?.speaker === e.id) s.stand = Math.max(s.stand, state.tick + 20);
     if (state.tick < s.stand && p) {
-      Object.assign(e.ai, { mode: 'idle', target: null, goal: null, think: Math.max(e.ai.think, 5) });
+      const d = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
+      const near = content.scenes.near;
+      Object.assign(e.ai, { mode: s.said || d <= near ? 'idle' : d > near * 2 ? 'run' : 'goto', target: null, goal: s.said || d <= near ? null : { x: p.pos.x, y: p.pos.y }, think: Math.max(e.ai.think, 5) });
+      delete e.ai.path;
+      delete e.ai.aim;
+      if (!s.said && d <= near) {
+        s.said = true;
+        speakTo(e, 'rivalMet', p.id);
+      }
       if (e.actor) e.actor.wantGuard = false;
       delete e.ai.trek;
       e.angle = Math.atan2(p.pos.y - e.pos.y, p.pos.x - e.pos.x);
     } else {
       delete s.stand;
-      ctx.emit({ type: 'say', speaker: e.id, text: content.scores.parley.enough });
+      if (heatOf(ctx, e, s) > 0) ctx.emit({ type: 'say', speaker: e.id, text: content.scores.parley.enough });
     }
   }
 }

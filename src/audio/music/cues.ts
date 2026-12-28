@@ -155,6 +155,19 @@ export const CUES = {
     sway: { len: 40, gain: { all: 0.6, melody: 1.2 }, tone: 0.4 },
   },
   dread: { grid: 'beat', cooldown: 20, notes: [{ voice: '@bass', key: true, deg: 0, oct: 38, len: 12, vel: 0.6 }, { voice: '@bass', key: true, deg: 1, oct: 38, at: 12, len: 10, vel: 0.5 }], sway: { len: 32, gain: { all: 0.7, bass: 1.4 }, tone: -0.5 } },
+  // Somebody with a score to settle: a drum, and a low horn that climbs a step at a time and will not come home.
+  rival: {
+    grid: 'now', cooldown: 8, stinger: true,
+    notes: [{ voice: 'timpani', vel: 0.6 }, { voice: 'timpani', at: 3, vel: 0.4 }, { voice: 'horn', key: true, deg: 0, oct: 50, at: 4, len: 3, vel: 0.55 }, { voice: 'horn', key: true, deg: 1, oct: 50, at: 8, len: 3, vel: 0.5 }, { voice: 'horn', key: true, deg: 5, oct: 50, at: 12, len: 14, vel: 0.6 }, { voice: 'strings', key: true, deg: 0, oct: 38, at: 4, len: 24, vel: 0.45 }],
+    forms: [[{ voice: 'timpani', vel: 0.6 }, { voice: 'lowChoir', key: true, deg: 0, oct: 43, at: 2, len: 10, vel: 0.5 }, { voice: 'lowChoir', key: true, deg: 1, oct: 43, at: 12, len: 14, vel: 0.5 }, { voice: 'timpani', at: 12, vel: 0.5 }]],
+    sway: { len: 32, gain: { all: 0.45, perc: 0.3 }, tone: -0.4 },
+  },
+  // Somebody begging: one thin voice falling, nothing under it.
+  plea: {
+    grid: 'now', cooldown: 8, stinger: true,
+    notes: [{ voice: 'fiddle', key: true, deg: 5, oct: 62, len: 6, vel: 0.45 }, { voice: 'fiddle', key: true, deg: 4, oct: 62, at: 6, len: 4, vel: 0.4 }, { voice: 'fiddle', key: true, deg: 2, oct: 62, at: 10, len: 14, vel: 0.42 }],
+    sway: { len: 32, gain: { all: 0.35, perc: 0.1 }, tone: -0.3 },
+  },
   // --- Stingers --------------------------------------------------------------------------------
   discover: {
     grid: 'beat', cooldown: 3, stinger: true,

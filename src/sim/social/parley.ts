@@ -59,7 +59,7 @@ export function parleyView(ctx: SimContext, e: Entity, pl: Entity, text?: string
   const said = text ?? fillText(P.greet[how], { who: pl.player?.name ?? '' });
   return {
     speaker: e.id, speakerName: e.called ?? '', role: e.npc?.role ?? thingDef(ctx.content, e.def).name, mood: heat > 0 ? 'hostile' : 'guarded',
-    text: said, options: [...scoreOptions(ctx, e, pl), { label: P.ask.leave, action: 'farewell' }], log: [`${e.called ?? ''}: ${said}`],
+    text: said, options: [...scoreOptions(ctx, e, pl), { label: s?.stand !== undefined && heat > 0 ? ctx.content.scenes.rival.ask.fight : P.ask.leave, action: 'farewell' }], log: [`${e.called ?? ''}: ${said}`],
   };
 }
 

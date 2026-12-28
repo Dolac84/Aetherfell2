@@ -48,6 +48,7 @@ export const EFFECTS: Record<string, BurstDef> = {
   clothShred: { kind: 'leaf', count: 14, speed: 1.8, colour: 0xd8ccb0, colourTo: 0x9a8a6c, life: 3, size: 0.09 },
   floatDrip: { kind: 'water', count: 7, speed: 1.3, colour: 0xb4d4f4, colourTo: 0xf4faff, life: 0.5, size: 0.04 },
   stoke: { kind: 'spark', count: 12, speed: 1.4, colour: 0xff9a46, colourTo: 0xffdc8c, glow: true, life: 0.8, size: 0.04 },
+  sceneGust: { kind: 'dust', count: 22, speed: 1.9, colour: 0x8a7c66, colourTo: 0xb8ab94, life: 1.1, size: 0.09 },
   hotBreath: { kind: 'smoke', count: 5, speed: 0.5, colour: 0xc8c4bc, life: 0.8, size: 0.09 },
   sweetSweat: { kind: 'magic', count: 1, speed: 0, colour: 0x9ad860, colourTo: 0x4a7a28, life: 1, size: 0.06 },
   dizzy: { kind: 'spark', count: 1, speed: 0, colour: 0xfff0b0, glow: true, life: 0.45, size: 0.04 },
@@ -135,6 +136,8 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   { on: 'tune', burst: 'tuneMote', z: 1.15, hand: 0.35 },
   { on: 'laid', burst: 'petals', z: 0.25 },
   { on: 'dealt', burst: 'coinGlint', z: 1, where: { coin: true } },
+  // Somebody plants their feet to speak: the dust goes out from round them.
+  { on: 'scene', burst: 'sceneGust', z: 0.08, spread: 0.7, tall: 0.1 },
   { on: 'growl', burst: 'hotBreath', z: 0.7, hand: 0.6 },
   // Things worked
   { on: 'tied', burst: 'clothShred', z: 0.9, count: 0.3, spread: 0.3 },

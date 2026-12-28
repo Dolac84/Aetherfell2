@@ -4,6 +4,7 @@ import { siteInRegion } from '../src/sim/world/sites';
 import type { SiteLayout } from '../src/sim/world/sites';
 import type { Entity, InputSnapshot } from '../src/types';
 import { emptyInput } from '../src/types';
+import { hearOut } from './smokeKit';
 
 declare const process: { env: Record<string, string | undefined> };
 let failed = 0;
@@ -32,6 +33,7 @@ export function run(sim: Simulation, ticks: number, input?: (i: number) => Parti
   for (let i = 0; i < ticks; i++) {
     sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), ...(input ? input(i) : {}) } });
     sim.step();
+    hearOut(sim);
   }
 }
 export function find(sim: Simulation, kind: string, from = 0): SiteLayout | null {

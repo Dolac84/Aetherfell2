@@ -113,6 +113,7 @@ function setAside(state: SimState, pid: string, e: Entity): void {
   if (e.actor) e.actor.holding = null;
   if (e.player) {
     e.player.dialogue = null;
+    delete e.player.scene;
     e.player.input = emptyInput(0, e.player.input.yaw);
     e.player.leftIn = state.realm;
     e.player.station = null;

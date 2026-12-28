@@ -115,7 +115,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     const a = e.actor;
     if (!a || e.dead) continue;
     learnRunes(ctx, e);
-    if (!e.player) restStamina(ctx.content, a, ctx.dt, burdenOf(ctx.content, e));
+    if (!e.player && e.ai?.mode !== 'flee') restStamina(ctx.content, a, ctx.dt, burdenOf(ctx.content, e));
     feelWind(ctx.content, e);
     for (const sk of Object.keys(a.sheet.skills) as SkillId[]) {
       const s = a.sheet.skills[sk];

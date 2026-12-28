@@ -380,4 +380,9 @@ art feature `ribbon`. Friends get tales that are out (`SharedLog.tales`); in a s
   They ready themselves (`rivalArms.ts`: silver and stuff out of the town's stores, arms against the harm in `ai.saw`, felt or watched from afar), can be sent the wrong way (`PlaceBook.cover`),
   and are talked round face to face (`social/parley.ts`: they stand off first; give back, pay, duel, truce, join). Townsfolk wronged or unpaid hold scores too: `setOut` from sleep, `goHome` once it is settled.
   Settled wrongs stop counting (`Score.from`), and every way out closes the page (`rivalKeep.ts closeBook`).
+- Words that stop a fight (`content/scenes.ts`, `sim/scenes.ts`, `sim/social/sceneTalk.ts`): anyone's code asks with `speakTo(e, kind, to)`;
+  the scene opens an ordinary dialogue (options `scene`), and the world stands still (`simLoop` runs only the talk; ticks go on for friends).
+  Kinds: rival met, rival made, felled, mercy, hold-up (`ai/demanding.ts`), arrest. A new one is a row in `SCENES`, an opening and what its answers do.
+  Co-op: it stands still only with every traveller within `party` m, for `wait` ticks at most; else only the speaker holds off. Rules of the answers: a deed touches only who it was done to.
+- Someone with a score slips onto a record at `scores.slip` m once out of every traveller's sight. In checks, the kits' `run` leaves scenes unanswered (`hearOut`).
   HARD RULE: a deed changes only the person it was done to. No ranks, no recruiting, no revenge for another, and whoever is already against a traveller takes in nothing of what befell others.

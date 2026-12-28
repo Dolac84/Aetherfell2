@@ -1,12 +1,13 @@
 import type { TileCellData } from './tiles';
 import type { SkillId } from './player';
 import type { ItemId, MaterialId, RuneId, SpellId, ThingId } from './defs';
+import type { SceneKind } from './scenes';
 import type { SwingDir } from './input';
 import type { DamageKind } from './effects';
 import type { VolumeBrickData } from './volume';
 
 /** Turns in a traveller's story that are more than news: a job taken or done, a rank won or lost, a craft learned, someone at your side or gone from it, work you ordered ready, a raid falling, waking to the morning. */
-export type Moment = 'taken' | 'done' | 'raised' | 'castOut' | 'learned' | 'joined' | 'left' | 'ready' | 'dread' | 'morning';
+export type Moment = 'taken' | 'done' | 'raised' | 'castOut' | 'learned' | 'joined' | 'left' | 'ready' | 'dread' | 'morning' | 'rival' | 'plea';
 
 /** What moved, on a door's event: the height of its foot, its way of moving, and for a door of the 3D layer each cell with its shape byte before, [x, y, z, shape] flat. */
 export interface DoorLeaf {
@@ -88,6 +89,8 @@ export type SimEvent =
   /** A drop let go from a roof at `z`, falling to `to` (a floor or water); its landing is a `splash`. */
   | { type: 'drip'; x: number; y: number; z: number; to: number }
   | { type: 'say'; speaker: number; text: string }
+  /** Someone stops a traveller for words, and the fight with them (sim/social/sceneTalk.ts). */
+  | { type: 'scene'; kind: SceneKind; speaker: number; player: number; x: number; y: number; z: number }
   /** Wood laid on a fire (or a dead one lit); a fire gone out for want of it. */
   | { type: 'stoked' | 'fireOut'; entity: number; x: number; y: number; z: number }
   | { type: 'growl'; entity: number; x: number; y: number; /** Calling its own kind in: the far-carrying voice (a howl). */ call?: true }

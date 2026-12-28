@@ -217,6 +217,14 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       ringBell(e, out, note * jit(1, 0.002), at, 0.12 * Math.min(6, 1 + d / 40), Math.min(1, 160 / note) * 0.6 + 0.1);
       break;
     }
+    case 'scene': {
+      // The moment catches: a low thump like your own heart, and the noise of the fight sucked away under it.
+      if (ev.player !== localId) break;
+      e.tone(e.sfx, 'sine', jit(74, 0.06), t, 0.5, 0.3, { to: 38, attack: 0.004 });
+      e.burst(e.sfx, t, 0.06, 0.1, 'lowpass', jit(700, 0.2), { to: 200, attack: 0.002 });
+      e.burst(e.sfx, t + 0.04, jit(0.9, 0.15), 0.09, 'bandpass', jit(900, 0.15), { q: 0.7, to: 160, attack: 0.03 });
+      break;
+    }
     case 'laid': {
       // Stems and petals set down in the grass.
       const out = a.at(ev.x, ev.y, 14, ev.z);

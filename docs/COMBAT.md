@@ -41,7 +41,9 @@
 - Conduct (`sim/effects/conduct.ts`, `rules.conduct`): harm of a listed kind (shock) on a body that conducts (status `conducts`: soaked;
   worn or body material `conducts`: metal) leaps to the nearest conductor within `reach` (`keep` of it, `jumps` bodies, `EffectRequest.ran`),
   drawn as a spell beam of `look`.
-- Yield (brain behaviour `yield`, sim/ai/wiles.ts): beaten and alone, a person may give up once a fight: throws down its weapon and
+- Running (`retreat.nerve`, sim/ai/nerve.ts): folk turn their back only when they would likely get clear (gap, legs, breath, what the foe is busy with, bows)
+  and the fight is not theirs (`sim/odds.ts`); caught up, they turn and fight. They sprint on the traveller's own rule (`rules.sprint`), and out of reach bind their wounds (`mend.bind`).
+- Yield (brain behaviour `yield`, sim/ai/wiles.ts): beaten and alone, a person with no way out may give up once a fight: throws down its weapon and
   some silver, kneels (cue `yielding`, posture `kneel`), is no one's enemy (senses `isEnemy`) and gets up, grateful, once foes leave.
 - Gear (`content/gear.ts`, made by `gearItems.ts`): weapons and armour are one table of forms x materials x qualities x
   enchantments (`gear:<form>:<material>:<quality>[:<enchant>]`). Armour: `Entity.worn` (part -> id), `pickRegion` picks the

@@ -239,6 +239,7 @@ for (const raised of [false, true]) {
     const stand = (): void => {
       foe.pos = { x: me.pos.x + 9, y: me.pos.y };
       foe.prev = { ...foe.pos };
+      foe.vel = { x: 0, y: 0 };
       foe.angle = Math.PI;
       if (foe.ai) Object.assign(foe.ai, { think: 1e9, mode: 'idle', goal: null, yaw: Math.PI });
       // (Not still alight from the fire arrows: a burning body's heat lights its torch again at once.)

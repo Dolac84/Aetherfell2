@@ -165,15 +165,17 @@ for (const raised of [false, true]) {
 
   // Beaten and alone, raiders give up: down on their knees, weapon thrown down, left be by guards; spared, they go.
   {
-    // (Three bands of eight: about half give up, and one band alone may well be a stubborn one.)
+    // (Three bands of eight: half or more give up when too close to run, and one band alone may well be a stubborn one.)
     let quit: Entity[] = [];
     let gave = 0;
     for (let band = 0; band < 3; band++) {
       clear();
       quit = [];
       for (let i = 0; i < 8; i++) {
-        const r = spawn('raider', me.pos.x + 3 + (i % 4) * 3, me.pos.y + 3 + Math.floor(i / 4) * 3, at);
+        const r = spawn('raider', me.pos.x + Math.cos(i * 0.785) * 2.2, me.pos.y + Math.sin(i * 0.785) * 2.2, at);
         r.hp = Math.round(r.maxHp * 0.1);
+        // (Lame: nobody kneels who could still get away.)
+        r.status = { lame: 9999 };
         if (r.actor) r.actor.lastAttacker = me.id;
         if (r.ai) r.ai.feels = { ...(r.ai.feels ?? {}), [me.id]: -1 };
         quit.push(r);

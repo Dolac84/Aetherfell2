@@ -159,6 +159,8 @@ for (const raised of [false, true]) {
     // (The tester keeps out of it: unseen, so the wolf has only the villager to go for.)
     const pl = me.player;
     if (pa && ha && pl) {
+      // (Winded already: a sprint buys seconds, no more.)
+      if (prey.actor) prey.actor.sheet.stamina = 0;
       pl.cheats = { ...pl.cheats, unseen: true };
       let gap = Infinity;
       for (let t = 0; t < 200; t++) {

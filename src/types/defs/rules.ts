@@ -283,6 +283,8 @@ export interface RulesDef {
   ice: { bears: number; groans: number; wears: number; every: number; low: number; takes: number; trust: number };
   /** Crouching: body and eye at `height` of standing (its pace, sight and steps are in `pace` and `senses`). */
   crouch: { height: number };
+  /** Running flat out, everyone's: times walking pace, stamina a second. */
+  sprint: { pace: number; cost: number };
   /**
    * Lying down (sim/rest.ts, Z or a bed): each game hour gives `rough` (no bed) or the bed's own `sleep.hourly`. A foe within `near` m (asleep, `wake` m)
    * coming for you wakes you (or forbids lying down); you rise as a new part of the day starts with rest need at most `rested`, or after

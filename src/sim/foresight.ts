@@ -54,6 +54,11 @@ export function foresee(base: SimContext, state: SimState, playerId: string, inp
   // In the saddle: the mount is foreseen with us, stepped by our reins.
   const mount = e.seat !== undefined ? real.entities.get(e.seat) : undefined;
   if (mount) own.set(mount.id, mount);
+  // Held for somebody's words, as the host holds us.
+  if (e.player.scene?.still) {
+    for (const o of own.values()) Object.assign(o, { prev: { ...o.pos }, prevZ: o.z });
+    return heard;
+  }
   // Mid-swing, copies of the bodies within reach stand in the foresight too, so a blow on them is felt at once (the copies are thrown away).
   const near = new Map<number, Entity>();
   if (e.actor?.swing) {

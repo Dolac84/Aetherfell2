@@ -1,5 +1,6 @@
 // LOOKS: blood gets on whoever fights and washes off in water, folk react to it, raider red passes among raiders and not at the gate, and a town's watch goes by how a doer looked (ground and 3D cell)
 import { check, failures, find, run, visit, world } from './siteKit';
+import { hearOut } from './smokeKit';
 import { CONTENT, bloodOf, bloodOn, feelingOf, isYoung, lookWords } from '../src/content';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
@@ -31,7 +32,7 @@ const step = (w: W, n: number, each?: () => void): SimEvent[] => {
   for (let i = 0; i < n; i++) {
     each?.();
     w.sim.enqueue({ type: 'input', playerId: 'local', input: emptyInput(i, 0) });
-    out.push(...w.sim.step());
+    out.push(...w.sim.step(), ...hearOut(w.sim));
   }
   return out;
 };
