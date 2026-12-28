@@ -19,5 +19,5 @@ export const RUNE_SHOW = {
   /** The rune layer has its own pixels whatever the game's resolution: about `lines` down the window, a rune `rune` and text `text` of them tall. */
   sheet: { lines: 600, rune: 25, over: 1.35, text: 14, title: 23, light: 0.55 },
   /** The circle on the ground (m): it grows in `grow` s and is drawn in, in `fold` s; seen within `far`, at most `most` at once, on ground within `tall` of the feet. */
-  feet: { radius: 2.5, grow: 0.32, fold: 0.2, far: 60, most: 4, tall: 1.3, spin: 0.35, perLink: 0.25, cell: 0.03125, glow: 1.25 },
+  feet: { radius: 2.5, grow: 0.32, fold: 0.2, far: 60, most: 6, tall: 1.3, spin: 0.35, perLink: 0.25, cell: 0.03125, glow: 1.25 },
 } as const;

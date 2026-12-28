@@ -2,6 +2,7 @@
 import { CONTENT } from '../../content';
 import { runeCuts } from '../../content/runeArt';
 import { RUNE_SHOW } from '../../content/runeShow';
+import { HUES, legible, type Rgb } from '../vfx/runeColour';
 import type { GroundCircle } from '../vfx/runeCircles';
 import { compile, loc, makeTexture, type CamBasis } from './glUtil';
 
@@ -16,7 +17,7 @@ void main(){ gl_Position = vec4(vec2(float((gl_VertexID << 1) & 2), float(gl_Ver
 const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D uDepth, uRunes; uniform vec2 uSize; uniform vec3 uFwd, uRight, uUp, uAt; uniform vec2 uTan; uniform float uNear, uFar;
-uniform float uR, uGrown, uFade, uSpin, uSince; uniform int uLinks; uniform int uRune[${SLOTS}]; uniform vec3 uCore, uEdge;
+uniform float uR, uGrown, uFade, uSpin, uSince; uniform int uLinks; uniform int uRune[${SLOTS}]; uniform vec3 uInk[${SLOTS}], uHue[${HUES}]; uniform int uHues;
 out vec4 o;
 const float TAU = 6.2831853;
 float ring(float r, float at, float w){ return 1.0 - smoothstep(w, w * 1.8, abs(r - at)); }
@@ -33,6 +34,11 @@ void main(){
   float r = length(q) / uR;
   float a = atan(q.y, q.x);
   // The rings are drawn round as the circle opens.
+  // It runs through the elements' colours and back to the first, turning.
+  float part = fract((a + uSpin * 0.5) / TAU) * float(uHues);
+  int from = int(part) % uHues;
+  vec3 hue = mix(uHue[from], uHue[(from + 1) % uHues], smoothstep(0.25, 0.75, fract(part)));
+  float word = 0.0; vec3 ink = hue;
   float drawn = step(fract(a / TAU + 0.5), uGrown);
   float w = 0.02 / uR;
   float k = ring(r, 1.0, w * 1.6) + ring(r, 0.76, w) + ring(r, 0.3, w) * 0.8;
@@ -44,7 +50,8 @@ void main(){
   vec2 cell = vec2(along / 0.32 + 0.5, 0.5 - (r - 0.88) * uR / 0.36);
   if (cell.x > 0.0 && cell.x < 1.0 && cell.y > 0.0 && cell.y < 1.0){
     int id = uRune[slot % n];
-    if (id >= 0) k += texelFetch(uRunes, ivec2(id * ${CELL} + int(cell.x * ${CELL}.0), int(cell.y * ${CELL}.0)), 0).r * (uLinks > 0 ? 1.3 : 0.45);
+    if (id >= 0) word = texelFetch(uRunes, ivec2(id * ${CELL} + int(cell.x * ${CELL}.0), int(cell.y * ${CELL}.0)), 0).r * (uLinks > 0 ? 1.3 : 0.45);
+    if (word > 0.0){ k = max(k, word); ink = uInk[slot]; }
   }
   // A star inside, one point more with each rune linked.
   int points = min(9, 3 + uLinks);
@@ -64,11 +71,13 @@ void main(){
   float soft = max(0.0, 1.0 - r) * (0.1 + 0.25 * beat) * uGrown;
   float flat_ = 1.0 - smoothstep(${(F.tall * 0.5).toFixed(2)}, ${F.tall.toFixed(2)}, abs(p.z));
   float lit = min(1.4, k * (0.75 + 0.6 * beat));
-  vec3 c = mix(uEdge, uCore, min(1.0, lit)) * lit * ${F.glow.toFixed(2)} + uEdge * soft;
+  vec3 c = ink * lit * ${F.glow.toFixed(2)} + hue * soft;
   float amt = uFade * flat_;
   if (lit + soft < 0.01) discard;
   o = vec4(c * amt, min(0.7, lit * 0.6) * amt);
 }`;
+
+const put = (to: Float32Array, i: number, c: Rgb): void => to.set([c.r / 255, c.g / 255, c.b / 255], i * 3);
 
 export class GpuRuneCircle {
   private readonly prog: WebGLProgram;
@@ -76,6 +85,8 @@ export class GpuRuneCircle {
   private readonly letters: WebGLTexture;
   private readonly index = new Map<string, number>();
   private readonly slots = new Int32Array(SLOTS);
+  private readonly inks = new Float32Array(SLOTS * 3);
+  private readonly hues = new Float32Array(HUES * 3);
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = compile(gl, VS, FS);
@@ -133,8 +144,12 @@ export class GpuRuneCircle {
       gl.uniform1i(loc(gl, p, 'uLinks'), n);
       for (let i = 0; i < SLOTS; i++) this.slots[i] = n ? (this.index.get(c.links[i % n] ?? '') ?? -1) : (i * 5) % Math.max(1, this.index.size);
       gl.uniform1iv(loc(gl, p, 'uRune[0]'), this.slots);
-      gl.uniform3f(loc(gl, p, 'uCore'), c.core.r / 255, c.core.g / 255, c.core.b / 255);
-      gl.uniform3f(loc(gl, p, 'uEdge'), c.edge.r / 255, c.edge.g / 255, c.edge.b / 255);
+      // Each letter in its own rune's colour; one with none of its own takes the blend.
+      for (let i = 0; i < SLOTS; i++) put(this.inks, i, legible(n ? (CONTENT.runes[c.links[i % n] ?? '']?.essence?.color ?? c.core) : c.core));
+      c.hues.forEach((h, i) => i < HUES && put(this.hues, i, h));
+      gl.uniform3fv(loc(gl, p, 'uInk[0]'), this.inks);
+      gl.uniform3fv(loc(gl, p, 'uHue[0]'), this.hues);
+      gl.uniform1i(loc(gl, p, 'uHues'), Math.max(1, Math.min(HUES, c.hues.length)));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.disable(gl.BLEND);

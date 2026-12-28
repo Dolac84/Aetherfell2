@@ -133,9 +133,20 @@ export class RuneSheet {
     g.arc(0, 0, R * 1.75, 0, TAU);
     g.fill();
     const beat = 0.55 + 0.45 * l.pulse;
+    // The rings run through the elements' colours and back to the first, turning as they go.
+    const paint = (a: number, dark: number): CanvasGradient | string => {
+      const n = l.hues.length;
+      if (n < 2) return css(l.hues[0] ?? l.core, a);
+      const turn = g.createConicGradient(spin * 0.5, 0, 0);
+      for (let i = 0; i <= n; i++) {
+        const c = l.hues[i % n] as Rgb;
+        turn.addColorStop(i / n, css({ r: c.r * dark, g: c.g * dark, b: c.b * dark }, a));
+      }
+      return turn;
+    };
     const ring = (rr: number, w: number, a: number): void => {
-      for (const [wide, c, k2] of [[w + 2.4, SHADE, 0.7], [w + 5, l.edge, 0.22], [w, l.core, 1]] as const) {
-        g.strokeStyle = css(c, a * k2 * k);
+      for (const [wide, c, k2] of [[w + 2.4, SHADE, 0.7], [w + 5, null, 0.22], [w, null, 1]] as const) {
+        g.strokeStyle = c ? css(c, a * k2 * k) : paint(a * k2 * k, 1);
         g.lineWidth = wide;
         g.beginPath();
         g.arc(0, 0, rr, 0, TAU);
@@ -166,7 +177,7 @@ export class RuneSheet {
     const points = Math.min(9, 3 + l.line.length);
     const jump = points < 5 ? 1 : points < 7 ? 2 : 3;
     g.rotate(-spin);
-    g.strokeStyle = css(l.edge, (0.28 + 0.4 * l.pulse) * k);
+    g.strokeStyle = paint((0.34 + 0.4 * l.pulse) * k, 0.8);
     g.lineWidth = 1.2;
     for (let i = 0; i < points; i++) {
       const [a, b] = [(i / points) * TAU, ((i + jump) / points) * TAU];

@@ -21,13 +21,15 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
     a.wantCast = false;
     if ((e.player?.downed ?? 0) > 0 || isDisabled(content, e.status)) {
       // A spell knocked out of the hand (staggered, frozen, felled) fizzles where everyone sees and hears it.
-      if (s.channel) ctx.emit({ type: 'fizzle', entity: e.id });
+      if (s.channel || (s.drawing && !e.player)) ctx.emit({ type: 'fizzle', entity: e.id });
       delete s.channel;
+      if (!e.player) delete s.drawing;
       continue;
     }
     // Silenced: the words will not come out, a spell half spoken least of all.
-    if ((s.channel || press) && isMute(content, e.status)) {
+    if ((s.channel || press || (s.drawing && !e.player)) && isMute(content, e.status)) {
       ctx.emit({ type: 'fizzle', entity: e.id });
+      if (!e.player) delete s.drawing;
       delete s.channel;
       continue;
     }

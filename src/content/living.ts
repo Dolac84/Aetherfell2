@@ -228,7 +228,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'arrest', near: 2.4 },
       { do: 'tend' },
       { do: 'defend' },
-      { do: 'cast', keep: 6, cooldown: [24, 50] },
+      { do: 'cast', keep: 6, draw: 7, cooldown: [16, 38] },
       { do: 'heave', range: [1, 9], chance: 0.6 },
       { do: 'shoot', range: [5, 40], chance: 0.5 },
       { do: 'throw', range: [4, 12], chance: 0.35, anything: false },

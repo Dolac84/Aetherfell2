@@ -1,8 +1,8 @@
-// The magic circles on the ground under everyone drawing a spell: who has one, how far it has grown, what is written in it
-import type { Entity, RuneId, SimState } from '../../types';
-import { CONTENT, composeSpell, spellKey } from '../../content';
+// The magic circles on the ground under everyone, traveller or not, drawing or gathering a spell: who has one, how far it has grown, what is written in it
+import type { Entity, RuneId, SimState, SpellId } from '../../types';
+import { CONTENT, spellFor, spellKey } from '../../content';
 import { RUNE_SHOW } from '../../content/runeShow';
-import { INK, runeColour, type Rgb } from './runeColour';
+import { INK, spellHues, type Rgb } from './runeColour';
 
 export interface GroundCircle {
   x: number;
@@ -16,11 +16,19 @@ export interface GroundCircle {
   since: number;
   links: readonly RuneId[];
   core: Rgb;
-  edge: Rgb;
+  /** The elements' colours it runs through. */
+  hues: readonly Rgb[];
 }
 interface Kept extends GroundCircle {
   key: string;
   on: boolean;
+}
+
+const known = new Map<SpellId, readonly RuneId[]>();
+function runesOf(spell: SpellId): readonly RuneId[] {
+  let r = known.get(spell);
+  if (!r) known.set(spell, (r = spellFor(CONTENT, spell)?.runes ?? []));
+  return r;
 }
 
 export class RuneCircles {
@@ -31,24 +39,25 @@ export class RuneCircles {
   collect(state: SimState, ownId: number | null, own: readonly RuneId[] | null, eye: { x: number; y: number }, at: (e: Entity) => { x: number; y: number; z: number }, dt: number): void {
     const F = RUNE_SHOW.feet;
     for (const k of this.kept.values()) k.on = false;
-    for (const pid of Object.values(state.players)) {
-      const e = state.entities.get(pid);
-      const links = pid === ownId ? own : e?.actor?.sheet.drawing;
-      if (!e || !links) continue;
+    for (const [pid, e] of state.entities) {
+      const sheet = e.actor?.sheet;
+      if (!sheet || e.dead) continue;
+      const gathers = sheet.channel?.spell;
+      const links = (pid === ownId ? own : sheet.drawing) ?? (gathers ? runesOf(gathers) : null);
+      if (!links) continue;
       const p = at(e);
       if (Math.hypot(p.x - eye.x, p.y - eye.y) > F.far) continue;
       let c = this.kept.get(pid);
-      if (!c || c.fold < 1) this.kept.set(pid, (c = { ...p, grown: 0, fold: 1, spin: c?.spin ?? 0, since: 9, links, core: INK, edge: INK, key: '', on: true }));
+      // Its runes go from drawn to gathering: the circle that began to fold opens again rather than starting over.
+      if (c && c.fold < 1 && c.key === spellKey(links)) c.fold = 1;
+      if (!c || c.fold < 1) this.kept.set(pid, (c = { ...p, grown: 0, fold: 1, spin: c?.spin ?? 0, since: 9, links, core: INK, hues: [INK], key: '', on: true }));
       c.on = true;
       const key = spellKey(links);
       if (key !== c.key) {
         if (links.length > c.links.length || !c.key) c.since = 0;
         c.key = key;
         c.links = [...links];
-        const made = links.length ? composeSpell(CONTENT, links) : null;
-        const first = links[0];
-        c.core = made?.ok ? made.spell.look.motes.core : first ? runeColour(first) : INK;
-        c.edge = made?.ok ? made.spell.look.motes.edge : c.core;
+        Object.assign(c, spellHues(links));
       }
     }
     this.list.length = 0;

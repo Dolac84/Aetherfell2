@@ -245,6 +245,8 @@ export interface AiData {
   flock?: number[];
   /** The hull it runs at (mode 'ram'), and whether it has drawn off far enough to come on. */
   ram?: { craft: number; on?: true };
+  /** The spell it is drawing rune by rune (sim/ai/spellDrawing.ts; those done are on `sheet.drawing`), and the ticks so far. */
+  draw?: { runes: string[]; t: number };
   /**
    * Its charge at `on` (sim/ai/charging.ts): warning them off, running (`dir`, straight on; `hit`: whom it has run into),
    * blown after it, or content to let them be; the stage lasts until tick `until`.

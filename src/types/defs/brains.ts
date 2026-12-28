@@ -77,9 +77,11 @@ export type BehaviourDef =
   /**
    * Casts at enemies it can see, the way a player does: picks one of the spells on its own sheet (`Sheet.spells`, whose
    * distance band fits), prepares it and channels it for the spell's own channel time, facing the foe and backing off
-   * to `keep` metres. `cooldown` the ticks before it starts another. Needs aether and known spells, nothing else.
+   * to `keep` metres. A spell other than the one it has ready it first draws, `draw` ticks a rune, in the open: whoever
+   * watches can read it, and it wipes it if the foe is out of that spell's band by then. `cooldown` the ticks before it
+   * starts another. Needs aether and known spells, nothing else.
    */
-  | { do: 'cast'; keep: number; cooldown: [number, number] }
+  | { do: 'cast'; keep: number; draw: number; cooldown: [number, number] }
   /**
    * Goes with the nearest traveller of its own side (someone who joined the party): fights what threatens the party
    * within `guard` metres of them, keeps within `near`, and hurries once more than `far` behind.

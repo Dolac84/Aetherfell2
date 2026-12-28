@@ -1,4 +1,5 @@
 import type { BehaviourDef, BehaviourKind, Entity } from '../../types';
+import { startDrawing } from './spellDrawing';
 import { ownSaddle, saddleFor } from './mounted';
 import { TICK_RATE } from '../../types';
 import { hauntNow, isFollower, isMute, isPanicking, looksDangerous, spellFor, spellKey, thingDef } from '../../content';
@@ -124,7 +125,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const a = s.me.actor;
     const sheet = a.sheet;
     // Already channelling: stay with it until the magic system lets it go.
-    if (sheet.channel && s.me.ai.mode === 'cast') return true;
+    if ((sheet.channel || s.me.ai.draw) && s.me.ai.mode === 'cast') return true;
     if ((a.castCooldown ?? 0) > 0 || !sheet.spells?.length || isMute(s.ctx.content, s.me.status)) return false;
     const foe = s.seen.find((o) => isEnemy(s, o) && clearShot(s, o.e));
     if (!foe) return false;
@@ -133,10 +134,10 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
       if (foe.d < sp.range[0] || foe.d > sp.range[1] || !sp.runes.every((r) => sheet.runes.includes(r))) continue;
       const def = spellFor(s.ctx.content, spellKey(sp.runes));
       if (!def || sheet.mana < def.cost || !rng.chance(sp.chance)) continue;
-      // Prepare it and press cast, as a player does.
-      sheet.prepared = [...sp.runes];
-      a.wantCast = true;
+      // The one it has ready it just casts, as a player does; another it draws first.
       a.castCooldown = def.channel + b.cooldown[0] + rng.int(b.cooldown[1] - b.cooldown[0] + 1);
+      if (spellKey(sheet.prepared) === spellKey(sp.runes)) a.wantCast = true;
+      else startDrawing(s.me, sp.runes);
       return go(s, 'cast', null, foe.e.id);
     }
     return false;

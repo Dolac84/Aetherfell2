@@ -125,7 +125,7 @@
 
 ## Add / change
 - Swing feel: edit a row of `combat.swings` or a weapon's handling `angles` (diagonals optional). Breakable: tile `durability`/`breaksInto`. Hard material:
-  `hardness` + `debris`. Caster: a person whose `mind` knows `runes` + `spells` and likes `cast`. New effect kind: extend the vocabulary once, handle in
+  `hardness` + `debris`. Caster: a person whose `mind` knows `runes` + `spells` and likes `cast`; to change spell it draws the new one rune by rune (`sim/ai/spellDrawing.ts`, `sheet.drawing` as a traveller's), wipes it if you leave that spell's band, loses it to a stagger or silence (`casterSmoke`). New effect kind: extend the vocabulary once, handle in
   `spotEffects`/`entityEffects` for tiles *and* bodies.
 - The first-person weapon picture is render-side (see RENDER.md); combat never reads it.
 

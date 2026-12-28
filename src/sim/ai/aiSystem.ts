@@ -1,4 +1,5 @@
 import type { AiData, Creature, SimContext, SimSystem, Vec2 } from '../../types';
+import { drawOn, stopDrawing } from './spellDrawing';
 import { rideStep } from './mounted';
 import { GROUND_Z } from '../../types';
 import { SWING_DIRS } from '../../types';
@@ -82,6 +83,8 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       continue;
     }
 
+    if (ai.draw && ai.mode !== 'cast') stopDrawing(e);
+
     let target = ai.target !== null ? state.entities.get(ai.target) : undefined;
     if (target && (target.dead || (target.player && target.player.downed > 0))) {
       ai.target = null;
@@ -136,7 +139,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       case 'cast': {
         // Channelling (sim/magic lets it go): face the target, stepping back if it is too close.
         const rule = brain.behaviours.find((b) => b.do === 'cast');
-        if (!target || (!a.sheet.channel && !a.wantCast) || rule?.do !== 'cast') {
+        if (!target || (!a.sheet.channel && !a.wantCast && !ai.draw) || rule?.do !== 'cast') {
           ai.mode = 'idle';
           ai.think = 0;
           break;
@@ -144,6 +147,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
         const dx = target.pos.x - e.pos.x;
         const dy = target.pos.y - e.pos.y;
         e.angle = Math.atan2(dy, dx);
+        if (ai.draw) drawOn(ctx, e, rule.draw, Math.hypot(dx, dy));
         if (Math.hypot(dx, dy) < rule.keep) {
           const dir = steer(ctx, e, e.angle + Math.PI);
           drive(ctx, e, Math.cos(dir) * base * 0.6, Math.sin(dir) * base * 0.6);

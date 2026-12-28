@@ -4,7 +4,7 @@ import { CONTENT, composeSpell, spellKey } from '../../content';
 import { RUNE_SHOW as S } from '../../content/runeShow';
 import { camBasis } from '../gpu/glUtil';
 import { glowDisc, type Surface } from '../vfx/glow';
-import { INK, WARN, legible, runeColour, type Rgb } from '../vfx/runeColour';
+import { WARN, legible, runeColour, spellHues, type Rgb } from '../vfx/runeColour';
 import { LEAF, bookArt } from './bookArt';
 import { gestureFrame, mixShape } from './handRig';
 import { RuneShow } from './runeShow';
@@ -42,6 +42,8 @@ export interface RuneLayout {
   book: P2;
   core: Rgb;
   edge: Rgb;
+  /** The elements' colours the circle runs through. */
+  hues: readonly Rgb[];
   title: string;
   note: string;
   low: boolean;
@@ -57,17 +59,15 @@ interface Made {
   note: string;
   cost: number;
   core: Rgb;
-  edge: Rgb;
+  hues: readonly Rgb[];
 }
 function madeOf(links: readonly RuneId[]): Made {
-  const first = links[0];
   const got = links.length ? composeSpell(CONTENT, links) : null;
   if (got?.ok) {
     const s = got.spell;
-    return { title: s.name, note: `${s.cost} aether · ${(s.channel / 20).toFixed(1)} s to cast`, cost: s.cost, core: s.look.motes.core, edge: s.look.motes.edge };
+    return { title: s.name, note: `${s.cost} aether · ${(s.channel / 20).toFixed(1)} s to cast`, cost: s.cost, ...spellHues(links) };
   }
-  const c = first ? runeColour(first) : INK;
-  return { title: '', note: got ? got.problem : '', cost: 0, core: c, edge: c };
+  return { title: '', note: got ? got.problem : '', cost: 0, ...spellHues(links) };
 }
 
 export class ViewRunes {
@@ -242,7 +242,8 @@ export class ViewRunes {
       slam: show.slammed >= 0 ? Math.max(0, 1 - show.slammed / 0.22) : 0,
       book,
       core: legible(low ? WARN : m.core),
-      edge: low ? WARN : m.edge,
+      edge: low ? WARN : m.core,
+      hues: low ? [WARN] : m.hues,
       title: open ? m.title : '',
       note: open ? (low ? `${m.note}, you hold too little` : m.note) : '',
       low,
