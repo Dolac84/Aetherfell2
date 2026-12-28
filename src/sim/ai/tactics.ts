@@ -1,6 +1,6 @@
 // How a creature fights once close to a foe (FightStyle): spacing, circling, flanking with friends, guarding, letting blows miss, hit and step back, chase a foe that runs off
 import type { Entity, FightStyle } from '../../types';
-import { thingDef, weaponStats } from '../../content';
+import { bodyOf, thingDef, weaponStats } from '../../content';
 import { type Senses, go } from './senses';
 
 /** Smallest turn from angle `b` to angle `a`, in -PI..PI. */
@@ -28,7 +28,7 @@ export function engage(s: Senses, foe: Entity, given: FightStyle | undefined): t
   const dx = me.pos.x - foe.pos.x;
   const dy = me.pos.y - foe.pos.y;
   const d = Math.hypot(dx, dy);
-  const bodies = def.body.radius + fdef.body.radius;
+  const bodies = bodyOf(content, ctx.state.tick, me, def).radius + bodyOf(content, ctx.state.tick, foe, fdef).radius;
   // A fight moves fast: think again soon.
   ai.think = 3 + rng.int(4);
   // Winding up its own blow: see it through.

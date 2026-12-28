@@ -1,6 +1,6 @@
 // Launchers (a bow): a drawn blow let go looses the first fitting ammo in the bag along the look, then the next is set to the string
 import type { Entity, ShootDef, SimContext, WeaponStats } from '../../types';
-import { itemDef, nearestDir, thingDef } from '../../content';
+import { bodyOf, itemDef, nearestDir } from '../../content';
 import { wearHeld } from './meleeSurface';
 
 /**
@@ -28,5 +28,5 @@ function liftTo(ctx: SimContext, e: Entity): number {
   const t = e.ai?.target != null ? ctx.state.entities.get(e.ai.target) : undefined;
   if (!t) return 0;
   const flat = Math.max(0.5, Math.hypot(t.pos.x - e.pos.x, t.pos.y - e.pos.y));
-  return Math.atan2(t.z + thingDef(ctx.content, t.def).body.height * 0.6 - (e.z + ctx.content.rules.items.looseFrom), flat);
+  return Math.atan2(t.z + bodyOf(ctx.content, ctx.state.tick, t).height * 0.6 - (e.z + ctx.content.rules.items.looseFrom), flat);
 }

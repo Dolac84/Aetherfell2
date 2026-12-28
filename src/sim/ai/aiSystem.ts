@@ -2,7 +2,7 @@ import type { AiData, Creature, SimContext, SimSystem, Vec2 } from '../../types'
 import { rideStep } from './mounted';
 import { GROUND_Z } from '../../types';
 import { SWING_DIRS } from '../../types';
-import { bodyPace, dirAngle, isCreature, isDark, isDisabled, isPanicking, swims, thingDef, weaponStats } from '../../content';
+import { bodyOf, bodyPace, dirAngle, isCreature, isDark, isDisabled, isPanicking, swims, thingDef, weaponStats } from '../../content';
 import { decide } from './behaviours';
 import { sense } from './senses';
 import { tendDoors } from './watch';
@@ -165,7 +165,7 @@ export const aiSystem: SimSystem = (ctx: SimContext) => {
       const dx = goal.x - e.pos.x;
       const dy = goal.y - e.pos.y;
       const d = Math.hypot(dx, dy);
-      const tr = target ? thingDef(ctx.content, target.def).body.radius : 0;
+      const tr = target ? bodyOf(ctx.content, ctx.state.tick, target).radius : 0;
       const onWay = ai.path !== undefined;
       const stop = ai.mode === 'spar' ? 0.3 : target && (ai.mode === 'chase' || ai.mode === 'attack') ? reach * 0.7 + tr : onWay && ai.path?.length ? (tight(ai.path[0], goal) ? 0.3 : 0.6) : 0.4;
       if (onWay || (brain.doors && d > stop)) openAhead(ctx, e, dx, dy, d);
@@ -278,7 +278,7 @@ function shutBehind(ctx: SimContext, e: Creature, s: NonNullable<AiData['shut']>
   }
   if (!s.through || d < 1.4) return;
   const inWay = ctx.query.near(s.x + 0.5, s.y + 0.5, 1.2).some((o) => {
-    const r = thingDef(ctx.content, o.def).body.radius;
+    const r = bodyOf(ctx.content, ctx.state.tick, o).radius;
     return Math.abs(o.pos.x - s.x - 0.5) < 0.5 + r && Math.abs(o.pos.y - s.y - 0.5) < 0.5 + r && (s.z === GROUND_Z || Math.abs(o.z - s.z) < 2);
   });
   if (inWay) return;
@@ -293,7 +293,7 @@ const tight = (next: Vec2 | undefined, goal: Vec2): boolean => !!next && Math.ab
 /** On a found way: a flight of stairs ahead, each tread within a step of the last and room over it for the head (it would look like a wall to the probe). */
 function climbs(ctx: SimContext, e: Creature, a: number, far: number): boolean {
   const v = ctx.state.volume;
-  const tall = thingDef(ctx.content, e.def).body.height;
+  const tall = bodyOf(ctx.content, ctx.state.tick, e).height;
   let h = e.z;
   for (let d = 0.1; d <= far; d += 0.1) {
     const x = e.pos.x + Math.cos(a) * d;
@@ -306,7 +306,7 @@ function climbs(ctx: SimContext, e: Creature, a: number, far: number): boolean {
 }
 
 function steer(ctx: SimContext, e: Creature, want: number, upTo = Infinity): number {
-  const radius = thingDef(ctx.content, e.def).body.radius;
+  const radius = bodyOf(ctx.content, ctx.state.tick, e).radius;
   const feel = Math.max(1.2, radius * 3);
   // The body's footprint, as physics tests it (a line that only grazes a tree still catches a shoulder on it).
   const r = radius * 0.8;

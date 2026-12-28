@@ -1,5 +1,5 @@
 import type { Entity, Handling, ItemDef, SimContext, SimSystem, SwingState, WeaponStats } from '../../types';
-import { actorHandling, aimAngle, burdenCost, chargeTicks, dirAngle, dragAngle, lookDrag, feelAt, isDisabled, itemDef, nearestDir, rowAt, swingSlow, thingDef, weaponStats } from '../../content';
+import { actorHandling, aimAngle, bodyOf, burdenCost, chargeTicks, dirAngle, dragAngle, feelAt, isDisabled, itemDef, lookDrag, nearestDir, rowAt, swingSlow, thingDef, weaponStats } from '../../content';
 import { giftOf, heartActs } from '../hearts';
 import { openWater, splash } from '../splash';
 import { strikeSurface, wearHeld } from './meleeSurface';
@@ -266,7 +266,7 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
     const dx = o.pos.x - e.pos.x;
     const dy = o.pos.y - e.pos.y;
     const d = Math.hypot(dx, dy);
-    if (d > reach + od.body.radius) continue;
+    if (d > reach + bodyOf(ctx.content, ctx.state.tick, o, od).radius) continue;
     let da = Math.atan2(dy, dx) - e.angle;
     da = Math.atan2(Math.sin(da), Math.cos(da));
     if (Math.abs(da) > sh.arc) continue;

@@ -6,7 +6,7 @@ import { raiseUp } from '../rescue';
 import { isTowed, looses } from '../towed';
 import { dropBag } from '../quests';
 import { GROUND_Z, unpackSpot } from '../../types';
-import { bodyLoad, bodyPace, burdenCost, burdenOf, carryLimit, isDisabled, liftable, restStamina, swims, thingDef, towSpeed, unsteady, wornGlider } from '../../content';
+import { bodyLoad, bodyOf, bodyPace, burdenCost, burdenOf, carryLimit, isDisabled, liftable, restStamina, swims, thingDef, towSpeed, unsteady, wornGlider } from '../../content';
 import { climbChain } from './climbing';
 import { runebookHand } from './runebookHand';
 import { glideStep } from './gliding';
@@ -294,7 +294,7 @@ function pickInFront(ctx: SimContext, e: Entity, reach: number, ok: (o: Entity) 
     const dx = o.pos.x - e.pos.x;
     const dy = o.pos.y - e.pos.y;
     const d = Math.hypot(dx, dy);
-    if (d > reach + thingDef(ctx.content, o.def).body.radius) continue;
+    if (d > reach + bodyOf(ctx.content, ctx.state.tick, o).radius) continue;
     let da = Math.atan2(dy, dx) - e.angle;
     da = Math.atan2(Math.sin(da), Math.cos(da));
     if (Math.abs(da) > 0.75 && d > 0.8) continue;

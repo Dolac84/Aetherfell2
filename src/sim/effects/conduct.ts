@@ -1,6 +1,6 @@
 // Harm that runs on (rules.conduct): a shock in a body that carries it (soaked, metal-clad) leaps to the next such body near it
 import type { DamageKind, EffectRequest, Entity, SimContext } from '../../types';
-import { itemDef, thingDef } from '../../content';
+import { bodyOf, itemDef, thingDef } from '../../content';
 
 /** 0..1 how well a body carries harm that runs on: its own material, any status it has (soaked), what it wears. */
 export function conductance(ctx: SimContext, e: Entity): number {
@@ -35,8 +35,8 @@ export function runOn(ctx: SimContext, e: Entity, r: EffectRequest, kind: Damage
     best = d / k;
   }
   if (!next) return;
-  const h0 = thingDef(ctx.content, e.def).body.height * 0.6;
-  const h1 = thingDef(ctx.content, next.def).body.height * 0.6;
+  const h0 = bodyOf(ctx.content, ctx.state.tick, e).height * 0.6;
+  const h1 = bodyOf(ctx.content, ctx.state.tick, next).height * 0.6;
   ctx.emit({ type: 'spellBeam', spell: row.look, x: e.pos.x, y: e.pos.y, z: e.z + h0, tx: next.pos.x, ty: next.pos.y, tz: next.z + h1 });
   ctx.state.queues.effects.push({ target: { kind: 'entity', id: next.id }, effects: [{ type: 'damage', amount: harm * row.keep * k0, kind }], source: r.source, from: { x: e.pos.x, y: e.pos.y }, ran });
 }

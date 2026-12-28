@@ -9,7 +9,7 @@ import { hurtLimb, limbGone, limbSpot, knitLimbs, regrowLimbs } from '../limbs';
 import { scarred } from '../rescue';
 import { guardMiss, parryWindow, practise, worthPractice } from './guarding';
 import { runOn } from './conduct';
-import { dirAngle, fillText, gearEffect, itemDef, pickRegion, rowAt, statusWeakness, takeBlows, thingDef } from '../../content';
+import { bodyOf, dirAngle, fillText, gearEffect, itemDef, pickRegion, rowAt, statusWeakness, takeBlows, thingDef } from '../../content';
 
 export const PHYSICAL = new Set(['cut', 'blunt', 'pierce', 'fall']);
 
@@ -225,7 +225,7 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
   const hitLimb = region && limb.harm > 0 && content.gear.regions[region]?.limb ? region : null;
   // A blow on the head counts whole: the bar must say how near the end is.
   if (hitLimb && !content.gear.regions[hitLimb]?.limb?.fatal) dmg = Math.max(1, dmg - Math.round(limb.harm * (1 - combat.sever.core)));
-  const at = region ? limbSpot(ctx, def, e, region) : { x: e.pos.x, y: e.pos.y, z: e.z + def.body.height * 0.6 };
+  const at = region ? limbSpot(ctx, def, e, region) : { x: e.pos.x, y: e.pos.y, z: e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * 0.6 };
   const killed = dmg > 0 && e.hp - dmg <= 0;
   // Hitstop: a solid blow holds both bodies still for a moment (longer for a harder or wound-up one, a parry or a kill).
   let hold = 0;

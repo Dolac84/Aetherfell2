@@ -82,7 +82,7 @@ import { MOTIONS } from './motion';
 import { WORLD } from './world';
 import { validateContent } from './validate';
 
-export { aName, composeName, fillText, pickWeighted, pluralName, siteBaseName, thingDef, isCreature, isFollower, knowsOf, looksDangerous, moveFactor, swingSlow, sightLeft, unsteady, limps, isFloored, statusWeakness, soundShare, isMute, isDisabled, isPanicking, bodyHeight, rollLoot, raiseSkill, skillXp, stackWeight, weighs, throwSpeed, liftable, heaveSpeed, holdsLoot, restStamina, feelingOf, keepNews, sway, swimming, swims, direction } from './helpers';
+export { aName, composeName, fillText, pickWeighted, pluralName, siteBaseName, thingDef, isCreature, isFollower, knowsOf, looksDangerous, moveFactor, swingSlow, sightLeft, unsteady, limps, isFloored, statusWeakness, soundShare, isMute, isDisabled, isPanicking, rollLoot, raiseSkill, skillXp, stackWeight, weighs, throwSpeed, liftable, heaveSpeed, holdsLoot, restStamina, feelingOf, keepNews, sway, swimming, swims, direction } from './helpers';
 export { craftProblem, freeCraft, enchantPlan, misfireChance, type EnchantPlan, fits, gather, gatherStrike, noMoreThanItTook, hasTool, haveFor, heldTool, spotYield, keeperIn, madeCount, madeItem, shortOf, takeInputs, wouldTake, halfKnown, workplaceIn, recipeAt, takeName, towSpeed, workTicks, workedOf, workMaterials, madeMaterial, craftName, ablaze, fireIn, learnRecipe, teachersOf } from './crafting';
 export { craftAid, gradeOf, graded, meanGrade, paceTime, qualityWord, rankOdds, rollRank, type CraftAid } from './craftGrade';
 export { validateContent } from './validate';
@@ -103,7 +103,7 @@ export type { DayPart } from './day';
 export { hauntNow } from './routine';
 export { bloodOf, bloodOn, coloursOf, forWho, lookFeel, looksLike, looksOf, lookWords, marksOf, stainOn } from './seenLook';
 export { fromAfar, paysIn, rackOf, waysBy, waysOf, worthIn, yieldsOf } from './folkways';
-export { grownBy, isYoung, errandRealm, growNeeds, lasting, needSpot, pickErrand, pressing, ticksPerHour, tooFull, wantOf } from './needs';
+export { bodyHeight, bodyOf, grownBy, isYoung, errandRealm, growNeeds, lasting, needSpot, pickErrand, pressing, ticksPerHour, tooFull, wantOf } from './needs';
 
 export { composeSpell, spellFor, spellKey } from './spellcraft';
 export { runeRing } from './runeRing';

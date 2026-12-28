@@ -1,7 +1,7 @@
 // A kit raised by hand: its frame goes up course by course, a few cells a stroke for each pair of hands standing by it, furniture set in as its floor is laid (sim/rpg)
 import type { Entity, Furnishing, SimContext, StructureDef } from '../../types';
 import { shapeByte } from '../../types';
-import { isDisabled, kitSize, thingDef } from '../../content';
+import { bodyOf, isDisabled, kitSize } from '../../content';
 import { SHAPE_FINE } from '../../content/shapes';
 import { raiseFacing } from '../raise';
 import { noteLaid } from '../whose';
@@ -113,7 +113,7 @@ function finish(ctx: SimContext, e: Entity, claim: (o: Entity) => void): void {
 /** A solid body (someone, a thing) stands where the cell goes: it waits until they step out. */
 function inTheWay(ctx: SimContext, x: number, y: number, z: number): boolean {
   return ctx.query.near(x + 0.5, y + 0.5, 1.5).some((o) => {
-    const b = thingDef(ctx.content, o.def).body;
+    const b = bodyOf(ctx.content, ctx.state.tick, o);
     return b.solid && !o.dead && Math.abs(o.pos.x - x - 0.5) < 0.5 + b.radius && Math.abs(o.pos.y - y - 0.5) < 0.5 + b.radius && o.z < z + 1 && o.z + b.height > z;
   });
 }

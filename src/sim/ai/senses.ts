@@ -2,7 +2,7 @@
 import { keeperOf } from '../steeds';
 import type { AiMode, BehaviourDef, BehaviourKind, BrainDef, Content, Creature, Entity, SimContext, Vec2 } from '../../types';
 import { TICK_RATE, unpackSpot } from '../../types';
-import { bloodOf, bodyHeight, feelingOf, isFollower, thingDef, wantOf } from '../../content';
+import { bloodOf, bodyHeight, bodyOf, feelingOf, isFollower, thingDef, wantOf } from '../../content';
 import { findPath, findWay } from './paths';
 import { companion } from '../kin';
 import { lightOn } from '../lightAt';
@@ -74,7 +74,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
   const ways = waysOf(brain, me.ai.likes, ctx.content, me.actor.sheet.needs);
   const looks = ways.some((b) => b.do === 'grab');
   const handles = ways.some((b) => b.do === 'lift' || b.do === 'smash' || b.do === 'rob' || b.do === 'cover' || b.do === 'lure');
-  const eye = me.z + thingDef(ctx.content, me.def).body.height * 0.85;
+  const eye = me.z + bodyOf(ctx.content, ctx.state.tick, me).height * 0.85;
   // In the dark how far it sees someone hangs on the light where they stand: a torch is a beacon, the black hides.
   const far = Math.max(S.sight, range, S.nose ?? 0);
   const A = ctx.content.rules.senses.alarm;
@@ -103,7 +103,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
     // Height counts (a foe on a rampart above is farther than its shadow), and walls, floors and hills hide
     // what is behind them. Whoever just hurt it is noticed anyway.
     // Someone crouching is lower (a crate or a low wall hides them) and harder to make out at all (rules.senses.crouch).
-    const oz = o.z + bodyHeight(ctx.content, o) * 0.85;
+    const oz = o.z + bodyHeight(ctx.content, ctx.state.tick, o) * 0.85;
     const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y, oz - eye);
     const provoked = me.actor.lastAttacker === o.id;
     // What is behind it is made out from less far (its kind's arc), unless it already knows they are there: whoever
@@ -170,7 +170,7 @@ export function goVia(s: Senses, mode: AiMode, to: Vec2, z?: number): true {
   if (ai.mode === mode && ai.path && ai.aim && Math.abs(ai.aim.x - to.x) + Math.abs(ai.aim.y - to.y) < 1) return true;
   // Heading straight there because no way was found last time: look again only now and then.
   if (ai.mode === mode && !ai.path && ai.goal && Math.abs(ai.goal.x - to.x) + Math.abs(ai.goal.y - to.y) < 1 && !s.ctx.rng.chance(0.2)) return true;
-  const wide = thingDef(s.ctx.content, s.me.def).body.radius;
+  const wide = bodyOf(s.ctx.content, s.ctx.state.tick, s.me).radius;
   const path = z === undefined && s.me.aboard === undefined ? findWay(s.ctx, s.me.pos, to, s.me.z, s.me.npc?.role, wide) : findPath(s.ctx, s.me.pos, to, s.me.z, s.me.npc?.role, z, wide);
   if (!path && z !== undefined) {
     ai.balk = { x: to.x, y: to.y, until: s.ctx.state.tick + 600 };
@@ -259,7 +259,7 @@ export function busy(s: Senses, kind: BehaviourKind, mode: AiMode): boolean {
 export function clearShot(s: Senses, o: Entity): boolean {
   const { me, ctx } = s;
   // In 3D, eye to chest: on a floor above the ground, what stands on the ground below is no obstacle.
-  const eye = me.z + thingDef(ctx.content, me.def).body.height * 0.85;
-  const chest = o.z + thingDef(ctx.content, o.def).body.height * 0.6;
+  const eye = me.z + bodyOf(ctx.content, ctx.state.tick, me).height * 0.85;
+  const chest = o.z + bodyOf(ctx.content, ctx.state.tick, o).height * 0.6;
   return ctx.matter.clearLine(me.pos.x, me.pos.y, eye, o.pos.x, o.pos.y, chest);
 }

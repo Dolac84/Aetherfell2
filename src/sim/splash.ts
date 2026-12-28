@@ -1,5 +1,6 @@
 // Bodies and open water: one rule turns a body's mass, size and velocity into a splash event (falls, wading, blows), and the current carries what is in it.
 import type { Current, Entity, ReadonlyTiles, SimContext, ThingDef } from '../types';
+import { bodyOf } from '../content';
 import { waterCurrent } from '../types';
 
 /** The open water surface here (not ice, not dry land), or null. */
@@ -26,7 +27,7 @@ export function stirWater(ctx: SimContext, e: Entity, d: ThingDef, z0: number): 
   const lvl = openWater(ctx.tiles, e.pos.x, e.pos.y);
   if (lvl === null || e.z >= lvl || e.aboard !== undefined || e.craft) return;
   const rules = ctx.content.rules.splash;
-  const b = d.body;
+  const b = bodyOf(ctx.content, ctx.state.tick, e, d);
   if (z0 >= lvl && e.vz < -rules.fall) splash(ctx, e.pos.x, e.pos.y, lvl, b.mass, b.radius, e.vel.x, e.vel.y, e.vz);
   else if (e.z + b.height > lvl && Math.hypot(e.vel.x, e.vel.y) > rules.wade && crossed(e.prev.x, e.pos.x, rules.step) + crossed(e.prev.y, e.pos.y, rules.step) > 0) {
     splash(ctx, e.pos.x, e.pos.y, lvl, b.mass, b.radius, e.vel.x, e.vel.y, 0);
@@ -55,7 +56,7 @@ export function drift(ctx: SimContext, e: Entity, d: ThingDef, dt: number): Read
   const c = ctx.content.rules.current;
   waterCurrent(ctx.tiles, c, e.pos.x, e.pos.y, cur);
   carry.wet = true;
-  const b = d.body;
+  const b = bodyOf(ctx.content, ctx.state.tick, e, d);
   const rate = (c.grip * b.radius * b.radius) / Math.sqrt(Math.max(0.1, b.mass));
   if (!e.actor) {
     const k = 1 - Math.exp(-rate * dt);

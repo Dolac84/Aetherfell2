@@ -1,5 +1,5 @@
 // Limbs: a blow's harm also lands on the limb it struck; harm past what that limb has left (overkill) may cut it off
-import { thingDef, ticksPerHour } from '../content';
+import { bodyOf, thingDef, ticksPerHour } from '../content';
 import type { BodyRegionId, Effect, Entity, ItemStack, SimContext, ThingDef } from '../types';
 
 /** How many limbs of `region` this body has: its own count, else the body part's. */
@@ -17,10 +17,10 @@ export function limbGone(ctx: SimContext, def: ThingDef, e: Entity, region: Body
 export function limbSpot(ctx: SimContext, def: ThingDef, e: Entity, region: BodyRegionId): { x: number; y: number; z: number } {
   const boxes = ctx.content.gear.regions[region]?.at ?? [];
   const b = boxes[(e.severed?.[region] ?? 0) % Math.max(1, boxes.length)];
-  if (!b) return { x: e.pos.x, y: e.pos.y, z: e.z + def.body.height * 0.6 };
-  const side = (b.x + b.w / 2 - 0.5) * 2 * def.body.radius;
+  if (!b) return { x: e.pos.x, y: e.pos.y, z: e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * 0.6 };
+  const side = (b.x + b.w / 2 - 0.5) * 2 * bodyOf(ctx.content, ctx.state.tick, e, def).radius;
   const a = e.angle + Math.PI / 2;
-  return { x: e.pos.x + Math.cos(a) * side, y: e.pos.y + Math.sin(a) * side, z: e.z + def.body.height * (1 - b.y - b.h / 2) };
+  return { x: e.pos.x + Math.cos(a) * side, y: e.pos.y + Math.sin(a) * side, z: e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * (1 - b.y - b.h / 2) };
 }
 
 /**
@@ -65,7 +65,7 @@ export function hurtLimb(ctx: SimContext, e: Entity, region: BodyRegionId, harm:
     delete e.worn[region];
     ctx.emit({ type: 'armour', entity: e.id, region, item: null });
   }
-  const z = e.z + def.body.height * 0.6;
+  const z = e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * 0.6;
   if (drops.length) ctx.dropItems(e.pos.x, e.pos.y, z, drops);
   ctx.emit({ type: 'severed', entity: e.id, region, lost: lost + 1, x: e.pos.x, y: e.pos.y, z });
   if (limb.effects?.length) self(ctx, e, limb.effects);

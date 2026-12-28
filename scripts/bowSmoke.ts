@@ -1,10 +1,12 @@
 // Headless checks for bows and arrows: drawing looses an arrow from the bag, it flies and drops, lodges in a wall (and falls when the wall goes), lodges in a body and rides with it, is picked back up, and archers draw and loose the same way; on the ground and on a 3D floor
 import { Simulation } from '../src/sim';
-import type { Entity, SimEvent } from '../src/types';
+import type { Entity, SimContext, SimEvent } from '../src/types';
 import { addItem, emptyInput, shapeByte } from '../src/types';
-import { CONTENT, enchantPlan, itemDef } from '../src/content';
+import { CONTENT, bodyOf, enchantPlan, grownBy, itemDef, thingDef, ticksPerHour } from '../src/content';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
+import { impacts } from '../src/sim/physics/impacts';
+import { ArtBank, assemble } from '../src/render/entities/assembler';
 import { check, failures, nextSeq, run, spawner, world } from './smokeKit';
 
 const cube = shapeByte(shapeId('cube'), 0);
@@ -289,5 +291,31 @@ for (const raised of [false, true]) {
   }
 }
 
+// A child's body is its picture at every age: a shot over its head or past its side misses, one at its chest strikes.
+{
+  const { sim, me } = world();
+  const art = CONTENT.art.child;
+  const pic = art && new ArtBank(assemble('child', art, 0), 1).sprite('idle', 0, 2);
+  const rows = pic ? Array.from({ length: pic.h }, (_, y) => y).filter((y) => pic.px.subarray(y * pic.w, (y + 1) * pic.w).some((c) => c)) : [];
+  const drawn = pic ? ((rows[rows.length - 1] ?? 0) - (rows[0] ?? 0) + 1) * (pic.worldH / pic.h) : 0;
+  const c = (sim as unknown as { ctx: SimContext }).ctx;
+  const npc = { name: 'Fen Hale', role: 'child', home: { ...me.pos }, haunts: {}, locationId: -1, questId: null, stock: [], born: 0 } as unknown as NonNullable<Entity['npc']>;
+  const kid = c.spawn('child', me.pos.x + 60, me.pos.y, { z: 40, npc });
+  const shot = (up: number, off: number): boolean => {
+    const e = c.spawn('item', kid.pos.x + off, kid.pos.y, { z: kid.z + up, item: { id: ARROW, count: 1 } });
+    e.vel.y = 25;
+    const hit = impacts(c, e, thingDef(CONTENT, 'item'), false, 25, null);
+    sim.state.entities.delete(e.id);
+    e.dead = true;
+    return hit;
+  };
+  for (const [age, share] of [['newborn', 0], ['nearly grown', 1]] as const) {
+    npc.born = sim.state.tick - CONTENT.rules.family.grown * 24 * ticksPerHour(CONTENT) * share;
+    const tall = drawn * grownBy(CONTENT, sim.state.tick, kid);
+    const box = bodyOf(CONTENT, sim.state.tick, kid).height;
+    const [over, past, chest] = [shot(tall + 0.4, 0), shot(tall * 0.6, 0.6), shot(tall * 0.6, 0)];
+    check(`a ${age} child is struck where it is drawn and nowhere else`, Math.abs(box - tall) < 0.05 && !over && !past && chest, `${box.toFixed(2)} m, drawn ${tall.toFixed(2)} m; over ${over}, past ${past}, chest ${chest}`);
+  }
+}
 if (failures() > 0) throw new Error(`${failures()} bow check(s) failed`);
 console.log('bowSmoke ok');

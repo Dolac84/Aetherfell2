@@ -1,6 +1,7 @@
 // What people need (hunger, rest, company, coin, the urge to roam) and the errands that take them away to meet it
-import type { BehaviourKind, Content, Effect, Entity, ErrandDef, NeedDef, NpcData, RealmId, Vec2 } from '../types';
+import type { BehaviourKind, Content, Effect, Entity, ErrandDef, NeedDef, NpcData, RealmId, ThingDef, Vec2 } from '../types';
 import { hasTool } from './crafting';
+import { thingDef } from './helpers';
 
 /**
  * Needs grow by the hour and ease where the person is (`at` routine place words), by what they eat (`sate` effects on
@@ -107,6 +108,18 @@ export function grownBy(c: Content, tick: number, e: Entity): number {
   const F = c.rules.family;
   const k = Math.max(0, Math.min(1, (tick - born) / (F.grown * 24 * ticksPerHour(c))));
   return F.size[0] + (F.size[1] - F.size[0]) * k;
+}
+
+/** A thing's body as it is now: what blows, shots, spells and other bodies meet. A child's (its def is the grown size) is as big as it is drawn. */
+export function bodyOf(c: Content, tick: number, e: Entity, d: ThingDef = thingDef(c, e.def)): ThingDef['body'] {
+  if (!isYoung(e)) return d.body;
+  const k = grownBy(c, tick, e);
+  return { ...d.body, radius: d.body.radius * k, height: d.body.height * k };
+}
+
+/** How tall a body stands now, lower while it crouches (rules.crouch). */
+export function bodyHeight(c: Content, tick: number, e: Entity, d?: ThingDef): number {
+  return bodyOf(c, tick, e, d).height * (e.actor?.crouch ? c.rules.crouch.height : 1);
 }
 
 /** Food whose every sated need is already below rules.travel.full: a full belly takes no more. */

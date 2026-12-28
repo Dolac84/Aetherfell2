@@ -84,7 +84,7 @@ check('on an ice floor of the 3D layer you slide too', deck > 1, `${deck.toFixed
 lane(X, Y + 28, 'flagstone');
 const low = walk(20, true);
 const a = me.actor;
-check('crouching lowers the body', !!a?.crouch && bodyHeight(CONTENT, me) < 1.3, `height ${bodyHeight(CONTENT, me).toFixed(2)}`);
+check('crouching lowers the body', !!a?.crouch && bodyHeight(CONTENT, sim.state.tick, me) < 1.3, `height ${bodyHeight(CONTENT, sim.state.tick, me).toFixed(2)}`);
 check('crouching is slower than walking', low < stone * 0.6, `${low.toFixed(2)} m`);
 // Under a beam lower than you stand you can't get up; once clear you rise again.
 let spot: { x: number; gz: number; bz: number } | null = null;

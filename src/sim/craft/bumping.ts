@@ -1,6 +1,6 @@
 // Hulls meeting on the water: they shove each other off by their weight, and run together hard enough they stave each other's planks in
 import type { CraftDef, Entity, FloatDef, SimContext } from '../../types';
-import { thingDef } from '../../content';
+import { bodyOf, thingDef } from '../../content';
 import { aboard, offHull } from '../hullRoom';
 import { stoveIn } from './craftMend';
 import { crash } from './craftWreck';
@@ -99,7 +99,7 @@ export function rammed(ctx: SimContext, crafts: readonly Entity[]): void {
     const reach = Math.max(...cd.float.keel.map(Math.abs)) + 6;
     for (const o of ctx.query.near(e.pos.x, e.pos.y, reach)) {
       if (!o.ai?.ram?.on || o.ai.ram.craft !== e.id || o.dead) continue;
-      const body = thingDef(ctx.content, o.def).body;
+      const body = bodyOf(ctx.content, ctx.state.tick, o);
       if (offHull(e, cd, o.pos.x, o.pos.y) > body.radius + TOUCH || o.z > e.z + 2) continue;
       const d = Math.hypot(e.pos.x - o.pos.x, e.pos.y - o.pos.y) || 1;
       const n = { x: (e.pos.x - o.pos.x) / d, y: (e.pos.y - o.pos.y) / d };

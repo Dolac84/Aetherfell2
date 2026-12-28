@@ -62,7 +62,7 @@ export const PEOPLE: Record<ThingId, ThingDef> = {
       sprite: 'child',
       speech: { voice: CHILD_VOICE, barks: 'child' },
     }),
-    body: { radius: 0.22, height: 1.1, mass: 28, solid: true },
+    body: { radius: 0.24, height: 1.62, mass: 28, solid: true }, // full grown: bodyOf sizes it by age
     health: { hp: 60, armor: 0 },
     cherished: true,
   },

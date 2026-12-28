@@ -2,7 +2,7 @@
 import { kindled } from '../hearthwood';
 import type { Entity, RecipeDef, SimContext } from '../../types';
 import { GROUND_Z, bareCraft, shapeByte } from '../../types';
-import { facingRot, kitSite, thingDef } from '../../content';
+import { bodyOf, facingRot, kitSite, thingDef } from '../../content';
 import { climbs, shapeId } from '../../content/shapes';
 import { tileCode } from '../../content/tiles';
 import { startRaising } from './raising';
@@ -29,7 +29,7 @@ function held(ctx: SimContext, c: Spot, tall: number): boolean {
 
 function gazeCell(ctx: SimContext, e: Entity): Spot {
   const pitch = (e.player?.input.pitch ?? 0) * 0.9;
-  const eye = e.z + thingDef(ctx.content, e.def).body.height * 0.85;
+  const eye = e.z + bodyOf(ctx.content, ctx.state.tick, e).height * 0.85;
   const dx = Math.cos(e.angle) * Math.cos(pitch);
   const dy = Math.sin(e.angle) * Math.cos(pitch);
   const dz = Math.sin(pitch);
@@ -38,11 +38,11 @@ function gazeCell(ctx: SimContext, e: Entity): Spot {
   // A solid thing in the way (a bench, a chest, someone) stops the gaze too, so a piece goes in front of it, not into it.
   const bodies = ctx.query.near(e.pos.x, e.pos.y, reach + 1).filter((o) => o !== e && !o.dead && thingDef(ctx.content, o.def).body.solid);
   const meets = (px: number, py: number, pz: number): boolean => bodies.some((o) => {
-    const b = thingDef(ctx.content, o.def).body;
+    const b = bodyOf(ctx.content, ctx.state.tick, o);
     return Math.hypot(px - o.pos.x, py - o.pos.y) < b.radius && pz >= o.z && pz <= o.z + b.height;
   });
   const overlaps = (c: Spot): boolean => bodies.some((o) => {
-    const b = thingDef(ctx.content, o.def).body;
+    const b = bodyOf(ctx.content, ctx.state.tick, o);
     return Math.abs(o.pos.x - c.x - 0.5) < 0.5 + b.radius && Math.abs(o.pos.y - c.y - 0.5) < 0.5 + b.radius && o.z < c.z + 1 && o.z + b.height > c.z;
   });
   // Your own cell until the gaze has passed through a free one: a wall met at once is never the answer.
@@ -88,7 +88,7 @@ function placeProblem(ctx: SimContext, c: Spot, tall: number, me?: Entity): stri
   if (c.z < ground) return 'The ground is in the way.';
   for (let k = 0; k < tall; k++) if (ctx.matter.solid(c.x, c.y, c.z + k)) return 'Something is already there.';
   const inside = ctx.query.near(c.x + 0.5, c.y + 0.5, 1.2).find((o) => {
-    const b = thingDef(ctx.content, o.def).body;
+    const b = bodyOf(ctx.content, ctx.state.tick, o);
     return !o.dead && b.solid && Math.abs(o.pos.x - c.x - 0.5) < 0.5 + b.radius && Math.abs(o.pos.y - c.y - 0.5) < 0.5 + b.radius && o.z < c.z + tall && o.z + b.height > c.z;
   });
   if (inside) return inside === me ? 'You are standing there.' : inside.actor ? 'Someone is standing there.' : `The ${thingDef(ctx.content, inside.def).name.toLowerCase()} is in the way.`;
@@ -126,7 +126,7 @@ function kitProblem(ctx: SimContext, e: Entity, structure: string): string | nul
     }
   }
   const inside = ctx.query.near((b.x0 + b.x1 + 1) / 2, (b.y0 + b.y1 + 1) / 2, Math.hypot(b.x1 - b.x0 + 1, b.y1 - b.y0 + 1) / 2 + 1).some((o) => {
-    const r = thingDef(ctx.content, o.def).body.radius;
+    const r = bodyOf(ctx.content, ctx.state.tick, o).radius;
     return !o.dead && thingDef(ctx.content, o.def).body.solid && o.pos.x > b.x0 - r && o.pos.x < b.x1 + 1 + r && o.pos.y > b.y0 - r && o.pos.y < b.y1 + 1 + r;
   });
   return inside ? 'Someone is standing where it would go.' : null;

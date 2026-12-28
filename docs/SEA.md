@@ -22,7 +22,7 @@
 - Dark rivers: the underworld lattice's `water.boats` leaves old boats along the banks; candlejaws there rise to a light, so row dark or buy time with meat.
 
 ## Drawing and sound
-- `render/vfx/seaSurface.ts` holds the sea of this frame (swell and near hulls); `gpuSwell.ts` moves the water, makes whitecaps and keeps water out of open hulls; `hullWakes.ts` bow wave, trail, spray. A boat must sit on the drawn sea: `seaViewSmoke` holds the shader's waves to the sim's.
+- `render/vfx/seaSurface.ts` holds the sea of this frame (swell and near hulls); `gpuSwell.ts` moves the water, makes whitecaps and keeps water out of open hulls; `hullWakes.ts` bow wave, trail, spray. A boat must sit on the drawn sea: `seaViewSmoke` holds the shader's waves to the sim's. Farther than she is built she is one picture (`farFleets.ts`), laid at the same depth in the water.
 - `audio/hullSounds.ts`: water along the hull, oars, creaks, bow slaps.
 
 ## Checks

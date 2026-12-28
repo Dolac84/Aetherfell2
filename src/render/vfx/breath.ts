@@ -1,6 +1,6 @@
 // Breath in cold air: warm-blooded bodies near the eye puff mist from the mouth into the one particle system
 import type { ReadonlyTiles, SimState } from '../../types';
-import { CONTENT, thingDef } from '../../content';
+import { bodyOf, CONTENT, thingDef } from '../../content';
 import { BREATH } from '../../content/particles';
 import { fireShare, landChill } from '../../sim/world/feltCold';
 import type { Env } from '../env';
@@ -37,9 +37,9 @@ export function breathe(out: { spawn(p: KindMote): void }, state: SimState, tile
     const size = Math.min(B.most, 0.6 + here * 4);
     const c = Math.cos(e.angle);
     const s = Math.sin(e.angle);
-    const x = n.x + c * def.body.radius * B.mouth[1];
-    const y = n.y + s * def.body.radius * B.mouth[1];
-    const z = n.z + def.body.height * B.mouth[0];
+    const x = n.x + c * bodyOf(CONTENT, state.tick, e, def).radius * B.mouth[1];
+    const y = n.y + s * bodyOf(CONTENT, state.tick, e, def).radius * B.mouth[1];
+    const z = n.z + bodyOf(CONTENT, state.tick, e, def).height * B.mouth[0];
     if (z < tiles.waterLevel(x, y)) continue;
     const count = Math.round(d.count * size);
     for (let i = 0; i < count; i++) {

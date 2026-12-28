@@ -2,7 +2,7 @@
 import { flameOver } from './firelight';
 import type { BehaviourDef, Creature, Effect, Entity, SimContext } from '../../types';
 import { TICK_RATE } from '../../types';
-import { thingDef } from '../../content';
+import { bodyOf, thingDef } from '../../content';
 import { act } from '../acting';
 import { drive } from './gait';
 import { type Senses, type Seen, go, isEnemy } from './senses';
@@ -46,7 +46,7 @@ export function charge(s: Senses, b: Way): boolean {
     return false;
   }
   if (!foe.provoked && s.night && flameOver(ctx, foe.e.pos, foe.e.z, 0.4)) return false;
-  const bodies = thingDef(ctx.content, me.def).body.radius + thingDef(ctx.content, foe.e.def).body.radius;
+  const bodies = bodyOf(ctx.content, ctx.state.tick, me).radius + bodyOf(ctx.content, ctx.state.tick, foe.e).radius;
   // Too close to get up any speed: teeth and claws (the behaviours after this one).
   if (foe.d < b.least + bodies) return false;
   ai.think = 3;
@@ -105,7 +105,7 @@ export function rushStep(ctx: SimContext, e: Creature, base: number): void {
   drive(ctx, e, cx * speed, cy * speed);
   for (const o of ctx.query.near(e.pos.x, e.pos.y, def.body.radius + 1.6)) {
     if (o === e || o.dead || o.item || hit.includes(o.id) || o.faction === e.faction || Math.abs(o.z - e.z) > def.body.height) continue;
-    const od = thingDef(ctx.content, o.def).body;
+    const od = bodyOf(ctx.content, ctx.state.tick, o);
     const [dx, dy] = [o.pos.x - e.pos.x, o.pos.y - e.pos.y];
     if ((!od.solid && !o.actor) || Math.hypot(dx, dy) > def.body.radius + od.radius + 0.45 || dx * cx + dy * cy < 0) continue;
     hit.push(o.id);

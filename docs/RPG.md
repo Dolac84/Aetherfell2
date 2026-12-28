@@ -204,6 +204,7 @@
   goes back on `Location.dropped`, `Location.kin` gives them a new name). Folk tell its fresh events (`social/placeTalk.ts`,
   rumours) and greet by its mood (`talk.town`). Check: `placeSmoke.ts`.
   Families' own news (`homely` rows: courting, wed, born, grown, passed) keeps only its last two in the log and is told after the town's troubles.
+  A child's body grows with its picture: measure any body with `bodyOf` (content/needs.ts), never `def.body`, which is the grown size.
 - Families (`sim/families.ts`, `sim/kin.ts`, `types/families.ts`, `rules.family`; check `familySmoke`): `PlaceBook.kin[seat]` says who lives at a land place:
   names, house, parents (`of`), day born, a bond (`fond`, 0..1, wed). Seats from `BORN` up are people born there. Founded with couples and children on the first visit
   (`foundFamilies`); a family shares its last name (`familyName`), and a bride or groom takes the house's. `familyLife` (from `keepStores`, watched or not) runs courting, weddings, births,

@@ -1,6 +1,6 @@
 // Who saw it: the nearest of a side's people with a clear line to a spot, near enough by day, nearer the darker the spot and behind their backs (rules.law)
 import type { Entity, FactionId, SimContext } from '../types';
-import { isDark, isMute, thingDef } from '../content';
+import { bodyOf, isDark, isMute, thingDef } from '../content';
 import { lightAt, litSight } from './lightAt';
 import { facingShare, sensesOf } from './sight';
 import { lyingOf } from './rest';
@@ -37,5 +37,5 @@ export function sightRange(ctx: SimContext, base: number, x: number, y: number, 
 /** Whether `o` is awake and its eyes have a clear line to (x, y, z). */
 export function sees(ctx: SimContext, o: Entity, x: number, y: number, z: number): boolean {
   if (lyingOf(o)) return false;
-  return ctx.matter.clearLine(o.pos.x, o.pos.y, o.z + thingDef(ctx.content, o.def).body.height * 0.85, x, y, z);
+  return ctx.matter.clearLine(o.pos.x, o.pos.y, o.z + bodyOf(ctx.content, ctx.state.tick, o).height * 0.85, x, y, z);
 }

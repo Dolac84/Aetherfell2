@@ -1,6 +1,6 @@
 // Spells out in the world: bolts flying (and steering), glyphs waiting on the ground, lingering bursts, sprites following and shooting
 import type { Entity, SimContext, SpellDef } from '../../types';
-import { spellFor, thingDef } from '../../content';
+import { bodyOf, spellFor } from '../../content';
 import { shoot, zone } from './magicCast';
 import { body, burstArea, foeNear, hitBody, solidAt } from './spellAim';
 
@@ -62,9 +62,9 @@ function fly(ctx: SimContext, e: Entity, def: SpellDef, owner: Entity | undefine
   if (!land) {
     for (const o of ctx.query.near(e.pos.x, e.pos.y, 1.2)) {
       if (o.id === pr.owner || !body(ctx, o)) continue;
-      const od = thingDef(ctx.content, o.def);
-      if (e.z < o.z - 0.2 || e.z > o.z + od.body.height + 0.3) continue;
-      if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > od.body.radius + 0.4) continue;
+      const b = bodyOf(ctx.content, ctx.state.tick, o);
+      if (e.z < o.z - 0.2 || e.z > o.z + b.height + 0.3) continue;
+      if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > b.radius + 0.4) continue;
       if (owner) hitBody(ctx, owner, o, def, power, { x: e.pos.x - e.vel.x, y: e.pos.y - e.vel.y });
       struck = land = true;
       break;
@@ -118,7 +118,7 @@ function steer(ctx: SimContext, e: Entity, owner: Entity, seek: number): void {
   const a = heading + turn;
   e.vel.x = Math.cos(a) * hs;
   e.vel.y = Math.sin(a) * hs;
-  const h = thingDef(ctx.content, f.def).body.height;
+  const h = bodyOf(ctx.content, ctx.state.tick, f).height;
   const dz = f.z + h * 0.6 - e.z;
   e.vz += (Math.sign(dz) * Math.min(Math.abs(dz) * 4, hs * 0.5) - e.vz) * 0.15 * seek;
   e.angle = a;

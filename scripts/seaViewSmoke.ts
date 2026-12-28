@@ -8,6 +8,7 @@ import { seaLift } from '../src/sim/swell';
 import { sits } from '../src/sim/craft/floating';
 import { Ripples } from '../src/render/gpu/gpuWater';
 import { SeaSurface, ribsOf } from '../src/render/vfx/seaSurface';
+import { FarFleets } from '../src/render/entities/farFleets';
 import { Wakes } from '../src/render/vfx/wakes';
 
 for (const id of ['rowboat', 'smack', 'longship', 'seaCog']) {
@@ -82,4 +83,17 @@ const pass = (v: number): { trail: number; bow: number; drops: number } => {
 if (boat.craft) boat.craft.vz = 0;
 const [still, going] = [pass(0), pass(4)];
 check('making way she pushes a bow wave, throws spray and leaves a trail; lying still, none', going.trail >= 5 && going.bow > 3 && going.drops > 10 && still.trail === 0 && still.drops === 0 && still.bow < 0.01, JSON.stringify([still, going]));
+// Far from everyone a sea company is one picture of its boat, lying in the water as deep as the built one, and not hung up in the sky.
+const fleets = new FarFleets();
+fleets.use(sim.terrain);
+for (const [id, kind] of Object.entries(CONTENT.groups)) {
+  const float = kind.way === 'sea' && kind.ship ? thingDef(CONTENT, kind.ship.thing).craft?.float : undefined;
+  if (!float) continue;
+  const at = { x: open.x, y: open.y };
+  s.groups = { ...(s.groups ?? {}), list: [{ id: 1, kind: id, name: id, stage: 'out', journey: 'trade', from: at, to: { x: at.x + 1, y: at.y }, home: at, start: s.tick, end: s.tick + 99999, needs: {} }] } as unknown as NonNullable<typeof s.groups>;
+  const zs: number[] = [];
+  // (The land there is made ready a piece a frame, and she is unseen till then.)
+  for (let k = 0; k < 500 && !zs.length; k++) fleets.each(s, () => 1, at.x + 400, at.y, (_e, _d, _x, _y, z) => void zs.push(z));
+  check(`from 400 m the ${id} lie in the water, not over it`, zs.length === 1 && Math.abs((zs[0] ?? 99) + float.draught) < 0.01, `${zs[0]?.toFixed(2)} m`);
+}
 if (failures()) throw new Error(`${failures()} failed`);

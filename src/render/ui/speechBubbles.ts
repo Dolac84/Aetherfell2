@@ -1,6 +1,6 @@
 // Speech bubbles over speakers: glide after them, type their words as the voice says them and let the early words of a long line slide away on the left
 import type { Entity, SimState } from '../../types';
-import { CONTENT, spokenMarks, thingDef } from '../../content';
+import { bodyOf, CONTENT, spokenMarks, thingDef } from '../../content';
 import { toScreen } from '../raycaster/camera';
 import type { Projection } from '../raycaster/camera';
 import { el, esc } from './pieces';
@@ -90,7 +90,7 @@ export class SpeechBubbles {
         return false;
       }
       this.type(b, now);
-      const [tx, ty, tz] = b.at ? [b.at.x, b.at.y, b.at.z + 0.5] : [sp.pos.x, sp.pos.y, sp.z + thingDef(CONTENT, sp.def).body.height + 0.3];
+      const [tx, ty, tz] = b.at ? [b.at.x, b.at.y, b.at.z + 0.5] : [sp.pos.x, sp.pos.y, sp.z + bodyOf(CONTENT, state.tick, sp).height + 0.3];
       // A first sight, or a jump (teleport, respawn), places it at once; otherwise it glides after.
       const far = Number.isNaN(b.x) || Math.hypot(tx - b.x, ty - b.y, tz - b.z) > 4;
       b.x = far ? tx : b.x + (tx - b.x) * k;

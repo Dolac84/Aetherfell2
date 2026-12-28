@@ -1,6 +1,6 @@
 // Every creature hears the moments loud enough to reach it (rules.senses.loud, its kind's ears, muffled by walls and shut doors): `startle` brains bolt, others go to see what a noise they could not see was
 import type { BrainDef, Entity, SimContext, SimEvent, TileInfo } from '../../types';
-import { feelingOf, isCreature, soundShare, thingDef, wornWeight } from '../../content';
+import { bodyOf, feelingOf, isCreature, soundShare, thingDef, wornWeight } from '../../content';
 import { facingShare } from '../sight';
 import { rouse } from '../rest';
 
@@ -95,7 +95,7 @@ export function startle(ctx: SimContext): void {
       if (!brain) continue;
       const d = Math.hypot(o.pos.x - ev.x, o.pos.y - ev.y);
       const ears = brain.senses.ears * soundShare(ctx.content, o.status, 'ears');
-      const eye = o.z + thingDef(ctx.content, o.def).body.height * 0.85;
+      const eye = o.z + bodyOf(ctx.content, ctx.state.tick, o).height * 0.85;
       if (d > heardReach(ctx, far, ears, o.pos.x, o.pos.y, eye, ev, ez)) continue;
       if (o.ai.asleep) {
         // A sleeper hears less, minds no neighbour's step or stir, and is up to see about anything else.

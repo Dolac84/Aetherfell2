@@ -1,7 +1,7 @@
 import { jamDoor, moveDoor } from '../doors';
 import type { Effect, Entity, SimContext, SimSystem, ThingDef } from '../../types';
 import { GROUND_Z, TICK_RATE, countItem, packKey, removeItem, unpackSpot } from '../../types';
-import { aName, bearing, growthDry, handTaken, isNight, rainAt, rollLoot, seasonWarmth, soakAt, thingDef, weighs, yearIn } from '../../content';
+import { aName, bearing, bodyOf, growthDry, handTaken, isNight, rainAt, rollLoot, seasonWarmth, soakAt, thingDef, weighs, yearIn } from '../../content';
 import { strikeBell, swingBell } from '../bells';
 import { SURFACES } from '../../content/surfaces';
 import { settleFilms } from './films';
@@ -180,7 +180,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         if (o === e || o.dead || o.heldBy !== null) continue;
         const od = thingDef(content, o.def);
         if (od.body.ghost || od.body.mass < c.minMass) continue;
-        if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > c.reach + od.body.radius * 0.5) continue;
+        if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > c.reach + bodyOf(ctx.content, ctx.state.tick, o, od).radius * 0.5) continue;
         if (Math.abs(o.z - e.z) > 0.6) continue;
         triggered = true;
         break;

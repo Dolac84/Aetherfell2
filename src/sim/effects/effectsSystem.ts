@@ -5,7 +5,7 @@ import { settleTemperatures } from './temperature';
 import { touchBodies } from './touch';
 import { throwVoice } from './voice';
 import { bearIce } from './iceLoad';
-import { thingDef } from '../../content';
+import { bodyOf } from '../../content';
 import { shoveHulls } from '../shoved';
 
 
@@ -90,8 +90,8 @@ function apply(ctx: SimContext, r: EffectRequest): void {
       }
     }
     for (const o of ctx.query.near(t.x, t.y, rad + 0.6)) {
-      if (Math.hypot(o.pos.x - t.x, o.pos.y - t.y) > rad + thingDef(ctx.content, o.def).body.radius) continue;
-      if (t.z < o.z - rad - 0.5 || t.z > o.z + thingDef(ctx.content, o.def).body.height + rad) continue;
+      if (Math.hypot(o.pos.x - t.x, o.pos.y - t.y) > rad + bodyOf(ctx.content, ctx.state.tick, o).radius) continue;
+      if (t.z < o.z - rad - 0.5 || t.z > o.z + bodyOf(ctx.content, ctx.state.tick, o).height + rad) continue;
       applyToEntity(ctx, o, r);
     }
   }

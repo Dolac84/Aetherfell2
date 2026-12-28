@@ -1,6 +1,6 @@
 // Who a spell lands on: hitting a body, friends near the caster, the nearest foe in front, and foes that are fighting the caster's side
 import type { EffectRequest, Entity, SimContext, SpellDef } from '../../types';
-import { thingDef } from '../../content';
+import { bodyOf, thingDef } from '../../content';
 
 /** A living body a spell can touch (not loose items, ghosts or held things). */
 export function body(ctx: SimContext, o: Entity): boolean {
@@ -78,7 +78,7 @@ export function foeNear(ctx: SimContext, owner: Entity, x: number, y: number, r:
 
 /** Pitch from an eye at `z` to a body's chest. */
 export function pitchTo(ctx: SimContext, x: number, y: number, z: number, o: Entity): number {
-  const h = thingDef(ctx.content, o.def).body.height;
+  const h = bodyOf(ctx.content, ctx.state.tick, o).height;
   return Math.atan2(o.z + h * 0.6 - z, Math.hypot(o.pos.x - x, o.pos.y - y) || 1);
 }
 

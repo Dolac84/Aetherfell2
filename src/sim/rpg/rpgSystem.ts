@@ -2,7 +2,7 @@ import { askWhere, leftBehind } from '../wayfaring';
 import type { Entity, ItemDef, ItemId, PlayerData, SimContext, SimSystem, SkillId } from '../../types';
 import { hangRope } from './ropes';
 import { bagOf, addItem, countItem, removeItem } from '../../types';
-import { burdenOf, isDisabled, itemDef, raiseSkill, restStamina, skillXp, thingDef, tooFull } from '../../content';
+import { bodyOf, burdenOf, isDisabled, itemDef, raiseSkill, restStamina, skillXp, thingDef, tooFull } from '../../content';
 import { changeClothes, followerNear, hold, noteLent, putOn, sheathe } from './gearHandling';
 import { outFrom, pickFromView, throwFromBag, throwHeld, tookFrom } from './throwing';
 import { heave, lift, tow } from './carrying';
@@ -285,6 +285,6 @@ function consume(ctx: SimContext, e: Entity, id: ItemId, done = false): boolean 
   const use = to ? def.use.map((f) => (f.type === 'travel' && f.x === undefined ? { ...f, ...to } : f)) : def.use;
   ctx.state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: use, source: e.id, from: null });
   if (e.npc && (def.category === 'potion' || def.category === 'food')) act(ctx.state, e, 'eat', 2.7);
-  ctx.emit({ type: 'consumed', entity: e.id, item: id, x: e.pos.x, y: e.pos.y, z: e.z + thingDef(ctx.content, e.def).body.height * 0.85 });
+  ctx.emit({ type: 'consumed', entity: e.id, item: id, x: e.pos.x, y: e.pos.y, z: e.z + bodyOf(ctx.content, ctx.state.tick, e).height * 0.85 });
   return true;
 }

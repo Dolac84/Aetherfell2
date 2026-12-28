@@ -9,7 +9,7 @@
  */
 import type { Entity, SimContext, Vec2 } from '../../types';
 import { bareCraft } from '../../types';
-import { errandRealm, growNeeds, hash3, hauntNow, thingDef, ticksPerHour } from '../../content';
+import { bodyOf, errandRealm, growNeeds, hash3, hauntNow, ticksPerHour } from '../../content';
 import { errandAt, retime } from './errandWay';
 import { meetScene, roadCart } from './errandScene';
 import { openFloorNear } from './realms';
@@ -83,7 +83,7 @@ function wake(ctx: SimContext, e: Entity, at?: Vec2): boolean {
   // A spot on an errand's way is reckoned, not walked: they stand on the nearest open floor to it (in the deep, a hall).
   const spot = want && at && e.errand ? openFloorNear(tiles, want.x, want.y, 24) : want;
   if (spot) {
-    const z = state.volume.standAt(spot.x, spot.y, tiles.ground(spot.x, spot.y), thingDef(ctx.content, e.def).body.height);
+    const z = state.volume.standAt(spot.x, spot.y, tiles.ground(spot.x, spot.y), bodyOf(ctx.content, ctx.state.tick, e).height);
     e.pos = { x: spot.x, y: spot.y };
     e.prev = { x: spot.x, y: spot.y };
     e.z = e.prevZ = z;

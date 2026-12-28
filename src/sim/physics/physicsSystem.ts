@@ -2,7 +2,7 @@
 import { giftOf, heartActs } from '../hearts';
 import type { Entity, ReadonlyTiles, ReadonlyVolume, SimContext, SimSystem, StuckState, ThingDef, TileInfo } from '../../types';
 import { lyingOf } from '../rest';
-import { bodyHeight, itemDef, motionOf, thingDef } from '../../content';
+import { bodyHeight, bodyOf, itemDef, motionOf, thingDef } from '../../content';
 import { impacts, shotMagic } from './impacts';
 import { separateBodies } from './separate';
 import { drift, stirWater } from '../splash';
@@ -73,7 +73,7 @@ function floorAt(ctx: SimContext, e: Entity, d: ThingDef): number {
   if (standsOnWater(tiles.info(e.pos.x, e.pos.y))) return lvl;
   if (d.body.sinks || (d.actor?.swim && e.actor?.aloft)) return g;
   // Bodies float with their head above water; small things bob on the surface.
-  const float = d.actor ? -Math.min(1.1, d.body.height * 0.62) : -0.1;
+  const float = d.actor ? -Math.min(1.1, bodyOf(ctx.content, ctx.state.tick, e, d).height * 0.62) : -0.1;
   return Math.max(g, lvl + float + (lvl === 0 ? seaLift(ctx, e.pos.x, e.pos.y) : 0));
 }
 
@@ -98,10 +98,11 @@ function headAt(tiles: ReadonlyTiles, e: Entity, h: number, x: number, y: number
 /** Floor under a body: the ground, the top of a tree, rock or wall, or a floor, stair or roof of the 3D layer. */
 function floorUnder(ctx: SimContext, vol: ReadonlyVolume, e: Entity, d: ThingDef): number {
   const { tiles } = ctx;
+  const { radius } = bodyOf(ctx.content, ctx.state.tick, e, d);
   const base = floorAt(ctx, e, d);
-  const top = topAt(tiles, e.pos.x, e.pos.y, d.body.radius);
+  const top = topAt(tiles, e.pos.x, e.pos.y, radius);
   const ground = top > base && top <= e.z + MAX_STEP ? top : base;
-  const up = volumeFloor(vol, e.pos.x, e.pos.y, d.body.radius * 0.8, e.z + MAX_STEP);
+  const up = volumeFloor(vol, e.pos.x, e.pos.y, radius * 0.8, e.z + MAX_STEP);
   return up > ground ? up : ground;
 }
 
@@ -132,10 +133,11 @@ export const physicsSystem: SimSystem = (ctx: SimContext) => {
       if (!h || h.dead) {
         e.heldBy = null;
       } else {
-        const hr = thingDef(content, h.def).body.radius;
-        const tx = h.pos.x + Math.cos(h.angle) * (hr + d.body.radius + 0.35);
-        const ty = h.pos.y + Math.sin(h.angle) * (hr + d.body.radius + 0.35);
-        if (!blockedAt(tiles, tx, ty, d.body.radius * 0.8)) {
+        const hr = bodyOf(content, state.tick, h).radius;
+        const { radius } = bodyOf(content, state.tick, e, d);
+        const tx = h.pos.x + Math.cos(h.angle) * (hr + radius + 0.35);
+        const ty = h.pos.y + Math.sin(h.angle) * (hr + radius + 0.35);
+        if (!blockedAt(tiles, tx, ty, radius * 0.8)) {
           e.pos.x = tx;
           e.pos.y = ty;
         }
@@ -177,7 +179,7 @@ function abed(ctx: SimContext, e: Entity): void {
   const side = l.over ? 0.22 : -0.22;
   e.pos.x = bed.pos.x - Math.sin(bed.angle) * side;
   e.pos.y = bed.pos.y + Math.cos(bed.angle) * side;
-  e.z = bed.z + thingDef(ctx.content, bed.def).body.height;
+  e.z = bed.z + bodyOf(ctx.content, ctx.state.tick, bed).height;
   e.vel.x = e.vel.y = e.vz = 0;
   if (e.actor) e.actor.onGround = true;
 }
@@ -252,10 +254,11 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
   const thrower = e.thrownBy;
   const speed0 = Math.hypot(e.vel.x, e.vel.y, e.vz);
   let struck = false;
-  const h = bodyHeight(ctx.content, e, d);
+  const h = bodyHeight(ctx.content, ctx.state.tick, e, d);
+  const { radius } = bodyOf(ctx.content, ctx.state.tick, e, d);
 
   // A walker caught inside something of the 3D layer (raised round them, or put down inside a floor) climbs out on top; on a craft whose mast or rail swung into them, they are put beside it.
-  if (e.actor && volumeBlocked(vol, e.pos.x, e.pos.y, d.body.radius * 0.5, e.z + (e.actor.aloft ? 0.05 : MAX_STEP), e.z + h * 0.9) && !(e.aboard != null && unstick(tiles, vol, e, d.body.radius, e.z + MAX_STEP, h, e.aboard))) {
+  if (e.actor && volumeBlocked(vol, e.pos.x, e.pos.y, radius * 0.5, e.z + (e.actor.aloft ? 0.05 : MAX_STEP), e.z + h * 0.9) && !(e.aboard != null && unstick(tiles, vol, e, radius, e.z + MAX_STEP, h, e.aboard))) {
     const top = vol.standAt(e.pos.x, e.pos.y, e.z, h);
     // (Never up a mast: with no room beside it they wait for some.)
     if (e.aboard == null || top - e.z <= h) {
@@ -264,11 +267,11 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
     }
   }
   // Its middle clear but a shoulder in a wall or under a low floor (off a stair's side): every step would still touch it, so it is eased out beside it.
-  else if (e.actor && !e.actor.aloft && volumeBlocked(vol, e.pos.x, e.pos.y, d.body.radius * 0.8, e.z + MAX_STEP, e.z + h)) unstick(tiles, vol, e, d.body.radius, e.z + MAX_STEP, h, e.aboard ?? undefined, 1);
+  else if (e.actor && !e.actor.aloft && volumeBlocked(vol, e.pos.x, e.pos.y, radius * 0.8, e.z + MAX_STEP, e.z + h)) unstick(tiles, vol, e, radius, e.z + MAX_STEP, h, e.aboard ?? undefined, 1);
   const floor0 = floorUnder(ctx, vol, e, d);
   const onGround0 = e.z <= floor0 + 0.05;
   // A big beast is as wide against trees and rocks as against walls (and as its own steering feels for): it fits a gap one square wide.
-  const r = e.actor ? Math.min(d.body.radius, Math.max(0.4, d.body.radius * 0.8)) : d.body.radius;
+  const r = e.actor ? Math.min(radius, Math.max(0.4, radius * 0.8)) : radius;
   // Solid things only block below their top; walkers and gliders can step up a little onto them (a flyer in the air steps on nothing).
   const clear = e.z + (e.actor && !e.actor.aloft ? MAX_STEP : 0.05);
   // Aboard a craft, the land's trees and rocks under the hull do not stand in the way on its deck.
@@ -284,7 +287,7 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
   // The same for one whose very square turned into something low and solid (a grave dug where a mourner stood); inside a high wall it stays.
   if (e.actor && topAt(tiles, e.pos.x, e.pos.y, r) > land && !(solidTop(tiles, e.pos.x, e.pos.y) > e.z + h)) unstick(tiles, vol, e, r, clear, h);
   const nx = e.pos.x + (e.vel.x + kx) * dt;
-  if (!(topAt(tiles, nx, e.pos.y, r) > land) && !volumeBlocked(vol, nx, e.pos.y, d.body.radius * 0.8, clear, headAt(tiles, e, h, nx, e.pos.y)) && !(onGround0 && e.actor && tiles.ground(nx, e.pos.y) - floor0 > MAX_STEP)) {
+  if (!(topAt(tiles, nx, e.pos.y, r) > land) && !volumeBlocked(vol, nx, e.pos.y, radius * 0.8, clear, headAt(tiles, e, h, nx, e.pos.y)) && !(onGround0 && e.actor && tiles.ground(nx, e.pos.y) - floor0 > MAX_STEP)) {
     e.pos.x = nx;
   } else if (lodge(ctx, e, speed0)) {
     struck = true;
@@ -292,7 +295,7 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
     struck = bounce(ctx, e, d, 'x') || struck;
   }
   const ny = e.pos.y + (e.vel.y + ky) * dt;
-  if (!(topAt(tiles, e.pos.x, ny, r) > land) && !volumeBlocked(vol, e.pos.x, ny, d.body.radius * 0.8, clear, headAt(tiles, e, h, e.pos.x, ny)) && !(onGround0 && e.actor && tiles.ground(e.pos.x, ny) - floor0 > MAX_STEP)) {
+  if (!(topAt(tiles, e.pos.x, ny, r) > land) && !volumeBlocked(vol, e.pos.x, ny, radius * 0.8, clear, headAt(tiles, e, h, e.pos.x, ny)) && !(onGround0 && e.actor && tiles.ground(e.pos.x, ny) - floor0 > MAX_STEP)) {
     e.pos.y = ny;
   } else if (lodge(ctx, e, speed0)) {
     struck = true;

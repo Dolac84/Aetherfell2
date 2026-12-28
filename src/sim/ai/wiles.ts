@@ -5,7 +5,7 @@ import { alight } from '../heldReact';
 import { markScore } from '../scoreMarks';
 import type { BehaviourDef, Entity, Vec2 } from '../../types';
 import { bagOf, countItem, removeItem } from '../../types';
-import { itemDef, sway, thingDef, tooFull } from '../../content';
+import { bodyOf, itemDef, sway, thingDef, tooFull } from '../../content';
 import { type Senses, go, goVia, isEnemy } from './senses';
 
 type Def<K extends BehaviourDef['do']> = Extract<BehaviourDef, { do: K }>;
@@ -32,7 +32,7 @@ function eyeAt(s: Senses, x: number, y: number, z: number, r: number, height: nu
 }
 
 function eyeOf(s: Senses, e: Entity): number {
-  return e.z + thingDef(s.ctx.content, e.def).body.height * 0.85;
+  return e.z + bodyOf(s.ctx.content, s.ctx.state.tick, e).height * 0.85;
 }
 
 /** Waits where it stands, facing the foe (and keeping it in mind). */

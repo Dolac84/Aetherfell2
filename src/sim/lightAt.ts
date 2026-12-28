@@ -1,7 +1,7 @@
 // How lit a spot is right now (0 dark .. 1 daylight), from the same light data the picture is lit by: sky, held torches, lamps, spells, anything burning
 import type { Entity, LightDef, SimContext } from '../types';
 import { unpackSpot } from '../types';
-import { heldLight, isDark, spellFor, thingDef } from '../content';
+import { bodyOf, heldLight, isDark, spellFor, thingDef } from '../content';
 
 const cache = new WeakMap<object, { tick: number; at: Map<number, number> }>();
 
@@ -58,7 +58,7 @@ export function lightOn(ctx: SimContext, e: Entity): number {
   let c = cache.get(ctx.state);
   if (!c || c.tick !== ctx.state.tick) cache.set(ctx.state, (c = { tick: ctx.state.tick, at: new Map() }));
   let v = c.at.get(e.id);
-  if (v === undefined) c.at.set(e.id, (v = lightAt(ctx, e.pos.x, e.pos.y, e.z + thingDef(ctx.content, e.def).body.height * 0.6)));
+  if (v === undefined) c.at.set(e.id, (v = lightAt(ctx, e.pos.x, e.pos.y, e.z + bodyOf(ctx.content, ctx.state.tick, e).height * 0.6)));
   return v;
 }
 

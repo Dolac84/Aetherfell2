@@ -133,8 +133,8 @@ if (v) {
   const food = (): number => foodIn(CONTENT, goodsOf(sim.state, CONTENT, id));
   const lack = food();
   sim.state.queues.places.push({ place: id, what: 'skyTrade', by: 'Kestrel' });
-  run(sim, 1);
-  check('traders with no goods bring no food', food() === lack, `${lack} -> ${food()}`);
+  run(sim, 1); // (Someone may eat in that tick.)
+  check('traders with no goods bring no food', food() <= lack, `${lack} -> ${food()}`);
   sim.state.queues.places.push({ place: id, what: 'skyTrade', by: 'Kestrel', goods: [{ id: 'bread', count: 6 }] });
   run(sim, 1);
   check('traders bring the food they carry into the store', food() > lack, `${lack} -> ${food()}`);

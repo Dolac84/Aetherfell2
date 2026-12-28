@@ -1,5 +1,5 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
-import { isDisabled, isMute, spellFor, spellKey, thingDef } from '../../content';
+import { bodyOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
 import { cast } from './magicCast';
 import { stepFlight } from './magicFlight';
 
@@ -68,7 +68,7 @@ function aimPitch(ctx: SimContext, e: Entity): number {
   const target = e.ai?.target != null ? ctx.state.entities.get(e.ai.target) : undefined;
   if (!target) return 0;
   const dist = Math.hypot(target.pos.x - e.pos.x, target.pos.y - e.pos.y) || 1;
-  return Math.atan2(target.z + thingDef(ctx.content, target.def).body.height * 0.6 - (e.z + 1.45), dist);
+  return Math.atan2(target.z + bodyOf(ctx.content, ctx.state.tick, target).height * 0.6 - (e.z + 1.45), dist);
 }
 
 /** An aura pulses its spell on the body every so often; an aura or brand fades when its time is up. */

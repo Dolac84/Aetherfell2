@@ -1,6 +1,6 @@
 // Letting a spell go in its form: bolts, glyphs and sprites fly out, beams, waves and novas strike at once, auras and brands soak in
 import type { Entity, SimContext, SpellDef } from '../../types';
-import { spellFor, thingDef } from '../../content';
+import { bodyOf, spellFor } from '../../content';
 import { heldMeets } from '../heldReact';
 import { body, burstArea, fan, foeNear, friendsNear, hitBody, pitchTo, solidAt } from './spellAim';
 
@@ -133,8 +133,8 @@ function beam(ctx: SimContext, e: Entity, def: SpellDef, angle: number, pitch: n
     }
     for (const o of ctx.query.near(x, y, 1.5)) {
       if (o === e || !body(ctx, o)) continue;
-      const od = thingDef(ctx.content, o.def);
-      if (z < o.z - 0.2 || z > o.z + od.body.height + 0.2 || Math.hypot(o.pos.x - x, o.pos.y - y) > od.body.radius + thick) continue;
+      const b = bodyOf(ctx.content, ctx.state.tick, o);
+      if (z < o.z - 0.2 || z > o.z + b.height + 0.2 || Math.hypot(o.pos.x - x, o.pos.y - y) > b.radius + thick) continue;
       struck = o;
       break;
     }

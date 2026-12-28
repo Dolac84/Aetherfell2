@@ -1,6 +1,6 @@
 // Lying down to sleep or wait out the hours, travellers and folk alike: each hour gives a bed's own rest (or sleeping rough), a foe or a blow wakes you, and a party all lying down runs the world fast
 import type { AiMode, Entity, Lying, SimContext, SimState, Vec2 } from '../types';
-import { swimming, dayPart, thingDef } from '../content';
+import { bodyOf, dayPart, swimming, thingDef } from '../content';
 
 /** Modes of a brain that is coming for its target (the same a foe in sight shows). */
 const AFTER: ReadonlySet<AiMode> = new Set<AiMode>(['chase', 'attack', 'cast', 'spar', 'run']);
@@ -55,7 +55,7 @@ function stepOff(ctx: SimContext, e: Entity, l: Pick<Lying, 'bed' | 'off'>): voi
     e.pos.x = bed.pos.x + at.x;
     e.pos.y = bed.pos.y + at.y;
     e.z = bed.z + at.z;
-  } else e.z = ctx.state.volume.standAt(e.pos.x, e.pos.y, ctx.tiles.ground(e.pos.x, e.pos.y), thingDef(ctx.content, e.def).body.height);
+  } else e.z = ctx.state.volume.standAt(e.pos.x, e.pos.y, ctx.tiles.ground(e.pos.x, e.pos.y), bodyOf(ctx.content, ctx.state.tick, e).height);
 }
 
 /** Someone who is not a traveller gets up. */

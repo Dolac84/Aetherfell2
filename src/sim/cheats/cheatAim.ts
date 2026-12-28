@@ -1,6 +1,6 @@
 // Debug cheats aimed along your view: look at something to inspect it, zap it with effects, or jump to it
 import type { CheatDef, CheatValue, Entity, EffectTarget, SimContext } from '../../types';
-import { thingDef } from '../../content';
+import { bodyOf, thingDef } from '../../content';
 import { craftCheat } from './cheatCraft';
 
 /** What a look along your view meets first. */
@@ -60,7 +60,7 @@ function look(ctx: SimContext, e: Entity, reach: number, things: boolean): Sight
     const py = e.pos.y + dy * s;
     const pz = eye + dz * s;
     for (const o of near) {
-      const body = thingDef(ctx.content, o.def).body;
+      const body = bodyOf(ctx.content, ctx.state.tick, o);
       if (Math.hypot(o.pos.x - px, o.pos.y - py) <= body.radius + 0.25 && pz >= o.z - 0.2 && pz <= o.z + body.height + 0.2) return { target: { kind: 'entity', id: o.id }, entity: o, x, y, z };
     }
     const cell = matter.cellAt(px, py, pz);

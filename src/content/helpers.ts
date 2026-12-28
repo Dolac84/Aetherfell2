@@ -105,11 +105,6 @@ export function looksDangerous(c: Content, e: Entity): boolean {
   return (brain?.behaviours.some((b) => b.do === 'hunt') ?? false) && (!likes || (likes.hunt ?? 0) > 0);
 }
 
-/** How tall a body stands now: its own height, lower while it crouches (rules.crouch). */
-export function bodyHeight(c: Content, e: Entity, d: ThingDef = thingDef(c, e.def)): number {
-  return d.body.height * (e.actor?.crouch ? c.rules.crouch.height : 1);
-}
-
 /** Combined movement multiplier from every active status. */
 export function moveFactor(c: Content, status: Readonly<Record<string, number>>): number {
   let m = 1;
