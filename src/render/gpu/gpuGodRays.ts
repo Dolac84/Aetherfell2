@@ -52,6 +52,8 @@ export class GpuGodRays {
   private readonly fbo: WebGLFramebuffer;
   private readonly none: WebGLTexture;
   private tex: WebGLTexture;
+  /** Where the sun map's texels are counted from: a spot the eye passed within `SUN_MAP.anchor` m. */
+  private anchor: number[] = [Infinity, Infinity, Infinity];
   private w = 0;
   private h = 0;
 
@@ -60,10 +62,17 @@ export class GpuGodRays {
     this.shafts = compile(gl, VS, SHAFT_FS(CONTENT.sky.shafts.samples, CONTENT.sky.shafts.steps));
     this.map = compile(gl, VS, SUN_MAP_FS);
     this.add = compile(gl, VS, ADD_FS);
-    this.mapTex = makeTexture(gl, gl.RG8, SUN_MAP.n, SUN_MAP.n, gl.RG, gl.UNSIGNED_BYTE);
+    this.mapTex = makeTexture(gl, gl.DEPTH_COMPONENT24, SUN_MAP.n, SUN_MAP.n, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+    // The card compares and blends four texels in one read (sunAt).
+    gl.bindTexture(gl.TEXTURE_2D, this.mapTex);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.GREATER);
     this.mapFbo = gl.createFramebuffer() as WebGLFramebuffer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mapFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.mapTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.mapTex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
@@ -83,10 +92,13 @@ export class GpuGodRays {
     const b = [-z * ay, z * ax, x * ay - y * ax];
     const dot = (p: readonly number[], q: readonly number[]): number => (p[0] ?? 0) * (q[0] ?? 0) + (p[1] ?? 0) * (q[1] ?? 0) + (p[2] ?? 0) * (q[2] ?? 0);
     const eye = [world.eye.x, world.eye.y, world.eye.z];
-    // Kept to whole texels, so its edges stay put while the eye moves.
+    // Kept to whole texels from a spot near by, so its edges stay put while the eye moves and turn gently with the sun
+    // (counted from the far middle of the world, the slightest turn would throw every texel somewhere else).
+    if (Math.hypot(...eye.map((v, i) => v - (this.anchor[i] ?? 0))) > SUN_MAP.anchor) this.anchor = eye;
+    const off = eye.map((v, i) => v - (this.anchor[i] ?? 0));
     const texel = (2 * SUN_MAP.half) / SUN_MAP.n;
-    const fa = dot(eye, a) - Math.round(dot(eye, a) / texel) * texel;
-    const fb = dot(eye, b) - Math.round(dot(eye, b) / texel) * texel;
+    const fa = dot(off, a) - Math.round(dot(off, a) / texel) * texel;
+    const fb = dot(off, b) - Math.round(dot(off, b) / texel) * texel;
     const from = [0, 1, 2].map((i) => (a[i] ?? 0) * fa + (b[i] ?? 0) * fb);
     let [x0, y0, x1, y1] = [fa, fb, fa, fb];
     for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
@@ -104,7 +116,9 @@ export class GpuGodRays {
     gl.viewport(0, 0, SUN_MAP.n, SUN_MAP.n);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(px(x0 - pad), px(y0 - pad), px(x1 + pad) - px(x0 - pad), px(y1 + pad) - px(y0 - pad));
-    gl.colorMask(true, true, true, true);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.ALWAYS);
+    gl.depthMask(true);
     gl.useProgram(p);
     world.solid.bind(p, 1);
     const fl = Math.hypot(cam.fwd[0], cam.fwd[1]) || 1;
@@ -119,6 +133,8 @@ export class GpuGodRays {
     gl.uniform1f(loc(gl, p, 'uSkyZ'), env.open ? -1e9 : env.skyZ);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
     return { dir, a, b, from };
   }
 

@@ -59,7 +59,7 @@ If WebGL2 is missing, nothing is drawn and the console says the game needs WebGL
 Measure with `scripts/passBench.mjs <picture folder> <scenes>` (`OUT=<build>`): ms per pass and a picture per scene; compare two builds' pictures before trusting a speed-up.
 - Land (`gpuTerrainTiles.ts`): each level is drawn in 16-cell squares, only those in view and outside the finer level; its far trees are a packed list (2 bytes each) made when the level is filled.
 - Shadow rays (`gpuSolid.ts`, `gpuCasters.ts`): empty 4 m blocks and columns are jumped whole; the block layer sits in the same 3D texture, above the cells.
-- Light shafts (`gpuGodRays.ts`): one small map of how far the sun reaches is drawn round the eye, and the shaft steps read it instead of each tracing its own ray.
+- Light shafts (`gpuGodRays.ts`): one small map of how far the sun reaches is drawn round the eye, and the shaft steps read it instead of each tracing its own ray. Its texels are counted from a spot near the eye (from the world's middle, each turn of the sun would throw them all elsewhere) and read blended, so shaft edges glide: never read it by nearest texel.
 - Clouds (`gpuSkyBlocks.ts`): each 16-texel block of the cloud maps keeps every layer's lowest and highest cloud (2 bytes a layer, all layers in one texel), so the march jumps clear air; noise is read only where it can change the result.
 - Surface fog: the pressure solve holds four cells a texel, so `FOG_N` must be even.
 - Far lights, motes and far shapes (`gpuFarLights.ts`, `gpuMotes.ts`, `gpuFarForms.ts`) are plain lists of points, never one stamped shape per item: a card draws tiny stamped shapes slowly.

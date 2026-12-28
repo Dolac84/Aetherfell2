@@ -2,6 +2,7 @@
 import { check, failures, find, run, visit, world } from './siteKit';
 import { CONTENT } from '../src/content';
 import { audio, engine, hear, type Heard } from './soundKit';
+import { Emitters } from '../src/audio/emitters';
 import { tileCode } from '../src/content/tiles';
 import { StrideSounds } from '../src/audio/strideSounds';
 import { treadOn } from '../src/audio/struck';
@@ -153,5 +154,28 @@ if (v) {
   let up = false;
   for (let t = 0; t < 3; t++) up ||= sim.step().some((e) => e.type === 'rung' && e.bell === high.id && e.z > me.z + 3);
   check('a bell up on a deck rings too', up);
+}
+// --- A crowd of sounds ------------------------------------------------------------------------------
+{
+  // A sound system whose every knob does nothing, but whose fades are counted.
+  let cut = 0;
+  const knob = { value: 0, setValueAtTime: () => 0, setTargetAtTime: () => 0, linearRampToValueAtTime: () => cut++ };
+  const node = (): unknown => ({ connect: () => 0, disconnect: () => 0, gain: knob, frequency: knob, Q: { value: 0 }, positionX: knob, positionY: knob, positionZ: knob });
+  const sound = { currentTime: 0, createGain: node, createBiquadFilter: node, createPanner: node };
+  let floor = 0;
+  const out = {} as AudioNode;
+  const em = new Emitters(sound as unknown as AudioContext, out, out, 0.01, () => floor);
+  const at = (prio: number): AudioNode | null => em.take({ right: 2, up: 0, ahead: 2, open: 1, prio });
+  const line = at(1.4);
+  em.hold(line as AudioNode, 5);
+  for (let i = 0; i < 300; i++) {
+    const o = at(1);
+    if (o) em.hold(o, 2);
+  }
+  check('a crowd of small sounds never cuts off one still ringing', cut === 0 && em.dropped > 0, `${cut} cut, ${em.dropped} never begun`);
+  at(4);
+  check('  ... but a great blow beside you is always heard', cut === 1);
+  floor = Infinity;
+  check('past the budget no new sound begins, and one that has begun still plays whole', at(9) === null && em.has(line as AudioNode));
 }
 if (failures() > 0) throw new Error(`${failures()} failed`);

@@ -21,15 +21,17 @@
   (`STEER.firePan`), less as it surrounds you; a downpour (`STEER.rain`) stays under your own steps and nearby voices. Under a roof the rain's hiss drops and dulls and its drops drum overhead (`STEER.roof`). Under rock it is heard only near a skylight, pouring down its shaft (`STEER.shaft` m from its rim, louder nearer), dulled until you stand under the hole. With your head under water
   (as the view shows it) everything is dulled through `engine.muffle` and the water's rumble closes round you (`STEER.under`).
   Thunder (`worldSounds.ts` `THUNDER`) leans toward the side it struck on: the crack clearly, the roll only a little.
-- 3D: `engine.spatial(right, up, ahead, open, prio)` takes one of 48 pooled HRTF channels (`emitters.ts`); when all are
-  busy the least important (loudness x prio, less as it nears its end) fades out for the newcomer, so nothing important is
-  ever dropped; a channel taken from a sound still fading glides to its new level and tone, so the fade never clicks. Held channels are re-checked 20 times a second (`follow`), so a sound stays where it happened as you turn and walk, but the HRTF is only re-aimed when the direction moves more than `POOL.turn` (0.05 rad) or the distance more than `POOL.reach` (8%): each re-aim makes the HRTF crossfade, the main cost in a fight. A channel stays taken exactly as long as notes are scheduled into it. `GameAudio.at(x, y, maxD, z?, prio?)`
+- 3D: `engine.spatial(right, up, ahead, open, prio)` takes one of up to 72 pooled HRTF channels (`emitters.ts`); when all are
+  busy a sound that matters clearly more (loudness x prio, `POOL.worth` times, less as the old one nears its end) takes the least one's, which
+  fades out; the channel glides to its new level and tone, so the fade never clicks. Held channels are re-checked 20 times a second (`follow`), so a sound stays where it happened as you turn and walk, but the HRTF is only re-aimed when the direction moves more than `POOL.turn` (0.05 rad) or the distance more than `POOL.reach` (8%): each re-aim makes the HRTF crossfade, the main cost in a fight. A channel stays taken exactly as long as notes are scheduled into it. `GameAudio.at(x, y, maxD, z?, prio?)`
   turns a world point into that frame and asks `soundPaths.ts` `hear()` how it gets to the ear. Blocked: the
   best way out (edges by the blockage, else an A* walk of <=96 1 m cells to the first spot that sees the ear, e.g. the
   door, else a bounce off a traced wall spot) becomes where it is heard from, at the walked distance, duller per detour;
   a second channel plays its lows from the true spot at the level that passes the wall (`SURFACES.through` per half
   metre). Results kept 0.5 s per source/listener cell. Prio: steps 0.5, ambience 0.6,
-  hits/deaths 1.3, voices 1.4-1.5. One-shot source budget: past 160 only sounds that matter start, 320 hard cap.
+  hits/deaths 1.3, voices 1.4-1.5. One-shot source budget (`VOICES`): past 280
+  only sounds that matter begin, past 480 none; it is asked once, when a sound takes its channel, and every part of a sound let in plays (asked part by part, a
+  crowd's doors lost latches and its talk lost syllables).
   Console `gameMusic.sounds()`.
 - Traced room sound (`acoustics.ts`): 48 rays from the head over a sphere, 120 a second round-robin (all at once after a
   jump), each bouncing 3 times off ground and 3D cells; each surface soaks lows/highs by its material's sound class

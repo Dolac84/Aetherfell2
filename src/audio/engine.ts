@@ -35,10 +35,13 @@ export interface NoiseOpts {
 }
 
 /**
- * Voice budget for one-shot sources. Past `soft`, only sounds that matter (near, clear, important) still start;
- * past `hard` nothing does, so a huge brawl can never choke the browser.
+ * How many one-shot sources may run at once. A sound is let in or left out whole, when it begins, never in pieces (a door
+ * without its latch, a word without its vowels): past `soft` only sounds that matter still begin, past `hard` none does,
+ * so a huge brawl can never choke the browser.
  */
-const VOICES = { soft: 160, hard: 320, matters: 0.2 };
+const VOICES = { soft: 280, hard: 480, matters: 0.2 };
+/** Seconds a source runs on past its envelope, which has reached silence by then. */
+const TAIL = 0.02;
 
 /**
  * How far ahead the browser renders sound. 'interactive' (the default, ~10 ms) leaves no slack: a busy frame on a
@@ -99,13 +102,18 @@ export class AudioEngine {
     this.sfxEcho = ctx.createGain();
     this.sfxEcho.connect(this.room.input);
     this.amb = this.bus(0.9, 0.6, this.room.input);
-    this.emitters = new Emitters(ctx, this.sfx, this.sfxEcho);
+    this.emitters = new Emitters(ctx, this.sfx, this.sfxEcho, this.lead, () => this.floor());
   }
 
-  /** May a source start into `dst` ending at `end`? Keeps its positioned channel taken till then. */
+  /** How much a new sound must matter to begin now: nothing while there is room, more in a crowd of sounds. */
+  private floor(): number {
+    const n = this.live;
+    return n >= VOICES.hard ? Infinity : n >= VOICES.soft ? VOICES.matters : 0;
+  }
+
+  /** May a source start into `dst` ending at `end`? Keeps its positioned channel taken till then; a sound let in plays all its parts. */
   private admit(dst: AudioNode, end: number): boolean {
-    if (this.voices >= VOICES.hard) return false;
-    if (this.voices >= VOICES.soft && (this.emitters.scoreOf(dst) ?? 1) < VOICES.matters) return false;
+    if (!this.emitters.has(dst) && this.live >= VOICES.hard) return false;
     this.emitters.hold(dst, end);
     return true;
   }
@@ -176,11 +184,9 @@ export class AudioEngine {
   }
 
   tone(dst: AudioNode, type: OscillatorType, freq: number, t: number, dur: number, level: number, o: ToneOpts = {}): void {
-    if (!(level > 0) || !(freq > 10) || !this.admit(dst, t + dur + 0.1)) return;
+    if (!(level > 0) || !(freq > 10) || !this.admit(dst, t + dur + TAIL)) return;
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
-    this.voices++;
-    osc.onended = () => { this.voices--; };
     const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(o.from ?? freq, t);
@@ -196,7 +202,7 @@ export class AudioEngine {
       lfo.connect(lg);
       lg.connect(osc.frequency);
       lfo.start(t);
-      lfo.stop(t + dur + 0.1);
+      lfo.stop(t + dur + TAIL);
     }
     this.envelope(g, t, o.attack ?? 0.005, Math.min(0.25, level), dur, o.hold);
     let head: AudioNode = osc;
@@ -224,25 +230,25 @@ export class AudioEngine {
       lfo.connect(depth);
       depth.connect(am.gain);
       lfo.start(t);
-      lfo.stop(t + dur + 0.1);
+      lfo.stop(t + dur + TAIL);
       head.connect(am);
       head = am;
     }
     head.connect(g);
     g.connect(dst);
     osc.start(t);
-    osc.stop(t + dur + 0.1);
+    osc.stop(t + dur + TAIL);
+    this.voices++;
+    osc.onended = () => { this.voices--; };
   }
 
   burst(dst: AudioNode, t: number, dur: number, level: number, type: BiquadFilterType, freq: number, o: NoiseOpts = {}): void {
-    if (!(level > 0) || !this.admit(dst, t + dur + 0.1)) return;
+    if (!(level > 0) || !this.admit(dst, t + dur + TAIL)) return;
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     // Looped (the seam is crossfaded) so a long burst from a late offset never runs off the end of the noise.
     src.loop = true;
-    this.voices++;
-    src.onended = () => { this.voices--; };
     const f = kRate(ctx.createBiquadFilter());
     f.type = type;
     f.frequency.setValueAtTime(freq, t);
@@ -253,7 +259,9 @@ export class AudioEngine {
     src.connect(f);
     f.connect(g);
     g.connect(dst);
-    src.start(t, Math.random() * 2, dur + 0.1);
+    this.voices++;
+    src.onended = () => { this.voices--; };
+    src.start(t, Math.random() * 2, dur + TAIL);
   }
 
   /** A looping filtered-noise bed whose level and colour can be steered smoothly; `wide` surrounds you instead of sitting in the middle. */

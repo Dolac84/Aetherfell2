@@ -22,14 +22,16 @@ export interface Spot {
 }
 
 const POOL = {
-  /** Channels at most; each keeps its own panner so none is built per sound. */
-  size: 48,
+  /** Channels at most; each keeps its own panner so none is built per sound. An idle one costs nothing. */
+  size: 72,
   /** Seconds a channel stays taken even if no note was scheduled into it. */
   minHold: 0.4,
   /** Channels built with the engine, before play: building one in the middle of a step can be felt. */
   ready: 16,
   /** Seconds an outplayed sound takes to fade when its channel is taken by a more important one. */
-  steal: 0.03,
+  steal: 0.06,
+  /** A ringing sound gives way only to one that matters this many times more: a cut-off tail is worse than a whole quiet sound left out. */
+  worth: 1.6,
   /** Loudness falls as 1 / (1 + d / falloff). */
   falloff: 7,
   /** Through a wall: what is left of the level, and the lowpass when fully shut off (Hz). */
@@ -77,6 +79,10 @@ export class Emitters {
     private readonly ctx: AudioContext,
     private readonly out: AudioNode,
     private readonly echoOut: AudioNode,
+    /** Seconds the browser may already have rendered past its clock: fades start after them, or they would be skipped and click. */
+    private readonly lead: number,
+    /** The least a new sound must matter to be begun now; past it every part of it plays (engine.ts `floor`). */
+    private readonly floor: () => number,
   ) {
     while (this.slots.length < POOL.ready) this.make();
   }
@@ -89,7 +95,7 @@ export class Emitters {
     const open = Math.max(0, Math.min(1, p.open));
     const level = (1 / (1 + d / POOL.falloff)) * (POOL.wallLevel + (1 - POOL.wallLevel) * open);
     const score = level * p.prio;
-    const slot = this.pick(now, score);
+    const slot = score < this.floor() ? null : this.pick(now, score);
     if (!slot) {
       this.dropped++;
       return null;
@@ -123,8 +129,8 @@ export class Emitters {
   /** A note was scheduled into `dst` until `end`: its channel stays taken till then. */
   hold(dst: AudioNode, end: number): void {
     const u = this.uses.get(dst);
-    if (u && u.slot.use === u && end > u.until) u.until = end;
-    if (u?.twin && u.twin.slot.use === u.twin && end > u.twin.until) u.twin.until = end;
+    if (u && end > u.until) u.until = end;
+    if (u?.twin && end > u.twin.until) u.twin.until = end;
   }
 
   /** Clears a channel for a new sound: one still ringing gives way with a quick fade (true when it was ringing). */
@@ -135,11 +141,11 @@ export class Emitters {
       // A sound still ringing gives way with a quick fade, never a click.
       if (old.until > now) {
         ringing = true;
-        old.gain.gain.setValueAtTime(1, now);
-        old.gain.gain.linearRampToValueAtTime(0, now + POOL.steal);
+        old.gain.gain.setValueAtTime(1, now + this.lead);
+        old.gain.gain.linearRampToValueAtTime(0, now + this.lead + POOL.steal);
       }
       const g = old.gain;
-      setTimeout(() => g.disconnect(), Math.max(0, old.until - now) * 1000 + 100);
+      setTimeout(() => g.disconnect(), Math.max(0, old.until + this.lead - now) * 1000 + 100);
     }
     return ringing;
   }
@@ -147,7 +153,7 @@ export class Emitters {
   /** Sets a channel's place, level, tone and echo; a channel taken from a sound still fading glides there, so the fade never jumps. */
   private aim(slot: Slot, p: Spot, d: number, level: number, tone: number, echo: number, now: number, glide = false): void {
     const set = (q: AudioParam, v: number): void => {
-      if (glide) q.setTargetAtTime(v, now, POOL.steal / 3);
+      if (glide) q.setTargetAtTime(v, now + this.lead, POOL.steal / 3);
       else q.setValueAtTime(v, now);
     };
     set(slot.lp.frequency, tone);
@@ -190,9 +196,9 @@ export class Emitters {
     }
   }
 
-  /** How much the sound playing into `dst` matters (undefined for outputs that are not positioned). */
-  scoreOf(dst: AudioNode): number | undefined {
-    return this.uses.get(dst)?.score;
+  /** Whether this output is a positioned sound, let in as a whole when it began. */
+  has(dst: AudioNode): boolean {
+    return this.uses.has(dst);
   }
 
   /** Channels holding a sound right now. */
@@ -216,7 +222,7 @@ export class Emitters {
       }
     }
     if (this.slots.length < POOL.size) return this.make();
-    return worst && worstScore < score ? worst : null;
+    return worst && worstScore * POOL.worth < score ? worst : null;
   }
 
   private make(): Slot {

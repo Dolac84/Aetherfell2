@@ -36,8 +36,8 @@ void main(){
   float d = length(off);
   o = vec4(r * r * here * (0.75 * exp(-d * 2.2) + 0.25 * exp(-d * 0.8)) * (0.3 + 0.7 * smoothstep(0.0, 0.35, d)), 0.0, 0.0, 1.0);
 }`;
-/** The sun map: `n` texels a side over `half` m each way round the eye, facing the sun; heights toward the sun packed in two bytes over `span` m from `low`. */
-export const SUN_MAP = { n: 192, half: 33.6, low: -64, span: 192, steps: 170 } as const;
+/** The sun map: `n` texels a side over `half` m each way round the eye, facing the sun; heights toward the sun kept as depth over `span` m from `low`. Fine texels, read blended: shaft edges must glide, not step. */
+export const SUN_MAP = { n: 384, half: 33.6, low: -64, span: 192, steps: 170, anchor: 16 } as const;
 const f1 = (v: number): string => v.toFixed(4);
 // Light shafts, first half: the sun's own view of the air round the eye. Each texel sends one ray down along the light (the
 // same rays as surfaces' shadows: walls, roofs, leaves, ships) and keeps how high toward the sun it is first stopped.
@@ -47,7 +47,6 @@ uniform vec3 uEye, uMid, uA, uB, uSunDir;
 ${SOLID_UNIFORMS}
 ${CASTER_SHADER}
 ${SOLID_SHADER}
-out vec4 o;
 void main(){
   vec2 g = (gl_FragCoord.xy / ${SUN_MAP.n}.0 * 2.0 - 1.0) * ${f1(SUN_MAP.half)};
   vec3 b = uMid + uA * g.x + uB * g.y;
@@ -57,12 +56,11 @@ void main(){
   vec3 t0 = min(lo, hi), t1 = max(lo, hi);
   float from = min(min(t1.x, t1.y), t1.z) - 0.01, to = max(max(max(t0.x, t0.y), t0.z), ${f1(-SUN_MAP.half - 6)});
   if (uSkyZ > -1e8) from = min(from, (uSkyZ - b.z) / max(uSunDir.z, 1e-4));
-  o = vec4(0.0); if (from <= to) return;
+  gl_FragDepth = 0.0; if (from <= to) return;
   float hit = rayHit(b + uSunDir * from, -uSunDir, from - to, ${SUN_MAP.steps}, true, -1);
   if (hit < 0.0) return;
   if (hit == 0.0) hit = gFrameT; // a moving frame: told apart by its own distance
-  float v = floor(clamp((from - hit - ${f1(SUN_MAP.low)}) / ${f1(SUN_MAP.span)}, 0.0, 1.0) * 65534.0) + 1.0;
-  o = vec4(floor(v / 256.0) / 255.0, mod(v, 256.0) / 255.0, 0.0, 1.0);
+  gl_FragDepth = clamp((from - hit - ${f1(SUN_MAP.low)}) / ${f1(SUN_MAP.span)}, 0.0, 1.0);
 }`;
 // Second half: each pixel walks its view ray through the air up to `uReach` metres and adds the stretches the sun reaches by
 // that map (one read a step), so beams show from the side through windows and gaps.
@@ -70,14 +68,16 @@ export const SHAFT_FS = (n: number, steps: number): string => `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 uniform sampler2D uDepth; uniform vec3 uEye, uFwd, uRight, uUp, uSunDir; uniform vec2 uTan, uSize, uHalf;
 uniform float uNear, uFar, uReach, uDens, uOpen, uFwdK, uCloudK;
-uniform highp sampler2D uSunMap; uniform vec3 uFromMid, uA, uB; uniform float uSkyZ;
+uniform highp sampler2DShadow uSunMap; uniform vec3 uFromMid, uA, uB; uniform float uSkyZ;
 uniform ivec3 uSolid0;
 ${FAR_SHADE_SHADER}
 out vec4 o;
+// How much of the 3 x 3 texels round this spot the sun reaches at its height (0..1), blended by nearness (the card's own compare).
 float sunAt(vec3 q){
-  vec2 v = texelFetch(uSunMap, clamp(ivec2((vec2(dot(q, uA), dot(q, uB)) / ${f1(SUN_MAP.half)} * 0.5 + 0.5) * ${SUN_MAP.n}.0), ivec2(0), ivec2(${SUN_MAP.n - 1})), 0).rg * 255.0;
-  float h = v.r * 256.0 + v.g;
-  return h < 0.5 || dot(q, uSunDir) > (h - 1.0) / 65534.0 * ${f1(SUN_MAP.span)} + ${f1(SUN_MAP.low)} ? 1.0 : 0.0;
+  vec3 c = vec3(vec2(dot(q, uA), dot(q, uB)) / ${f1(SUN_MAP.half * 2)} + 0.5, (dot(q, uSunDir) - ${f1(SUN_MAP.low)}) / ${f1(SUN_MAP.span)});
+  float s = 0.0;
+  for (int k = 0; k < 4; k++) s += texture(uSunMap, c + vec3(float(k & 1) - 0.5, float(k >> 1) - 0.5, 0.0) * ${(2 / SUN_MAP.n).toFixed(6)});
+  return s * 0.25;
 }
 void main(){
   vec2 uv = gl_FragCoord.xy / uHalf; ivec2 px = min(ivec2(uv * uSize), ivec2(uSize) - 1);
