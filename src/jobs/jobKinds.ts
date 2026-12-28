@@ -5,9 +5,10 @@
  * changes stays on the main thread. A worker keeps its own caches of the seed's land (ways, city plans, town prints),
  * so nothing but the request and the finished arrays crosses between cores. Render never imports this file.
  */
-import { CHUNK_SIZE, type Chunk, type SamplerSource, type WorldSampler } from '../types';
+import { CHUNK_SIZE, type Chunk, type Location, type SamplerSource, type Vec2, type WorldSampler } from '../types';
 import { landOf } from '../sim/world/terrain';
 import { chunkRows } from '../sim/world/chunkgen';
+import { fallsOf } from '../sim/world/ports';
 import { LatticeSampler } from '../sim/world/underworld';
 import { farPrintsIn, rarePrints, warmPrints } from '../sim/world/farPlaces';
 import { blockRows } from '../render/raycaster/terrainLodBuild';
@@ -69,6 +70,11 @@ export const JOBS = {
     while (!t.prepare(x, y, x + CHUNK_SIZE, y + CHUNK_SIZE, 1)) yield;
     return yield* chunkRows(t, a.cx, a.cy);
   },
+  /** Where a place is come at from the sea (`sim/world/ports.ts`). */
+  falls: function* (a: { seed: number; kind: string; pos: Vec2; radius: number; known: boolean }): Generator<void, NonNullable<Location['falls']>> {
+    landOf(a.seed);
+    return yield* fallsOf(a.seed, a, a.known);
+  },
   /** One far-land block (`render/raycaster/terrainLodBuild.ts`). */
   lodBlock: (a: { src: SamplerSource; level: number; bx: number; by: number }): Generator<void, LodBlock> => blockRows(samplerFor(a.src), a.level, a.bx, a.by),
   /** The towns reaching into a box, printed (`sim/world/farPlaces.ts`), as copies of their far shapes; `rare`: its wonders alone. */
@@ -104,11 +110,31 @@ export function startJob(kind: JobKind, args: unknown): Generator<void, unknown>
 }
 
 /** What the main thread sends a worker, and what comes back. */
+/** Parts of a job's args many asks share, whole objects never changed: a core is sent each once and told its number after that. */
+export const HELD: Partial<Record<JobKind, readonly string[]>> = { paint: ['asm', 'cards'] };
+/** How many such parts a core keeps (the longest unused go first). */
+export const HELD_MOST = 600;
+
 export interface JobRequest {
   id: number;
   kind: JobKind;
-  args: unknown;
+  args: Record<string, unknown>;
+  /** Shared parts by arg name: their numbers, with the part itself the first time. */
+  held?: [name: string, no: number, part?: unknown][];
+  /** Numbers of parts it need keep no longer. */
+  drop?: number[];
 }
+/** On the core: a job's args with their shared parts back in, new parts kept in `parts` and old ones let go. */
+export function wholeArgs(m: JobRequest, parts: Map<number, unknown>): Record<string, unknown> {
+  const args = { ...m.args };
+  for (const h of m.held ?? []) {
+    if (h.length > 2) parts.set(h[1], h[2]);
+    args[h[0]] = parts.get(h[1]);
+  }
+  for (const no of m.drop ?? []) parts.delete(no);
+  return args;
+}
+
 export interface JobReply {
   id: number;
   result?: unknown;

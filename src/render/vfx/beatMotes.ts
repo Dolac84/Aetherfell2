@@ -3,6 +3,7 @@ import type { SimState } from '../../types';
 import { CONTENT, beatRow, beatsBy } from '../../content';
 import { fx } from './particleKinds';
 import type { MoteSink } from './thingEmitters';
+import { bodiesNear } from '../../nearby';
 
 const RANGE = 50;
 
@@ -11,7 +12,7 @@ export class BeatMotes {
 
   emit(out: MoteSink, state: SimState, camX: number, camY: number): void {
     const now = new Map<number, string>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, camX, camY, RANGE)) {
       if (!o.actor || o.dead || Math.hypot(o.pos.x - camX, o.pos.y - camY) > RANGE) continue;
       const on = beatRow(CONTENT, o);
       const m = on?.row.beat?.motes;

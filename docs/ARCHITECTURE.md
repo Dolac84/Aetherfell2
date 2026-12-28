@@ -65,7 +65,9 @@ arrays: far-land blocks (`lodBlock`) and far town prints (`farPrints`), sprite p
 (ways, city plans, prints); jobs in the same 4 km square (`lanes.ts`) go to the same core, so nothing is planned twice
 and only small requests go out and finished arrays come back (moved, not copied). The sim, near chunks and anything the
 world changes stay on the main thread. A new job = a generator in `JOBS`; without workers the pool runs it here, a little
-a frame. Never give a job state the sim changes (it would differ between cores and friends).
+a frame. Never give a job state the sim changes (it would differ between cores and friends). Big args many jobs share
+(`HELD`: a body's parts) go to a core once and are kept there; hand over the very same object to be recognised.
+The sim itself uses two: near ground, and how a place is come at by sea (`falls`).
 
 Inside `sim/`, systems meet through state, the effect queue, and `SimContext` services (`tiles`,
 `matter`, `query`, `rng`, `emit`, `spawn`, `dropItems`, `build`, `content`). Two small queues besides
@@ -74,8 +76,17 @@ network messages: never rename a released id; add new, retire old.
 
 ## One 20 Hz tick
 
+A step's early part is worked out in the time drawn frames leave over before it is due (`sim/ahead.ts`, `clock/spread.ts`): who came
+and went, weather, the world system, then each creature's thinking, one piece at a time. `step()` does what is left, then
+keys, players, bodies, blows and the rest. However it is cut the result is the same to the byte (`aheadSmoke`), so: a
+system that takes long is written as a generator and yields at whole pieces, and anything that changes the world from
+outside a step calls `early.close()` first. Calling a generator without looping over it does nothing.
+
+What drawing and sounds want to know of what is about the eye comes from `src/nearby.ts` (`thingsNear`, `bodiesNear`,
+`shipsAbout`: one look a step for all of them); never loop over `state.entities` in a frame.
+
 ```
-commands → weather → world (places) → player → cheats → ai → melee → magic
+commands → weather → world (places) → ai (thinks) → keys → player → cheats → turning → melee → magic
 → physics → interaction → statuses → effects (applies everything) → ecology (reads this tick's kills) → rpg → craft (airships, boats) → social → barks
 → cleanup (remove dead, publish tile/cell changes)
 ```

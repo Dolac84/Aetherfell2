@@ -37,11 +37,13 @@ export function bodyPace(c: Content, e: Entity, o: { held: ThingDef | null; swim
   let k = 1 + (a.sheet.skills.athletics.level - 1) * P.athletics;
   if (e.npc && c.roles[e.npc.role]?.old) k *= P.aged;
   if (o.swimming) k *= P.swim;
+  const most = o.feather ? Infinity : carryLimit(c, a.sheet);
+  const worn = o.feather ? 0 : wornWeight(c, e.worn);
   // Worn gear weighs on every step, and far more in deep water.
-  if (!o.feather) k *= 1 - burdenCost(c, e, c.rules.burden.pace * (o.swimming ? c.rules.burden.swim : 1));
+  if (worn) k *= 1 - Math.min(c.rules.burden.most, (worn / Math.max(1, most)) * (c.rules.burden.pace * (o.swimming ? c.rules.burden.swim : 1)));
   if (a.guard) k *= P.guard;
   if (a.charge != null) k *= c.rules.combat.charge.slow;
-  if (!o.feather && bodyLoad(c, e, o.held) > carryLimit(c, a.sheet)) k *= P.over;
+  if (!o.feather && stackWeight(bagOf(e)) + worn + (o.held ? o.held.body.mass * P.held : 0) > most) k *= P.over;
   if (o.tow !== undefined && !o.feather) k *= o.tow;
   if (a.crouch) k *= P.crouch;
   if (a.sheet.channel) k *= P.channel;

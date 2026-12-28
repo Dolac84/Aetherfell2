@@ -121,6 +121,7 @@ const STAIN = [0, 0.16, 0.34, 0.58];
  * limbs (the torso) has one, by the body's own lost health.
  */
 export function woundsOf(e: Entity): Record<string, number[]> | null {
+  if (e.hp >= e.maxHp && !e.limbHarm) return null;
   let out: Record<string, number[]> | null = null;
   const lostHp = e.maxHp > 0 ? 1 - Math.max(0, e.hp) / e.maxHp : 0;
   for (const [r, d] of Object.entries(CONTENT.gear.regions)) {

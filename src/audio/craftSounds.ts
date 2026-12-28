@@ -4,6 +4,7 @@ import { CONTENT, thingDef } from '../content';
 import type { AudioEngine } from './engine';
 import type { GameAudio } from './gameAudio';
 import { jit, rnd, strike } from './sfx';
+import { shipsAbout } from '../nearby';
 
 /** All numbers live here. Speeds are m/s; `full` is the speed where a loop is at its loudest. */
 const SHIP = {
@@ -83,7 +84,7 @@ export class CraftSounds {
     // The nearest craft sets the loops: loud aboard, fading with distance.
     let near = 0;
     let speed = 0;
-    for (const c of state.entities.values()) {
+    for (const c of shipsAbout(state, me.pos.x, me.pos.y)) {
       if (!c.craft || c.dead) continue;
       const d = Math.hypot(c.pos.x - me.pos.x, c.pos.y - me.pos.y, (c.z ?? 0) - me.z);
       const n = me.aboard === c.id ? 1 : Math.max(0, 1 - d / SHIP.hear);
@@ -105,7 +106,7 @@ export class CraftSounds {
     this.near = near;
     this.speed = speed;
     // An anchor being wound in: the chain rattles over the winch; stowed, it lands on deck with a clank.
-    for (const o of state.entities.values()) {
+    for (const o of this.reeling.size > 0 ? state.entities.values() : shipsAbout(state, me.pos.x, me.pos.y)) {
       const reel = !!o.tether?.reel;
       if (!reel && !this.reeling.has(o.id)) continue;
       const out = a.at(o.tether?.top?.x ?? o.pos.x, o.tether?.top?.y ?? o.pos.y, SHIP.chain.hear);
@@ -126,7 +127,7 @@ export class CraftSounds {
     loops.rumble.filter.frequency.setTargetAtTime(SHIP.rumble.freq + speed * SHIP.rumble.perSpeed, now, 0.6);
     loops.rigging.filter.frequency.setTargetAtTime(SHIP.rigging.freq + speed * SHIP.rigging.perSpeed, now, 0.6);
     // Levers click past each notch as they are worked (fuel tanks drain smoothly and stay quiet).
-    for (const s of state.entities.values()) {
+    for (const s of shipsAbout(state, me.pos.x, me.pos.y)) {
       if (!s.control) continue;
       const st = thingDef(CONTENT, s.def).station;
       if (!st || st.feed) continue;

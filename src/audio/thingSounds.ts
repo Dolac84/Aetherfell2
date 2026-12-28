@@ -5,9 +5,13 @@ import type { GameAudio } from './gameAudio';
 import { rnd, stable } from './sfx';
 import { playPart } from './sfx/part';
 import { STANDING_SOUNDS } from './standingSounds';
+import { thingsNear } from '../nearby';
 
 /** Looked over this often (s); the nearest this many are heard; wind twice what stirs a thing makes it sound twice as often, up to `gale` times, and louder up to `loud`; each is up to `own` off its kind's pitch. */
 const STAND = { look: 0.2, most: 5, gale: 3, own: 0.18, loud: 1.6 };
+
+/** As far as the loudest of them is heard (m). */
+const FAR = Math.max(...Object.values(STANDING_SOUNDS).map((s) => s.far));
 
 export class ThingSounds {
   private due = new Map<number, number>();
@@ -20,7 +24,7 @@ export class ThingSounds {
     this.timer = STAND.look;
     const blow = CONTENT.realms[state.realm]?.sky === false ? 0 : Math.hypot(state.weather.wind.x, state.weather.wind.y);
     const near: { o: Entity; id: string; d: number }[] = [];
-    for (const o of state.entities.values()) {
+    for (const o of thingsNear(state, me.pos.x, me.pos.y, FAR)) {
       if (o.actor || o.dead || o.heldBy !== null) continue;
       const id = thingDef(CONTENT, o.def).sounds;
       const s = id ? STANDING_SOUNDS[id] : undefined;

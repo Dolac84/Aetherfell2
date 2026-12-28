@@ -2,6 +2,7 @@
 import { type AirRingDef, type ReadonlyTiles, type SimEvent, type SimState, unpackKey, unpackSpot } from '../../types';
 import { CONTENT, spellFor, thingDef } from '../../content';
 import { AIR_WARPS } from '../../content/airWarps';
+import { thingsNear } from '../../nearby';
 
 /** Floats per warp: x y z, reach (m: a ring's widest, heat's half width), kind (0 ring, 1 heat), bend (px), age 0..1 (rings), height (m: heat's column). */
 export const WARP_STRIDE = 8;
@@ -84,7 +85,7 @@ export class AirWarps {
       const p = state.volume.placeOf(c.x, c.y, c.z);
       add(p.x, p.y, p.z);
     }
-    for (const e of state.entities.values()) {
+    for (const e of thingsNear(state, camX, camY, H.reach)) {
       if (e.dead || (e.pos.x - camX) ** 2 + (e.pos.y - camY) ** 2 > reach2) continue;
       const d = thingDef(CONTENT, e.def);
       // The same big flames that throw flame motes (campfires, hearths, braziers), not a torch.

@@ -1,14 +1,14 @@
 // Makes a craft: its hull cells written into a quiet corner of the 3D layer and its fittings set aboard
 import type { Content, CraftDef, Entity, SimContext, ThingId } from '../../types';
 import { thingDef } from '../../content';
-import { hullLaid, hullOf } from '../hulls';
+import { hullLaid, hullOf, planCells } from '../hulls';
 import { aboard } from '../hullRoom';
 
-/** Lays one kind's hull ahead of need (a step each, as a world starts), so no ship's coming is felt. */
+/** Lays and lists one kind's hull ahead of need (a step each, as a world starts), so no ship's coming is felt. */
 export function warmHulls(ctx: SimContext): void {
   for (const cd of crafts(ctx.content)) {
     if (hullLaid(cd)) continue;
-    hullOf(cd, ctx.state.volume);
+    planCells(cd, ctx.state.volume);
     return;
   }
 }

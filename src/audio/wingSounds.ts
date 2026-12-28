@@ -3,6 +3,7 @@ import type { Entity, SimState } from '../types';
 import { CONTENT, thingDef } from '../content';
 import { fatigue, rnd, wings } from './sfx';
 import type { GameAudio } from './gameAudio';
+import { bodiesNear } from '../nearby';
 
 export class WingSounds {
   private aloft = new Map<number, boolean>();
@@ -16,7 +17,7 @@ export class WingSounds {
     this.timer = 0.1;
     const t = e.now;
     const seen = new Map<number, boolean>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, me.pos.x, me.pos.y, 60)) {
       if (o.dead || !o.actor) continue;
       const def = thingDef(CONTENT, o.def);
       if (!def.actor?.fly) continue;

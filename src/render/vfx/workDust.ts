@@ -3,6 +3,7 @@ import type { BurstDef, SimEvent, SimState } from '../../types';
 import { CONTENT, itemDef, madeMaterial, pieceOf, placesInWorld, workMaterials } from '../../content';
 import { fx } from './particleKinds';
 import type { MoteSink } from './thingEmitters';
+import { bodiesNear } from '../../nearby';
 
 /** Metres in front and above the feet where the hands work. */
 const HANDS = { ahead: 0.55, up: 0.9, own: 1.1, range: 50 } as const;
@@ -15,7 +16,7 @@ export class WorkDust {
   emit(out: MoteSink, state: SimState, camX: number, camY: number): void {
     const every = CONTENT.rules.crafting.stroke;
     const now = new Map<number, string>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, camX, camY, HANDS.range)) {
       const w = o.actor?.working;
       const d0 = Math.hypot(o.pos.x - camX, o.pos.y - camY);
       if (!w || o.dead || d0 > HANDS.range) continue;

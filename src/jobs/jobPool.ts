@@ -6,7 +6,7 @@
  * crosses between cores; a core with nothing as pressing of its own helps another lane (`HELP`). Quick jobs (`QUICK`) have no lane: the freest core takes them at once, a few at a time, beside its long job. Results are handed out in `pump` (once a frame), never in the middle of drawing.
  * Without workers (none allowed, or every one failed) the same jobs run here as generators inside `pump`'s budget.
  */
-import { QUICK, type JobArgs, type JobKind, type JobReply, type JobResult, startJob } from './jobKinds';
+import { HELD, HELD_MOST, QUICK, type JobRequest, type JobArgs, type JobKind, type JobReply, type JobResult, startJob } from './jobKinds';
 
 export { LANE_SPAN, laneOf } from './lanes';
 
@@ -31,6 +31,8 @@ interface Core {
   busy: boolean;
   /** Quick jobs it has been handed and not answered. */
   quick: number;
+  /** The shared parts it holds, by number, longest unused first (jobKinds.ts HELD). */
+  held: Map<unknown, number>;
 }
 
 /** A core leaves its own lane for a job wanted this much sooner (m of priority) than its own best: it works out that land again, but near ground never queues behind far. */
@@ -54,7 +56,7 @@ export class JobPool {
     if (!make) return;
     try {
       for (let i = 0; i < count; i++) {
-        const c: Core = { w: make(), busy: false, quick: 0 };
+        const c: Core = { w: make(), busy: false, quick: 0, held: new Map() };
         c.w.onmessage = (e: MessageEvent<JobReply>) => this.reply(c, e.data);
         c.w.onerror = (e) => (e.preventDefault(), this.lose(c));
         this.cores.push(c);
@@ -167,7 +169,31 @@ export class JobPool {
     const id = this.nextId++;
     this.running.set(id, { key, ask: a, core: c });
     this.runningKeys.set(key, id);
-    c.w.postMessage({ id, kind: a.kind, args: a.args });
+    c.w.postMessage(this.request(c, id, a));
+  }
+
+  /** The job as this core needs to hear it: shared parts it already holds go as their numbers. */
+  private request(c: Core, id: number, a: Ask): JobRequest {
+    const args = { ...(a.args as Record<string, unknown>) };
+    const names = HELD[a.kind];
+    if (!names) return { id, kind: a.kind, args };
+    const held: NonNullable<JobRequest['held']> = [];
+    for (const name of names) {
+      const part = args[name];
+      delete args[name];
+      const had = c.held.get(part);
+      const no = had ?? this.nextId++;
+      c.held.delete(part);
+      c.held.set(part, no);
+      held.push(had === undefined ? [name, no, part] : [name, no]);
+    }
+    const drop: number[] = [];
+    for (const [part, no] of c.held) {
+      if (c.held.size <= HELD_MOST) break;
+      c.held.delete(part);
+      drop.push(no);
+    }
+    return { id, kind: a.kind, args, held, ...(drop.length ? { drop } : {}) };
   }
 
   private reply(c: Core, m: JobReply): void {

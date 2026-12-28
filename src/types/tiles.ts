@@ -1,4 +1,5 @@
 export type { SurfaceLayer, SurfaceDef, BiomeWhen, BiomeDef, BiomeWeights, LandLayer, LandMask, CountryId, CountriesDef, WayGradeDef, DeckLook, ShoreRule, SurfaceRelief, WaterGenDef, WorldGenDef } from './worldgen';
+import type { Location } from './world';
 import type { ShownState } from './matter';
 import type { YieldDef } from './defs/recipes';
 /**
@@ -178,6 +179,8 @@ export interface GroundMaker {
   want(cx: number, cy: number, far: number): void;
   /** Hands a finished chunk over (once). */
   take(cx: number, cy: number): Chunk | undefined;
+  /** Where a place is come at from the sea (`known`: its harbour may be laid out by now); undefined until that is worked out. */
+  falls(place: Location, known: boolean): Location['falls'];
 }
 
 /** Plain snapshot of one tile, used in tileChanged events and network sync. */

@@ -3,6 +3,7 @@ import type { Entity, SimState } from '../../types';
 import { CHUNK_SIZE, packKey } from '../../types';
 import { CONTENT, aName, handTaken, itemDef, thingDef, tileAhead } from '../../content';
 import { esc } from './bagParts';
+import { thingsNear } from '../../nearby';
 
 export function promptText(state: SimState, e: Entity): string {
   const p = e.player;
@@ -20,7 +21,7 @@ export function promptText(state: SimState, e: Entity): string {
   }
   let best: Entity | null = null;
   let bd = 2.8;
-  for (const o of state.entities.values()) {
+  for (const o of thingsNear(state, e.pos.x, e.pos.y, bd)) {
     if (o === e || o.dead) continue;
     const dx = o.pos.x - e.pos.x;
     const dy = o.pos.y - e.pos.y;

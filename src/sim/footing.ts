@@ -16,7 +16,10 @@ export function surfaceUnder(ctx: SimContext, e: Entity): TileInfo | null | unde
 
 /** How much of its speed a thing resting here keeps each second: its material's slide, made slicker by states on it (frost). */
 export function slideAt(ctx: SimContext, x: number, y: number, z: number): number {
-  const s = spotUnder(ctx, x, y, z);
+  return slideOf(ctx, spotUnder(ctx, x, y, z));
+}
+
+function slideOf(ctx: SimContext, s: { x: number; y: number; z: number }): number {
   let slide = ctx.matter.info(s.x, s.y, s.z)?.slide ?? 0.02;
   for (const id of SHOWN_STATES) {
     const to = ctx.content.matterStates[id].slide;
@@ -42,7 +45,7 @@ export function footing(ctx: SimContext, e: Entity): { step: number; keep: numbe
     const depth = tiles.waterLevel(e.pos.x, e.pos.y) - Math.max(e.z, tiles.ground(e.pos.x, e.pos.y));
     if (depth > 0) step /= 1 + depth * f.wade;
   }
-  const slick = (slideAt(ctx, e.pos.x, e.pos.y, e.z) - f.firm) / (1 - f.firm);
+  const slick = (slideOf(ctx, s) - f.firm) / (1 - f.firm);
   // Linear in slickness, not a power: a power keeps half the speed on the faintest frost.
   return { step, keep: slick > 0 ? Math.pow(Math.min(0.95, slick * f.grip), ctx.dt * 20) : 0 };
 }

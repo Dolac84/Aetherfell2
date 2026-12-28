@@ -3,6 +3,7 @@ import type { Entity, SimState } from '../../types';
 import { CONTENT, wornGlider } from '../../content';
 import { fx } from './particleKinds';
 import type { MoteSink } from './thingEmitters';
+import { bodiesNear } from '../../nearby';
 
 /** All numbers live here, in metres: wingtips out to the side and above the feet, and the gap between motes. */
 const TRAIL = { side: 1.6, up: 2.4, gap: 0.2, most: 60, jump: 10, range: 90 } as const;
@@ -13,7 +14,7 @@ const last = new Map<number, { lx: number; ly: number; rx: number; ry: number; z
 /** Lays motes along the path each open glider's wingtips took since the last frame, so the trail stays an unbroken line. */
 export function emitGlideTrails(out: MoteSink, state: SimState, camX: number, camY: number): void {
   for (const [id] of last) if (!state.entities.get(id)?.player?.gliding) last.delete(id);
-  for (const e of state.entities.values()) {
+  for (const e of bodiesNear(state, camX, camY, TRAIL.range)) {
     if (!e.player?.gliding) continue;
     const trail = wornGlider(CONTENT, e)?.glide?.trail;
     if (!trail || Math.hypot(e.pos.x - camX, e.pos.y - camY) > TRAIL.range) continue;

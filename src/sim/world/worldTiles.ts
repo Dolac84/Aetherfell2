@@ -26,8 +26,8 @@ export const SEASON_STATE = SHOWN_STATES.find((s) => MATTER_STATES[s].season);
 const FALLOW = 24 * 60 * TICK_RATE;
 
 export class WorldTiles implements TileAccess {
-  private lastKey = Number.NaN;
-  private last: Chunk | null = null;
+  /** The chunks last asked for, one a slot by its place in an 8 by 8 square: nearly every look at the land is answered here. */
+  private readonly lately: (Chunk | null)[] = new Array<Chunk | null>(64).fill(null);
   /** Chunks being built a few rows a step (grow), by key, with the realm they belong to. */
   private growing = new Map<number, { realm: string; rows: Generator<void, Chunk> }>();
   /** While a step runs, reading ground not made yet never makes it (a stall; the world system makes ground, a few rows a
@@ -57,8 +57,10 @@ export class WorldTiles implements TileAccess {
   ) {}
 
   chunk(cx: number, cy: number): Chunk {
+    const at = (cx & 7) | ((cy & 7) << 3);
+    const had = this.lately[at];
+    if (had && had.cx === cx && had.cy === cy) return had;
     const key = packKey(cx, cy);
-    if (key === this.lastKey && this.last) return this.last;
     let c = this.state.chunks.get(key);
     if (!c) {
       if (CONTENT.realms[this.state.realm]?.ground === 'lattice') {
@@ -72,8 +74,7 @@ export class WorldTiles implements TileAccess {
       }
       this.state.chunks.set(key, c);
     }
-    this.lastKey = key;
-    this.last = c;
+    this.lately[at] = c;
     return c;
   }
 
@@ -134,8 +135,10 @@ export class WorldTiles implements TileAccess {
   }
 
   loaded(x: number, y: number): boolean {
-    const key = packKey(Math.floor(Math.floor(x) / CS), Math.floor(Math.floor(y) / CS));
-    return (key === this.lastKey && this.last !== null) || this.state.chunks.has(key);
+    const cx = Math.floor(Math.floor(x) / CS);
+    const cy = Math.floor(Math.floor(y) / CS);
+    const had = this.lately[(cx & 7) | ((cy & 7) << 3)];
+    return (had && had.cx === cx && had.cy === cy) || this.state.chunks.has(packKey(cx, cy));
   }
 
   peekChunk(cx: number, cy: number): Chunk | undefined {
@@ -146,15 +149,16 @@ export class WorldTiles implements TileAccess {
     return this.state.chunks.values();
   }
 
-  /** Forget the one-chunk lookup cache (after chunks are unloaded). */
+  /** Forget the chunks lately asked for (after chunks are unloaded or swapped). */
   resetCache(): void {
-    this.lastKey = Number.NaN;
-    this.last = null;
+    this.lately.fill(null);
   }
 
   private read(cx: number, cy: number): Chunk {
+    const had = this.lately[(cx & 7) | ((cy & 7) << 3)];
+    if (had && had.cx === cx && had.cy === cy) return had;
     const key = packKey(cx, cy);
-    if (!this.peek || key === this.lastKey || this.state.chunks.has(key) || CONTENT.realms[this.state.realm]?.ground === 'lattice') return this.chunk(cx, cy);
+    if (!this.peek || this.state.chunks.has(key) || CONTENT.realms[this.state.realm]?.ground === 'lattice') return this.chunk(cx, cy);
     let s = this.standIns.get(key);
     if (s) return s;
     if (this.standIns.size > 256) this.standIns.clear();

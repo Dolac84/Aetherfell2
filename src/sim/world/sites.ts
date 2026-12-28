@@ -203,23 +203,45 @@ export function siteFinished(seed: number, rx: number, ry: number, rawGround: (x
   return !site || site.layout.shape !== 'city' || !gateRule.current || site.gates.length === 0 || finalCache.has(`${seed}:${rx}:${ry}`);
 }
 
+/** The same, answered without laying anything out: is a city's finished plan at hand? */
+export function siteAtHand(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): boolean {
+  const key = `${seed}:${rx}:${ry}`;
+  return finalCache.has(key) || (cache.has(key) && siteFinished(seed, rx, ry, rawGround));
+}
+
 /**
  * One piece of the costly work on a region's place: a few slices of its plan as first laid out, then (`final`) of the
  * plan with only the gates roads use. True once nothing is left; the call that finishes a stage still says false.
  */
 export function siteStep(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number, final = true): boolean {
+  return sitePiece(seed, rx, ry, rawGround, final, SLICES) === 'done';
+}
+
+/** The same step's work on a region's finished place, handed out a slice at a time. */
+export function* sitePieces(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number): Generator<void, boolean> {
+  for (let k = 0; k < SLICES; k++) {
+    const did = sitePiece(seed, rx, ry, rawGround, true, 1);
+    if (did === 'done') return true;
+    yield;
+    if (did === 'piece') return false;
+  }
+  return false;
+}
+
+/** 'slice': some of a plan was worked, more may follow in the same step; 'piece': something costly of its own was (rivers, a way). */
+function sitePiece(seed: number, rx: number, ry: number, rawGround: (x: number, y: number) => number, final: boolean, slices: number): 'done' | 'slice' | 'piece' {
   if (!cache.has(`${seed}:${rx}:${ry}`)) {
     // A city's plan asks for the water all over its ground: those rivers are traced a few a step first.
-    if (!pending.has(`raw:${seed}:${rx}:${ry}`) && !riversReady(seed, rx, ry, rawGround)) return false;
-    rawStep(seed, rx, ry, rawGround, SLICES);
-    return false;
+    if (!pending.has(`raw:${seed}:${rx}:${ry}`) && !riversReady(seed, rx, ry, rawGround)) return 'piece';
+    rawStep(seed, rx, ry, rawGround, slices);
+    return 'slice';
   }
-  if (!final || siteFinished(seed, rx, ry, rawGround)) return true;
+  if (!final || siteFinished(seed, rx, ry, rawGround)) return 'done';
   // The final plan opens gates only where ways leave: those are routed first, a piece a step.
   const raw = rawSiteInRegion(seed, rx, ry, rawGround);
-  if (raw && gateRule.warm && !gateRule.warm(seed, raw)) return false;
-  finalStep(seed, rx, ry, rawGround, SLICES);
-  return false;
+  if (raw && gateRule.warm && !gateRule.warm(seed, raw)) return 'piece';
+  finalStep(seed, rx, ry, rawGround, slices);
+  return 'slice';
 }
 
 /** True once the rivers under a city's whole ground (its widest outline and the streets past it) are traced, or it is no city. */

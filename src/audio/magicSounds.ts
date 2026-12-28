@@ -3,6 +3,7 @@ import type { Entity, SimEvent, SimState, SpellId } from '../types';
 import { CONTENT, spellFor } from '../content';
 import type { GameAudio } from './gameAudio';
 import { jit, runSpell, rnd } from './sfx';
+import { thingsNear } from '../nearby';
 
 /** Each state of a spell: loudness, one breath and the gap to the next (s), how far it is heard (m), its weight when channels run short. */
 const RUNS = {
@@ -30,7 +31,7 @@ export class MagicSounds {
     if (!e || this.timer > 0) return;
     this.timer = LOOK;
     const on: { o: Entity; run: Run; spell: SpellId; d: number; k: number }[] = [];
-    for (const o of state.entities.values()) {
+    for (const o of thingsNear(state, me.pos.x, me.pos.y, RUNS.fly.far)) {
       if (o.dead || (!o.projectile && !o.actor)) continue;
       const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y, o.z - me.z);
       const put = (run: Run, spell: SpellId, k = 1): void => {

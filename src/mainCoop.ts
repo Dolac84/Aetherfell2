@@ -172,6 +172,11 @@ export class CoopPlay {
     if (this.run?.done) this.leaveRun(this.run);
   }
 
+  /** Between steps, solo or host: works on the next one while `more` says so (Simulation.ahead). A guest has no steps to run. */
+  ahead(more: () => boolean): boolean {
+    return this.guest || this.sim.ahead(more);
+  }
+
   /** Everyone in our realm lies down but somebody elsewhere is up: the sleepers are told who the night waits for. */
   private sayWaiting(events: SimEvent[]): void {
     const part = this.run ?? this.desk;

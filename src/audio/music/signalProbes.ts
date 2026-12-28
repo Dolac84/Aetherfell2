@@ -5,6 +5,7 @@ import { selfProbe, townProbe, worldProbe } from './signalProbesYou';
 import { TILES } from '../../content/tiles';
 import { groundTile } from '../../content/matterStates';
 import { unpackKey, unpackSpot } from '../../types';
+import { bodiesNear } from '../../nearby';
 
 
 /** How fast each signal follows its target, in seconds (rise, fall). Danger arrives fast and leaves slowly. */
@@ -176,7 +177,7 @@ export const creaturesProbe: SignalProbe = ({ state, me }, o) => {
   let friends = 0;
   let people = 0;
   let show = 0;
-  for (const e of state.entities.values()) {
+  for (const e of bodiesNear(state, me.pos.x, me.pos.y, 70)) {
     if (e.id === me.id || e.dead) continue;
     const d = Math.hypot(e.pos.x - me.pos.x, e.pos.y - me.pos.y);
     if (e.actor?.playing && d < 35) show = Math.max(show, 1 - Math.max(0, d - 12) / 23);

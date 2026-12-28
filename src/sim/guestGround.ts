@@ -13,6 +13,6 @@ export class GuestGround {
     const e = id !== undefined ? sim.state.entities.get(id) : undefined;
     if (!e) return;
     const ch = CONTENT.rules.chunks;
-    loadAhead(sim.state, [e], sim.tiles, ch.ahead, ch.lead, { left: ch.rows, warm: sim.terrain }, this.was);
+    for (const _ of loadAhead(sim.state, [e], sim.tiles, ch.ahead, ch.lead, { left: ch.rows, warm: sim.terrain }, this.was)) continue;
   }
 }

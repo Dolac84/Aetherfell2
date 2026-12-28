@@ -6,6 +6,7 @@ import type { AudioEngine } from './engine';
 import type { GameAudio } from './gameAudio';
 import { asItem } from './struck';
 import { creak, jingle, jit, leather, rnd, rustle, strike } from './sfx';
+import { bodiesNear } from '../nearby';
 
 /** Heard this far off (m), looked over this often (s); your own are close at the ear, others' a little louder at their own spot. */
 const POSE = { far: 16, look: 0.1, mine: 0.06, other: 0.1, jingle: 0.09 };
@@ -49,7 +50,7 @@ export class PoseSounds {
     if (!e || this.timer > 0) return;
     this.timer = POSE.look;
     const seen = new Map<number, Was>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, me.pos.x, me.pos.y, POSE.far)) {
       const act = o.actor;
       if (!act || o.dead || Math.abs(o.pos.x - me.pos.x) > POSE.far || Math.abs(o.pos.y - me.pos.y) > POSE.far) continue;
       const now: Was = {

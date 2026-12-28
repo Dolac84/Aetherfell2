@@ -7,6 +7,7 @@ import { BrickCells } from './brickCells';
 import { FIELD_MAX, newMatter, packBrick, unpackFine, unpackMatter, unpackShape } from './brickData';
 import { ColumnTops } from './columnTops';
 import { columnCeiling, columnFloor, columnSolid } from './volumeColumns';
+import { FrameIndex } from './frameIndex';
 import { framedCeiling, framedCell, framedFloor, framedPlace, framedPoints, framedSolid, framedTop } from './volumeFrames';
 
 
@@ -28,11 +29,12 @@ export class VolumeStore implements Volume {
   readonly dampCells = new Set<number>();
   readonly wornCells = new Set<number>();
   private lowBrick = 0;
-  readonly frames = new Map<number, VolumeFrame>();
-  setFrame(f: VolumeFrame): void { this.frames.set(f.id, f); }
-  dropFrame(id: number): void { this.frames.delete(id); }
-  topAt(x: number, y: number): number { return this.frames.size ? framedTop(this, this.frames.values(), x, y) : this.rawTop(x, y); }
-  floorBelow(x: number, y: number, zMax: number, zMin?: number): number { return this.frames.size ? framedFloor(this, this.frames.values(), x, y, zMax, zMin) : this.rawFloor(x, y, zMax, zMin); }
+  private readonly index = new FrameIndex();
+  readonly frames: ReadonlyMap<number, VolumeFrame> = this.index.all;
+  setFrame(f: VolumeFrame): void { this.index.set(f); }
+  dropFrame(id: number): void { this.index.drop(id); }
+  topAt(x: number, y: number): number { return this.frames.size ? framedTop(this, this.index.at(x, y), x, y) : this.rawTop(x, y); }
+  floorBelow(x: number, y: number, zMax: number, zMin?: number): number { return this.frames.size ? framedFloor(this, this.index.at(x, y), x, y, zMax, zMin) : this.rawFloor(x, y, zMax, zMin); }
   standAt(x: number, y: number, z: number, height: number): number {
     // Climb out through whatever fills the body's room, a cell top at a time, to the first floor with headroom.
     let at = z;
@@ -42,10 +44,10 @@ export class VolumeStore implements Volume {
     }
     return at;
   }
-  ceilingAbove(x: number, y: number, z: number): number { return this.frames.size ? framedCeiling(this, this.frames.values(), x, y, z) : this.rawCeiling(x, y, z); }
-  solidBetween(x: number, y: number, z0: number, z1: number): boolean { return this.frames.size ? framedSolid(this, this.frames.values(), x, y, z0, z1) : this.rawSolid(x, y, z0, z1); }
+  ceilingAbove(x: number, y: number, z: number): number { return this.frames.size ? framedCeiling(this, this.index.at(x, y), x, y, z) : this.rawCeiling(x, y, z); }
+  solidBetween(x: number, y: number, z0: number, z1: number): boolean { return this.frames.size ? framedSolid(this, this.index.at(x, y), x, y, z0, z1) : this.rawSolid(x, y, z0, z1); }
   floorOn(frame: number, x: number, y: number, zMax: number): number { const f = this.frames.get(frame); return f ? framedFloor(this, [f], x, y, zMax, Infinity) : -Infinity; }
-  cellOf(x: number, y: number, z: number): { x: number; y: number; z: number } { return framedCell(this, this.frames.values(), x, y, z); }
+  cellOf(x: number, y: number, z: number): { x: number; y: number; z: number } { return framedCell(this, this.index.at(x, y), x, y, z); }
   placeOf(x: number, y: number, z: number): { x: number; y: number; z: number } { return framedPlace(this.frames.values(), x, y, z); }
   framePoints(x: number, y: number, z: number, pad: number): { x: number; y: number; z: number }[] { return framedPoints(this.frames.values(), x, y, z, pad); }
 

@@ -1,4 +1,5 @@
 // Flames that burn on without burning anything down (campfires, hearths, forges, torches on walls and in hands), as the ear and the score count them
+import { thingsNear } from '../nearby';
 import type { Entity, SimState } from '../types';
 import { CONTENT, heldLight, thingDef } from '../content';
 
@@ -19,7 +20,7 @@ const THIN = 0.3;
 /** Every flame within `far` metres of `me`, nearest first. */
 export function flamesNear(state: SimState, me: Entity, far: number): Flame[] {
   const out: Flame[] = [];
-  for (const o of state.entities.values()) {
+  for (const o of thingsNear(state, me.pos.x, me.pos.y, far)) {
     const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y, o.z - me.z);
     if (d > far || o.dead) continue;
     const def = thingDef(CONTENT, o.def);

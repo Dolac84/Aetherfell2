@@ -24,6 +24,11 @@ export function drive(ctx: SimContext, e: Creature, wx: number, wy: number): voi
     e.actor.reins = { x: wx / own, y: wy / own };
     return;
   }
+  // Standing, and to stand on.
+  if (wx === 0 && wy === 0 && e.vel.x === 0 && e.vel.y === 0) {
+    e.vel.x = e.vel.y = 0;
+    return;
+  }
   const [m, k] = bodyMotion(ctx, e);
   // Feet on ice and frost hold their momentum as a player's do (the pace the ground allows is in bodyPace).
   const f = e.actor.onGround && !e.actor.aloft ? footing(ctx, e) : null;
@@ -78,28 +83,30 @@ const spent = new WeakMap<SimContext, { tick: number; by: Map<number, number> }>
  * the like face others later in the tick): the two passes share one tick's turning.
  */
 export const turnSystem: SimSystem = (ctx: SimContext) => {
+  for (const e of ctx.query.lively()) if (isCreature(e) && !e.player) turnBody(ctx, e);
+};
+
+/** One body's turn toward where its brain faced it (`turnSystem`). */
+export function turnBody(ctx: SimContext, e: Creature): void {
+  const ai = e.ai;
+  if (e.dead || e.heldBy !== null || e.actor.aloft || ai.yaw === undefined) {
+    ai.yaw = e.angle;
+    return;
+  }
+  const d = wrap(e.angle - ai.yaw);
+  if (d === 0) return;
   let used = spent.get(ctx);
   if (!used || used.tick !== ctx.state.tick) spent.set(ctx, (used = { tick: ctx.state.tick, by: new Map() }));
-  for (const e of ctx.query.lively()) {
-    if (!isCreature(e) || e.player) continue;
-    const ai = e.ai;
-    if (e.dead || e.heldBy !== null || e.actor.aloft || ai.yaw === undefined) {
-      ai.yaw = e.angle;
-      continue;
-    }
-    const d = wrap(e.angle - ai.yaw);
-    if (d === 0) continue;
-    const [m, k] = bodyMotion(ctx, e);
-    const def = thingDef(ctx.content, e.def);
-    const run = Math.min(1, Math.hypot(e.vel.x, e.vel.y) / Math.max(0.5, def.actor?.speed ?? 3));
-    // Winding up a blow the whole body twists into it: a lunge comes round faster than a walk.
-    const sw = e.actor.swing;
-    const lunge = sw && !sw.struck ? LUNGE : 1;
-    const gone = used.by.get(e.id) ?? 0;
-    const most = Math.max(0, (m.turn + (m.turnRun - m.turn) * run) * k * lunge * DEG * ctx.dt - gone);
-    const step = Math.max(-most, Math.min(most, d));
-    e.angle = wrap(ai.yaw + step);
-    ai.yaw = e.angle;
-    if (step !== 0) used.by.set(e.id, gone + Math.abs(step));
-  }
-};
+  const [m, k] = bodyMotion(ctx, e);
+  const def = thingDef(ctx.content, e.def);
+  const run = Math.min(1, Math.hypot(e.vel.x, e.vel.y) / Math.max(0.5, def.actor?.speed ?? 3));
+  // Winding up a blow the whole body twists into it: a lunge comes round faster than a walk.
+  const sw = e.actor.swing;
+  const lunge = sw && !sw.struck ? LUNGE : 1;
+  const gone = used.by.get(e.id) ?? 0;
+  const most = Math.max(0, (m.turn + (m.turnRun - m.turn) * run) * k * lunge * DEG * ctx.dt - gone);
+  const step = Math.max(-most, Math.min(most, d));
+  e.angle = wrap(ai.yaw + step);
+  ai.yaw = e.angle;
+  if (step !== 0) used.by.set(e.id, gone + Math.abs(step));
+}

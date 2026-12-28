@@ -72,6 +72,8 @@ interface Tracked {
   last: number;
   /** The picture shown last (held while frozen). */
   held?: { sprite: Sprite; scale: number; colours: Uint32Array };
+  /** Until when that picture stands unasked (FAR_LOOK). */
+  until: number;
 }
 
 /** What a thing wears, worked out once per sim tick (`age` moves on each tick), not once per drawn frame. */
@@ -115,6 +117,11 @@ const SIDE_STICK = 0.2;
 const TWIST_NEAR = 10;
 /** Within this many metres of the eye a walking body is shown from half sides as well (16 in all). */
 const FINE_NEAR = 16;
+/**
+ * Past FINE_NEAR a body's picture is chosen anew this often (s): the sim moves on no faster, and a stride's pictures last
+ * longer. It still glides every frame; blows, and pictures standing in for one being painted, are asked for every frame.
+ */
+const FAR_LOOK = 0.05;
 
 /**
  * Every entity with an art recipe goes through here. Things with a gait face where they go and
@@ -185,6 +192,8 @@ export class ArtSprites {
 
   /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). */
   pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld): { sprite: Sprite; scale: number; colours: Uint32Array } {
+    let tr = this.tracked.get(e.id);
+    if (tr?.held && time < tr.until && time >= tr.last && tr.bare === bare && !e.actor?.swing && !e.actor?.charge && 'cam' in p && (e.pos.x - p.cam.x) ** 2 + (e.pos.y - p.cam.y) ** 2 > FINE_NEAR * FINE_NEAR) return tr.held;
     // What it wears and holds is drawn on it (gearArt.ts); the individual underneath stays the same.
     const look = e.player?.look;
     let dn = this.dressedNow.get(e.id);
@@ -205,7 +214,6 @@ export class ArtSprites {
       this.dressedNow.set(e.id, dn);
     }
     const { def, dress, lookKey } = dn;
-    let tr = this.tracked.get(e.id);
     // A chest that opens changes recipe: it takes new colours with it.
     if (!tr || tr.def !== def || tr.look !== lookKey || (look && tr.variant !== look.shape % artVariants(def))) {
       const variant = look ? look.shape % artVariants(def) : Math.floor(rhash(e.id, 1, 211) * artVariants(def));
@@ -229,6 +237,7 @@ export class ArtSprites {
         dir: -1,
         band: -1,
         last: time,
+        until: 0,
       };
       this.tracked.set(e.id, tr);
     }
@@ -359,6 +368,8 @@ export class ArtSprites {
     const twist = turned && flip ? Object.fromEntries(Object.entries(turned.twist).map(([r, a]) => [r, -a])) : turned?.twist;
     const seen = near && turned && twist ? bank.sprite(pose, frame, side, air, band, twist, flip && turned.key ? `${turned.key}~` : turned.key) : bank.sprite(pose, frame, side, air, band);
     tr.held = { sprite: flip && seen !== NOT_YET ? mirrorSprite(seen) : seen, scale: tr.scale, colours: tr.colours };
+    // Each on its own beat, so a crowd never asks all at once.
+    tr.until = act || bank.stoodIn || seen === NOT_YET ? 0 : time + FAR_LOOK * (0.6 + 0.4 * seed);
     return tr.held;
   }
 }

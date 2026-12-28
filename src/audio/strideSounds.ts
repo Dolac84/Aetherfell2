@@ -8,6 +8,7 @@ import { asGround, treadOn } from './struck';
 import { gaitOf } from './gait';
 import type { GameAudio } from './gameAudio';
 import { clink } from './poseSounds';
+import { thingsNear } from '../nearby';
 
 /** All numbers live here. `voices`: bodies whose own steps are heard (the nearest); `look`: seconds between looks round. */
 const STRIDE = {
@@ -80,7 +81,7 @@ export class StrideSounds {
     const all: { o: Entity; d: number }[] = [];
     const carts: { o: Entity; d: number }[] = [];
     this.climbers.length = 0;
-    for (const o of state.entities.values()) {
+    for (const o of thingsNear(state, me.pos.x, me.pos.y, STRIDE.herd.hear)) {
       const cart = o.towedBy !== undefined && !o.dead;
       if (!cart && !o.actor) continue;
       const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y, o.z - me.z);

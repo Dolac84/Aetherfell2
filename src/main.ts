@@ -18,7 +18,7 @@ import type { MenuAction } from './render';
 import { SettingsStore } from './settings';
 import { SettingsLink } from './settingsLink';
 import type { BodyRegionId, CheatValue, Command, InputSnapshot, ItemId, ItemStack, Making, RuneId, SimEvent, SimState, ThrowAim } from './types';
-import { TickClock, startTicker } from './clock';
+import { Spread, TickClock, startTicker } from './clock';
 import { JobPool } from './jobs/jobPool';
 import { groundMaker } from './jobs/groundMaker';
 import JobWorker from './jobs/jobWorker?worker&inline';
@@ -262,6 +262,8 @@ let last = performance.now();
 let fps = 60;
 /** The world's own clock: 50 ms steps by the real clock, and where a drawn frame falls between two of them. */
 const clock = new TickClock(TICK_MS, performance.now());
+/** The next step's thinking, done in the time frames leave over. */
+const spread = new Spread((more) => !running || play.ahead(more));
 const rideTurn = new RideTurn();
 const sceneLook = new SceneLook();
 
@@ -275,6 +277,7 @@ function stepWorld(now = performance.now()): void {
   const steps = clock.advance(now, running || arrival.waitedFor);
   for (let i = 0; i < steps; i++) {
     play.tick(keys());
+    spread.ran();
   }
   // A party all lying down: the world runs on fast, every step a real one, as far as the frame's budget allows.
   if (steps > 0 && play.restFast) {
@@ -338,6 +341,7 @@ function frame(now: number): void {
       ? `pos ${meEntity.pos.x.toFixed(1)}, ${meEntity.pos.y.toFixed(1)}  z ${meEntity.z.toFixed(1)}\ntick ${sim.state.tick}  entities ${sim.state.entities.size}\nchunks ${sim.state.chunks.size}  lod blocks ${renderer.lod.size}\nburning ${sim.state.burning.size}  wet ${soakAt(sim.state.weather, meEntity.pos.x, meEntity.pos.y).toFixed(2)}\nframe ${st.totalMs.toFixed(1)}ms  gpu ${st.gpuMs.toFixed(1)}`
       : '',
   });
+  if (running) spread.frame(now);
   requestAnimationFrame(frame);
 }
 

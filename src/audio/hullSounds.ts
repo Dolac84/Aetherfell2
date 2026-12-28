@@ -6,6 +6,7 @@ import { creak } from './craftSounds';
 import type { AudioEngine } from './engine';
 import type { GameAudio } from './gameAudio';
 import { jit, rnd, strike } from './sfx';
+import { shipsAbout } from '../nearby';
 
 /** All numbers live here. Speeds are m/s; `full` is the speed where the rush along the hull is at its loudest. */
 const HULL = {
@@ -116,7 +117,7 @@ export class HullSounds {
     this.near = 0;
     this.hull = null;
     this.rowers.length = 0;
-    for (const h of state.entities.values()) {
+    for (const h of shipsAbout(state, me.pos.x, me.pos.y)) {
       if (h.control && thingDef(CONTENT, h.def).station?.strokes) this.rowers.push(h);
       if (!h.craft || h.dead || !thingDef(CONTENT, h.def).craft?.float) continue;
       const n = me.aboard === h.id ? 1 : 0.8 * Math.max(0, 1 - Math.hypot(h.pos.x - me.pos.x, h.pos.y - me.pos.y, h.z - me.z) / HULL.hear);

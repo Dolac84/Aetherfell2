@@ -38,9 +38,9 @@ function nearFirst(plan: readonly PlannedStructure[], from: { x: number; y: numb
 /**
  * Raises the next few of a place's planned structures in `plan` (all of it, or one patch of a vast place), fallen at least
  * `ruin` (0..1), nearest `from` (where the party is as it begins) first; true once all of them stand. A patch goes up at
- * the pace of its `whole` place.
+ * the pace of its `whole` place. A building at a time (`loc.built` holds how far it got, so a save in between carries on).
  */
-export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStructure[], ruin = 0, from?: { x: number; y: number }, whole = plan.length): boolean {
+export function* raise(ctx: SimContext, loc: Location, plan: readonly PlannedStructure[], ruin = 0, from?: { x: number; y: number }, whole = plan.length): Generator<void, boolean> {
   const total = plan.length;
   let n = loc.built ?? 0;
   if (n === 0 && from) loc.from = { x: from.x, y: from.y };
@@ -49,11 +49,12 @@ export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStru
   const perTick = plan[0]?.mid ? 1 : Math.max(BUILDS_PER_TICK, Math.ceil(whole / BUILDS_FULL_IN));
   // Shared out by ground covered, never fewer than one building a tick.
   let left = perTick * meanArea(plan);
-  for (let k = 0; (k === 0 || left > 0) && n < total; k++, n++) {
+  for (let k = 0; (k === 0 || left > 0) && n < total; k++) {
     const s = plan[n];
     const recipe = s ? ctx.content.structures[s.id] : undefined;
     // A thick square of a wonder is worked out over a few ticks before it goes up.
     if (s?.mid && !massReady(ctx.content, s, heartless(ctx.state, s.mid.x, s.mid.y))) break;
+    n++;
     if (s) left -= s.w * s.d;
     // Below the land a passage is not raised as a ruin: its twin meets whoever comes down it (sim/travel.ts).
     if (!s || !recipe || (recipe.passage && ruin > 0)) continue;
@@ -64,6 +65,8 @@ export function raise(ctx: SimContext, loc: Location, plan: readonly PlannedStru
     const report = ctx.build(def, { x: s.x, y: s.y, rot: s.rot, size: [s.w, s.d], ground: (x, y) => ctx.tiles.ground(x, y), ...(s.mid ? { of: { ...s.mid, seed: s.seed, spent: heartless(ctx.state, s.mid.x, s.mid.y) }, z: Math.ceil(ctx.tiles.ground(s.mid.x, s.mid.y) - 0.05) } : {}) }, s.seed);
     furnish(ctx, loc, report);
     if (def.passage) standWay(ctx, def, { id: s.id, x: s.x, y: s.y, rot: s.rot, w: s.w, d: s.d, seed: s.seed, z: report.floor, open: 'top' }, report, loc.id);
+    loc.built = n;
+    yield;
   }
   loc.built = n;
   return n >= total;
@@ -147,9 +150,9 @@ export const FILLS_PER_TICK = 12;
 
 /**
  * Fills a place with its people and things, a few a tick (`loc.filled` counts how far it got, so a save mid-way carries on);
- * true once all are in. `here` limits it to the spots of one patch (a vast place fills as it goes up).
+ * true once all are in; one of them at a time. `here` limits it to the spots of one patch (a vast place fills as it goes up).
  */
-export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here: (x: number, y: number) => boolean = () => true, below = false): boolean {
+export function* populate(ctx: SimContext, loc: Location, site: SiteLayout, here: (x: number, y: number) => boolean = () => true, below = false): Generator<void, boolean> {
   const def = ctx.content.sites[site.kind];
   if (!def) return true;
   const from = loc.filled ?? 0;
@@ -164,6 +167,11 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
       return false;
     }
     return k++ >= from;
+  };
+  /** One more is in. */
+  const one = (): void => {
+    made++;
+    loc.filled = k;
   };
   const done = (): boolean => {
     loc.filled = stop ? k : undefined;
@@ -193,7 +201,8 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
         if (!at) continue;
         const o = place(ctx, entry.thing, at.x, at.y, entry.item ? { item: { ...entry.item }, site: loc.id } : { site: loc.id });
         if (picked && o.container) o.container = { ...o.container, opened: true, locked: false };
-        made++;
+        one();
+        yield;
       }
     }
   }
@@ -201,6 +210,7 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
   if (!mine()) {
     if (stop) return done();
   } else for (const sg of below ? [] : site.signs) if (here(sg.x, sg.y)) place(ctx, sg.thing, sg.x, sg.y, { site: loc.id, label: fillText(sg.text, { place: loc.name }) });
+  if (k > from) loc.filled = k;
   // Where each kind of building stands (outside its door), for giving directions; the nearest to the middle of each kind.
   const sq = { x: site.square.x + 0.5, y: site.square.y + 0.5 };
   const landmarks: Record<string, { x: number; y: number }> = { square: sq };
@@ -236,8 +246,11 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
       continue;
     }
     settle(ctx, loc, site, st, idx);
-    made++;
-    if (!first) continue;
+    one();
+    if (!first) {
+      yield;
+      continue;
+    }
     sweep(ctx, st.h.geometry);
     if (store && keeps) {
       const at = openBy(ctx, st.h.geometry);
@@ -247,6 +260,7 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
     const by = hearth && openBy(ctx, st.h.geometry, store && keeps ? 1.6 : 0);
     if (hearth && by) place(ctx, hearth, by.x, by.y, { site: loc.id });
     if (beds) sowBeds(ctx, { ...beds, count: beds.count * (st.split?.of ?? 1) }, st.h.geometry.out.x, st.h.geometry.out.y);
+    yield;
   }
   // Every roof with a hearth keeps its firewood by the door.
   for (const h of below ? [] : site.houses) {
@@ -260,7 +274,8 @@ export function populate(ctx: SimContext, loc: Location, site: SiteLayout, here:
     const at = fire && openBy(ctx, h.geometry);
     if (!fire || !at) continue;
     stackFor(ctx, fire, place(ctx, ctx.content.rules.firewood.stack, at.x, at.y, { site: loc.id, angle: Math.atan2(h.geometry.out.y + 0.5 - at.y, h.geometry.out.x + 0.5 - at.x) }));
-    made++;
+    one();
+    yield;
   }
   return done();
 }
@@ -414,18 +429,21 @@ function sowBeds(ctx: SimContext, beds: { crop: string; reach: number; count: nu
 }
 
 /** Folk a save left out (nothing lasting about them) moving back in round `here`, a few a tick, remade from the seed. */
-export function refill(ctx: SimContext, loc: Location, site: SiteLayout, here: (x: number, y: number) => boolean, below = false): void {
+export function* refill(ctx: SimContext, loc: Location, site: SiteLayout, here: (x: number, y: number) => boolean, below = false): Generator<void> {
   const seats = seatsOf(ctx, site, below);
   let made = 0;
-  loc.dropped = (loc.dropped ?? []).filter((idx) => {
+  const back = (idx: number): void => void (loc.dropped = loc.dropped?.filter((i) => i !== idx));
+  for (const idx of loc.dropped ?? []) {
+    if (made >= FILLS_PER_TICK) break;
     const st = seatNow(ctx, loc, seats, idx);
-    if (!st) return false;
-    if (made >= FILLS_PER_TICK || !here(st.h.geometry.home.x, st.h.geometry.home.y)) return true;
+    if (st && !here(st.h.geometry.home.x, st.h.geometry.home.y)) continue;
+    back(idx);
+    if (!st) continue;
     settle(ctx, loc, site, st, idx);
     made++;
-    return false;
-  });
-  if (!loc.dropped.length) delete loc.dropped;
+    yield;
+  }
+  if (!loc.dropped?.length) delete loc.dropped;
 }
 
 /** Someone who lives in house `h` and works as `role`: their routine spots, rack, quest and body. */

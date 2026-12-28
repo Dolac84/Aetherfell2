@@ -308,8 +308,11 @@ function search(ctx: SimContext, a: Vec2, b: Vec2, z: number, toZ?: number): Vec
         if (dx !== 0 && dy !== 0 && (!open(x + dx, y) || !open(x, y + dy))) continue;
         const j = idx(x + dx, y + dy);
         // Over a doorstep only when that is the way in: passed by, its high side stops a walker coming along the wall.
-        let nc = c + (dx !== 0 && dy !== 0 ? 1.414 : 1) + ((high[j] ?? 0) - fromH > STEP ? OVER : 0) + (fires.length && burns(x + dx, y + dy, high[j] ?? 0) ? DARE : 0);
         const lower = high[j] ?? 0;
+        let nc = c + (dx !== 0 && dy !== 0 ? 1.414 : 1) + (lower - fromH > STEP ? OVER : 0);
+        // Reached as cheaply already: what else this step may cost need not be asked (all it could do is add).
+        if (side <= 0.45 && nc >= (cost[j] ?? Infinity)) continue;
+        if (fires.length && burns(x + dx, y + dy, lower)) nc += DARE;
         if (fromH - lower > STEP && ctx.state.volume.solidBetween(x + dx + 0.5, y + dy + 0.5, lower + HEAD, fromH + HEAD)) nc += DUCK;
         if (side > 0.45 && ((!open(x + dx - 1, y + dy) && !open(x + dx + 1, y + dy)) || (!open(x + dx, y + dy - 1) && !open(x + dx, y + dy + 1)))) nc += SQUEEZE;
         if (nc >= (cost[j] ?? Infinity)) continue;

@@ -8,6 +8,7 @@ import { groundTile } from '../content/matterStates';
 import type { AmbientNeed } from './ambientSounds';
 import { flamesNear } from './flames';
 import type { VoiceProfile } from './sfx';
+import { bodiesNear } from '../nearby';
 
 /** A nearby creature that might call out (howl at night, bleat by day). */
 export interface Caller {
@@ -94,7 +95,7 @@ export function surroundings(state: SimState, tiles: ReadonlyTiles, me: Entity, 
 
   const callers: Caller[] = [];
   const folk: { o: Entity; d: number }[] = [];
-  for (const o of state.entities.values()) {
+  for (const o of bodiesNear(state, mx, my, EAR.calls)) {
     if (o.dead || !o.ai || o.id === me.id) continue;
     const d = Math.hypot(o.pos.x - mx, o.pos.y - my);
     // Calls come from creatures at a distance; ones in your face growl and cry instead.

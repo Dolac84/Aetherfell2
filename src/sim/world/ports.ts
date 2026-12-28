@@ -1,11 +1,11 @@
 // Where a ship comes in at a place: the free berth of its harbour, or the nearest shore she can run up on, and the way between there and the open sea
-import type { Landfall, Location, SimState, Vec2 } from '../../types';
+import type { GroundMaker, Landfall, Location, SimState, Vec2 } from '../../types';
 import { CONTENT } from '../../content';
 import { portOfSite } from './crossings';
 import { type Moor, type Span } from './decks';
 import { moorPost } from './moorings';
 import { shoreKnown } from './landWarm';
-import { REGION_SIZE, siteFinished, siteInRegion, siteName, siteSpot, spotRadius } from './sites';
+import { REGION_SIZE, greatAround, siteAtHand, siteInRegion, siteName, siteSpot, spotRadius } from './sites';
 import { openSeaBy, openWater, seaLane } from './seaLanes';
 import { landsBySeed } from './wayParts';
 
@@ -14,10 +14,13 @@ const OFF = 4;
 /** A place this near the sea (m past its edge) can be landed at from a boat. */
 const SHORE = 240;
 
-/** The harbour berth of a place, on the sea; null: it has none. (Laying out a harbour is slow: once a place, see `survey`.) */
-export function portOf(seed: number, l: Location): Landfall | null {
+/** What of a place says where it is come at from the sea. */
+type Spot = Pick<Location, 'kind' | 'pos' | 'radius'>;
+
+/** The harbour berth of a place, on the sea; null: it has none. (Laying out a harbour is slow: once a place, see `fallsOf`.) */
+function portOf(seed: number, l: Spot): Landfall | null {
   const land = landsBySeed.get(seed);
-  if (!land || !harboured(seed, l)) return null;
+  if (!land || !CONTENT.world.water.harbour.sites.includes(l.kind) || !openSeaBy(seed, l.pos, l.radius + 420)) return null;
   const site = siteInRegion(seed, ...regionOf(l.pos), (x, y) => land.rawGround(x, y, 3));
   const h = site ? portOfSite(seed, site) : null;
   const s = h?.spans.find((q) => q.basin);
@@ -28,20 +31,13 @@ export function portOf(seed: number, l: Location): Landfall | null {
 
 const regionOf = (p: Vec2): [number, number] => [Math.floor(p.x / REGION_SIZE), Math.floor(p.y / REGION_SIZE)];
 
-/** A place of a kind that keeps a harbour, near enough to a sea (a city only once it is laid out: never before its own time). */
-function harboured(seed: number, l: Location): boolean {
-  const land = landsBySeed.get(seed);
-  if (!land || !CONTENT.world.water.harbour.sites.includes(l.kind) || !openSeaBy(seed, l.pos, l.radius + 420)) return false;
-  return CONTENT.sites[l.kind]?.layout.shape !== 'city' || siteFinished(seed, ...regionOf(l.pos), (x, y) => land.rawGround(x, y, 3));
-}
-
 /** Bearings off the straight way in from the sea that a landing is looked for along, and how much of a climb (m in 8) is still a beach. */
 const ROUND = [0, 0.22, -0.22, 0.45, -0.45, 0.7, -0.7, 1, -1];
 const GENTLE = 1.6;
 const STEEP = 3.6;
 
 /** Where a boat can be run up on the shore by a place, the gentlest there is; null: no sea near it, or cliffs all along. */
-export function beachOf(seed: number, l: Location): Landfall | null {
+function beachOf(seed: number, l: Spot): Landfall | null {
   const land = landsBySeed.get(seed);
   const sea = land ? openSeaBy(seed, l.pos, l.radius + SHORE) : null;
   if (!land || !sea) return null;
@@ -68,25 +64,44 @@ export function beachOf(seed: number, l: Location): Landfall | null {
 }
 
 /**
- * Takes the next step of finding where the known places are come at from the sea: one place's shore, or (another look)
- * its harbour's plan. True while a city's plan by it is being worked out first, a few streets a call.
+ * Where a place is come at from the sea, a piece at a time: the plans of the cities by it first, then its shore, then its
+ * harbour. `known`: its own plan is at hand. A lesser city whose plan is not is never laid out before its own time: no
+ * pier is known there till someone comes near (moorings.ts has it looked for again).
  */
-export function survey(state: SimState): boolean {
-  const l = state.locations.find((q) => q.falls?.pier === undefined);
-  if (!l) return false;
-  const land = landsBySeed.get(state.seed);
-  if (land && !shoreKnown(land, l.kind, ...regionOf(l.pos))) return true;
-  comeAt(state, l);
-  return false;
+export function* fallsOf(seed: number, l: Spot, known: boolean): Generator<void, NonNullable<Location['falls']>> {
+  const land = landsBySeed.get(seed);
+  const at = regionOf(l.pos);
+  const probe = (x: number, y: number): number => land?.rawGround(x, y, 3) ?? 0;
+  while (land && !shoreKnown(land, l.kind, ...at)) yield;
+  const beach = beachOf(seed, l);
+  yield;
+  const plan = known || CONTENT.sites[l.kind]?.layout.shape !== 'city' || greatAround(seed, ...at, 2, probe).some((g) => g.rx === at[0] && g.ry === at[1]);
+  return { ...(beach ? { beach } : {}), pier: plan ? portOf(seed, l) : null };
 }
 
-function comeAt(state: SimState, l: Location): void {
-  if (l.falls) {
-    l.falls = { ...l.falls, pier: portOf(state.seed, l) };
-    return;
-  }
-  const beach = beachOf(state.seed, l);
-  l.falls = { ...(beach ? { beach } : {}), ...(harboured(state.seed, l) ? {} : { pier: null }) };
+/**
+ * Finds where the known places are come at from the sea, one place after another: each call asks the other cores for it
+ * (`maker`), or without them works its next piece here. True while one is being worked out here.
+ */
+export function surveyor(): (state: SimState, raw: (x: number, y: number) => number, maker: GroundMaker | null) => boolean {
+  let at: Location | undefined;
+  let known = false;
+  let work: ReturnType<typeof fallsOf> | null = null;
+  return (state, raw, maker) => {
+    if (!at || at.falls?.pier !== undefined || !state.locations.includes(at)) {
+      [at, work] = [state.locations.find((q) => q.falls?.pier === undefined), null];
+      if (at) known = siteAtHand(state.seed, ...regionOf(at.pos), raw);
+    }
+    if (!at) return false;
+    if (maker) {
+      const falls = maker.falls(at, known);
+      if (falls) at.falls = falls;
+      return false;
+    }
+    const n = (work ??= fallsOf(state.seed, at, known)).next();
+    if (n.done) at.falls = n.value;
+    return !n.done;
+  };
 }
 
 function berth(s: Span, m: Moor, b: readonly [number, number, number, number]): Landfall {

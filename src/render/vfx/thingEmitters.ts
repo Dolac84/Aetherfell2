@@ -2,6 +2,7 @@
 import { TICK_RATE, type BurstDef, type CastGather, type Entity, type SimState, type SpellLook } from '../../types';
 import { CONTENT, castBeats, gestureOf, heldLight, isDark, offHanded, spellFor, thingDef } from '../../content';
 import { fx } from './particleKinds';
+import { shipsAbout, thingsNear } from '../../nearby';
 
 /** Where the motes go (the particle system). */
 export interface MoteSink {
@@ -21,7 +22,7 @@ function pace(state: SimState, e: Entity, at: number | undefined): number {
 /** Flames about the eye, each with how far off eyes still catch it. */
 function firesOf(state: SimState, camX: number, camY: number): { x: number; y: number; r: number }[] {
   const out: { x: number; y: number; r: number }[] = [];
-  for (const o of state.entities.values()) {
+  for (const o of thingsNear(state, camX, camY, 60)) {
     if (Math.abs(o.pos.x - camX) > 60 || Math.abs(o.pos.y - camY) > 60 || o.dead) continue;
     const L = thingDef(CONTENT, o.def).light ?? (o.actor || o.alight ? heldLight(CONTENT, o) : undefined);
     if (L) out.push({ x: o.pos.x, y: o.pos.y, r: L.radius * 1.8 });
@@ -29,17 +30,20 @@ function firesOf(state: SimState, camX: number, camY: number): { x: number; y: n
   return out;
 }
 
+/** Motes are given off this near the eye (m); a ship's smoke from as far as it says. */
+const NEAR = 80;
+
 /** Feeds the motes of every thing near the eye. */
 export function emitThings(out: MoteSink, state: SimState, camX: number, camY: number, dt: number): void {
   const wind = state.weather.wind;
   let fires: { x: number; y: number; r: number }[] | undefined;
-  for (const e of state.entities.values()) {
+  const give = (e: Entity): void => {
     const dx = e.pos.x - camX;
     const dy = e.pos.y - camY;
     const d = thingDef(CONTENT, e.def);
-    // Most motes are only given off near the eye; smoke that says how far it is seen (a propeller's trail) is given off from there.
+    // Most motes are only given off within NEAR of the eye; smoke that says how far it is seen (a propeller's trail) is given off from there.
     const seen = d.smoke?.seen ?? 45;
-    if (dx * dx + dy * dy > Math.max(80, seen) ** 2) continue;
+    if (dx * dx + dy * dy > Math.max(NEAR, seen) ** 2) return;
     // Anything that gives off firelight (torches, campfires) has a flame on top.
     if (d.light && d.light.flame !== false && !d.body.ghost && Math.random() < dt * (d.body.radius > 0.3 ? 5 * Math.min(8, d.light.radius) : 20)) {
       const w = d.body.radius > 0.3 ? 0.5 : 0.12;
@@ -102,5 +106,8 @@ export function emitThings(out: MoteSink, state: SimState, camX: number, camY: n
     if (d.mote) {
       out.one(fx('ember'), e.pos.x, e.pos.y, e.z, 0, 0, 0);
     }
-  }
+  };
+  const off = (e: Entity): number => Math.hypot(e.pos.x - camX, e.pos.y - camY);
+  for (const e of thingsNear(state, camX, camY, NEAR)) if (off(e) <= NEAR) give(e);
+  for (const e of shipsAbout(state, camX, camY)) if (off(e) > NEAR) give(e);
 }

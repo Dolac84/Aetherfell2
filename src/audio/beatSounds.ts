@@ -5,6 +5,7 @@ import { chew, fatigue, gulp, jit, rnd, strike } from './sfx';
 import { stable } from './sfx/vary';
 import type { GameAudio } from './gameAudio';
 import { asStuff } from './struck';
+import { bodiesNear } from '../nearby';
 
 /** Acts heard as chewing. */
 export const MEALS: ReadonlySet<string> = new Set(['eat', 'supper']);
@@ -19,7 +20,7 @@ export class BeatSounds {
     const e = a.e;
     if (!e) return;
     const seen = new Map<number, string>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, me.pos.x, me.pos.y, FAR)) {
       if (!o.actor || o.dead || Math.abs(o.pos.x - me.pos.x) > FAR || Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y) > FAR) continue;
       const on = beatRow(CONTENT, o);
       const b = on?.row.beat;

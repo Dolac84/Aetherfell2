@@ -7,6 +7,7 @@ import { wetTo } from '../../sim/craft/sinking';
 import { poseBetween } from '../lighting';
 import { emitSplash } from './splashEmitter';
 import type { MoteSink } from './thingEmitters';
+import { shipsAbout } from '../../nearby';
 
 const NEAR = 90;
 /** Spray off breaking crests: spots tried a second, within `reach` m of the eye. */
@@ -54,7 +55,7 @@ export class SeaSurface {
     this.waves = swellWaves(R, w.wind, rain, now);
     this.surf = skyOver(CONTENT, state.realm) ? surfNow(CONTENT.rules.sea.surf, height, now) : null;
     const near: { d: number; h: HullShape }[] = [];
-    for (const e of state.entities.values()) {
+    for (const e of shipsAbout(state, x, y)) {
       if (!e.craft || e.dead) continue;
       const d = Math.hypot(e.pos.x - x, e.pos.y - y);
       const cd = d < NEAR ? thingDef(CONTENT, e.def).craft : undefined;

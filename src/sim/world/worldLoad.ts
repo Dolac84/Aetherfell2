@@ -44,8 +44,8 @@ function build(tiles: WorldTiles, cx: number, cy: number, budget: Budget, far = 
   else if (!maker || !waits) budget.left = tiles.grow(cx, cy, budget.left);
 }
 
-/** Loads ground round the players, nearest first; `lastPos` (where each stood last step) gives where they are heading. */
-export function loadAhead(state: SimState, players: readonly Entity[], tiles: WorldTiles, ahead: number, lead: number, budget: Budget, lastPos: Map<number, Vec2>): void {
+/** Loads ground round the players a chunk at a time, nearest first; `lastPos` (where each stood last step) gives where they are heading. */
+export function* loadAhead(state: SimState, players: readonly Entity[], tiles: WorldTiles, ahead: number, lead: number, budget: Budget, lastPos: Map<number, Vec2>): Generator<void> {
   // Each place the players are in gets the step's budget of its own, so friends far apart each load as fast as one alone
   // (a costly piece ends only its own place's step); what is left for later work is the least any place has left.
   const of = placesOf(players, ahead);
@@ -85,6 +85,7 @@ export function loadAhead(state: SimState, players: readonly Entity[], tiles: Wo
           if (Math.max(Math.abs(i), Math.abs(j)) !== r || state.chunks.has(packKey(pcx + i, pcy + j))) continue;
           // The ground right round a traveller cannot wait (they jumped here): it is built at once, like a load. Under one flying it can.
           build(tiles, pcx + i, pcy + j, r <= 1 && p.now && !p.high ? { left: Infinity, warm: budget.warm } : p.b, r * CHUNK_SIZE);
+          yield;
         }
       }
     }

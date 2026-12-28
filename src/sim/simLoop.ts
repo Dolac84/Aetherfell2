@@ -10,7 +10,8 @@ import { RealmSampler } from './realmSampler';
 import { Watchers } from './awake';
 import { Matter, Terrain, VolumeStore, WorldTiles, createWorldSystem, raidSystem, travelSystem, unloadFarChunks } from './world';
 import { SpatialHash, physicsSystem } from './physics';
-import { aiSystem, turnSystem } from './ai';
+import { turnSystem } from './ai';
+import { Ahead } from './ahead';
 import { applyCheat, cheatSystem } from './cheats';
 import { cheatDef } from '../content/cheats';
 import { deserialize, serialize } from './persistence';
@@ -63,6 +64,8 @@ export class Simulation {
   private commands: Command[] = [];
   private events: SimEvent[] = [];
   private systems: SimSystem[] = [];
+  /** The early part of the step to come (see `ahead`). */
+  private readonly early: Ahead;
   private ctx: SimContext;
   private inputs = new InputQueues();
   /**
@@ -88,6 +91,7 @@ export class Simulation {
     this.lattice = new LatticeSampler(state.seed);
     this.ctx = this.buildContext();
     this.systems = this.buildSystems();
+    this.early = new Ahead(this.ctx, this.tiles, () => this.open(), [weatherSystem, createWorldSystem(this.terrain, this.tiles)]);
   }
 
   static fromSave(bytes: Uint8Array): Simulation | null {
@@ -115,13 +119,11 @@ export class Simulation {
 
   private buildSystems(): SimSystem[] {
     return [
-      weatherSystem,
-      createWorldSystem(this.terrain, this.tiles),
+      // Before these, whenever there was time for it: weather, world and every creature's thinking (sim/ahead.ts).
       playerSystem,
       cheatSystem,
       endActs,
       rescues,
-      aiSystem,
       turnSystem,
       meleeSystem,
       magicSystem,
@@ -158,20 +160,37 @@ export class Simulation {
     this.commands.push(cmd);
   }
 
+  /**
+   * Between steps: works on the early part of the next one while `more` says so (left out: to its end). Nobody need call
+   * it; a step does what is left of it itself, with the very same outcome. True once nothing is left to do ahead.
+   */
+  ahead(more?: () => boolean): boolean {
+    return this.early.run(more);
+  }
+
+  /** How a step starts: who came and went, who is near whom and where everything is. */
+  private open(): void {
+    const { state } = this;
+    this.applyCommands();
+    this.watchers.refresh(state, CONTENT.rules.awake, CONTENT.rules.lod.pace);
+    this.query.rebuild(state.entities.values(), state.tick, CONTENT.rules.lod.rest);
+  }
+
   /** Advance one fixed 50 ms tick. Returns everything that happened. */
   step(): SimEvent[] {
     const { state } = this;
+    this.early.run();
     state.tick++;
-    this.watchers.refresh(state, CONTENT.rules.awake, CONTENT.rules.lod.pace);
-    for (const e of state.entities.values()) {
+    for (const e of state.entities.values()) e.age++;
+    // Most things lie where they lay, and `prev` says so already.
+    for (const e of this.query.stirring()) {
       e.prev.x = e.pos.x;
       e.prev.y = e.pos.y;
       e.prevZ = e.z;
-      e.age++;
     }
-    this.applyCommands();
+    this.early.take();
+    this.takeKeys();
     this.playInputs();
-    this.query.rebuild(state.entities.values(), state.tick, CONTENT.rules.lod.rest);
     this.tiles.peek = true;
     // Somebody has stopped the fight for words: nothing moves but the talk.
     if (standsStill(state)) {
@@ -202,6 +221,7 @@ export class Simulation {
 
   /** Travellers from another realm come into this one (see travel.ts `arrive`): each plays again once they join. */
   arrive(d: Departure): void {
+    this.early.close();
     arrive(this.ctx, this.tiles, this.query, d);
   }
 
@@ -211,6 +231,7 @@ export class Simulation {
    */
   enterRealm(to: string, keep: boolean): void {
     const { state } = this;
+    this.early.close();
     this.setAsideOrLetGo(keep);
     const left = takeActive(state);
     if (keep) state.stash[state.realm] = left;
@@ -230,6 +251,7 @@ export class Simulation {
    */
   enterPack(pack: RealmPack, keep: boolean): void {
     const { state } = this;
+    this.early.close();
     this.setAsideOrLetGo(keep);
     const left = takeActive(state);
     if (keep) state.stash[state.realm] = left;
@@ -294,6 +316,13 @@ export class Simulation {
     }
   }
 
+  /** The keys that came since the step's early part began; whoever comes, goes or cheats waits for the next. */
+  private takeKeys(): void {
+    const cmds = this.commands;
+    this.commands = cmds.filter((c) => c.type !== 'input');
+    for (const c of cmds) if (c.type === 'input') takeInput(this.roster(), c);
+  }
+
   /** Each player plays one waiting input per tick (see InputQueues.play). */
   private playInputs(): void {
     const { state } = this;
@@ -305,6 +334,7 @@ export class Simulation {
 
   /** The world was loaded: every character in it is set aside until their traveller joins again (see roster.ts). */
   parkPlayers(): void {
+    this.early.close();
     parkPlayers(this.roster());
   }
 

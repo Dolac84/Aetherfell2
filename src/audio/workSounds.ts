@@ -4,6 +4,7 @@ import { CONTENT, madeMaterial, placesInWorld, workMaterials } from '../content'
 import { fatigue, gulp, jit, rnd, strike } from './sfx';
 import type { GameAudio } from './gameAudio';
 import { asItem, asStuff } from './struck';
+import { bodiesNear } from '../nearby';
 
 
 /** How a tool kind strikes: the way of the first held form that gathers with it (an axe chops with its edge). */
@@ -18,7 +19,7 @@ export class WorkSounds {
     if (!e) return;
     const every = CONTENT.rules.crafting.stroke;
     const seen = new Map<number, string>();
-    for (const o of state.entities.values()) {
+    for (const o of bodiesNear(state, me.pos.x, me.pos.y, 40)) {
       const w = o.actor?.working;
       if (!w || o.dead || Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y) > 40) continue;
       const mark = `${w.recipe}:${Math.floor(w.t / every)}`;

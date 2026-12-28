@@ -1,13 +1,14 @@
 // A craft's hull as it was built: laid once per kind, its cells listed to count and mend by, and what is torn or broken away put back by hand (recipes with `makes.hull`, and the mending chest)
 import type { CraftDef, Entity, MaterialId, SailDef, SimContext, Volume } from '../types';
-import { shapeByte } from '../types';
+import { brickKey, shapeByte } from '../types';
 import { thingDef } from '../content';
 import { shapeId } from '../content/shapes';
 import { TILES, tileCode } from '../content/tiles';
 
 const hulls = new WeakMap<CraftDef, Volume>();
 
-export const hullLaid = (cd: CraftDef): boolean => hulls.has(cd);
+/** Is a kind's hull laid and its cells listed? */
+export const hullLaid = (cd: CraftDef): boolean => plans.has(cd);
 
 /** A kind's hull, laid once with its anchor at 0, 0, 0. */
 export function hullOf(cd: CraftDef, like: Volume): Volume {
@@ -57,7 +58,8 @@ export function planCells(cd: CraftDef, like: Volume): readonly PlanCell[] {
       for (let y = ly; y < cd.size[1]; y++) {
         const shape = vol.shapeAt(x, y, z);
         let split = false;
-        for (let i = 0; i < 8; i++) {
+        // Most of the box is air: only a part of the hull with fine cells in it is looked through by halves.
+        for (let i = vol.bricks.get(brickKey(x >> 4, y >> 4, z >> 4))?.fine ? 0 : 8; i < 8; i++) {
           const [fx, fy, fz] = [x * 2 + (i & 1), y * 2 + ((i >> 1) & 1), z * 2 + (i >> 2)];
           const s = vol.fineAt(fx, fy, fz);
           if (!s) continue;

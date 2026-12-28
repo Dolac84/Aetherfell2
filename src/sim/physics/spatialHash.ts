@@ -38,6 +38,7 @@ export class SpatialHash implements SpatialQuery {
   private due: Entity[] = [];
   private react: Entity[] = [];
   private tied: Entity[] = [];
+  private astir: Entity[] = [];
 
   private slot(k: number, make: boolean): number {
     const mask = (1 << this.bits) - 1;
@@ -63,13 +64,22 @@ export class SpatialHash implements SpatialQuery {
     this.due.length = 0;
     this.react.length = 0;
     this.tied.length = 0;
+    this.astir.length = 0;
     this.extra.length = 0;
     for (const e of entities) {
-      if (e.dead) continue;
+      if (e.dead) {
+        this.astir.push(e);
+        continue;
+      }
       ents.push(e);
       this.sort(e);
-      if (lively(e)) this.busy.push(e);
-      else if ((turn + e.id) % rest === 0) this.due.push(e);
+      if (lively(e)) {
+        this.busy.push(e);
+        this.astir.push(e);
+        continue;
+      }
+      if ((turn + e.id) % rest === 0) this.due.push(e);
+      if (e.pos.x !== e.prev.x || e.pos.y !== e.prev.y || e.z !== e.prevZ) this.astir.push(e);
     }
     const n = ents.length;
     // At most half full, so probes stay short.
@@ -123,9 +133,15 @@ export class SpatialHash implements SpatialQuery {
   /** A thing made mid-tick joins the lively list and near() at once (as iterating every thing would have met it). */
   track(e: Entity): void {
     if (lively(e)) this.busy.push(e);
+    this.astir.push(e);
     this.sort(e);
     // near() sees it at once too, so things set down in one tick never land on each other.
     this.extra.push(e);
+  }
+
+  /** Everything that is not where it stood a step ago, or may not stay where it is: all the rest needs no new `prev`. */
+  stirring(): readonly Entity[] {
+    return this.astir;
   }
 
   lively(): readonly Entity[] {

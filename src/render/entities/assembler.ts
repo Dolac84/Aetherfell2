@@ -114,6 +114,8 @@ export class ArtBank {
   private readonly asked = new Map<string, number>();
   private readonly id = banksMade++;
   private room = new Map<Pose, Room>();
+  /** What every one of its pictures is painted from: the same objects each time, so a core that holds them is not sent them again (jobKinds.ts HELD). */
+  private shape?: Pick<PaintArgs, 'asm' | 'cards'>;
   /** Has cloth or hair the air moves: only then is the air part of a picture. */
   private readonly flows: boolean;
   readonly nviews: number;
@@ -208,11 +210,14 @@ export class ArtBank {
   }
 
   private paintArgs(pose: Pose, f: number, a: number, d: number, lean: number, twist?: Readonly<Record<string, number>>): PaintArgs {
-    const cards: Record<string, CardPic | undefined> = {};
-    if (this.cards) for (const s of this.asm.solids) if (s.card) cards[s.card] = this.cards(s.card, this.asm.ppm);
-    const { solids, joints, def, ppm, manner } = this.asm;
+    if (!this.shape) {
+      const cards: Record<string, CardPic | undefined> = {};
+      if (this.cards) for (const s of this.asm.solids) if (s.card) cards[s.card] = this.cards(s.card, this.asm.ppm);
+      const { solids, joints, def, ppm, manner } = this.asm;
+      this.shape = { asm: { solids, joints, def, ppm, ...(manner ? { manner } : {}) }, cards };
+    }
     const room = this.room.get(pose);
-    return { asm: { solids, joints, def, ppm, ...(manner ? { manner } : {}) }, pose, frame: f, air: a, ...(twist ? { twist } : {}), ...(room ? { room } : {}), psi: (d / this.nviews) * Math.PI * 2, hand: this.hand, lean, scene: this.scene, cards };
+    return { asm: this.shape.asm, pose, frame: f, air: a, ...(twist ? { twist } : {}), ...(room ? { room } : {}), psi: (d / this.nviews) * Math.PI * 2, hand: this.hand, lean, scene: this.scene, cards: this.shape.cards };
   }
 
   /**

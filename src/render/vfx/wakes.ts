@@ -6,6 +6,7 @@ import { HullWakes } from './hullWakes';
 import type { SeaSurface } from './seaSurface';
 import { emitSplash } from './splashEmitter';
 import type { MoteSink } from './thingEmitters';
+import { thingsNear } from '../../nearby';
 
 const drop: Extract<SimEvent, { type: 'splash' }> = { type: 'splash', x: 0, y: 0, z: 0, force: 0, r: 0, vx: 0, vy: 0, vz: 0 };
 
@@ -34,7 +35,7 @@ export class Wakes {
   collect(state: SimState, tiles: ReadonlyTiles, cx: number, cy: number, alphaOf: (e: Entity) => number, dt: number, time: number, out: Ripples, spray: Pick<MoteSink, 'one'>, sea: SeaSurface): void {
     out.clearWakes();
     this.near.length = 0;
-    for (const e of state.entities.values()) {
+    for (const e of thingsNear(state, cx, cy, REACH)) {
       if (e.dead) continue;
       const a = alphaOf(e);
       const x = e.prev.x + (e.pos.x - e.prev.x) * a;
