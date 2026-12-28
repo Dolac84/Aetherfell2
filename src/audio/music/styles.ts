@@ -47,6 +47,8 @@ export interface MusicStatus {
   style: StyleId;
   styleName: string;
   section: string;
+  /** What the moment has turned into (`vibesData.ts`). */
+  vibe: string;
   key: string;
   mode: string;
   tempo: number;
@@ -64,6 +66,7 @@ export function statusOf(style: StyleId, s: Section | null, bpm: number, energy:
     style,
     styleName: STYLES[style].name,
     section: s?.kind ?? '-',
+    vibe: s?.vibe?.id ?? '-',
     key: s ? NOTE_NAMES[s.key] ?? '?' : '-',
     mode: s?.modeId ?? '-',
     tempo: Math.round(bpm),

@@ -1,10 +1,11 @@
 // Orchestration from orchestraData: each section's texture and doubling, which layers play each bar, and the long arc that lifts and lowers energy over several sections.
 import type { Section, SectionKind } from './composer';
 import type { HarmonyMood } from './harmony';
-import type { InstrumentId } from './instruments';
+import type { InstrumentId, Mood } from './instruments';
 import type { LayerDef, StyleDef } from './styleTypes';
 import type { MusicRng } from './theory';
-import { CHAOS, TWISTS } from './chaos';
+import { cast } from './casting';
+import { CHAOS } from './chaos';
 import { ARC, ORCHESTRA, TEXTURES } from './orchestraData';
 import type { Texture, TextureId } from './orchestraData';
 
@@ -17,16 +18,15 @@ function isLead(def: StyleDef, i: number): boolean {
 }
 
 /** A section's texture, and the instrument doubling its melody if any. */
-export function orchestrate(r: MusicRng, def: StyleDef, kind: SectionKind, m: HarmonyMood, arc: number): { texture: TextureId; double: InstrumentId | null } {
-  const fits = IDS.filter((id) => ((TEXTURES[id] as Texture).kinds ?? ['main', 'lift']).includes(kind));
+export function orchestrate(r: MusicRng, def: StyleDef, kind: SectionKind, m: HarmonyMood, arc: number, only?: readonly TextureId[], moment: Partial<Record<Mood, number>> = {}): { texture: TextureId; double: InstrumentId | null } {
+  const fits = only ?? IDS.filter((id) => ((TEXTURES[id] as Texture).kinds ?? ['main', 'lift']).includes(kind));
   const texture = fits.length === 0 ? 'full' : r.weighted(fits, (id) => {
     const t: Texture = TEXTURES[id];
     return Math.max(0.05, t.w + (t.tension ?? 0) * m.tension + (t.wonder ?? 0) * m.wonder);
   });
   const lead = def.layers.find((l) => l.role === 'melody');
   const doubles = (TEXTURES[texture] as Texture).double === true || (arc > ORCHESTRA.doubleAt && r.chance(ORCHESTRA.doubleChance));
-  const pool = (TWISTS.voices.melody ?? []).filter((v) => v !== lead?.instrument);
-  return { texture, double: lead && doubles && pool.length > 0 ? r.pick(pool) : null };
+  return { texture, double: lead && doubles ? cast(r, def.mood, { role: 'melody', lo: lead.lo, hi: lead.hi }, moment, [lead.instrument]) : null };
 }
 
 /** Which layers play this bar: energy thresholds, the section's texture, a build that adds layers bar by bar, and chance rests. */

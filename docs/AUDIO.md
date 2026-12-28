@@ -92,6 +92,28 @@
   picks rhythm and tutti, wonder chorale. The lead melody, `key` layers and an urgent style's drums are never muted. A long
   `ARC` over 3 to 6 sections lifts and lowers energy (±`depth`) and its high points may double the melody. Check:
   `orchestraSmoke`.
+- Vibes (`vibes.ts`, data `vibesData.ts`): over any style, one stretch of music takes a shape: as written, drone, alone,
+  hymn, pulse, talk, gather, peak, after, surge, dance, uneasy, wide, march, bare, lull. A `Vibe` row bends the band the place already
+  has (who sits out or joins early, energy `curve`, chords, time, tempo, brightness, hall), never its modes, roots or
+  tunes, so the place stays itself; `reach` bounds its energy, `vibes` weights what suits it, `under` lends chords to a
+  place without any. `Journey` picks by mood signals, what came before and a memory of recent ones; `gather` leans on
+  the dominant and holds its cadence back (`suspense`) until `peak` lands it. `urgent` styles only take urgent vibes and
+  keep their drums and loudness. New vibe = one row. Check: `vibeSmoke`.
+- Casting (`casting.ts`): nobody is sent for by name. A vibe's `calls`, the rogue guest and the twists ask for a role, range and
+  character, and `cast` weighs every instrument's traits against the style's `mood` and the moment's (`MOMENT`: signals
+  to characters). A new instrument is in the running as soon as it has traits. `band.ready` asks for a new player's
+  sounds a bar ahead.
+- Players (`players.ts`): each line remembers its last note, so articulation.ts knows what is joined, leaned on or
+  breathed before.
+- Talk (`talk.ts`): how a second voice answers the lead: echo, canon, stretto, trade, descant, shadow.
+- Rhythm (`rhythm.ts`, data `rhythmData.ts`): moving parts and one drum may run in cycles that never fit the bar (3, 5, 7,
+  tuplets) and lock together before a cadence; riffs, drum turnarounds, fills passed round the drums, runs.
+- Voicing (`voicing.ts`): pads open their chords by the vibe's `spread` and move an inner voice through a held chord.
+- Themes belong to a place (`placeTheme` from the world seed and the style), never shared between places.
+- Note queue (`noteQueue.ts`): the next section is written on an idle frame in the last bar, and a step's notes are
+  built over the few frames before they sound (`QUEUE.spend` ms a frame), so a busy downbeat never lands in one frame.
+- Signals about you (`signalProbesYou.ts`): home, away, sneaking, still, weary, repose, grief, welcome, unwelcome,
+  winter, bloom, foe, heart; they pick vibes and turn `modulators.ts` dials like any other signal.
 - Phrasing (`phrasing.ts` data): `FEEL` (per-role lateness, four-bar loudness arch, bass walks into chord changes),
   `DEVELOP` (each section states its motif plainly, later phrases sequence/invert/retrograde/ornament/fragment it).
 - Drones (`role: 'drone'`) follow the chords: each chord change may bring one (layer `chance`), on the root or voice-led
@@ -160,4 +182,4 @@
 - New sound class: add to `SoundClass` and the material data; sfx picks it up.
 
 ## Checks
-`scripts/foleySmoke.ts` (nothing done in view is silent). `scripts/soundSmoke.ts` (steps, fires, news, healing, bells, through an engine that writes sounds down). `scripts/musicSmoke.ts` (grid, event->cue, tension, dials, names, ambience sky/deep); listen in `npm run dev`.
+`scripts/foleySmoke.ts` (nothing done in view is silent). `scripts/soundSmoke.ts` (steps, fires, news, healing, bells, through an engine that writes sounds down). `scripts/musicSmoke.ts` (grid, event->cue, tension, dials, names, ambience sky/deep). `scripts/vibeSmoke.ts` (vibes differ in one place, places stay apart, climbs land, fights answer at once); listen in `npm run dev`.

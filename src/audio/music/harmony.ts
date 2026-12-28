@@ -92,6 +92,7 @@ function phrase(r: MusicRng, def: StyleDef, fam: Family, f: HarmonyFlavour, len:
   const body: Slot[] = [];
   let filled = 0;
   let prev = first;
+  let slide = r.chance(0.5) ? 1 : -1;
   const color = (): ChordColor => pickColor(r, def.colors);
   while (filled < len - tailBars) {
     const bars = Math.min(per, len - tailBars - filled);
@@ -99,6 +100,7 @@ function phrase(r: MusicRng, def: StyleDef, fam: Family, f: HarmonyFlavour, len:
     let d: number;
     if (isFirst) d = first;
     else if (written && written.length > 0) d = written[wi.i++ % written.length] ?? 0;
+    else if (r.chance(f.plane)) d = wrap(prev + (slide = r.chance(0.8) ? slide : -slide));
     else d = walk(r, fam, prev, filled + bars >= len - tailBars ? (toks[0]?.d ?? -1) : -1);
     body.push({ tok: { d, c: color() }, bars, first: isFirst });
     prev = d;
@@ -166,7 +168,7 @@ function colour(r: MusicRng, slots: Slot[], fam: Family, home: readonly number[]
   }
 }
 
-const OPEN_COLOURS: readonly ChordColor[] = ['power', 'sus2', 'sus4', 'add9'];
+const OPEN_COLOURS: readonly ChordColor[] = ['power', 'sus2', 'sus4', 'add9', 'ninth'];
 
 /** A chord from a token. Open colours (power, sus, add9) only stand on a true fifth, and only plain chords are inverted. */
 function toChord(t: ChordTok, bars: number, home: readonly number[]): Chord {
@@ -177,6 +179,9 @@ function toChord(t: ChordTok, bars: number, home: readonly number[]): Chord {
   const above = (k: number): number => (((degreeToSemis(sc, c.degree + k) - degreeToSemis(sc, c.degree)) % 12) + 12) % 12;
   const pure = above(4) === 7 && (c.color !== 'sus4' || above(3) === 5) && (c.color === 'sus4' || c.color === 'power' || above(1) === 2);
   if (!pure && OPEN_COLOURS.includes(c.color)) c.color = 'triad';
+  // Stacked fourths and an added sixth need theirs true as well.
+  if (c.color === 'quartal' && (above(3) !== 5 || above(6) !== 10)) c.color = 'sus2';
+  if (c.color === 'sixth' && (above(4) !== 7 || above(5) !== 9)) c.color = 'triad';
   if ((c.of !== undefined || c.borrow) && c.color !== 'seventh') c.color = 'triad';
   if (t.inv && (t.inv === 2 || c.color === 'triad' || c.color === 'seventh')) c.inv = t.inv;
   return c;
@@ -184,8 +189,14 @@ function toChord(t: ChordTok, bars: number, home: readonly number[]): Chord {
 
 export type SectionShape = 'intro' | 'main' | 'lift' | 'break' | 'rest';
 
+/** What a longer story over several sections asks of this one (`vibes.ts`): how it ends, and leaning on the dominant to the last. */
+export interface HarmonyPlan {
+  end?: CadenceKind;
+  hold?: boolean;
+}
+
 /** All of a section's harmony. */
-export function progression(r: MusicRng, def: StyleDef, modeId: ModeId, bars: number, kind: SectionShape, mood: HarmonyMood): Harmony {
+export function progression(r: MusicRng, def: StyleDef, modeId: ModeId, bars: number, kind: SectionShape, mood: HarmonyMood, story?: HarmonyPlan): Harmony {
   const fam = FAMILY[modeId];
   const home = MODES[modeId];
   const f = flavour(def, mood);
@@ -199,7 +210,7 @@ export function progression(r: MusicRng, def: StyleDef, modeId: ModeId, bars: nu
     const len = Math.min(phraseBars, bars - start);
     const lastPhrase = start + len >= bars;
     const endsOpen = kind === 'intro' || kind === 'break' ? r.chance(0.6) : false;
-    const cadKind: CadenceKind = lastPhrase ? (endsOpen ? 'open' : 'closed') : p % 2 === 0 ? (r.chance(f.open) ? 'open' : 'closed') : r.chance(0.18) ? 'deceptive' : 'closed';
+    const cadKind: CadenceKind = lastPhrase ? (story?.end ?? (endsOpen ? 'open' : 'closed')) : p % 2 === 0 ? (r.chance(f.open) ? 'open' : 'closed') : r.chance(0.18) ? 'deceptive' : 'closed';
     const lastD = slots[slots.length - 1]?.tok.d ?? 0;
     const first = p === 0 ? (written?.[0] ?? 0) : r.chance(0.5) ? 0 : walk(r, fam, lastD, -1);
     slots.push(...phrase(r, def, fam, f, len, per, cadKind, first, written, wi));
@@ -223,6 +234,10 @@ export function progression(r: MusicRng, def: StyleDef, modeId: ModeId, bars: nu
     const from = dominant ? bars - phraseBars : 0;
     const to = dominant ? bars - 2 : Math.min(bars, phraseBars) - 2;
     for (let b = from; b <= to; b++) out.pedalAt[b] = dominant ? 4 : 0;
+  }
+  if (story?.hold && bars >= 4) {
+    // The promise: the bass digs in on the note that wants to go home, and does not.
+    for (let b = Math.floor(bars / 2); b < bars; b++) out.pedalAt[b] = fam === 'phrygian' ? 6 : 4;
   }
   return out;
 }

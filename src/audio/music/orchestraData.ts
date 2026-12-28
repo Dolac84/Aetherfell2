@@ -53,5 +53,5 @@ export const ARC = {
     late: [-0.6, -0.4, -0.2, 0.2, 1],
     early: [0.2, 1, 0.5, 0, -0.4],
   } as Record<string, readonly number[]>,
-  depth: 0.12,
+  depth: 0.18,
 };

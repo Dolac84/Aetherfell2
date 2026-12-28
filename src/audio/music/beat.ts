@@ -6,6 +6,7 @@ import type { Section } from './composer';
 import type { Chord } from './theory';
 import { degreeToSemis, localScale } from './theory';
 import type { SwayNow } from './sway';
+import { strayBar } from './rhythm';
 
 /** How important each role is when the orchestra is crowded (1 = never dropped). */
 export const PRIORITY: Record<LayerDef['role'], number> = {
@@ -46,7 +47,7 @@ export function barSec(sec: Section, bar: number): Section {
   let views = meterViews.get(sec);
   if (!views) meterViews.set(sec, (views = new Map()));
   let v = views.get(id);
-  if (!v) views.set(id, (v = { ...sec, meterId: id, meter: METERS[id], drums: sec.drumsFor[id] ?? sec.drums }));
+  if (!v) views.set(id, (v = { ...sec, meterId: id, meter: METERS[id], drums: sec.drumsFor[id] ?? sec.drums, rhythm: sec.rhythm && strayBar(sec.rhythm) }));
   return v;
 }
 
@@ -61,6 +62,10 @@ export interface Beat {
   quiet?(role: LayerDef['role'], t: number): boolean;
   /** How reactions are bending the band at `t` (cuePlayer + sway.ts). */
   sway?(t: number): SwayNow | null;
+  /** Steps since this four-bar phrase began (parts in their own cycles count from there). */
+  at?: number;
+  /** The section after this one, once it is written. */
+  next?: Section | null;
 }
 
 /** MIDI note of a scale degree, placed inside a register. */

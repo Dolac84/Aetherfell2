@@ -1,6 +1,4 @@
 // A little chaos in the music, as data: nothing ever plays for sure, and now and then a bar strays.
-import type { InstrumentId } from './instruments';
-import type { LayerRole } from './styleTypes';
 import type { ModeId } from './theory';
 
 export const CHAOS = {
@@ -46,13 +44,6 @@ export const VARIETY = {
  */
 export const TENSION = { add: 1, max: 7, fade: 3, rise: 0.2, top: 96, bend: 0.2 };
 
-/** Stray instruments that may break into any style for a moment. */
-export const ROGUES: readonly InstrumentId[] = [
-  'duduk', 'hurdyGurdy', 'reed', 'dulcimer', 'boneFlute', 'wraith', 'lyre', 'musicBox', 'pizzicato',
-  'ocarina', 'panpipe', 'fiddle', 'glass', 'celesta', 'horn', 'harp', 'marimba', 'bowl',
-  'oud', 'psaltery', 'lowWhistle', 'shawm', 'cimbalom', 'gamba', 'handbell', 'choir',
-];
-
 /**
  * Arrangement twists (twists.ts): each section may rework its style a little, and now and then a section turns
  * mid-way. The style's core never twists: its first melody layer (or first layer), its drums and any `key` layer.
@@ -65,16 +56,6 @@ export const TWISTS = {
   turn: 0.05,
   /** How often each twist is picked. */
   weights: { swap: 5, guest: 4, octave: 2, strip: 2, feel: 2, borrow: 2, haze: 2, shine: 1, lurch: 2, shift: 1 },
-  /** Instruments a swapped layer may borrow, by role. */
-  voices: {
-    melody: ['duduk', 'reed', 'fiddle', 'ocarina', 'boneFlute', 'hurdyGurdy', 'horn', 'flute', 'panpipe', 'wraith', 'shawm', 'lowWhistle', 'gamba'],
-    counter: ['lyre', 'dulcimer', 'pizzicato', 'harp', 'celesta', 'musicBox', 'glass', 'cello', 'psaltery', 'oud', 'gamba', 'handbell'],
-    arp: ['harp', 'lute', 'dulcimer', 'marimba', 'celesta', 'musicBox', 'lyre', 'glass', 'psaltery', 'cimbalom', 'oud', 'theorbo'],
-    ostinato: ['spiccato', 'pizzicato', 'lute', 'marimba', 'dulcimer', 'cimbalom', 'theorbo'],
-    pad: ['warmPad', 'darkPad', 'strings', 'choir', 'organ', 'monks', 'lowChoir'],
-    bass: ['cello', 'pluckBass', 'bowedBass', 'tuba', 'theorbo'],
-    texture: ['bell', 'glass', 'bowl', 'musicBox', 'wraith', 'celesta', 'handbell', 'tubularBell'],
-  } as Partial<Record<LayerRole, readonly InstrumentId[]>>,
   /** Modes a section may borrow from outside its style. */
   borrow: ['dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'harmonicMinor', 'phrygianDominant', 'melodicMinor'] as readonly ModeId[],
   /** Tempo feel of a lurching section, and key moves of a shifted one (semitones). */

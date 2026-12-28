@@ -22,12 +22,29 @@ export class MelodyLine {
   private sec: Section | null = null;
   private bar = -1;
   private notes: MelodyNote[] = [];
+  private last: MelodyNote[] = [];
+  /** Length of the bar before this one, in steps. */
+  beforeSteps = 16;
+  private steps = 16;
   /** Last degree sung, for suspensions across the bar line. */
   private lastDeg = 0;
+
+  /** This bar's notes, and the bar before's (none when a section has just begun): what an answering voice has heard. */
+  get now(): readonly MelodyNote[] {
+    return this.notes;
+  }
+  get before(): readonly MelodyNote[] {
+    return this.last;
+  }
 
   /** The notes of this bar, worked out once (melody and counter share them). */
   tune(sec: Section, bar: number, plan: BarPlan, r: MusicRng): readonly MelodyNote[] {
     if (sec === this.sec && bar === this.bar) return this.notes;
+    if (bar !== this.bar) {
+      this.last = bar === this.bar + 1 ? this.notes : [];
+      this.beforeSteps = this.steps;
+      this.steps = sec.meter.steps;
+    }
     this.sec = sec;
     this.bar = bar;
     this.notes = this.write(sec, bar, plan, r);

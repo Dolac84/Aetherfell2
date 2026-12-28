@@ -154,9 +154,11 @@ export interface HarmonyFlavour {
   inversion: number;
   /** Phrases end open (half cadence) on the first of a pair: question and answer. */
   open: number;
+  /** The next chord is the one a step up or down, the whole harmony sliding in parallel. */
+  plane: number;
 }
 
-export const FLAVOUR: HarmonyFlavour = { written: 0.4, applied: 0.14, borrow: 0.12, mediant: 0.04, split: 0.35, pedal: 0.15, sus: 0.3, inversion: 0.35, open: 0.6 };
+export const FLAVOUR: HarmonyFlavour = { written: 0.4, applied: 0.14, borrow: 0.12, mediant: 0.04, split: 0.35, pedal: 0.15, sus: 0.3, inversion: 0.35, open: 0.6, plane: 0.03 };
 
 /** How the mood leans on harmony: danger pulls dominants, dark borrowings and pedals; wonder pulls mediants and bright colour. */
 export const MOOD_BEND = {

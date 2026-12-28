@@ -59,6 +59,29 @@ export interface MoodSignals {
   voyage: number;
   /** Friends close by, 0 alone … 1 the whole party. */
   company: number;
+  /** By a home of yours … far from any (`signalProbesYou.ts`). */
+  home: number;
+  away: number;
+  /** Going crouched. */
+  sneaking: number;
+  /** Standing where you are. */
+  still: number;
+  /** Out of breath, hungry, cold. */
+  weary: number;
+  /** Sleeping or sitting to rest. */
+  repose: number;
+  /** By a grave, where you fell, or in a town that has lost people. */
+  grief: number;
+  /** What the town you are in thinks of you. */
+  welcome: number;
+  unwelcome: number;
+  /** Depth of winter, height of summer. */
+  winter: number;
+  bloom: number;
+  /** Something far bigger than you is after you. */
+  foe: number;
+  /** In reach of a wonder's heart. */
+  heart: number;
 }
 
 export type SignalName = keyof MoodSignals;
@@ -67,6 +90,7 @@ export const SIGNAL_NAMES: readonly SignalName[] = [
   'danger', 'combat', 'threat', 'depth', 'dread', 'night', 'dusk', 'aurora', 'rain', 'storm', 'wind',
   'altitude', 'vista', 'forest', 'water', 'snow', 'sand', 'settlement', 'revelry', 'ruin', 'murk', 'plains', 'moor', 'warmth', 'wonder',
   'triumph', 'hurt', 'downed', 'speed', 'soaring', 'voyage', 'company',
+  'home', 'away', 'sneaking', 'still', 'weary', 'repose', 'grief', 'welcome', 'unwelcome', 'winter', 'bloom', 'foe', 'heart',
 ];
 
 const SIGNAL_SET: ReadonlySet<string> = new Set(SIGNAL_NAMES);
@@ -113,6 +137,23 @@ export const EVENT_IMPULSES: ImpulseTable = {
   runeLearned: (ev, me) => (ev.player === me ? { wonder: 0.7 } : null),
   skillUp: (ev, me) => (ev.player === me ? { wonder: 0.25 } : null),
   thunder: () => ({ storm: 0.4 }),
+  // The rest of what happens to you and around you colours the vibe that follows (`vibesData.ts`).
+  realmChanged: () => ({ wonder: 0.6 }),
+  border: (ev, me) => (ev.player === me ? { wonder: 0.6, vista: 0.4 } : null),
+  scene: (ev, me, near) => (ev.player === me || near(ev.x, ev.y, 12) ? { company: 0.4 } : null),
+  rung: (ev, _me, near) => (ev.alarm && near(ev.x, ev.y, 90) ? { threat: 0.8, storm: 0.2 } : null),
+  heart: (ev, _me, near) => (near(ev.x, ev.y, 80) ? { heart: 0.8, wonder: 0.4 } : null),
+  beaten: (ev, me) => (ev.by === me ? { triumph: 0.5 } : null),
+  laid: (ev, _me, near) => (near(ev.x, ev.y, 25) ? { grief: 0.8 } : null),
+  severed: (ev, me, near) => (ev.entity === me ? { hurt: 0.6, dread: 0.4 } : near(ev.x, ev.y, 15) ? { combat: 0.3 } : null),
+  crafted: (ev, me) => (ev.entity === me ? { home: 0.3 } : null),
+  placed: (ev, me) => (ev.entity === me ? { home: 0.4 } : null),
+  stole: (ev, me) => (ev.entity === me ? { sneaking: 0.8, threat: 0.2 } : null),
+  took: (ev, me) => (ev.entity === me ? { sneaking: 0.4 } : null),
+  dealt: (ev, me) => (ev.a === me || ev.b === me ? { welcome: 0.3 } : null),
+  tune: (ev, _me, near) => (near(ev.x, ev.y, 25) ? { revelry: 0.35 } : null),
+  burntOut: (ev, _me, near) => (near(ev.x, ev.y, 25) ? { grief: 0.08 } : null),
+  healed: (ev, me) => (ev.entity === me ? { warmth: 0.3 } : null),
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -130,6 +171,8 @@ export class MoodTracker {
   readonly current: MoodSignals = emptySignals();
   readonly extra = new Map<string, number>();
   private target: MoodSignals = emptySignals();
+  /** The samples take turns in two boxes. */
+  private raw: MoodSignals = emptySignals();
   private impulses: MoodSignals = emptySignals();
   private fed = new Map<string, Fed>();
   private failures = new Map<string, number>();
@@ -150,7 +193,8 @@ export class MoodTracker {
 
   /** Run every probe against the current game view. */
   sample(view: GameView): void {
-    const raw = emptySignals();
+    const raw = this.raw;
+    for (const n of SIGNAL_NAMES) raw[n] = 0;
     for (const { name, probe } of this.probes) {
       if (this.disabled.has(name)) continue;
       try {
@@ -165,6 +209,7 @@ export class MoodTracker {
       }
     }
     for (const n of SIGNAL_NAMES) raw[n] = clampNum(raw[n]);
+    this.raw = this.target;
     this.target = raw;
   }
 
@@ -184,31 +229,30 @@ export class MoodTracker {
     }
   }
 
-  /** Smooth towards the latest targets. Call every frame. */
+  /** Smooth towards the latest targets. Call every frame (it makes nothing for the memory to clean up). */
   update(dt: number): void {
     this.clock += dt;
-    const fedNow = new Map<string, number>();
-    for (const [k, f] of this.fed) {
-      if (f.until < this.clock) this.fed.delete(k);
-      else fedNow.set(k, f.value);
-    }
+    const fed = this.fed;
+    if (fed.size > 0) for (const [k, f] of fed) if (f.until < this.clock) fed.delete(k);
     for (const n of SIGNAL_NAMES) {
       const hl = IMPULSE_DECAY[n] ?? 6;
-      this.impulses[n] *= Math.pow(0.5, dt / hl);
+      const imp = this.impulses[n];
+      if (imp > 0) this.impulses[n] = imp < 1e-4 ? 0 : imp * Math.pow(0.5, dt / hl);
       let goal = Math.max(this.target[n], this.impulses[n]);
-      const f = fedNow.get(n);
-      if (f !== undefined) goal = Math.max(goal, f);
-      const [rise, fall] = SMOOTH[n] ?? DEFAULT_SMOOTH;
-      const tau = goal > this.current[n] ? rise : fall;
-      this.current[n] += (goal - this.current[n]) * (1 - Math.exp(-dt / tau));
+      const f = fed.size > 0 ? fed.get(n) : undefined;
+      if (f !== undefined) goal = Math.max(goal, f.value);
+      const now = this.current[n];
+      if (goal === now) continue;
+      const by = SMOOTH[n] ?? DEFAULT_SMOOTH;
+      this.current[n] = now + (goal - now) * (1 - Math.exp(-dt / (goal > now ? by[0] : by[1])));
     }
-    for (const [k, v] of fedNow) {
-      if ((SIGNAL_NAMES as readonly string[]).includes(k)) continue;
+    if (fed.size > 0) for (const [k, f] of fed) {
+      if (isSignal(k)) continue;
       const prev = this.extra.get(k) ?? 0;
-      this.extra.set(k, prev + (v - prev) * (1 - Math.exp(-dt / 2)));
+      this.extra.set(k, prev + (f.value - prev) * (1 - Math.exp(-dt / 2)));
     }
-    for (const [k, v] of this.extra) {
-      if (!fedNow.has(k)) {
+    if (this.extra.size > 0) for (const [k, v] of this.extra) {
+      if (!fed.has(k)) {
         const nv = v * Math.exp(-dt / 3);
         if (nv < 0.001) this.extra.delete(k);
         else this.extra.set(k, nv);

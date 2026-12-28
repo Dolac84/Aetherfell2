@@ -63,7 +63,7 @@ function sections(style: (typeof STYLE_IDS)[number], n: number, seed: number, te
 
 {
   // Danger pulls more applied dominants and dark borrowings than calm does.
-  const count = (t: number, w: number): number => sections('village', 60, 5, t, w).reduce((n, s) => n + s.chordAt.filter((c) => c.of !== undefined || c.borrow).length, 0);
+  const count = (t: number, w: number): number => sections('village', 240, 5, t, w).reduce((n, s) => n + s.chordAt.filter((c) => c.of !== undefined || c.borrow).length, 0);
   const calm = count(0, 0);
   const tense = count(1, 0);
   check('tension brings more chromatic chords', tense > calm * 1.2, `${calm} -> ${tense}`);

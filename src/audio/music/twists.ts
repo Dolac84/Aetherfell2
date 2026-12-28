@@ -3,7 +3,10 @@ import type { Section } from './composer';
 import type { LayerDef, StyleDef } from './styleTypes';
 import type { MusicRng } from './theory';
 import { MODES } from './theory';
-import { ROGUES, TWISTS, type TwistId } from './chaos';
+import type { Instrument, Mood } from './instruments';
+import { INSTRUMENTS } from './instruments';
+import { cast, seated } from './casting';
+import { TWISTS, type TwistId } from './chaos';
 
 const IDS = Object.keys(TWISTS.weights) as TwistId[];
 
@@ -25,7 +28,7 @@ function withLayer(def: StyleDef, i: number, l: LayerDef): StyleDef {
 }
 
 /** One twist on a section; returns it unchanged when the twist finds nothing to work on. */
-function apply(r: MusicRng, id: TwistId, sec: Section): Section {
+function apply(r: MusicRng, id: TwistId, sec: Section, moment: Partial<Record<Mood, number>>): Section {
   const def = sec.def;
   const one = (ok: (l: LayerDef) => boolean): number | null => {
     const f = free(def, ok);
@@ -34,16 +37,18 @@ function apply(r: MusicRng, id: TwistId, sec: Section): Section {
   switch (id) {
     case 'swap': {
       // A rogue arrangement: one layer is played by another instrument of the same role.
-      const i = one((l) => (TWISTS.voices[l.role]?.length ?? 0) > 1);
+      const i = one((l) => l.role !== 'stab' && l.role !== 'drone' && (INSTRUMENTS[l.instrument] as Instrument).kind === 'tone');
       const l = i === null ? undefined : def.layers[i];
       if (i === null || !l) return sec;
-      const pool = (TWISTS.voices[l.role] ?? []).filter((v) => v !== l.instrument);
-      return pool.length ? { ...sec, def: withLayer(def, i, { ...l, instrument: r.pick(pool) }) } : sec;
+      const who = cast(r, def.mood, l, moment, def.layers.map((x) => x.instrument));
+      return who ? { ...sec, def: withLayer(def, i, seated({ ...l, instrument: who, pan: undefined })) } : sec;
     }
     case 'guest': {
       // A stray voice sits in for the whole section, answering the melody.
       const lo = r.pick([55, 60, 67]);
-      const guest: LayerDef = { role: 'counter', instrument: r.pick(ROGUES), lo, hi: lo + 19, level: r.range(0.25, 0.4), enter: r.range(0.05, 0.3), pan: r.range(-0.5, 0.5), echo: r.range(0.2, 0.6) };
+      const who = cast(r, def.mood, { role: 'counter', lo, hi: lo + 19 }, moment, def.layers.map((x) => x.instrument));
+      if (!who) return sec;
+      const guest = seated({ role: 'counter', instrument: who, lo, hi: lo + 19, level: r.range(0.25, 0.4), enter: r.range(0.05, 0.3), echo: r.range(0.2, 0.6) });
       return { ...sec, def: { ...def, layers: [...def.layers, guest] } };
     }
     case 'octave': {
@@ -86,13 +91,13 @@ function apply(r: MusicRng, id: TwistId, sec: Section): Section {
  * Twist a freshly composed section: maybe one twist, maybe two. `turn` = mid-section, always one.
  * The section's `def` must be the style's own (twists never stack across sections).
  */
-export function twist(r: MusicRng, sec: Section, turn = false): Section {
+export function twist(r: MusicRng, sec: Section, turn = false, moment: Partial<Record<Mood, number>> = {}): Section {
   if (sec.silent || sec.kind === 'intro') return sec;
   const n = turn ? 1 : r.chance(TWISTS.chance) ? (r.chance(TWISTS.second) ? 2 : 1) : 0;
   let out: Section = { ...sec, twists: [] };
   for (let k = 0; k < n; k++) {
     const id = r.weighted(IDS, (t) => TWISTS.weights[t]);
-    const next = apply(r, id, out);
+    const next = apply(r, id, out, moment);
     if (next !== out) out = { ...next, twists: [...(out.twists ?? []), id] };
   }
   return out;

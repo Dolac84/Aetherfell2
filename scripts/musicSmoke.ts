@@ -78,9 +78,7 @@ check('nothing in the music is ever certain', misses > 10 && misses < 200, `${mi
 const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.map((l) => l.instrument)));
 for (const c of Object.values(CUE_TABLE)) for (const n of [...c.notes, ...(c.forms ?? []).flat()]) used.add(n.voice);
 for (const id of STYLE_IDS) for (const l of STYLES[id].leads ?? []) used.add(l);
-// New voices no style has taken up yet: the list only ever shrinks.
-const NEW: readonly InstrumentId[] = ['trumpet', 'trombones', 'chalumeau', 'pipes', 'singer', 'nyckelharpa', 'kalimba', 'tremolo', 'bassDrum', 'cymbal', 'logDrum', 'udu', 'zills', 'sleighBells', 'triangle', 'stomp', 'bellTree'];
-const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i) && !NEW.includes(i));
+const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i));
 check('every instrument is played somewhere', unused.length === 0, unused.join(', '));
 
 // --- Mood dials ----------------------------------------------------------------------------------
