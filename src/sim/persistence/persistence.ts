@@ -217,8 +217,11 @@ function isSaveFile(v: unknown): v is SaveFile {
   );
 }
 
-/** Things whose kind has left the game (the old press-E stairs) stay behind with the save. */
-const known = (list: Entity[]): Entity[] => list.filter((e) => e.def in CONTENT.things);
+/** Things whose kind has left the game (the old press-E stairs) stay behind with the save; limbs once only counted, not told apart, are whole again. */
+const known = (list: Entity[]): Entity[] => {
+  for (const e of list) for (const k of ['severed', 'limbHarm'] as const) if (Object.values(e[k] ?? {}).some((v) => !Array.isArray(v))) delete e[k];
+  return list.filter((e) => e.def in CONTENT.things);
+};
 
 /**
  * Rebuilds a state from bytes. `regen` regrows a pristine chunk from the seed so saved

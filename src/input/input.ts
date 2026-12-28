@@ -1,3 +1,4 @@
+import { pitchScale } from './look';
 import type { BodyRegionId, InputSnapshot, ItemId, ItemStack, RuneDrawView, RuneId, ThrowAim, WearRequest } from '../types';
 import { Keyboard } from './keyboard';
 import { Mouse } from './mouse';
@@ -223,6 +224,7 @@ export class InputSystem {
       strafe: str,
       yaw: m.yaw,
       pitch: m.pitch,
+      tilt: Math.atan(m.pitch * pitchScale(m.fovDegrees)),
       sprint: k.isDown('ShiftLeft') || k.isDown('ShiftRight'),
       crouch: k.isDown('KeyX'),
       jump: this.latched.jump,

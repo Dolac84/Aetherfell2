@@ -1,5 +1,6 @@
 // One reading of how a body looks to others: blood on it, limbs gone, colours, steel, coat and worth; and the same in words
 import type { Content, Entity, FactionId, SeenDef } from '../types';
+import { limbsLost } from './hands';
 import { itemDef } from './itemDefs';
 import { aName, thingDef } from './helpers';
 
@@ -25,12 +26,10 @@ export function coloursOf(c: Content, e: Entity): FactionId | undefined {
   return undefined;
 }
 
-const lostOf = (e: Entity): number => Object.values(e.severed ?? {}).reduce((n, k) => n + k, 0);
-
 function measure(c: Content, e: Entity, by: SeenDef['by']): number {
   switch (by) {
     case 'blood': return bloodOf(c, e);
-    case 'lost': return lostOf(e);
+    case 'lost': return limbsLost(e);
     case 'colours': return coloursOf(c, e) ? 1 : 0;
     case 'coatless': return e.worn?.torso ? 0 : 1;
     case 'plates': return Object.values(e.worn ?? {}).filter((id) => itemDef(c, id)?.material === 'metal').length;
@@ -72,7 +71,7 @@ const CLOTHES = ['torso', 'back', 'head'];
 /** What a witness would know them by again: the clothes on them (`+` the coat) and the limbs they lack (`-`). */
 export function marksOf(e: Entity): string[] {
   const worn = CLOTHES.flatMap((r) => (e.worn?.[r] ? [`${r === 'torso' ? '+' : ''}${stainOn(e, r)}`] : []));
-  return [...worn, ...Object.entries(e.severed ?? {}).map(([r, n]) => `-${r}${n}`)];
+  return [...worn, ...Object.entries(e.severed ?? {}).map(([r, l]) => `-${r}${l.join('+')}`)];
 }
 
 /** Would someone told of `marks` know this body by them: the same limb gone, or enough of the same clothes? */

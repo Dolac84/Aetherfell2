@@ -45,7 +45,7 @@ function maim(x: number, y: number, z: number): Entity {
     for (let i = 0; i < 60 && !e.dead && !e.severed?.arms; i++) {
       e.hp = e.maxHp;
       e.invuln = 0;
-      e.limbHarm = { arms: 1e3 };
+      e.limbHarm = { arms: [1e3, 1e3] };
       sim.state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: [{ type: 'damage', amount: 4, kind: 'cut' }], source: me.id, from: { x: me.pos.x, y: me.pos.y }, full: 1, swing: 'left' });
       run(sim, 1);
     }
@@ -92,7 +92,7 @@ if (l && v) {
     g.stage = 'there';
     g.to = { ...g.home };
     end();
-    check('wounds close, the arm stays gone', cut.hp === cut.maxHp && cut.severed?.arms === 1 && !cut.limbHarm);
+    check('wounds close, the arm stays gone', cut.hp === cut.maxHp && cut.severed?.arms?.length === 1 && !cut.limbHarm);
     check('first to a smith, to get ready', g.journey === 'arm', g.journey);
     end();
     end();
@@ -130,7 +130,7 @@ if (l && v) {
     look(); // the ground there may still be coming in
     look();
     const about = sim.state.entities.get(cut.id);
-    check('at the camp stands the same person, an arm short, by a lit fire', about === cut && cut.severed?.arms === 1 && !g.person && (g.live ?? []).some((id) => sim.state.entities.get(id)?.def === 'campfire'), `${cut.actor?.weapon} ${weapon}`);
+    check('at the camp stands the same person, an arm short, by a lit fire', about === cut && cut.severed?.arms?.length === 1 && !g.person && (g.live ?? []).some((id) => sim.state.entities.get(id)?.def === 'campfire'), `${cut.actor?.weapon} ${weapon}`);
     check('a paper in their bag', bagOf(cut).some((x) => x.id === `${R.paper}#${g.id}`));
     if (cut.scores?.[0]) cut.scores[0].met = -1e6;
     go(cut.pos.x + 12, cut.pos.y);

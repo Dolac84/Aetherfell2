@@ -98,7 +98,7 @@ export class ViewRunes {
     return this.show.busy;
   }
 
-  draw(vp: Surface, e: Entity, f: ViewFrame, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook): void {
+  draw(vp: Surface, e: Entity, f: ViewFrame, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook, lone: 'left' | 'right' | null = null): void {
     const show = this.show;
     if (f.runes) this.lens = { fov: f.runes.fov, aspect: f.runes.aspect };
     show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel);
@@ -120,23 +120,24 @@ export class ViewRunes {
     const late = 1 - Math.exp(-f.dt * S.lean.rate);
     this.lean.x += (clamp(want.x * S.lean.by, S.lean.most) - this.lean.x) * late;
     this.lean.y += (clamp(want.y * S.lean.by, S.lean.most) - this.lean.y) * late;
-    const book = this.book(vp, hands, focal, light, moved, look);
+    const book = this.book(vp, hands, focal, light, moved, look, lone === 'right' ? -1 : 1);
     this.layout = this.place(e, f, book);
-    this.pen(vp, hands, focal, light, look, f.dt);
+    // One hand has enough to do with the book: the runes follow the look alone.
+    if (!lone) this.pen(vp, hands, focal, light, look, f.dt);
   }
 
-  /** Covers and leaves swung on the spine, and the hand that holds it. Returns the pages' middle (screen heights from the middle of the view). */
-  private book(vp: Surface, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook): P2 {
+  /** `m`: 1 with the book in the left hand, -1 in the right. Covers and leaves swung on the spine, and the hand that holds it. Returns the pages' middle (screen heights from the middle of the view). */
+  private book(vp: Surface, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook, m: number): P2 {
     const { show } = this;
     const def = hands.book;
     const u = show.up;
     const back = show.recoil;
     const H = vp.height;
     const at = (a: number, b: number): number => a + (b - a) * u;
-    const p = { x: at(def.from.x, def.to.x) + moved.x + this.lean.x, y: at(def.from.y, def.to.y) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, def.to.z) - back) };
+    const p = { x: at(def.from.x, def.to.x) * m + moved.x + this.lean.x, y: at(def.from.y, def.to.y) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, def.to.z) - back) };
     const sc = (focal * H) / p.z;
     const side = def.size * sc;
-    const angle = def.lean + u * def.tip + this.lean.x * 3 - back * 2.5;
+    const angle = (def.lean + u * def.tip) * m + this.lean.x * 3 - back * 2.5;
     const [s, c] = [Math.sin(angle), Math.cos(angle)];
     const mid = (LEAF.foot + LEAF.head) / 2;
     const mx = vp.width / 2 + p.x * sc;
@@ -169,7 +170,7 @@ export class ViewRunes {
     // The hand closes round the spine's foot, thumb over the pages.
     const down = side * (mid - LEAF.foot - 0.05);
     const [hx, hy] = [cx - s * down, cy + c * down];
-    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -1, look, r: light.r, g: light.g, b: light.b, grip: { axis: { x: s, y: c, z: 0 }, def: hands.grips.default }, shape: this.grip, scale: S.hand.scale });
+    drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -m, look, r: light.r, g: light.g, b: light.b, grip: { axis: { x: s, y: c, z: 0 }, def: hands.grips.default }, shape: this.grip, scale: S.hand.scale });
     return middle;
   }
 

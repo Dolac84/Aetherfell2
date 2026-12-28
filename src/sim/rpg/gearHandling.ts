@@ -1,6 +1,6 @@
 import type { BodyRegionId, Entity, ItemId, PlayerData, SimContext, WearRequest } from '../../types';
 import { bareKind, bagOf, addItem, HAND_SLOT, removeItem } from '../../types';
-import { isFollower, itemDef, thingDef } from '../../content';
+import { canHold, handsOf, isFollower, itemDef, thingDef } from '../../content';
 import { pickFromView } from './throwing';
 
 /** Putting armour on, taking it off, or putting on what lies in the world: one rule for every body that wears things. */
@@ -47,11 +47,18 @@ export function followerNear(ctx: SimContext, e: Entity, id: number): Entity | u
   return t;
 }
 
+/** Whether the hands left can hold this; whoever has not enough of them is told. */
+function handed(ctx: SimContext, e: Entity, id: ItemId): boolean {
+  if (canHold(ctx.content, e, id)) return true;
+  ctx.emit({ type: 'notice', player: e.id, text: handsOf(ctx.content, e) ? `The ${(itemDef(ctx.content, id)?.name ?? 'thing').toLowerCase()} takes two hands.` : 'You have no hand left to hold anything.' });
+  return false;
+}
+
 /** Takes any item from the pack into the hands (the hand slot); what was held goes into the pack. */
 export function hold(ctx: SimContext, e: Entity, id: ItemId): void {
   const a = e.actor;
   const def = itemDef(ctx.content, id);
-  if (!a || !def || !removeItem(bagOf(e), id, 1)) return;
+  if (!a || !def || !handed(ctx, e, id) || !removeItem(bagOf(e), id, 1)) return;
   if (a.weapon) addItem(bagOf(e), a.weapon, 1);
   a.weapon = id;
   ctx.emit({ type: 'equip', entity: e.id, item: id });
@@ -63,6 +70,7 @@ export function sheathe(ctx: SimContext, e: Entity): void {
   const a = e.actor;
   if (!a || a.swing || (!a.weapon && !a.sheathed)) return;
   const drawn = a.sheathed ?? null;
+  if (drawn && !handed(ctx, e, drawn)) return;
   a.sheathed = a.weapon;
   a.weapon = drawn;
   a.charge = null;

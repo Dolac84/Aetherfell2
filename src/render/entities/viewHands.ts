@@ -26,6 +26,8 @@ export interface HandsFrame {
   book: boolean;
   /** The left hand has a bow in it: the right does the other hand's work. */
   swapped?: boolean;
+  /** One arm left: the right does everything (render/entities/viewMirror.ts turns it into the left). */
+  lone?: boolean;
   /** A spell being gathered (the caster's sheet). */
   channel: { spell: SpellId; t: number } | null;
   /** The walk's bob, the turn's drag and the item's weight on the main hand (m), shared by the other. */
@@ -95,7 +97,7 @@ export class ViewHands {
     }
     this.fizzled = Math.max(0, this.fizzled - f.dt);
     const judder = (this.fizzled / rel.time) * rel.judder;
-    const want = f.climbing || this.eat.busy || f.book ? def.away : cast || this.freed || this.fizzled > 0 ? def.cast : f.work > 0.5 ? def.work : def.away;
+    const want = f.climbing || this.eat.busy || f.book ? def.away : cast || this.freed || this.fizzled > 0 ? def.cast : f.work > 0.5 && !f.lone ? def.work : def.away;
     const off = this.off ?? (this.off = { ...def.away });
     // Eating or drinking takes the other hand at once (it comes back up from below after).
     if (this.eat.busy || f.book) {
@@ -158,7 +160,7 @@ export class ViewHands {
       const c = def.climb;
       const ph = (this.climbed / c.grip) * Math.PI;
       const rise = (1 - this.climb) * -0.5;
-      for (const side of [1, -1] as const) {
+      for (const side of f.lone ? [1] : [1, -1]) {
         const reach = Math.cos(ph + (side > 0 ? 0 : Math.PI)) * c.reach;
         const h = at({ x: c.x * side + f.moved.x * 0.3, y: c.y + reach + rise, z: c.z - Math.abs(reach) * 0.3 });
         if (h.y - h.s < H) paint(h, side, { grip: { axis: UP, def: def.grips.default }, shape: def.shapes.grip });

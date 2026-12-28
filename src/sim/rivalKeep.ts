@@ -1,7 +1,7 @@
 // Someone with a score gets away: out of a fight near a traveller into the land's life as a travelling group of one, wounds, gear, name and all
 import type { Entity, Group, SimContext } from '../types';
 import { addItem, bagOf } from '../types';
-import { fillText, itemDef, ticksPerHour } from '../content';
+import { canHold, fillText, itemDef, ticksPerHour } from '../content';
 import { fileAway } from './world/placeSleep';
 import { journal, know, lookOf, markScore, heatOf, travellerNamed } from './scoreMarks';
 import { setOff } from './groupClock';
@@ -164,7 +164,7 @@ function rob(ctx: SimContext, e: Entity): void {
     if (!bag?.stored || !best || !e.actor) continue;
     if (--best.count <= 0) bag.stored = bag.stored.filter((x) => x !== best);
     const old = e.actor.weapon;
-    if (itemDef(content, best.id)?.weapon) {
+    if (itemDef(content, best.id)?.weapon && canHold(content, e, best.id)) {
       e.actor.weapon = best.id;
       if (old) addItem(bagOf(e), old, 1);
     } else addItem(bagOf(e), best.id, 1);

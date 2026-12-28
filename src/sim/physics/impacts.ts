@@ -1,5 +1,6 @@
 import type { Effect, Entity, SimContext, ThingDef } from '../../types';
 import { bodyOf, itemDef, itemWeapon, takeBlows, thrownDamage } from '../../content';
+import { flightMeets } from '../bodyParts';
 
 /** How near a body something flying must pass to strike it (m), the same past its sides, its head and its feet. */
 const GRAZE = 0.28;
@@ -35,11 +36,13 @@ export function impacts(ctx: SimContext, e: Entity, d: ThingDef, hit: boolean, s
           const puller = e.towedBy === undefined ? undefined : state.entities.get(e.towedBy);
           const by = e.thrownBy ?? puller?.rider ?? puller?.id ?? e.id;
           if (dmg > 0) {
+            const met = flightMeets(ctx, o, { x: e.pos.x, y: e.pos.y, z: e.z }, { x: e.vel.x, y: e.vel.y, z: e.vz });
             state.queues.effects.push({
               target: { kind: 'entity', id: o.id },
               effects: [{ type: 'damage', amount: dmg, kind: w?.kind ?? 'blunt' }, { type: 'push', force: speed * 0.3 * (w?.push ?? 1) * (bow?.push ?? 1) }, ...shotMagic(ctx, e)],
               source: by,
               from: { x: e.pos.x - e.vel.x, y: e.pos.y - e.vel.y },
+              ...(met.region ? { aim: met.region, ...(met.limb !== undefined ? { limb: met.limb } : {}) } : {}),
             });
           }
           ctx.emit({ type: 'impact', entity: e.id, x: e.pos.x, y: e.pos.y, z: e.z + d.body.height * 0.5, strength: Math.min(1, dmg / 30 + 0.2) });

@@ -11,6 +11,6 @@ export function gaitOf(o: Entity | undefined): Pick<StepOpts, 'own' | 'load' | '
     own: o.id,
     load: wornWeight(CONTENT, o.worn) + (o.actor?.inventory ? stackWeight(o.actor.inventory) : 0),
     shod: shod > 0.5 ? shod : 0,
-    lame: (o.status !== undefined && limps(CONTENT, o.status)) || (o.severed?.['legs'] ?? 0) > 0,
+    lame: (o.status !== undefined && limps(CONTENT, o.status)) || !!o.severed?.['legs']?.length,
   };
 }

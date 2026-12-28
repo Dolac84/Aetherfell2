@@ -1,10 +1,11 @@
 import type { Entity, Handling, ItemDef, SimContext, SimSystem, SwingState, WeaponStats } from '../../types';
-import { actorHandling, aimAngle, bodyOf, burdenCost, chargeTicks, dirAngle, dragAngle, feelAt, isDisabled, itemDef, lookDrag, nearestDir, rowAt, swingSlow, thingDef, weaponStats } from '../../content';
+import { actorHandling, aimAngle, burdenCost, chargeTicks, dirAngle, dragAngle, feelAt, handsOf, isDisabled, itemDef, lookDrag, nearestDir, rowAt, swingSlow, thingDef, weaponStats } from '../../content';
 import { giftOf, heartActs } from '../hearts';
 import { openWater, splash } from '../splash';
 import { strikeSurface, wearHeld } from './meleeSurface';
 import { flungAt, pourOut } from '../heldReact';
 import { brandBlow } from './meleeBrand';
+import { type Met, aimBlow, bladeMeets, lookOf } from '../bodyParts';
 import { looseFrom } from './meleeShoot';
 
 /** How hard a shove of weight 1 pushes, in m/s (the weapon's own push and the swing's knock scale it). */
@@ -37,7 +38,8 @@ export const meleeSystem: SimSystem = (ctx: SimContext) => {
     const a = e.actor;
     if (!a || e.dead) continue;
     const p = e.player;
-    const disabled = isDisabled(content, e.status) || (p !== undefined && (p.downed > 0 || p.gliding));
+    // With both arms gone there is nothing to strike or guard with.
+    const disabled = isDisabled(content, e.status) || handsOf(content, e) === 0 || (p !== undefined && (p.downed > 0 || p.gliding));
     const def = thingDef(content, e.def);
     const weapon = weaponStats(content, def, a.weapon);
 
@@ -134,15 +136,18 @@ export const meleeSystem: SimSystem = (ctx: SimContext) => {
     if (c && !a.swing) {
       const hd = actorHandling(content, def, a.weapon);
       let release = false;
+      // Holding a blow wound up wears anyone out, and is let go when there is no more wind for it.
+      if (c.t >= ch.tap && !p?.cheats?.endless) {
+        a.sheet.stamina = Math.max(0, a.sheet.stamina - ch.stamina * (hd?.stamina ?? 1));
+        if (a.sheet.stamina <= 0 && c.t > ch.tap && c.t >= (weapon?.shoots?.set ?? 0)) release = true;
+      }
       if (p) {
         if (c.look) aim = aimAngle(dragAngle(lookDrag(c.look.yaw, c.look.pitch, p.input.yaw, p.input.pitch), ch.aimRadius), weapon?.swings);
         c.angle = aim;
         c.dir = nearestDir(aim);
         // A shaft on its way to the string is set to it before it can be let go.
         if (held || c.t < (weapon?.shoots?.set ?? 0)) {
-          if (c.t >= ch.tap && !p.cheats?.endless) a.sheet.stamina = Math.max(0, a.sheet.stamina - ch.stamina * (hd?.stamina ?? 1));
           c.t++;
-          if (a.sheet.stamina <= 0 && c.t > ch.tap) release = true;
         } else {
           release = true;
         }
@@ -200,6 +205,8 @@ function launch(ctx: SimContext, e: Entity, angle: number, held: number, weapon:
   a.charge = null;
   a.swing = { dir, angle, t: 0, strikeAt, recover, struck: false, power: frac };
   if (chain > 0) a.swing.chain = chain;
+  const foe = e.ai?.target != null ? ctx.state.entities.get(e.ai.target) : undefined;
+  if (foe && weapon) a.swing.aim = aimBlow(ctx, e, foe, angle, weapon.reach * sh.reach, thingDef(ctx.content, e.def).mind?.style?.read ?? 0);
   ctx.emit({ type: 'swing', entity: e.id, dir, angle, x: e.pos.x, y: e.pos.y, power: frac });
 }
 
@@ -259,25 +266,22 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
   const side = Math.abs(across) < 0.05 ? 0 : Math.sign(across);
   stirWater(ctx, e, sw, reach, side, base.speed ?? 1);
 
-  const caught: { o: Entity; d: number; dx: number; dy: number }[] = [];
-  for (const o of ctx.query.near(e.pos.x, e.pos.y, reach + 1)) {
+  // The blade's own path through the look says who it meets and where: squarely before a graze, then in the order it comes to them.
+  const look = lookOf(ctx, e);
+  const caught: { o: Entity; d: number; dx: number; dy: number; met: Met }[] = [];
+  for (const o of ctx.query.near(e.pos.x, e.pos.y, reach * 1.5 + 1)) {
     if (!hittable(ctx, e, o)) continue;
-    const od = thingDef(content, o.def);
+    const met = bladeMeets(ctx, e, o, look, sw.angle, reach);
+    if (!met) continue;
     const dx = o.pos.x - e.pos.x;
     const dy = o.pos.y - e.pos.y;
-    const d = Math.hypot(dx, dy);
-    if (d > reach + bodyOf(ctx.content, ctx.state.tick, o, od).radius) continue;
-    let da = Math.atan2(dy, dx) - e.angle;
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) > sh.arc) continue;
-    if (Math.abs(o.z - e.z) > 1.6) continue;
-    caught.push({ o, d, dx, dy });
+    caught.push({ o, d: Math.hypot(dx, dy), dx, dy, met });
   }
-  caught.sort((x, y) => x.d - y.d);
+  caught.sort((x, y) => x.met.tier - y.met.tier || x.met.turn - y.met.turn || x.met.out - y.met.out);
   // Bare hands near the titan's heart throw whoever they hit clean off their feet.
   const hurl = e.player && !e.actor?.weapon ? giftOf(ctx, e, 'mighty') : undefined;
   let landed = 0;
-  for (const { o, d, dx, dy } of caught) {
+  for (const { o, d, dx, dy, met } of caught) {
     if (landed >= Math.round(sh.targets)) break;
     const ux = dx / (d || 1);
     const uy = dy / (d || 1);
@@ -303,6 +307,7 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
       from: { x: e.pos.x, y: e.pos.y },
       swing: sw.dir,
       angle: sw.angle,
+      ...(met.region ? { aim: met.region, ...(met.limb !== undefined ? { limb: met.limb } : {}), spot: { x: met.x, y: met.y, z: met.z } } : {}),
       charge: frac,
       hitstop: hd.hitstop,
       hitstun: hd.hitstun,

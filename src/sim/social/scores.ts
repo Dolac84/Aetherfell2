@@ -9,7 +9,7 @@ import { sees, sightRange } from '../witness';
 
 /** Where a traveller's blows told most on them, and by what: they carry the mark of it when they come back. */
 function wound(e: Entity, by: Entity): Pick<ScoreMark, 'part' | 'harm'> {
-  const part = Object.entries(e.limbHarm ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'torso';
+  const part = Object.entries(e.limbHarm ?? {}).sort((a, b) => Math.max(...b[1]) - Math.max(...a[1]))[0]?.[0] ?? 'torso';
   const harm = fearOf(e, by.player?.name ?? '');
   return harm ? { part, harm } : {};
 }

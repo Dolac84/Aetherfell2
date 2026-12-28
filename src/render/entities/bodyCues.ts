@@ -58,6 +58,7 @@ export function bodyCues(e: Entity, world: CueWorld | undefined, offGround: numb
   if (e.npc && CONTENT.roles[e.npc.role]?.old) cues.add('aged');
   if (sidestep) cues.add('sidestep');
   if (limps(CONTENT, e.status)) cues.add('lame');
+  if ((e.status[CONTENT.rules.wind.status] ?? 0) > 0) cues.add('winded');
   // Staggered by a blow (hitstun): it reels back.
   for (const id in e.status) if ((e.status[id] ?? 0) > 0 && CONTENT.statuses[id]?.tags?.includes('stun')) cues.add('reeling');
   stanceNow = manning(e, world);

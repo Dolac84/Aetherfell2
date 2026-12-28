@@ -290,6 +290,8 @@ export interface RulesDef {
    */
   rest: { /** Share of health at which hunger, cold or thirst wakes a sleeper. */ ail: number; rough: Effect[]; near: number; /** How near a foe gets before a sleeper with nobody on watch starts up. */ wake: number; rested: number; most: number; speed: number; budget: number; /** How much of a noise's reach still wakes someone asleep, and seconds they then stay up. */ ears: number; roused: number };
   pace: PaceRules;
+  /** Out of breath: below share `from` of its stamina any body has `status`, until it has `until` back; a fighter then stands off to breathe (sim/ai/tactics.ts). */
+  wind: { status: StatusId; from: number; until: number };
   /**
    * What worn gear costs, by its weight over the body's carry limit (strong bodies bear it better): that share times
    * `pace` off walking speed (times `swim` in deep water), `rest` off stamina regain, `swing` more stamina a blow; each at most `most`.

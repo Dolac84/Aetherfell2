@@ -263,6 +263,39 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
     },
     tilt: [2],
   },
+  // Out of breath: bent over the knees, back and head heaving with each gasp.
+  winded: {
+    when: ['winded'],
+    unless: ['moving', 'swimming', 'airborne', 'climbing', 'gliding', 'riding', 'sleeping'],
+    frames: 4,
+    drive: 'time',
+    pace: 0.95,
+    roles: {
+      leg: [[-20, 0, -8], [-23, 0, -8], [-22, 0, -8], [-19, 0, -8]],
+      shin: [[34, 0, 0], [40, 0, 0], [38, 0, 0], [33, 0, 0]],
+      torso: [[26, 0, 0], [40, 0, 0], [36, 0, 0], [22, 0, 0]],
+      head: [[-22, 0, 0], [-6, 0, 0], [-10, 0, 0], [-26, 0, 0]],
+    },
+    tilt: [4, 6, 5, 3],
+    at: 0.3,
+    rise: [-0.02, -0.07, -0.05, 0],
+    beat: { at: 0.75, voice: 'gasp', motes: { burst: 'breath', ahead: 0.45, up: 1.35 } },
+  },
+  // A beast out of breath: head hung low, neck and forelegs rocking as it pants.
+  panting: {
+    when: ['winded'],
+    unless: ['moving', 'swimming', 'airborne', 'sleeping'],
+    frames: 4,
+    drive: 'time',
+    pace: 0.6,
+    roles: {
+      neck: [[30, 0, 0], [38, 0, 0], [35, 0, 0], [27, 0, 0]],
+      foreleg: [[-8, 0, -4], [-10, 0, -4], [-9, 0, -4], [-7, 0, -4]],
+      hindleg: [[7, 0, -3], [9, 0, -3], [8, 0, -3], [6, 0, -3]],
+    },
+    tilt: [2, 5, 4, 1],
+    beat: { at: 0.75, motes: { burst: 'breath', ahead: 0.6, up: 0.6 } },
+  },
   // Squared up to a foe and standing: knees bent and apart, weight forward, chin down (the arms come from 'ready').
   stance: {
     when: ['fighting'],

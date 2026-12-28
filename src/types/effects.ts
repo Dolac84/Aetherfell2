@@ -70,6 +70,10 @@ export interface EffectRequest {
   swing?: SwingDir | null;
   /** The body part it lands on, whatever the way it was swung (tusks go for the legs). */
   aim?: BodyRegionId;
+  /** With `aim`: which limb of that part (left out: any still there). */
+  limb?: number;
+  /** With `aim`: just where it met the body. */
+  spot?: { x: number; y: number; z: number };
   /** The melee swing's analog angle (radians, see SwingDir): what it blends by (hitstun, where it lands). */
   angle?: number;
   /** How wound-up a melee blow was, 0 (a tap) .. 1 (fully charged): more hitstop, hitstun and guard-breaking. */

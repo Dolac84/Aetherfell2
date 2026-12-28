@@ -229,7 +229,8 @@ for (const raised of [false, true]) {
     check(`the shaft's venom lands ${where}`, venom, JSON.stringify(foe.status));
     check(`the bow's fire lands on top ${where}`, alight, JSON.stringify(foe.status));
     // A rime bow's arrow snuffs a torch in the hand it strikes; an ember arrow lights it again.
-    if (foe.actor) foe.actor.weapon = 'torch';
+    // (Nothing in its bag to throw back: a fire pot in the archer's face spoils the shot.)
+    if (foe.actor) [foe.actor.weapon, foe.actor.inventory.length] = ['torch', 0];
     if (me.actor) {
       me.actor.weapon = 'gear:bow:yew:common:rime~4242';
       addItem(me.actor.inventory, ARROW, 2);

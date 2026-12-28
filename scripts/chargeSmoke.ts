@@ -60,7 +60,7 @@ for (const raised of [false, true]) {
     check(`a ${beast} that runs into a wall dazes itself (${where})`, wall.ran > 0 && wall.dazed);
   }
   const legs = meet('boar', 8, 140);
-  check(`a boar goes for the legs (${where})`, (legs.me.limbHarm?.['legs'] ?? 0) > 0 || !!legs.me.severed?.['legs']);
+  check(`a boar goes for the legs (${where})`, !!legs.me.limbHarm?.['legs'] || !!legs.me.severed?.['legs']);
   const bear = meet('bear', 8, 260);
   check(`a bear that has knocked down somebody who never touched it leaves them be (${where})`, bear.content && bear.blows <= 1 && Math.hypot(bear.e.pos.x - bear.me.pos.x, bear.e.pos.y - bear.me.pos.y) > 3, `${bear.blows} blows`);
 }

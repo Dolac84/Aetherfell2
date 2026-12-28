@@ -27,6 +27,8 @@ export interface SwingState {
   struck: boolean;
   /** How wound-up it was when let go, 0 (a tap) .. 1 (fully charged). */
   power: number;
+  /** Creatures: where the blow was aimed as it was let go (`yaw` off the way it faces, `lift` above level); travellers strike where they look. */
+  aim?: { yaw: number; lift: number };
   /** How many blows came before this one in an unbroken chain (none: the first). */
   chain?: number;
 }
@@ -370,12 +372,12 @@ export interface Entity {
   worn?: Record<BodyRegionId, ItemId>;
   /** A stack's last look (tick): how long its place has slept since. */
   seen?: number;
-  /** Limbs cut off, per body part (how many of its `limb.count`). Pictures leave them out. */
-  severed?: Record<BodyRegionId, number>;
+  /** Limbs cut off, per body part: which of them, by number (content/hands.ts). Pictures leave them out. */
+  severed?: Record<BodyRegionId, number[]>;
   /** The side whose colours they wear: its own take them for one of theirs (sim/looks.ts). */
   guise?: FactionId;
-  /** Harm the next limb of each body part has taken (up to its share of full health). */
-  limbHarm?: Record<BodyRegionId, number>;
+  /** Harm each limb of a body part has taken, in the same order (each up to its share of full health). */
+  limbHarm?: Record<BodyRegionId, number[]>;
   actor?: ActorData;
   player?: PlayerData;
   ai?: AiData;

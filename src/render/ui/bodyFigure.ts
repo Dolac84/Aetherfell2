@@ -39,7 +39,7 @@ export class BodyFigure {
     this.draw(hurt, lost);
   }
 
-  private draw(hurt: Record<string, number>, lost: Record<string, number>): void {
+  private draw(hurt: Record<string, number[]>, lost: Record<string, number[]>): void {
     const g = this.canvas.getContext('2d');
     if (!g) return;
     g.clearRect(0, 0, W, H);
@@ -47,13 +47,16 @@ export class BodyFigure {
     for (const [r, d] of Object.entries(CONTENT.gear.regions)) {
       // What nothing can lose and no blow shows on (the back) is not part of the figure.
       if (!d.limb && r !== 'torso') continue;
-      const gone = lost[r] ?? 0;
-      const level = hurt[r] ?? 0;
-      if (gone || level) words.push(`${d.name}: ${gone ? `${gone >= d.at.length ? 'gone' : 'one gone'}${level ? ', ' : ''}` : ''}${['', 'grazed', 'hurt', 'badly hurt'][level] ?? ''}`);
+      const gone = lost[r] ?? [];
+      const said = d.at.flatMap((_b, i) => {
+        const how = gone.includes(i) ? 'gone' : ['', 'grazed', 'hurt', 'badly hurt'][hurt[r]?.[i] ?? 0];
+        return how ? [d.at.length > 1 ? `${i ? 'right' : 'left'} ${how}` : how] : [];
+      });
+      if (said.length) words.push(`${d.name}: ${said.join(', ')}`);
       d.at.forEach((b, i) => {
         const [x, y] = [Math.round(b.x * W), Math.round(b.y * H)];
         const [w, h] = [Math.round(b.w * W), Math.round(b.h * H)];
-        const [lit, body, dark] = SKIN[i === gone || d.at.length === 1 ? level : 0] ?? SKIN[0]!;
+        const [lit, body, dark] = SKIN[hurt[r]?.[i] ?? 0] ?? SKIN[0]!;
         // A limb narrows toward its end, a trunk toward the waist; corners are off, so it reads as flesh and not as blocks.
         for (let j = 0; j < h; j++) {
           const t = j / Math.max(1, h - 1);
@@ -61,7 +64,7 @@ export class BodyFigure {
           const [x0, x1] = [x + Math.floor(cut), x + w - Math.ceil(cut)];
           for (let k = x0; k < x1; k++) {
             const edge = k === x0 || k === x1 - 1 || j === 0 || j === h - 1;
-            if (i < gone) {
+            if (gone.includes(i)) {
               if (!edge || (k + j) % 2) continue;
               g.fillStyle = '#7a1c1c';
             } else g.fillStyle = edge ? dark : (k - x0) / (x1 - x0) < 0.45 ? lit : body;

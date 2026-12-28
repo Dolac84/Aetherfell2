@@ -5,7 +5,7 @@ import { rouse } from '../rest';
 import { heldMeets } from '../heldReact';
 import { destroy } from './destroy';
 import { linkedHit } from './links';
-import { hurtLimb, limbGone, limbSpot, knitLimbs, regrowLimbs } from '../limbs';
+import { hurtLimb, limbGone, limbSpot, limbStruck, knitLimbs, regrowLimbs } from '../limbs';
 import { scarred } from '../rescue';
 import { guardMiss, parryWindow, practise, worthPractice } from './guarding';
 import { runOn } from './conduct';
@@ -225,7 +225,8 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
   const hitLimb = region && limb.harm > 0 && content.gear.regions[region]?.limb ? region : null;
   // A blow on the head counts whole: the bar must say how near the end is.
   if (hitLimb && !content.gear.regions[hitLimb]?.limb?.fatal) dmg = Math.max(1, dmg - Math.round(limb.harm * (1 - combat.sever.core)));
-  const at = region ? limbSpot(ctx, def, e, region) : { x: e.pos.x, y: e.pos.y, z: e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * 0.6 };
+  const arm = region ? limbStruck(ctx, def, e, region, region === r.aim ? r.limb : undefined) : 0;
+  const at = region && r.spot && region === r.aim ? r.spot : region ? limbSpot(ctx, def, e, region, arm) : { x: e.pos.x, y: e.pos.y, z: e.z + bodyOf(ctx.content, ctx.state.tick, e, def).height * 0.6 };
   const killed = dmg > 0 && e.hp - dmg <= 0;
   // Hitstop: a solid blow holds both bodies still for a moment (longer for a harder or wound-up one, a parry or a kill).
   let hold = 0;
@@ -269,7 +270,10 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
     const b = ctx.content.rules.bleed;
     coatUnder(ctx, e, { target: { kind: 'entity', id: e.id }, effects: [{ type: 'coat', liquid: 'blood', amount: Math.min(b.most, dmg * b.perDamage) }], source: null, from: null });
   }
-  if (hitLimb) hurtLimb(ctx, e, hitLimb, limb.harm, limb.gap, limb.sever);
+  // A blow to the body knocks the wind out of whoever takes it.
+  const winds = region && r.swing ? (content.gear.regions[region]?.winds ?? 0) : 0;
+  if (winds > 0 && e.actor && !e.player?.cheats?.endless) e.actor.sheet.stamina = Math.max(0, e.actor.sheet.stamina - dmg * winds);
+  if (hitLimb) hurtLimb(ctx, e, hitLimb, arm, limb.harm, limb.gap, limb.sever);
   // What weighs more than a grown man in mail stands firmer, and a blow that would only make it blink does not stop it at all.
   const firm = Math.min(1, combat.poise.mass / thingDef(ctx.content, e.def).body.mass);
   const rock = (id: string, ticks: number): void => {

@@ -242,6 +242,15 @@ export function holdsLoot(c: Content, o: Entity): boolean {
   return !o.actor && !o.dead && o.heldBy === null && !!d.health && !!d.onDestroy?.loot;
 }
 
+/** Marks a body that has spent its wind until it has enough back (rules.wind). */
+export function feelWind(c: Content, e: Entity): void {
+  const s = e.actor?.sheet;
+  if (!s) return;
+  const W = c.rules.wind;
+  const share = s.stamina / Math.max(1, s.maxStamina);
+  if (share < W.from || ((e.status[W.status] ?? 0) > 0 && share < W.until)) e.status[W.status] = 4;
+}
+
 /** Stamina comes back while a body is not sprinting: slowly behind a raised guard or while winding a blow up. */
 /** `burden`: its worn gear's share of what it can carry (content/pace.ts burdenOf), which slows getting its wind back. */
 export function restStamina(c: Content, a: ActorData, dt: number, burden = 0): void {

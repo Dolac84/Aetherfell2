@@ -78,9 +78,9 @@ function describeEntity(ctx: SimContext, o: Entity): string {
   const d = thingDef(ctx.content, o.def);
   const parts = [`${d.name} #${o.id}`];
   if (d.health) parts.push(`health ${Math.round(o.hp)}/${Math.round(o.maxHp)}`);
-  const limbs = Object.entries(o.limbHarm ?? {}).map(([k, v]) => `${k} ${Math.round(v)}`);
+  const limbs = Object.entries(o.limbHarm ?? {}).map(([k, v]) => `${k} ${v.map(Math.round).join('/')}`);
   if (limbs.length) parts.push(`limb harm ${limbs.join(', ')}`);
-  const cut = Object.keys(o.severed ?? {});
+  const cut = Object.entries(o.severed ?? {}).map(([k, l]) => `${k} ${l.join('+')}`);
   if (cut.length) parts.push(`lost ${cut.join(', ')}`);
   if (o.ai) parts.push(`mind: ${o.ai.mode}${o.ai.doing ? ` (${o.ai.doing})` : ''}${o.ai.target !== null ? ` at #${o.ai.target}` : ''}${o.ai.goal ? ` toward ${Math.round(o.ai.goal.x)},${Math.round(o.ai.goal.y)}` : ''}`);
   parts.push(`side ${o.faction}`);

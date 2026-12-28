@@ -1,6 +1,6 @@
 // Brain behaviours for big things: lifting crates and pots, heaving them at enemies, and smashing loot boxes open (the player's own hands).
 import type { BehaviourDef } from '../../types';
-import { heaveSpeed, holdsLoot, liftable, thingDef } from '../../content';
+import { handsOf, heaveSpeed, holdsLoot, liftable, thingDef } from '../../content';
 import { type Senses, clearShot, go, isEnemy } from './senses';
 
 type Def<K extends BehaviourDef['do']> = Extract<BehaviourDef, { do: K }>;
@@ -16,6 +16,7 @@ export function liftUp(s: Senses, b: Def<'lift'>): boolean {
     if (ctx.rng.chance(b.setDown)) me.actor.wantHeave = { yaw: me.angle, lift: 0, power: 0 };
     return false;
   }
+  if (handsOf(ctx.content, me) < 2) return false;
   const want = s.props.find((o) => o.d <= b.within && liftable(ctx.content, o.e));
   if (!want) return false;
   if (!headingTo(s, 'lift', want.e.pos.x, want.e.pos.y) && !ctx.rng.chance(b.chance)) return false;

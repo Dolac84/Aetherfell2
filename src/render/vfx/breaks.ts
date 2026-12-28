@@ -41,7 +41,7 @@ export class Breaks {
         // A cut-off limb crumbles from the body along the blow that took it (kept: the body may die of it too).
         const body = state.entities.get(e.entity);
         const blow = this.blows.get(e.entity);
-        if (body) spawn(drawn.limbDrawn(body, e.region, e.lost - 1, time), blow && time - blow.at < 0.5 ? blow : null);
+        if (body) spawn(drawn.limbDrawn(body, e.region, e.limb, time), blow && time - blow.at < 0.5 ? blow : null);
         break;
       }
       case 'itemBroke': {

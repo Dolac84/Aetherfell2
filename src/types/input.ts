@@ -38,6 +38,8 @@ export interface InputSnapshot {
   yaw: number;
   /** View pitch, -1..1 (purely for aiming throws and spells). */
   pitch: number;
+  /** How far above level the middle of the view points (radians), whatever the field of view; missing, worked out from `pitch` at the usual one. */
+  tilt?: number;
   sprint: boolean;
   /** Held down: crouch. */
   crouch: boolean;
@@ -88,7 +90,7 @@ export interface InputSnapshot {
 }
 
 /** Held or carried on from tick to tick; every other field is a press. A new field of `InputSnapshot` must be put in one of the two. */
-type HeldInput = 'seq' | 'forward' | 'strafe' | 'yaw' | 'pitch' | 'sprint' | 'crouch' | 'jumpHeld' | 'attack' | 'block' | 'drawing';
+type HeldInput = 'seq' | 'forward' | 'strafe' | 'yaw' | 'pitch' | 'tilt' | 'sprint' | 'crouch' | 'jumpHeld' | 'attack' | 'block' | 'drawing';
 
 /** The one-off presses, each with its value when nothing is pressed: played once, never repeated or lost. */
 export const PRESSES: { readonly [K in Exclude<keyof InputSnapshot, HeldInput>]: InputSnapshot[K] extends boolean ? false : null } = {

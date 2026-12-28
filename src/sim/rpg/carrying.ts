@@ -1,7 +1,7 @@
 // Lifting and heaving big things (crates, pots, barrels) in both hands, and hitching a cart behind: one way for players and creatures (actor.wantLift / wantHeave).
 import { beastFor, isTowed, looses, pulledBy } from '../towed';
 import type { Entity, SimContext } from '../../types';
-import { heaveSpeed, liftable, swimming, thingDef } from '../../content';
+import { handsOf, heaveSpeed, liftable, swimming, thingDef } from '../../content';
 
 /** Takes thing `id` up in both hands, if it is liftable, in reach and the hands are free. */
 export function lift(ctx: SimContext, e: Entity, id: number): void {
@@ -13,6 +13,10 @@ export function lift(ctx: SimContext, e: Entity, id: number): void {
   }
   if (!a || a.holding !== null || !o || o === e || !liftable(ctx.content, o)) return;
   if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > 2.8 || Math.abs(o.z - e.z) > 2) return;
+  if (handsOf(ctx.content, e) < 2) {
+    if (e.player) ctx.emit({ type: 'notice', player: e.id, text: `The ${thingDef(ctx.content, o.def).name.toLowerCase()} takes two arms.` });
+    return;
+  }
   o.heldBy = e.id;
   a.holding = o.id;
 }

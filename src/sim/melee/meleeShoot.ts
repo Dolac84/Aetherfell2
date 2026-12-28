@@ -1,6 +1,7 @@
 // Launchers (a bow): a drawn blow let go looses the first fitting ammo in the bag along the look, then the next is set to the string
 import type { Entity, ShootDef, SimContext, WeaponStats } from '../../types';
 import { bodyOf, itemDef, nearestDir } from '../../content';
+import { lookOf } from '../bodyParts';
 import { wearHeld } from './meleeSurface';
 
 /**
@@ -12,7 +13,7 @@ export function looseFrom(ctx: SimContext, e: Entity, w: WeaponStats, s: ShootDe
   if (!a) return;
   const ammo = a.inventory.find((st) => st.count > 0 && itemDef(ctx.content, st.id)?.ammo === s.ammo)?.id;
   const p = e.player;
-  const lift = p ? Math.atan(p.input.pitch * ctx.content.rules.items.lookTan) : (a.aimLift ?? liftTo(ctx, e));
+  const lift = p ? lookOf(ctx, e).lift : (a.aimLift ?? liftTo(ctx, e));
   if (ammo) a.wantThrow = { item: ammo, yaw: e.angle, lift, power: 1, speed: s.speed * (s.tap + (1 - s.tap) * frac) };
   else if (p) ctx.emit({ type: 'notice', player: e.id, text: `You have no ${s.ammo}s.` });
   ctx.emit({ type: 'loose', entity: e.id, x: e.pos.x, y: e.pos.y, z: e.z + 1.4, power: frac, ammo: !!ammo });

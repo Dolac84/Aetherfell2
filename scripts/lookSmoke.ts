@@ -60,7 +60,7 @@ for (const up of [false, true]) {
   const foe = ctx.spawn('raider', X + 2, Y + 0.5, { z, prevZ: z });
   foe.faction = 'cabal';
   for (let k = 0; k < 3; k++) {
-    sim.state.queues.effects.push({ target: { kind: 'entity', id: foe.id }, effects: [{ type: 'damage', amount: 30, kind: 'cut' }], source: me.id, from: { x: me.pos.x, y: me.pos.y }, swing: 'right' });
+    sim.state.queues.effects.push({ target: { kind: 'entity', id: foe.id }, effects: [{ type: 'damage', amount: 30, kind: 'cut' }], source: me.id, from: { x: me.pos.x, y: me.pos.y }, swing: 'right', aim: 'torso' });
     foe.invuln = 0;
     foe.hp = foe.maxHp;
     step(w, 1);
@@ -204,7 +204,7 @@ for (const up of [false, true]) {
         for (let k = 0; k < 4 && !guard.ai?.arrest; k++) step(w, 20, () => put(pal, guard.pos.x - 6, guard.pos.y, guard.z));
         check('and the watch goes after the friend', guard.ai?.arrest?.who === pal.id && guard.ai.arrest.as === me.player.name, JSON.stringify(guard.ai?.arrest));
       } else check('a friend', false);
-      me.severed = { arms: 1 };
+      me.severed = { arms: [1] };
       if (b) b.looks = { [me.player.name]: { marks: [`+${COAT}`, '-arms1'], words: lookWords(CONTENT, me) } };
       check('no coat hides a missing arm', knownTo(ctx, guard, me) && lookWords(CONTENT, me).startsWith('a one-armed'), lookWords(CONTENT, me));
     }

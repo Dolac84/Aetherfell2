@@ -1,7 +1,7 @@
 // Someone with a score readies themselves in a town: odd jobs for silver out of its stores, and armour, a weapon or a cure made from its real goods against how their traveller fights
 import type { BodyRegionId, DamageKind, Entity, Group, ItemId, Location, SimContext } from '../types';
 import { addItem, bagOf, countItem, removeItem } from '../types';
-import { itemDef } from '../content';
+import { canHold, itemDef } from '../content';
 import { personOf, topScore } from './rivals';
 import { goodsOf, isFood, storeNear, takeFrom } from './stores';
 import { lookOf } from './scoreMarks';
@@ -52,7 +52,7 @@ export function readyUp(ctx: SimContext, g: Group, at: Location): void {
       if (def?.armour && !e.severed?.[def.armour.region]) {
         const gain = worthOf(ctx, id, fear) - worthOf(ctx, e.worn?.[def.armour.region], fear);
         if (gain > 0) made.push({ id, stuff: m.worked.item, gain: gain / Math.sqrt(def.value || 1), region: def.armour.region });
-      } else if (def?.weapon && !def.weapon.shoots && !e.actor.weapon) made.push({ id, stuff: m.worked.item, gain: 100 + def.weapon.damage, region: null });
+      } else if (def?.weapon && !def.weapon.shoots && !e.actor.weapon && canHold(content, e, id)) made.push({ id, stuff: m.worked.item, gain: 100 + def.weapon.damage, region: null });
     }
   }
   made.sort((a, b) => b.gain - a.gain);

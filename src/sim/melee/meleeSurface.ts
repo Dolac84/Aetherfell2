@@ -2,6 +2,7 @@ import type { Entity, SimContext, SwingState, WeaponStats } from '../../types';
 import { GROUND_Z } from '../../types';
 import { heldTool, rowAt, spotYield, takeBlows } from '../../content';
 import { heldMeets } from '../heldReact';
+import { eyeOf, lookOf } from '../bodyParts';
 import { openWater } from '../splash';
 
 /**
@@ -28,16 +29,22 @@ export function strikeSurface(ctx: SimContext, e: Entity, sw: SwingState, w: Wea
   const sh = rowAt(rules.swings, sw.angle);
   const frac = sw.power;
   const offsets = [0, -0.5, 0.5, -1, 1];
-  let hit: { x: number; y: number; tx: number; ty: number; tz: number } | null = null;
+  let hit: { x: number; y: number; z: number; tx: number; ty: number; tz: number } | null = null;
+  // First what the look is on (a beam overhead, a wall's foot), else whatever stands at chest and knee height.
+  const eye = eyeOf(ctx, e);
+  const rise = Math.tan(lookOf(ctx, e).lift);
+  const looked = (s: number): number[] => [Math.max(e.z + 0.2, eye + rise * s)];
+  const body = (): number[] => [e.z + 1.1, e.z + 0.45];
+  for (const heights of e.player ? [looked, body] : [body])
   for (let s = 0.45; s <= reach + 0.35 && !hit; s += 0.3) {
     for (const k of offsets) {
       const ang = e.angle + k * sh.arc * 0.7;
       const x = e.pos.x + Math.cos(ang) * s;
       const y = e.pos.y + Math.sin(ang) * s;
-      // Walls, floors and roofs of the 3D layer are struck at chest and knee height.
-      const cell = ctx.matter.cellAt(x, y, e.z + 1.1) ?? ctx.matter.cellAt(x, y, e.z + 0.45);
-      if (cell) {
-        hit = { x, y, tx: cell.x, ty: cell.y, tz: cell.z };
+      const z = heights(s).find((h) => ctx.matter.cellAt(x, y, h));
+      const cell = z === undefined ? null : ctx.matter.cellAt(x, y, z);
+      if (z !== undefined && cell) {
+        hit = { x, y, z, tx: cell.x, ty: cell.y, tz: cell.z };
         break;
       }
       if (!tiles.blocked(x, y)) continue;
@@ -45,7 +52,7 @@ export function strikeSurface(ctx: SimContext, e: Entity, sw: SwingState, w: Wea
       if (inf.shape === 'floor') continue;
       // Low things (a log, a stump) are below the swing unless you are on top of them.
       if (inf.height > 0 && tiles.ground(x, y) + inf.height < e.z + 0.5) continue;
-      hit = { x, y, tx: Math.floor(x), ty: Math.floor(y), tz: GROUND_Z };
+      hit = { x, y, z: e.z + 1.1, tx: Math.floor(x), ty: Math.floor(y), tz: GROUND_Z };
       break;
     }
   }
@@ -55,7 +62,7 @@ export function strikeSurface(ctx: SimContext, e: Entity, sw: SwingState, w: Wea
     const gx = e.pos.x + Math.cos(e.angle) * 1.2;
     const gy = e.pos.y + Math.sin(e.angle) * 1.2;
     const g = tiles.info(gx, gy);
-    if (g.durability !== undefined && spotYield(content, g)?.tool === tool && Math.abs(tiles.ground(gx, gy) - e.z) < 1.2 && !ctx.matter.cellAt(gx, gy, e.z - 0.2)) hit = { x: gx, y: gy, tx: Math.floor(gx), ty: Math.floor(gy), tz: GROUND_Z };
+    if (g.durability !== undefined && spotYield(content, g)?.tool === tool && Math.abs(tiles.ground(gx, gy) - e.z) < 1.2 && !ctx.matter.cellAt(gx, gy, e.z - 0.2)) hit = { x: gx, y: gy, z: e.z + 1.1, tx: Math.floor(gx), ty: Math.floor(gy), tz: GROUND_Z };
   }
   if (!hit) {
     if (sh.tip.low <= 0) tipToGround(ctx, e, w, reach);
@@ -70,7 +77,7 @@ export function strikeSurface(ctx: SimContext, e: Entity, sw: SwingState, w: Wea
   // Blunt weapons jar less than edges on hard things; a wound-up blow jars more.
   const jar = hard * (w.kind === 'blunt' ? 0.8 : 1) * (1 + frac * 0.3);
   const recoil = jar >= surf.recoil.hardness;
-  ctx.emit({ type: 'strike', source: e.id, x: hit.x, y: hit.y, z: e.z + 1.1, tile: inf.code, material: inf.material, weapon: w.kind, power: frac, recoil });
+  ctx.emit({ type: 'strike', source: e.id, x: hit.x, y: hit.y, z: hit.z, tile: inf.code, material: inf.material, weapon: w.kind, power: frac, recoil });
 
   // Hard things wear what is in the hands down faster, and by how its edge meets them; a tool on its own work wears little.
   const own = !!tool && spotYield(content, inf)?.tool === tool;

@@ -42,6 +42,8 @@ export interface SwingDef {
   recover: number;
   /** Half-width of the sweep, radians. */
   arc: number;
+  /** The blade's path through the look: radians it comes from before the middle of the view and goes on after it (a thrust: none, it goes where you look). */
+  path: [number, number];
   /** Multiplies the weapon's reach and damage. */
   reach: number;
   damage: number;

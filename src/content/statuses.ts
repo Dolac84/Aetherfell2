@@ -35,6 +35,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   freezing: status({ name: 'Freezing', tags: ['need', 'cold'], cancels: ['shivering'], rest: 0.4, mend: 0.3, move: 0.75, tint: { r: 185, g: 210, b: 240 }, motes: { fx: 'chilledBody', rate: 6, rise: -0.3 }, every: [{ ticks: 60, effects: [{ type: 'damage', amount: 1, kind: 'want' }], at: 'self' }], lasting: true }),
   heartened: status({ name: 'Heartened', tags: ['cheer'], rest: 1.25, mend: 1.25, motes: { fx: 'cheer', rate: 1.5, rise: 0.4 } }),
   warmed: status({ name: 'Warmed', tags: ['warm'], cancels: ['chilled'], blockedBy: ['wet'], tint: { r: 255, g: 200, b: 150 }, motes: { fx: 'warmth', rate: 1.5, rise: 0.5 } }),
+  winded: status({ name: 'Out of breath', tags: ['breath'] }),
   staggered: status({ name: 'Staggered', tags: ['stun'], move: 0.2, disables: true, motes: { fx: 'dizzy', rate: 14, rise: 0.2, top: true } }),
   quickened: status({ name: 'Quickened', tags: ['haste'], move: 1.35, tint: { r: 225, g: 220, b: 255 }, motes: { fx: 'haste', rate: 9, rise: 0.1 } }),
   // Sound held in: little of what the body does is heard, and it hears less itself.
@@ -46,6 +47,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   // A limb badly hurt speaks up before it is lost (`limb.hurt` in content/gear.ts).
   dazed: status({ name: 'Dazed', tags: ['hurt'], move: 0.85, sway: 0.05, sight: 0.5, motes: { fx: 'dizzy', rate: 9, rise: 0.2, top: true } }),
   shaky: status({ name: 'Hurt arm', tags: ['hurt'], slows: 1.3, sway: 0.025, lasting: true }),
+  // The weapon arm is gone: the other never learned the trade.
+  wrongHand: status({ name: 'Wrong hand', tags: ['wound'], slows: 1.25, sway: 0.02, lasting: true }),
   limping: status({ name: 'Hurt leg', tags: ['hurt'], move: 0.8, limps: true, lasting: true }),
   /** Run down by something heavier: flat on the ground until they can get their feet under them. */
   floored: status({ name: 'Knocked flat', tags: ['down'], move: 0, disables: true }),

@@ -151,7 +151,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
   const fixed = (p: ArtPart, at: Vec3, depth: number): void => {
     const rest = mul(yawM(p.yaw ?? 0), mul(tiltM(p.tilt ?? 0), rollM(p.roll ?? 0)));
     const pivot0 = p.pivot ?? at;
-    for (const side of p.mirror ? [1, -1] : [1]) {
+    for (const side of p.mirror === 'only' ? [-1] : p.mirror ? [1, -1] : [1]) {
       if (solids.length >= MAX_SOLIDS) return;
       const m = side < 0;
       const joint = joints.length;

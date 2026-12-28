@@ -1,6 +1,5 @@
 // Limbs in pictures: which parts of a recipe make each limb of a body part, the body without the ones cut off, a lost one alone
 import type { ArtDef, ArtPart, Vec3 } from '../../types';
-import { HAND_SLOT } from '../../types';
 
 /** One limb: the topmost part marked with the body part's slot and everything hung on it; `twin` = its mirrored copy. */
 interface Limb {
@@ -12,9 +11,8 @@ interface Limb {
 const found = new WeakMap<ArtDef, Map<string, Limb[]>>();
 
 /**
- * The limbs of `region` in the order they come off (the sim only counts them): the one holding the weapon first, then
- * each mirrored twin before its original, in recipe order. Nothing here knows a creature: arms, legs, heads and necks
- * are just parts marked `wear` (content/bodyPlans.ts).
+ * The limbs of `region` by number (content/hands.ts): in pairs from the front, the left of each pair first. Nothing here
+ * knows a creature: arms, legs, heads and necks are just parts marked `wear` (content/bodyPlans.ts).
  */
 export function limbsOf(def: ArtDef, region: string): readonly Limb[] {
   let byRegion = found.get(def);
@@ -35,21 +33,31 @@ export function limbsOf(def: ArtDef, region: string): readonly Limb[] {
         grew = true;
       }
     }
-    if (root.mirror) limbs.push({ root, twin: true, parts });
     limbs.push({ root, twin: false, parts });
+    if (root.mirror) limbs.push({ root, twin: true, parts });
   }
-  const holds = (l: Limb): number => (!l.twin && [...l.parts].some((p) => p.wear === HAND_SLOT) ? 1 : 0);
-  limbs.sort((a, b) => holds(b) - holds(a));
+  const [fore, left] = [(l: Limb): number => l.root.at?.[0] ?? 0, (l: Limb): number => (l.root.at?.[2] ?? 0) * (l.twin ? -1 : 1)];
+  limbs.sort((p, q) => fore(q) - fore(p) || left(q) - left(p));
   byRegion.set(region, limbs);
   return limbs;
 }
 
-/** The recipe's parts without the first `n` limbs of each cut-off body part (a twin goes by losing its mirror copy). */
-export function withoutLost(def: ArtDef, cut: Readonly<Record<string, number>>): ArtPart[] {
-  const drop = new Set<ArtPart>();
-  const unmirror = new Set<ArtPart>();
-  for (const [region, n] of Object.entries(cut)) for (const l of limbsOf(def, region).slice(0, n)) for (const p of l.parts) (l.twin ? unmirror : drop).add(p);
-  return def.parts.flatMap((p) => (drop.has(p) ? [] : unmirror.has(p) && p.mirror ? [{ ...p, mirror: false }] : [p]));
+type Stain = NonNullable<ArtPart['stain']>;
+
+/** The recipe's parts without the limbs in `cut` (by number), the hurt ones in `stains` smeared; a part and its mirrored twin part ways where they differ. */
+export function limbed(def: ArtDef, cut: Readonly<Record<string, readonly number[]>>, stains: Readonly<Record<string, readonly (Stain | undefined)[]>> = {}): ArtPart[] {
+  const now = { own: new Map<ArtPart, Stain | null>(), twin: new Map<ArtPart, Stain | null>() };
+  for (const region of new Set([...Object.keys(cut), ...Object.keys(stains)]))
+    limbsOf(def, region).forEach((l, k) => {
+      const s = cut[region]?.includes(k) ? null : stains[region]?.[k];
+      if (s !== undefined) for (const p of l.parts) if (!l.twin || p.mirror) now[l.twin ? 'twin' : 'own'].set(p, s);
+    });
+  return def.parts.flatMap((p) => {
+    const [own, twin] = [now.own.get(p), p.mirror ? now.twin.get(p) : null];
+    const as = (s: Stain | null | undefined, mirror: ArtPart['mirror']): ArtPart[] => (s === null ? [] : [{ ...p, mirror, ...(s ? { stain: s } : {}) }]);
+    if (own === undefined && (!p.mirror || twin === undefined)) return [p];
+    return p.mirror ? [...as(own, false), ...as(twin, 'only')] : as(own, p.mirror);
+  });
 }
 
 const side = (v: Vec3 | undefined): Vec3 | undefined => (v ? [v[0], v[1], -v[2]] : undefined);

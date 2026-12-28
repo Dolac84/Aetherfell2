@@ -57,6 +57,7 @@ export function cleanInput(raw: unknown): InputSnapshot {
     strafe: clamp(n(i.strafe)),
     yaw: n(i.yaw),
     pitch: clamp(n(i.pitch)),
+    ...(i.tilt === undefined ? {} : { tilt: Math.max(-1.5, Math.min(1.5, n(i.tilt))) }),
     sprint: b(i.sprint),
     crouch: b(i.crouch),
     jump: b(i.jump),

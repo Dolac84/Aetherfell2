@@ -1,6 +1,6 @@
 import type { Entity, ItemId, PlayerData, SimContext, ThrowAim } from '../../types';
 import { bagOf, addItem, removeItem } from '../../types';
-import { itemDef, itemWeapon, throwSpeed } from '../../content';
+import { handsOf, itemDef, itemWeapon, throwSpeed } from '../../content';
 import { alight } from '../heldReact';
 
 /** Below this much of the screen height, letting go is a gentle drop instead of a throw. */
@@ -17,7 +17,8 @@ const down = (e: Entity): boolean => (e.player?.downed ?? 0) > 0;
  */
 export function throwFromBag(ctx: SimContext, e: Entity, aim: ThrowAim): void {
   if (down(e) || !itemDef(ctx.content, aim.item) || !removeItem(bagOf(e), aim.item, 1)) return;
-  letGo(ctx, e, aim);
+  // With no hand to throw it, it only falls out of the pack.
+  letGo(ctx, e, handsOf(ctx.content, e) ? aim : { item: aim.item, yaw: aim.yaw, lift: 0, power: 0 });
 }
 
 /**

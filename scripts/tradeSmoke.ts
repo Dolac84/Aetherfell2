@@ -102,8 +102,8 @@ for (const raised of [false, true]) {
 
   // The healer mends a battered limb and grows a lost one back, for coin.
   me.hp = Math.round(me.maxHp / 2);
-  me.severed = { leftArm: 1 };
-  me.limbHarm = { rightLeg: 5 };
+  me.severed = { arms: [0] };
+  me.limbHarm = { legs: [0, 5] };
   open(healer, 'tend');
   run(sim, 2);
   check(`the healer tends wounds and limbs for coin${where}`, !me.severed && Object.keys(me.limbHarm ?? {}).length === 0 && me.hp === me.maxHp, JSON.stringify({ s: me.severed, h: me.limbHarm, hp: me.hp }));

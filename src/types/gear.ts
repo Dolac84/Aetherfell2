@@ -41,6 +41,10 @@ export interface BodyRegionDef {
    * `hides` are the features it covers up (a helm hides a hat).
    */
   fit: { grow: Vec3; shift: Vec3; hides?: readonly string[] };
+  /** A blow here knocks the wind out: stamina lost per point of harm. */
+  winds?: number;
+  /** Where on the body blows find it, when the paperdoll box is only a slot beside the figure; `fore` radii ahead of the middle (behind: negative). */
+  struck?: { at: readonly { x: number; y: number; w: number; h: number }[]; fore: number };
   /** A limb here (or several: both arms) that takes its own share of blows and can be cut off (sim/effects/limbs.ts). */
   limb?: LimbDef;
 }
@@ -53,8 +57,8 @@ export interface LimbDef {
   count: number;
   /** Losing it kills (the head). */
   fatal?: boolean;
-  /** Losing the first one drops whatever is held (the weapon hand comes off first). */
-  holds?: boolean;
+  /** These hold things: limb `limb` does (losing it drops what is held), and once it is gone the one beside it, with status `other` on the body for it. */
+  holds?: { limb: number; other: StatusId };
   /** What a badly hurt one does to the body: from share `at` of what it can take. With `ticks` it comes with the blow; without, it lasts until the limb has knit. */
   hurt?: { at: number; status: StatusId; ticks?: number };
   /** On the body for as long as one is missing. */
@@ -122,6 +126,8 @@ export interface GearFormDef {
   grow?: Readonly<Record<string, Vec3>>;
   /** 0 (cloth) .. 1 (plates): how much of the picture is hard plate. Materials add to it. */
   plate: number;
+  /** Hands it takes (`ItemDef.hands`). */
+  hands?: 2;
   /** Held this share of the way up from its foot (`ItemLook.grip`). */
   grip?: number;
 }

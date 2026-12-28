@@ -139,7 +139,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   /** Only found far from any way out (deep loot entries); alchemists ask for it. */
   darkPearl: { name: 'Dark pearl', category: 'material', tags: ['marvel'], weight: 0.1, value: 60, tint: 0x8a70c0, look: { form: 'pearl' } },
   /** Bought from an innkeeper it is bound to that inn: read it (a long while, standing unhurt) and the party is carried back there. */
-  lute: { name: 'Lute', category: 'tool', weight: 1.2, value: 30, tint: 0xa8743e, material: 'wood', look: { parts: ['lute'] }, plays: true },
+  lute: { name: 'Lute', category: 'tool', weight: 1.2, value: 30, tint: 0xa8743e, material: 'wood', look: { parts: ['lute'] }, hands: 2, plays: true },
   travelScroll: { name: 'Travel scroll', category: 'tool', weight: 0.1, value: 60, tint: 0xe0d0a8, look: { form: 'scroll' }, channel: 240, picks: true, use: [{ type: 'travel' }] },
   /** Carried by a raider band (marked with its id): reading it names their camp and puts it on the map. */
   orders: { name: 'Band orders', category: 'material', weight: 0.05, value: 4, tint: 0xc8b890, look: { form: 'scroll', fill: 0x8a3020 }, writes: { of: 'band', finds: ['camp', 'home'], words: 'Orders for {name}, {n} strong: lie up at the camp {dist} {dir} of {home}, and bring all you take back to the strongbox by the fire there. Burn this.', gone: 'Orders to a band that is no more. Whoever kept its camp is gone.' } },

@@ -40,7 +40,7 @@ function blows(sim: Simulation, me: Entity, foe: Entity, push: number): number[]
         me.kb = { x: push, y: 0 };
         me.pos.x = me.prev.x = foe.pos.x - 1.6;
       }
-      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(++seq, 0), attack: t === 0 } });
+      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(++seq, 0), tilt: -0.45, attack: t === 0 } });
       for (const ev of sim.step()) if (ev.type === 'hit' && ev.source === me.id && ev.target === foe.id) out.push(ev.damage);
       foe.kb = undefined;
       foe.vel.x = foe.vel.y = 0;
@@ -147,7 +147,7 @@ for (const raised of [false, true]) {
     let twice = 0;
     let seq = 10;
     for (let t = 0; t < 40; t++) {
-      const input: InputSnapshot = { ...emptyInput(++seq, 0), attack: t === 2 };
+      const input: InputSnapshot = { ...emptyInput(++seq, 0), tilt: -0.45, attack: t === 2 };
       for (const ev of view.tick(guest, 'friend', input)) if (ev.type === 'hit' && ev.source === gid && felt < 0) felt = t;
       toHost.push({ at: t + LAG, input });
       while (toHost[0] && toHost[0].at <= t) {

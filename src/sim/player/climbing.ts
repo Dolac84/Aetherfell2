@@ -1,7 +1,8 @@
 // Holding on to a chain (an anchor's): touch one off the ground and you hold it; forward climbs the way you look, jump lets go
 import type { Entity, InputSnapshot, SimContext } from '../../types';
+import { handsOf } from '../../content';
 
-/** Metres a second up or down a chain. */
+/** Metres a second up or down a chain, hand over hand (half that with one). */
 const CLIMB = 2.6;
 /** How near the middle of your body a chain must pass to be caught. */
 const REACH = 0.7;
@@ -34,7 +35,7 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
       break;
     }
   }
-  if (!chain || (onGround && !p.climbing && input.forward <= 0.1)) {
+  if (!chain || handsOf(ctx.content, e) === 0 || (onGround && !p.climbing && input.forward <= 0.1)) {
     p.climbing = false;
     delete e.clings;
     return false;
@@ -58,7 +59,7 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
   const ly = top.y - bot.y;
   const lz = top.z - bot.z;
   const len = Math.hypot(lx, ly, lz) || 1;
-  const go = input.forward * (input.pitch < -0.35 ? -1 : 1) * CLIMB;
+  const go = input.forward * (input.pitch < -0.35 ? -1 : 1) * CLIMB * (handsOf(ctx.content, e) / 2);
   // Held to the chain where it passes nearest the middle of the body.
   const k = Math.max(0, Math.min(1, ((mid.x - bot.x) * lx + (mid.y - bot.y) * ly + (mid.z - bot.z) * lz) / (len * len)));
   const pull = (d: number): number => Math.max(-5, Math.min(5, (d / ctx.dt) * 0.3));

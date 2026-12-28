@@ -1,5 +1,5 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
-import { bodyOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
+import { bodyOf, handsOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
 import { cast } from './magicCast';
 import { stepFlight } from './magicFlight';
 
@@ -26,8 +26,8 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
       if (!e.player) delete s.drawing;
       continue;
     }
-    // Silenced: the words will not come out, a spell half spoken least of all.
-    if ((s.channel || press || (s.drawing && !e.player)) && isMute(content, e.status)) {
+    // Silenced, the words will not come out, a spell half spoken least of all; without a hand left there is nothing to shape one with.
+    if ((s.channel || press || (s.drawing && !e.player)) && (isMute(content, e.status) || handsOf(content, e) === 0)) {
       ctx.emit({ type: 'fizzle', entity: e.id });
       if (!e.player) delete s.drawing;
       delete s.channel;

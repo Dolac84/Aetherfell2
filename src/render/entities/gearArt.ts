@@ -5,7 +5,8 @@ import { CONTENT, bloodOn, itemDef, thingDef } from '../../content';
 import { pack } from '../color';
 import { itemRecipe } from './itemArt';
 import { cardReach } from './itemCard';
-import { limbsOf, withoutLost } from './limbArt';
+import { limbed } from './limbArt';
+import { isMirrored, mirrorEach, mirrorLost } from './spriteMirror';
 
 /**
  * Nothing here knows a creature or an item. Body parts marked `wear` (content/looks.ts) say which
@@ -116,16 +117,16 @@ const base = (id: string): string => id.split('@')[0] ?? id;
 const STAIN = [0, 0.16, 0.34, 0.58];
 
 /**
- * Wound levels (1..3) of `e`'s body parts: a limb by the harm on the next one to come off (sim/effects/limbs.ts), parts
- * without limbs (the torso) by the body's own lost health.
+ * Wound levels (0..3) of `e`'s body parts, a limb each (content/hands.ts numbers them) by the harm on it; a part without
+ * limbs (the torso) has one, by the body's own lost health.
  */
-export function woundsOf(e: Entity): Record<string, number> | null {
-  let out: Record<string, number> | null = null;
+export function woundsOf(e: Entity): Record<string, number[]> | null {
+  let out: Record<string, number[]> | null = null;
   const lostHp = e.maxHp > 0 ? 1 - Math.max(0, e.hp) / e.maxHp : 0;
   for (const [r, d] of Object.entries(CONTENT.gear.regions)) {
-    const share = d.limb ? (e.limbHarm?.[r] ?? 0) / Math.max(1, d.limb.share * e.maxHp) : lostHp;
-    const level = Math.min(3, Math.floor(share * 3.4));
-    if (level > 0) (out ??= {})[r] = level;
+    const most = d.limb ? Math.max(1, d.limb.share * e.maxHp) : 1;
+    const levels = (d.limb ? (e.limbHarm?.[r] ?? []) : [lostHp]).map((n) => Math.min(3, Math.floor((n / most) * 3.4)));
+    if (levels.some((n) => n > 0)) (out ??= {})[r] = levels;
   }
   return out;
 }
@@ -145,8 +146,11 @@ export function outfitted(id: ArtId, def: ArtDef, e: Entity): Outfitted | null {
   let can = wearable.get(def);
   if (can === undefined) wearable.set(def, (can = def.parts.some((p) => p.wear)));
   const held = e.actor?.weapon ?? null;
-  const cut = e.severed && Object.keys(e.severed).length ? e.severed : null;
-  const hurt = !e.dead ? woundsOf(e) : null;
+  const flip = isMirrored(e);
+  const lost = e.severed && Object.keys(e.severed).length ? e.severed : null;
+  const cut = lost && flip ? mirrorLost(lost) : lost;
+  const wounds = !e.dead ? woundsOf(e) : null;
+  const hurt = wounds && flip ? mirrorEach(wounds) : wounds;
   const soil = e.actor?.stains ? soilOf(e) : null;
   const load = Math.min(3, e.ai?.swag?.length ?? 0);
   if (!can || (!e.worn && !held && !cut && !hurt && !soil && !load)) return null;
@@ -156,28 +160,17 @@ export function outfitted(id: ArtId, def: ArtDef, e: Entity): Outfitted | null {
 }
 
 /** Recipe `id` with the limbs in `cut` taken off (limbArt.ts), wearing `wornBy` and holding `held`: shared by all alike. */
-export function dressed(id: ArtId, def: ArtDef, wornBy: Readonly<Record<string, string>>, held: string | null, cut: Readonly<Record<string, number>> | null, hurt: Readonly<Record<string, number>> | null = null, smear = 0, load = 0, soil: Readonly<Record<string, number>> | null = null): Outfitted {
+export function dressed(id: ArtId, def: ArtDef, wornBy: Readonly<Record<string, string>>, held: string | null, cut: Readonly<Record<string, readonly number[]>> | null, hurt: Readonly<Record<string, readonly number[]>> | null = null, smear = 0, load = 0, soil: Readonly<Record<string, number>> | null = null): Outfitted {
   const worn = Object.entries(wornBy).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  const lost = cut ? Object.entries(cut).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([r, n]) => `${r}${n}`).join(',') : '';
-  const key = `${id}|${worn.map(([r, i]) => `${r}=${base(i)}`).join(',')}|${held ? base(held) : ''}${lost ? `|-${lost}` : ''}${hurt ? `|!${smear}:${Object.entries(hurt).map(([r, n]) => `${r}${n}`).join(',')}` : ''}${load ? `|sack${load}` : ''}${soil ? `|~${Object.entries(soil).map(([r, n]) => `${r}${n}`).join(',')}` : ''}`;
+  const lost = cut ? Object.entries(cut).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([r, l]) => `${r}${l.join('+')}`).join(',') : '';
+  const key = `${id}|${worn.map(([r, i]) => `${r}=${base(i)}`).join(',')}|${held ? base(held) : ''}${lost ? `|-${lost}` : ''}${hurt ? `|!${smear}:${Object.entries(hurt).map(([r, l]) => `${r}${l.join('+')}`).join(',')}` : ''}${load ? `|sack${load}` : ''}${soil ? `|~${Object.entries(soil).map(([r, n]) => `${r}${n}`).join(',')}` : ''}`;
   let o = built.get(key);
   if (o) return o;
-  let parts = cut ? withoutLost(def, cut) : def.parts;
-  if (hurt) {
-    // The next limb of each hurt part (or every part marked with it, for one without limbs) wears its wound.
-    const stained = new Map<ArtPart, number>();
-    for (const [r, n] of Object.entries(hurt)) {
-      const limb = CONTENT.gear.regions[r]?.limb ? limbsOf(def, r)[cut?.[r] ?? 0] : undefined;
-      if (limb) for (const p of limb.parts) stained.set(p, n);
-      else if (!CONTENT.gear.regions[r]?.limb) for (const p of def.parts) if (p.wear === r) stained.set(p, n);
-    }
-    const color = pack((smear >> 16) & 255, (smear >> 8) & 255, smear & 255);
-    // withoutLost may copy a twin's part (unmirrored): match it back by everything but `mirror`.
-    parts = parts.map((p) => {
-      const n = stained.get(p) ?? [...stained].find(([q]) => q.at === p.at && q.size === p.size)?.[1];
-      return n ? { ...p, stain: { share: STAIN[n] ?? 0, color } } : p;
-    });
-  }
+  const color = pack((smear >> 16) & 255, (smear >> 8) & 255, smear & 255);
+  const stain = (n: number): ArtPart['stain'] => (n > 0 ? { share: STAIN[n] ?? 0, color } : undefined);
+  let parts = cut || hurt ? limbed(def, cut ?? {}, Object.fromEntries(Object.entries(hurt ?? {}).map(([r, l]) => [r, CONTENT.gear.regions[r]?.limb ? l.map(stain) : []]))) : def.parts;
+  // A part of the body without limbs wears its wound all over.
+  for (const [r, l] of Object.entries(hurt ?? {})) if (!CONTENT.gear.regions[r]?.limb) parts = parts.map((p) => (p.wear === r ? { ...p, stain: stain(l[0] ?? 0) } : p));
   if (soil) {
     const c = CONTENT.effects['blood']?.colour ?? 0x7a1410;
     const color = pack((c >> 16) & 255, (c >> 8) & 255, c & 255);

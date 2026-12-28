@@ -1,6 +1,6 @@
 // Picks the picture for any entity drawn from art (creature, person, prop): which individual, pose, frame and side
 import { storied, storyOf } from './storyDress';
-import type { ArtDef, ArtId, BodyLook, DressDef, Entity } from '../../types';
+import type { ArtDef, ArtId, BodyLook, DressDef, Entity, SwingDir } from '../../types';
 import { CONTENT, isFloored, motionOf, thingDef } from '../../content';
 import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
@@ -11,6 +11,7 @@ import { airFor, bodyCues, postureFor, postureFrame, type CueWorld } from './bod
 import { artColours, artFeatures } from './artGrow';
 import { dressed, outfitted } from './gearArt';
 import { limbAlone } from './limbArt';
+import { isMirrored, mirrorDir, mirrorLost, mirrorSide, mirrorSprite } from './spriteMirror';
 import { itemCard } from './itemCard';
 import { type BodyTurn, turnBody } from './bodyTurn';
 import type { Sprite } from './sprites';
@@ -46,7 +47,7 @@ interface Tracked {
   variant: number;
   /** The chosen look it was made for ('' = rolled). */
   look: string;
-  /** Picture key without handedness (recipe, variant, features). */
+  /** Picture key (recipe, variant, features). */
   key: string;
   /** Its own colours, laid over the shared picture. */
   colours: Uint32Array;
@@ -64,14 +65,13 @@ interface Tracked {
   turn?: BodyTurn;
   /** The side shown last (-1 = none yet): it is kept until the view is clearly past the line to the next side. */
   dir: number;
+  /** Drawn as a mirror image (spriteMirror.ts). */
+  mirror?: boolean;
   /** The lean band shown last (-1 = none yet), kept the same way. */
   band: number;
   last: number;
   /** The picture shown last (held while frozen). */
   held?: { sprite: Sprite; scale: number; colours: Uint32Array };
-  /** Bank key for the hand last seen. */
-  bkey?: string;
-  bhand?: number;
 }
 
 /** What a thing wears, worked out once per sim tick (`age` moves on each tick), not once per drawn frame. */
@@ -141,11 +141,15 @@ export class ArtSprites {
   /** Limb `k` of `region` of `e` alone, in what is worn there, from the side it was last seen: what flies off as it is cut. */
   limb(e: Entity, region: string, k: number): { sprite: Sprite; scale: number; colours: Uint32Array } | null {
     const tr = this.tracked.get(e.id);
-    const alone = tr ? limbAlone(tr.bare, region, k) : null;
+    const flip = !!tr?.mirror;
+    const [j] = flip ? (mirrorLost({ [region]: [k] })[region] ?? [k]) : [k];
+    const alone = tr ? limbAlone(tr.bare, region, j ?? k) : null;
     if (!tr || !alone) return null;
-    const def = dressed(`${tr.art}#${region}${k}`, alone, e.worn ?? {}, null, null).def;
+    const def = dressed(`${tr.art}#${region}${j}`, alone, e.worn ?? {}, null, null).def;
     const bank = new ArtBank(assemble(tr.art, def, tr.variant, folkDress(e)), 1, itemCard, false, this.scene);
-    return { sprite: bank.sprite('idle', 0, Math.max(0, tr.dir)), scale: tr.scale, colours: tr.colours };
+    const dir = (bank.nviews - Math.max(0, tr.dir)) % bank.nviews;
+    const sprite = flip ? mirrorSprite(bank.sprite('idle', 0, mirrorSide(dir, bank.nviews))) : bank.sprite('idle', 0, dir);
+    return { sprite, scale: tr.scale, colours: tr.colours };
   }
 
   /** Someone let an item go (the 'thrown' event): they play the throw from its release. */
@@ -174,7 +178,6 @@ export class ArtSprites {
 
   /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). */
   pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld): { sprite: Sprite; scale: number; colours: Uint32Array } {
-    const hand = 'dir' in p || -p.RY * p.FX + p.RX * p.FY >= 0 ? 1 : -1;
     // What it wears and holds is drawn on it (gearArt.ts); the individual underneath stays the same.
     const look = e.player?.look;
     let dn = this.dressedNow.get(e.id);
@@ -222,12 +225,7 @@ export class ArtSprites {
       };
       this.tracked.set(e.id, tr);
     }
-    if (tr.bhand !== hand || tr.bkey === undefined) {
-      tr.bkey = `${tr.key}|${hand}`;
-      tr.bhand = hand;
-    }
-    const bkey = tr.bkey;
-    let held = this.banks.get(bkey);
+    let held = this.banks.get(tr.key);
     if (!held) {
       // Pictures are shared by every individual of the same shape; colours come per individual.
       // Full: the longest unseen quarter goes (clearing all made a crowded city repaint everyone over and over).
@@ -236,8 +234,8 @@ export class ArtSprites {
         for (let i = 0; i < BANKS / 4; i++) this.banks.delete(old[i]?.[0] ?? '');
       }
       const asm = assemble(id, def, tr.variant, dress);
-      held = { bank: new ArtBank(this.detail === 1 ? asm : { ...asm, ppm: asm.ppm * this.detail }, hand, itemCard, !thingDef(CONTENT, e.def).craft, this.scene, this.scene), used: time };
-      this.banks.set(bkey, held);
+      held = { bank: new ArtBank(this.detail === 1 ? asm : { ...asm, ppm: asm.ppm * this.detail }, 1, itemCard, !thingDef(CONTENT, e.def).craft, this.scene, this.scene), used: time };
+      this.banks.set(tr.key, held);
     }
     held.used = time;
     const bank = held.bank;
@@ -271,7 +269,10 @@ export class ArtSprites {
     // Downed, then a blow or throw, then a body state (content/postures.ts), then walking or resting; a state laid `over` goes on top.
     let pose: Pose = 'idle';
     let frame = 0;
+    const flip = isMirrored(e);
+    tr.mirror = flip;
     const act = def.gait ? moveFrame(e, this.throws.get(e.id), time) : null;
+    if (act && flip) act[0] = mirrorDir(act[0] as SwingDir);
     const cues = def.gait ? bodyCues(e, world, tr.off, turned?.side) : undefined;
     const seed = rhash(e.id, 5, 55);
     const state = cues ? postureFor(bank.asm, cues, false) : undefined;
@@ -336,7 +337,12 @@ export class ArtSprites {
     // A twist shows only near (a few pixels at most past TWIST_NEAR): farther bodies share their untwisted pictures.
     const near = !!turned && !act && 'cam' in p && (e.pos.x - p.cam.x) ** 2 + (e.pos.y - p.cam.y) ** 2 < TWIST_NEAR * TWIST_NEAR;
     const band = Math.max(0, tr.band);
-    tr.held = { sprite: near && turned ? bank.sprite(pose, frame, dir, air, band, turned.twist, turned.key) : bank.sprite(pose, frame, dir, air, band), scale: tr.scale, colours: tr.colours };
+    // The world's angles grow to the right, a picture's sides to the left.
+    if (!('dir' in p)) dir = (bank.nviews - dir) % bank.nviews;
+    const side = flip && bank.nviews > 1 ? mirrorSide(dir, bank.nviews) : dir;
+    const twist = turned && flip ? Object.fromEntries(Object.entries(turned.twist).map(([r, a]) => [r, -a])) : turned?.twist;
+    const seen = near && turned && twist ? bank.sprite(pose, frame, side, air, band, twist, flip && turned.key ? `${turned.key}~` : turned.key) : bank.sprite(pose, frame, side, air, band);
+    tr.held = { sprite: flip && seen !== NOT_YET ? mirrorSprite(seen) : seen, scale: tr.scale, colours: tr.colours };
     return tr.held;
   }
 }

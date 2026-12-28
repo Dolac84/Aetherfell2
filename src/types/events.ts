@@ -154,7 +154,7 @@ export type SimEvent =
   /** A limb of `region` was cut off; `lost` of them are gone now. */
   /** Blood washing off someone in water, rain or a bucketful; `clean` once none is left. */
   | { type: 'rinsed'; entity: number; clean: boolean; x: number; y: number; z: number }
-  | { type: 'severed'; entity: number; region: string; lost: number; x: number; y: number; z: number }
+  | { type: 'severed'; entity: number; region: string; limb: number; x: number; y: number; z: number }
   | { type: 'statusOn'; entity: number; status: string }
   | { type: 'regrown'; entity: number; region: string }
   /** Someone drank or ate one of this item (at their mouth). */

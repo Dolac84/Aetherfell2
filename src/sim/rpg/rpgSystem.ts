@@ -2,7 +2,7 @@ import { askWhere, leftBehind } from '../wayfaring';
 import type { Entity, ItemDef, ItemId, PlayerData, SimContext, SimSystem, SkillId } from '../../types';
 import { hangRope } from './ropes';
 import { bagOf, addItem, countItem, removeItem } from '../../types';
-import { bodyOf, burdenOf, isDisabled, itemDef, raiseSkill, restStamina, skillXp, thingDef, tooFull } from '../../content';
+import { bodyOf, burdenOf, isDisabled, itemDef, raiseSkill, restStamina, feelWind, skillXp, thingDef, tooFull } from '../../content';
 import { changeClothes, followerNear, hold, noteLent, putOn, sheathe } from './gearHandling';
 import { outFrom, pickFromView, throwFromBag, throwHeld, tookFrom } from './throwing';
 import { heave, lift, tow } from './carrying';
@@ -116,6 +116,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     if (!a || e.dead) continue;
     learnRunes(ctx, e);
     if (!e.player) restStamina(ctx.content, a, ctx.dt, burdenOf(ctx.content, e));
+    feelWind(ctx.content, e);
     for (const sk of Object.keys(a.sheet.skills) as SkillId[]) {
       const s = a.sheet.skills[sk];
       if (s.xp < skillXp(s.level)) continue;

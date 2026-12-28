@@ -1,6 +1,7 @@
 // What people need (hunger, rest, company, coin, the urge to roam) and the errands that take them away to meet it
 import type { BehaviourKind, Content, Effect, Entity, ErrandDef, NeedDef, NpcData, RealmId, ThingDef, Vec2 } from '../types';
 import { hasTool } from './crafting';
+import { limbsLost } from './hands';
 import { thingDef } from './helpers';
 
 /**
@@ -90,7 +91,7 @@ export function needSpot(c: Content, n: NpcData, word: string): Vec2 | undefined
  */
 export function lasting(c: Content, e: Entity): number {
   if (!e.npc || e.npc.seat === undefined || e.errand || e.npc.questId !== null || e.faction !== c.rules.factions.folk) return Infinity;
-  if (Object.values(e.severed ?? {}).some((n) => n > 0) || e.actor?.working?.for !== undefined) return Infinity;
+  if (limbsLost(e) > 0 || e.actor?.working?.for !== undefined) return Infinity;
   // Someone you dealt with has your silver, a barer rack or other arms: made anew they would have forgotten the deal.
   let s = e.npc.dealt ? 1 : 0;
   s += e.maxHp > 0 ? 1 - e.hp / e.maxHp : 0;

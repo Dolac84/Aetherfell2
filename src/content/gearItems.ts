@@ -123,6 +123,7 @@ export function gearItem(t: GearTables, id: ItemId): ItemDef | null {
       ...(weapon ? { weapon } : {}),
       ...(armour ? { armour } : {}),
       ...(f.tool ? { tool: f.tool } : {}),
+      ...(f.hands ? { hands: f.hands } : {}),
       ...(f.ammo ? { ammo: f.ammo } : {}),
       ...(f.flies ? { flies: f.flies } : {}),
     };

@@ -100,6 +100,8 @@ export interface ItemDef {
    * category's number in `rules.items.durability` is used. A resolved item always has it.
    */
   durability?: number;
+  /** Hands it takes to hold (one if left out): with an arm gone it cannot be used. */
+  hands?: 2;
   /** Blows left, for one worn item (set when an id carries `@wear`, see content/itemDefs.ts). */
   wear?: number;
   /** What it is made of: how it sounds when struck or broken (missing: `rules.items.material` by category). */

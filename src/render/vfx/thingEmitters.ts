@@ -1,6 +1,6 @@
 // Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burning and chilled bodies, bolts
 import type { BurstDef, Entity, SimState, SpellLook } from '../../types';
-import { CONTENT, heldLight, isDark, spellFor, thingDef } from '../../content';
+import { CONTENT, heldLight, isDark, offHanded, spellFor, thingDef } from '../../content';
 import { fx } from './particleKinds';
 
 /** Where the motes go (the particle system). */
@@ -69,7 +69,8 @@ export function emitThings(out: MoteSink, state: SimState, camX: number, camY: n
     else if (held?.flame && dx * dx + dy * dy > 0.5 && Math.random() < dt * 22) {
       const c = Math.cos(e.angle);
       const sn = Math.sin(e.angle);
-      out.one(fx('torchFlame'), e.pos.x + c * 0.5 - sn * 0.2 + (Math.random() - 0.5) * 0.1, e.pos.y + sn * 0.5 + c * 0.2 + (Math.random() - 0.5) * 0.1, e.z + d.body.height * 0.75, wind.x * 0.05, wind.y * 0.05, 0.8 + Math.random() * 0.6);
+      const arm = offHanded(CONTENT, e) ? -0.2 : 0.2;
+      out.one(fx('torchFlame'), e.pos.x + c * 0.5 - sn * arm + (Math.random() - 0.5) * 0.1, e.pos.y + sn * 0.5 + c * arm + (Math.random() - 0.5) * 0.1, e.z + d.body.height * 0.75, wind.x * 0.05, wind.y * 0.05, 0.8 + Math.random() * 0.6);
     }
     // Whatever its statuses shed (flames, drips, frost glints), from anywhere on the body.
     for (const id in e.status) {
