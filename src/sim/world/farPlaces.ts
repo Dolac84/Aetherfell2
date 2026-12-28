@@ -11,7 +11,7 @@ import type { StructureDef, TileKind } from '../../types';
 import { farForm } from '../buildRolls';
 import { farBlocks } from '../massFill';
 import { massPlan } from '../massPlan';
-import { REGION_SIZE, type SiteLayout, greatAround, greatest, mayBeGreat, rawSiteInRegion, reachBeyond, siteSpot, siteStep } from './sites';
+import { REGION_SIZE, type SiteLayout, greatAround, greatest, mayBeGreat, reachBeyond, siteInRegion, siteSpot, siteStep } from './sites';
 import { raresIn } from './rareSites';
 import { pierLampOf } from './crossings';
 import type { Terrain } from './terrain';
@@ -96,14 +96,16 @@ export const MASS_ROOF = 2.5;
 /** The same for its living parts and its lights, gone from sight once its heart is out of it. */
 const MASS_LIVE = 2.75;
 
+/** The ground underfoot there, just as chunks lay it. */
+const groundAt = (land: Land, x: number, y: number): number => land.ground?.(x, y) ?? land.rawGround(x, y, 6);
+
 /** A wonder's print: its far blocks (sim/massFill.ts, summed from the very cells it is raised from), and its lamp. */
 function* bakeMass(site: SiteLayout, l: Extract<SiteLayout['layout'], { shape: 'mass' }>, land: Land): Generator<void, Print | null> {
   const def = CONTENT.structures[l.structure];
   const sq = site.plan[0];
   if (!def?.mass || !sq) return null;
   const blocks = yield* farBlocks(massPlan(def.name, def.mass, sq.seed), def.mass);
-  const g = land.levelled ? land.levelled(site.cx, site.cy, land.rawGround(site.cx, site.cy, 6), 'raw') : land.rawGround(site.cx, site.cy, 6);
-  const base = Math.ceil(g - 0.05);
+  const base = Math.ceil(groundAt(land, site.cx, site.cy) - 0.05);
   const lamps = def.mass.beacons ?? [];
   const forms = new Float32Array((blocks.length + lamps.length) * FORM);
   blocks.forEach((b, n) => forms.set([site.cx + b.x, site.cy + b.y, b.w, b.d, base + b.z, b.h, b.h, b.live ? MASS_LIVE : MASS_ROOF, b.mat, b.mat, 0, 0, 0], n * FORM));
@@ -144,10 +146,10 @@ function* bake(site: SiteLayout, land: Land): Generator<void, Print | null> {
     const recipe = CONTENT.structures[p.id];
     if (!recipe) continue;
     const f = farForm(p.look ? { ...recipe, materials: { ...recipe.materials, ...p.look } } : recipe, p);
-    // Its floor on the levelled place, without working out the water round it (a river in town runs between the buildings).
-    // The builder's own rule: the floor at the highest of its ground (on sloping streets, at its high corner).
-    const at = (x: number, y: number): number => (land.levelled ? land.levelled(x, y, land.rawGround(x, y, 6), 'raw') : land.rawGround(x, y, 6));
-    const z = Math.ceil(Math.max(at(p.x + p.fx / 2, p.y + p.fy / 2), at(p.x + 0.5, p.y + 0.5), at(p.x + p.fx - 0.5, p.y + 0.5), at(p.x + 0.5, p.y + p.fy - 0.5), at(p.x + p.fx - 0.5, p.y + p.fy - 0.5)) - 0.05);
+    // The builder's own rule on the builder's own ground (rivers and all: a town's hills sink toward one, so a floor worked out
+    // without it hangs metres over the real house): the floor at the highest of its middle and corners.
+    const [xm, ym, x1, y1] = [p.x + (p.fx >> 1), p.y + (p.fy >> 1), p.x + p.fx - 1, p.y + p.fy - 1];
+    const z = Math.ceil(Math.max(groundAt(land, xm, ym), groundAt(land, p.x, p.y), groundAt(land, x1, p.y), groundAt(land, p.x, y1), groundAt(land, x1, y1)) - 0.05);
     forms.set([p.x, p.y, p.fx, p.fy, Math.max(0, z), f.top, f.peak, f.roof, f.wall, f.roofMat, ...litOf(recipe)], n * FORM);
     if (++n % 256 === 0) yield;
   }
@@ -222,7 +224,7 @@ export function warmPrints(land: Land, x0: number, y0: number, x1: number, y1: n
       if (!siteStep(land.seed, rx, ry, probe)) return false;
       let b = baking.get(k);
       if (!b) {
-        const site = rawSiteInRegion(land.seed, rx, ry, probe);
+        const site = siteInRegion(land.seed, rx, ry, probe); // the plan it is raised from, its gates only where roads use them
         if (!site) {
           m.set(k, null);
           return false;

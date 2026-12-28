@@ -2,7 +2,7 @@ import { type Chunk, packKey } from '../../types';
 import type { BiomeDef, BiomeId, CountryId, SamplerSource, WorldSample, WorldSampler } from '../../types';
 import { CONTENT } from '../../content';
 import { fbm, ridge } from './noise';
-import { REGION_SIZE, greatAround, rawSiteInRegion, siteInRegion } from './sites';
+import { REGION_SIZE, greatAround, siteInRegion } from './sites';
 import type { SiteLayout } from './sites';
 import { moundsAt, structuresIn } from './siteIndex';
 import { generateChunk } from './chunkgen';
@@ -159,8 +159,8 @@ export class Terrain implements WorldSampler {
     return g;
   }
 
-  /** Ground `g` with the places round (x, y) levelled into their plateaus and mounds raised ('raw': from the plan before gates, no ways). */
-  levelled(x: number, y: number, g: number, mounds: boolean | 'raw', relief = 1): number {
+  /** Ground `g` with the places round (x, y) levelled into their plateaus and mounds raised. */
+  levelled(x: number, y: number, g: number, mounds: boolean, relief = 1): number {
     const probe = (px: number, py: number): number => this.rawGround(px, py, 3);
     for (const s of shapesNear(this.seed, x, y, probe)) {
       const d = Math.hypot(x - s.cx, y - s.cy);
@@ -169,7 +169,7 @@ export class Terrain implements WorldSampler {
       const lift = terraceLift(s, x, y) + (s.relief && relief > 0 ? reliefLift(s, x, y, probe(x, y)) * relief : 0);
       g = g + (this.flatOf(s) + lift - g) * (1 - smoothstep(s.radius, outer, d));
       if (!mounds) continue;
-      const plan = (mounds === 'raw' ? rawSiteInRegion : siteInRegion)(this.seed, s.rx, s.ry, probe);
+      const plan = siteInRegion(this.seed, s.rx, s.ry, probe);
       // On sloping ground each building stands on its own level pad, cut into the rise and filled below, easing out to the land.
       const fade = 1 - smoothstep(s.radius - PAD_RIM, s.radius, d);
       if (plan && s.relief && fade > 0) g += (padded(plan, x, y, g, (p) => this.flatOf(s) + terraceLift(s, p.x, p.y) + reliefLift(s, p.x, p.y, probe(p.x, p.y)) * relief) - g) * fade;

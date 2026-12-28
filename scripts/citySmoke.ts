@@ -2,7 +2,7 @@
 // Prints PASS/FAIL per check. Set DEBUG=1 for an ASCII map of the first city.
 import { DEBUG, check, failures, find, run, visit, world } from './siteKit';
 import { tileCode } from '../src/content/tiles';
-import { FORM, farFormsIn } from '../src/sim/world/farPlaces';
+import { FORM, farFormsIn, warmPrints } from '../src/sim/world/farPlaces';
 import { farForm } from '../src/sim/buildRolls';
 import { makeRng } from '../src/sim/rng';
 import { Simulation } from '../src/sim';
@@ -10,6 +10,7 @@ import { buildStructure } from '../src/sim/structures';
 import { WARD_KINDS } from '../src/content/sitesWards';
 import { type SiteLayout, siteSpot, siteStep } from '../src/sim/world/sites';
 import { CONTENT } from '../src/content';
+import { Terrain } from '../src/sim/world/terrain';
 import { isWater } from '../src/sim/world/water';
 import { submenu } from '../src/sim/social/topics';
 
@@ -196,6 +197,33 @@ function organic(c: SiteLayout, who: string): void {
     check('a far building stands as tall as the real one, in its wall material', same >= tried.length * 0.9, `${same}/${tried.length}`);
     check('making a far city print never stalls a step', worst < 40, `worst ${worst.toFixed(1)} ms`);
   }
+}
+
+// ---- Far floors in a hilly megacity with a river through it: its hills sink toward the banks, and so must the far houses. ----
+{
+  const t = new Terrain(859865443);
+  const c = t.sitesNear(-4455, 2084).find((s) => s.kind === 'megacity');
+  const floors = new Map<string, number>();
+  if (c) {
+    while (!warmPrints(t, c.cx, c.cy, c.cx, c.cy));
+    for (const f of farFormsIn(t, c.cx - 10, c.cy - 10, c.cx + 10, c.cy + 10)) for (let i = 0; i < f.length; i += FORM) floors.set(`${f[i]},${f[i + 1]},${f[i + 2]},${f[i + 3]}`, f[i + 4] ?? 0);
+  }
+  let off = 0, worst = 0, seen = 0, banks = 0;
+  for (const p of c?.plan ?? []) {
+    if (CONTENT.structures[p.id]?.form === 'passage') continue;
+    const [mx, my] = [p.x + (p.fx >> 1), p.y + (p.fy >> 1)];
+    const w = t.waterSpotAt(mx, my);
+    const bank = !!w?.flows && w.edge < (w.reach ?? w.bank);
+    if (!bank && seen % 10) { seen++; continue; }
+    seen++;
+    if (bank) banks++;
+    let hi = -Infinity;
+    for (let b = 0; b < p.fy; b++) for (let a = 0; a < p.fx; a++) hi = Math.max(hi, t.ground(p.x + a, p.y + b));
+    const d = Math.abs((floors.get(`${p.x},${p.y},${p.fx},${p.fy}`) ?? Infinity) - Math.max(0, Math.ceil(hi - 0.05)));
+    worst = Math.max(worst, d);
+    if (d > 1) off++;
+  }
+  check('far houses stand on the floors of the real ones, by the river too', banks > 0 && off <= seen * 0.002, `${off} of ${seen} off by more than 1 m (worst ${worst}), ${banks} by the river`);
 }
 
 // ---- Megacity ------------------------------------------------------------------------------

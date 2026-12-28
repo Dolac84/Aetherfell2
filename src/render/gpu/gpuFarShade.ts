@@ -21,12 +21,14 @@ export const FAR_SHADE_SHADER = `
 uniform highp sampler2D uFarH0, uFarH1; uniform vec3 uFar0, uFar1;
 ${SKY_READ(CONTENT.sky.layers.length, CONTENT.sky.look.map.length)}
 ${WONDER_SHADE_SHADER}
+// How high a corner stands. Its third value is a building's height, or (64 on) gpuShore's code, told apart before blending:
+// a blend of codes passes through small numbers that would read as walls along every shore.
+vec2 landPost(highp sampler2D tex, ivec2 i){ vec3 h = texelFetch(tex, i, 0).rgb; return vec2(h.r, h.g + (abs(h.b) < 64.0 ? h.b : 0.0)); }
 float landTop(highp sampler2D tex, vec3 o, vec2 p, bool tall, out bool ok){
   vec2 g = (p - o.xy) / o.z; ivec2 i = ivec2(floor(g)); vec2 t = g - vec2(i);
   ok = o.z > 0.0 && i.x >= 0 && i.y >= 0 && i.x < 128 && i.y < 128; if (!ok) return 0.0;
-  vec3 a = texelFetch(tex, i, 0).rgb, b = texelFetch(tex, i + ivec2(1, 0), 0).rgb, c = texelFetch(tex, i + ivec2(0, 1), 0).rgb, d = texelFetch(tex, i + ivec2(1, 1), 0).rgb;
-  vec3 h = mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
-  return h.r + (tall ? h.g + (abs(h.b) < 64.0 ? h.b : 0.0) : 0.0); // (64 on: gpuShore's codes)
+  vec2 h = mix(mix(landPost(tex, i), landPost(tex, i + ivec2(1, 0)), t.x), mix(landPost(tex, i + ivec2(0, 1)), landPost(tex, i + ivec2(1, 1)), t.x), t.y);
+  return h.r + (tall ? h.g : 0.0);
 }
 /** 0..1 sun reaching p past the land (soft at a distance). nearDone: the near solid field already walked its part. */
 float landSun(vec3 p, vec3 s, bool nearDone){
