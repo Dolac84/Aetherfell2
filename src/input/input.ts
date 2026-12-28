@@ -13,6 +13,8 @@ export type UiAction = 'inventory' | 'paperdoll' | 'journal' | 'map' | 'runebook
  * Turns raw keyboard + mouse into one InputSnapshot per sim tick, and a list of local UI actions.
  * Edge-triggered actions are latched until the next snapshot so nothing is lost between ticks.
  */
+const TALK_KEYS = [['ArrowUp', 'up'], ['ArrowDown', 'down'], ['ArrowLeft', 'left'], ['ArrowRight', 'right'], ['Enter', 'go'], ['NumpadEnter', 'go']] as const;
+
 export class InputSystem {
   readonly keyboard: Keyboard;
   readonly mouse: Mouse;
@@ -51,6 +53,8 @@ export class InputSystem {
   private readonly book = new RuneDraw();
   /** A mouse button used on the book swings or guards nothing until it is let go. */
   private hush = false;
+  /** Set by main: keys pressed while talking go to the dialogue window; false when it had no use for one. */
+  onTalkKey: (k: 'up' | 'down' | 'left' | 'right' | 'go' | number) => boolean = () => false;
   /** Set by main: told when a key gets a new item. */
   onQuickSet: (key: number, id: ItemId) => void = () => undefined;
   /** Set by main: told when a quick key is pressed to use what is in it (0-based), so its pouch can answer. */
@@ -66,7 +70,8 @@ export class InputSystem {
   poll(): UiAction[] {
     const k = this.keyboard;
     const m = this.mouse;
-    if (k.consume('KeyE')) this.latched.interact = true;
+    this.talkKeys();
+    if (k.consume('KeyE') && !(this.dialogueOpen && this.onTalkKey('go'))) this.latched.interact = true;
     if (k.consume('KeyF')) this.latched.grab = true;
     if (k.consume('KeyG')) this.latched.throwHeld = true;
     if (k.consume('KeyR')) this.latched.sheathe = true;
@@ -75,10 +80,10 @@ export class InputSystem {
     this.drawRunes();
     if (k.consume('KeyQ') || m.consume(1)) this.latched.cast = true;
     if (k.consume('Space')) this.latched.jump = true;
-    for (let i = 0; i < 6; i++) {
-      if (!k.consume(`Digit${i + 1}`)) continue;
-      if (this.dialogueOpen) this.choice = i;
-      else if (i < QUICK_SLOTS) this.quickKey(i);
+    for (let i = 0; i < 10; i++) {
+      if (!k.consume(`Digit${i}`)) continue;
+      if (this.dialogueOpen) this.onTalkKey(i);
+      else if (i > 0 && i <= QUICK_SLOTS) this.quickKey(i - 1);
     }
     // The old key still works: H is quick key 1.
     if (k.consume('KeyH')) this.quickKey(0);
@@ -100,6 +105,11 @@ export class InputSystem {
     const out = this.uiQueue;
     this.uiQueue = [];
     return out;
+  }
+
+  /** Taken every frame, talking or not, so an old press never answers a talk that opens later. */
+  private talkKeys(): void {
+    for (const [code, key] of TALK_KEYS) if (this.keyboard.consume(code) && this.dialogueOpen) this.onTalkKey(key);
   }
 
   /**
@@ -203,7 +213,7 @@ export class InputSystem {
   /** Called every drawn frame while playing: the arrow keys turn you smoothly, 1.6 rad/s at normal speed. */
   turn(dt: number): void {
     const k = this.keyboard;
-    const want = (k.isDown('ArrowRight') ? 1 : 0) - (k.isDown('ArrowLeft') ? 1 : 0);
+    const want = this.dialogueOpen ? 0 : (k.isDown('ArrowRight') ? 1 : 0) - (k.isDown('ArrowLeft') ? 1 : 0);
     this.turning += (want - this.turning) * (1 - Math.exp(-dt / 0.06));
     if (Math.abs(this.turning) < 1e-3 && want === 0) this.turning = 0;
     this.mouse.yaw += this.turning * 1.6 * this.turnSpeed * dt;
@@ -216,7 +226,9 @@ export class InputSystem {
   snapshot(frozen = false, still = false): InputSnapshot {
     const k = this.keyboard;
     const m = this.mouse;
-    const fwd = (k.isDown('KeyW') || k.isDown('ArrowUp') ? 1 : 0) - (k.isDown('KeyS') || k.isDown('ArrowDown') ? 1 : 0);
+    // While talking the arrows go through the answers.
+    const arrow = (code: string): boolean => !this.dialogueOpen && k.isDown(code);
+    const fwd = (k.isDown('KeyW') || arrow('ArrowUp') ? 1 : 0) - (k.isDown('KeyS') || arrow('ArrowDown') ? 1 : 0);
     const str = (k.isDown('KeyD') ? 1 : 0) - (k.isDown('KeyA') ? 1 : 0);
     const snap: InputSnapshot = {
       seq: ++this.seq,

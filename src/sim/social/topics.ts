@@ -42,24 +42,27 @@ function greatGrounds(ctx: SimContext): Set<string> {
   return greatNames.names;
 }
 
-/** The options of a submenu ('where', 'about', 'places', 'people', 'opinions'). */
+/** The options of a submenu ('where': the town's places and people; 'about': them, the news and what they think of others). */
 export function submenu(ctx: SimContext, npc: Entity, which: string): DialogueOption[] {
   const ask = ctx.content.talk.ask;
   const back: DialogueOption = { label: ask.back, action: 'back' };
-  if (which === 'where') return [{ label: ask.places, action: 'places' }, { label: ask.people, action: 'people' }, back];
+  if (which === 'where') return [...places(ctx, npc), ...people(ctx, npc, 'person'), back];
   if (which === 'about') {
-    return [{ label: ask.rumour, action: 'rumour' }, { label: ask.self, action: 'self' }, { label: ask.need, action: 'need' }, { label: ask.me, action: 'me' }, { label: ask.opinions, action: 'opinions' }, back];
+    return [{ label: ask.rumour, action: 'rumour' }, { label: ask.self, action: 'self' }, { label: ask.need, action: 'need' }, { label: ask.me, action: 'me' }, ...people(ctx, npc, 'opinion'), back];
   }
-  if (which === 'places') {
-    const marks = ctx.state.locations.find((l) => l.id === npc.npc?.locationId)?.landmarks ?? {};
-    // The town's great sights first (its open grounds, its centrepiece), then the nearest buildings of each kind.
-    const great = (k: string): number => (greatGrounds(ctx).has(k) || ctx.content.structures[k]?.companions ? 0 : 1);
-    const near = Object.entries(marks).sort(([ka, a], [kb, b]) => great(ka) - great(kb) || Math.hypot(a.x - npc.pos.x, a.y - npc.pos.y) - Math.hypot(b.x - npc.pos.x, b.y - npc.pos.y));
-    return [...near.slice(0, PEOPLE).map(([k]): DialogueOption => ({ label: `The ${placeName(ctx, k)}`, action: 'place', arg: k })), back];
-  }
-  const folk = townsfolk(ctx, npc).slice(0, PEOPLE);
-  const act = which === 'opinions' ? 'opinion' : 'person';
-  return [...folk.map((e): DialogueOption => ({ label: `${e.npc?.name ?? 'Someone'} the ${e.npc?.role ?? 'villager'}`, action: act, arg: String(e.id) })), back];
+  return [back];
+}
+
+function places(ctx: SimContext, npc: Entity): DialogueOption[] {
+  const marks = ctx.state.locations.find((l) => l.id === npc.npc?.locationId)?.landmarks ?? {};
+  // The town's great sights first (its open grounds, its centrepiece), then the nearest buildings of each kind.
+  const great = (k: string): number => (greatGrounds(ctx).has(k) || ctx.content.structures[k]?.companions ? 0 : 1);
+  const near = Object.entries(marks).sort(([ka, a], [kb, b]) => great(ka) - great(kb) || Math.hypot(a.x - npc.pos.x, a.y - npc.pos.y) - Math.hypot(b.x - npc.pos.x, b.y - npc.pos.y));
+  return near.slice(0, PEOPLE).map(([k]) => ({ label: `The ${placeName(ctx, k)}`, action: 'place', arg: k }));
+}
+
+function people(ctx: SimContext, npc: Entity, action: 'person' | 'opinion'): DialogueOption[] {
+  return townsfolk(ctx, npc).slice(0, PEOPLE).map((e) => ({ label: `${e.npc?.name ?? 'Someone'} the ${e.npc?.role ?? 'villager'}`, action, arg: String(e.id) }));
 }
 
 /** Where a place or person is. Folk who think poorly of the asker (`mood` = their regard) keep it to themselves. */

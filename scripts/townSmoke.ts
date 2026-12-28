@@ -1,4 +1,5 @@
 // Townsfolk: they find their way round walls and in through doors (ground and 3D cells), keep routines, and answer "where is" topics.
+import { talkGroups } from '../src/content/talkGroups';
 import { CUBE, STONE, check, failures, flatten, gz, run, world } from './matterKit';
 import { siteInRegion } from '../src/sim/world/sites';
 import { spawner } from './smokeKit';
@@ -176,19 +177,17 @@ const at = (e: Entity, p: { x: number; y: number }, r: number): boolean => Math.
     run(sim, 1, () => ({ choice: i }));
   };
   pick('where');
-  pick('places');
   const opts = me.player?.dialogue?.options.map((o) => o.label).join('|') ?? '';
   check('"Where is..." lists the places of the town', opts.includes('tavern') && opts.includes('square'), opts);
   pick('place');
   const said = me.player?.dialogue?.text ?? '';
   check('and the answer gives a direction and a distance', /(north|south|east|west)/.test(said), said);
-  pick('back');
-  pick('where');
-  pick('people');
-  const first = me.player?.dialogue?.options[0]?.label.split(' ')[0] ?? '?';
+  const first = me.player?.dialogue?.options.find((o) => o.action === 'person')?.label.split(' ')[0] ?? '?';
   pick('person');
   const who = me.player?.dialogue?.text ?? '';
   check('asking after someone tells where they are at this hour', who.includes(first) && /(north|south|east|west)/.test(who), who);
+  const shown = talkGroups(me.player?.dialogue?.options ?? []);
+  check('the window shows every answer once: places, then people, the way back last', shown.map((g) => g.id).join() === 'places,people,out' && shown.flatMap((g) => g.at).length === me.player?.dialogue?.options.length, shown.map((g) => `${g.id} ${g.at.join()}`).join(' | '));
   pick('back');
   pick('about');
   pick('self');

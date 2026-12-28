@@ -109,7 +109,7 @@ function organic(c: SiteLayout, who: string): void {
     // Asked the way, townsfolk name its great sights first: the centrepiece and its open grounds.
     {
       const ctx = (sim as unknown as { ctx: Parameters<typeof submenu>[0] }).ctx;
-      const asked = folk[0] ? submenu(ctx, folk[0], 'places').map((o) => o.arg ?? '') : [];
+      const asked = folk[0] ? submenu(ctx, folk[0], 'where').filter((o) => o.action === 'place').map((o) => o.arg ?? '') : [];
       const great = asked[0] ? !!CONTENT.structures[asked[0]]?.companions || !CONTENT.structures[asked[0]] : false;
       check('asked the way, townsfolk name its great sights first', great && !!l?.landmarks?.[asked[0] ?? ''], asked.slice(0, 4).join(', '));
     }

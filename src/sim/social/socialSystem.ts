@@ -227,9 +227,6 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       return null;
     case 'where':
     case 'about':
-    case 'places':
-    case 'people':
-    case 'opinions':
       return view(ctx, npc, pl, ctx.content.talk.prompt, submenu(ctx, npc, opt.action));
     case 'gifts': {
       const list = giftsFor(ctx, npc, pl);
@@ -278,7 +275,7 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
     case 'rumour': {
       text = reply(ctx, npc, pl, opt, ctx.rng.int(1000) / 1000).text;
       ctx.emit({ type: 'say', speaker: npc.id, text });
-      const back = opt.action === 'place' ? 'places' : opt.action === 'person' ? 'people' : opt.action === 'opinion' ? 'opinions' : 'about';
+      const back = opt.action === 'place' || opt.action === 'person' ? 'where' : 'about';
       return view(ctx, npc, pl, text, submenu(ctx, npc, back));
     }
     case 'quest':

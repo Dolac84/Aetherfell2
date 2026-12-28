@@ -97,7 +97,7 @@ export type Routine = Partial<Record<DayPart | 'rain', readonly string[]>>;
 /** The words of conversation: topic labels and answer templates (content/talk.ts). */
 export interface TalkDef {
   /** Labels of the topics and menus. */
-  ask: { where: string; places: string; people: string; about: string; self: string; rumour: string; need: string; me: string; opinions: string; back: string; farewell: string; watch: string; trade: string };
+  ask: { where: string; about: string; self: string; rumour: string; need: string; me: string; back: string; farewell: string; watch: string; trade: string };
   /** Charisma: each level past the first adds `perLevel` to how kindly people answer; under `cold` they answer curtly, over `warm` gladly; `reserve` for kinds without their own. */
   charm: { perLevel: number; /** How much the party's standing in their town (-1..1) moves how a townsperson takes a traveller (talk, prices). */
     name: number; reserve: readonly [number, number]; cold: number; warm: number };

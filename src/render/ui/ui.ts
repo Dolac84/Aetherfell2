@@ -8,7 +8,8 @@ import { dressPieces, el, piecesCss, setHtml, setText, themeCss } from './pieces
 import { Hud } from './hud';
 import { News } from './news';
 import { SceneCard } from './sceneCard';
-import { drawDialogue, drawJournal } from './pages';
+import { drawJournal } from './pages';
+import { TalkWindow, type TalkKey } from './talkWindow';
 import { buildTitleMenu } from './titleMenu';
 import { Runebook } from './runebook';
 import { CraftWindow } from './craftWindow';
@@ -54,10 +55,8 @@ export class GameUI {
   /** Settings and the Debug cheats sub-menu (settingsMenu.ts). */
   readonly settings: SettingsMenu;
   private debugOn = false;
-  private dialogueKey = '';
+  private talk: TalkWindow;
   private sideKey = '';
-  /** The answer Escape gives in a conversation: step back, else farewell (-1: none). */
-  private leaveAt = -1;
   private says: SpeechBubbles;
   /** The timing of the line a speaker just voiced (set by main from the audio), so bubbles type in step. */
   spokenBy: (speaker: number) => SpokenLine | null = () => null;
@@ -86,6 +85,7 @@ export class GameUI {
     this.says = new SpeechBubbles(el('div', 'says', host));
     this.dialogue = el('div', 'panel page dialogue hidden', host);
     makeMovable(this.dialogue, 'dialogue', true);
+    this.talk = new TalkWindow(this.dialogue, (i) => this.cb.choose(i));
     this.trade = new TradeBox(host, (give, take) => this.cb.barter(give, take), (id) => this.cb.hands('lay', id));
     this.side = el('div', 'panel book side hidden', host);
     makeMovable(this.side, 'journal', true);
@@ -179,8 +179,8 @@ export class GameUI {
     if (what === 'escape') {
       // Escape closes whatever is open; in a conversation it steps back or says farewell; with nothing open it opens the settings.
       const talking = !this.dialogue.classList.contains('hidden');
-      if (talking && this.leaveAt >= 0 && !this.settings.open) {
-        this.cb.choose(this.leaveAt);
+      if (talking && this.talk.leaveAt >= 0 && !this.settings.open) {
+        this.cb.choose(this.talk.leaveAt);
         return;
       }
       const anyOpen = this.settings.open || this.sideMode !== null || this.bag.open || this.doll.open || this.store.open || this.map.open || this.book.open || this.making.open;
@@ -310,10 +310,7 @@ export class GameUI {
         setText(this.restEl, all ? 'Resting. The hours go by... (Z or move to get up)' : 'Resting. Time runs on faster once the whole party lies down too. (Z to get up)');
       }
       setHtml(this.prompt, promptText(f.state, e));
-      this.dialogueKey = drawDialogue(this.dialogue, e, this.dialogueKey, (i) => this.cb.choose(i));
-      const opts = p.dialogue?.options ?? [];
-      const back = opts.findIndex((o) => o.action === 'back');
-      this.leaveAt = back >= 0 ? back : opts.findIndex((o) => o.action === 'farewell');
+      this.talk.update(p.dialogue);
       this.trade.update(e);
       if (this.sideMode) this.sideKey = drawJournal(this.side, f.state, this.sideKey, e);
       this.bag.update(e, f.proj, f.state);
@@ -325,6 +322,11 @@ export class GameUI {
     this.settings.update(f.state, f.local, f.net.role, !this.menuOpen);
     this.says.update(f.state, f.proj);
     this.map.update(f.mapLabels);
+  }
+
+  /** A key pressed while talking: a number, the arrows or `go` (pick the lit answer). */
+  talkKey(k: TalkKey): boolean {
+    return !this.settings.open && this.talk.press(k);
   }
 
   /** A quick key was pressed: its pouch lights up (or shakes red when it is empty). */

@@ -348,6 +348,7 @@ input.runebook = () => {
   return null;
 };
 ui.spokenBy = (id) => audio.takeSpoken(id);
+input.onTalkKey = (k) => ui.talkKey(k);
 input.onQuickUse = (slot) => ui.quickUsed(slot);
 input.onQuickSet = (key, id) => ui.line(`Key ${key}: ${itemDef(CONTENT, id)?.name ?? id}`);
 

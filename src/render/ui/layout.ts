@@ -151,7 +151,7 @@ export const LAYOUT_CSS = `
 #ui .title-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; column-span: all; }
 #ui .title-row h2 { margin: 0 0 6px; }
 #ui .title-row button { padding: 0 8px; font-size: 16px; line-height: 20px; }
-#ui .dialogue { left: 50%; bottom: 110px; transform: translateX(-50%); width: min(640px, calc(100cqw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+#ui .dialogue { left: 50%; bottom: 110px; transform: translateX(-50%); width: min(720px, calc(100cqw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; max-height: calc(100cqh - 124px); }
 #ui .trade { left: 50%; top: 40px; transform: translateX(-50%); width: min(640px, calc(100cqw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
 #ui .trade .cols { display: flex; gap: 10px; } #ui .trade .col { flex: 1; min-width: 0; } #ui .trade h3 { margin: 0 0 4px; }
 #ui .trade .goods { display: flex; flex-wrap: wrap; gap: 3px; max-height: 150px; overflow-y: auto; padding: 4px; background: #0003; border: 1px solid var(--edge); }
@@ -164,16 +164,26 @@ export const LAYOUT_CSS = `
 #ui .dialogue .mood { font-size: 0.55em; padding: 2px 8px; border: 1px solid currentColor; border-radius: 9px; }
 #ui .dialogue .mood.hostile { color: var(--mood-hostile); } #ui .dialogue .mood.guarded { color: var(--mood-guarded); } #ui .dialogue .mood.civil { color: var(--dim); }
 #ui .dialogue .mood.friendly { color: var(--mood-friendly); } #ui .dialogue .mood.warm { color: var(--mood-warm); }
-#ui .dialogue .talk { height: 11em; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; background: #0003; border: 1px solid var(--edge); }
+#ui .dialogue.many .talk { height: 7em; }
+#ui .dialogue.dealing h2 { display: none; } #ui .dialogue.dealing .talk { height: 4.5em; } #ui .dialogue.dealing .opts { max-height: 7em; }
+#ui .dialogue .talk { flex: 1 0 auto; box-sizing: border-box; height: 11em; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; background: #0003; border: 1px solid var(--edge); }
 #ui .dialogue .talk .line { max-width: 82%; align-self: flex-start; color: var(--dim); font-size: 0.9em; }
 #ui .dialogue .talk .line i { display: block; font-size: 0.75em; font-style: normal; color: var(--gold); opacity: .7; }
 #ui .dialogue .talk .line.you { align-self: flex-end; text-align: right; font-style: italic; }
 #ui .dialogue .talk .line.now { color: var(--text); font-size: 1.05em; }
 #ui .dialogue .talk .line.now i { opacity: 1; }
-#ui .dialogue .opts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+#ui .dialogue .opts { flex: 0 1 auto; min-height: 4em; overflow-y: auto; }
+#ui .dialogue .group { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+#ui .dialogue .row { display: flex; gap: 8px; padding: 4px 0; border-top: 1px solid var(--edge); }
+#ui .dialogue .row:first-child { border-top: 0; padding-top: 0; }
+#ui .dialogue .row .group { flex: 1; min-width: 0; }
+#ui .dialogue .head { flex: 0 0 84px; padding-top: 9px; font-size: 0.85em; line-height: 1.2; color: var(--gold); }
+#ui .dialogue .opts { --up: 0px; --dn: 0px; mask-image: linear-gradient(#0000, #000 var(--up), #000 calc(100% - var(--dn)), #0000); }
+#ui .dialogue .opts.above { --up: 28px; } #ui .dialogue .opts.below { --dn: 28px; }
 #ui .dialogue .opts:empty { display: none; }
 #ui .dialogue .opts button, #ui .dialogue .outs button { text-align: left; display: flex; gap: 8px; align-items: baseline; }
-#ui .dialogue kbd { font-size: 10px; padding: 0 4px; flex: none; }
+#ui .dialogue kbd { font-size: 10px; padding: 0 4px; flex: none; min-width: 1em; text-align: center; }
+#ui .dialogue button.lit { color: var(--gold); filter: brightness(1.3) saturate(1.1); outline: 2px solid var(--gold); outline-offset: -2px; opacity: 1; }
 #ui .dialogue .outs { display: flex; justify-content: flex-end; gap: 6px; }
 #ui .dialogue .outs:empty { display: none; }
 #ui .dialogue .outs button { opacity: 0.8; }
