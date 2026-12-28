@@ -85,7 +85,8 @@ export function viewSides(vp: Float32Array, out: Float32Array): void {
   }
 }
 
-function boxSeen(p: Float32Array, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+/** Whether a box is in view (`p`: viewSides). */
+export function boxSeen(p: Float32Array, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
   for (let k = 0; k < 16; k += 4) {
     const a = p[k] as number;
     const b = p[k + 1] as number;

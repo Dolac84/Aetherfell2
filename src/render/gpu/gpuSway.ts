@@ -42,14 +42,8 @@ vec3 swayed(vec3 p, vec3 foot, float sw, float h, float up){
   return p + vec3(lean * sw * h * up * up, 0.0);
 }`;
 
-/**
- * Fragment GLSL: `grassWave(p)`, the lightening (or slight darkening) of wavy ground at world spot p. Near the eye blades
- * lie over with the surface fog's own air (gpuSurfaceFog `bindAir`: its eddies, wind, and every body, swing and spell
- * that pushes it); past that field, gust patches of noise rolling downwind stand in for it.
- */
-export const SWAY_GROUND = `
-uniform vec4 uWave;
-uniform sampler2D uAir; uniform vec4 uAirW; // the air field's corner (m), z: 1 while it runs
+/** GLSL: the soft noise gusts are made of. */
+export const WIND_NOISE = `
 // The lattice repeats every 64 cells and each octave rolls a whole number of cells per band, so the run's wrap never jumps.
 float windHash(ivec2 c){
   uvec2 u = uvec2(c & 63);
@@ -61,7 +55,17 @@ float windNoise(vec2 q){
   vec2 i = floor(q), f = q - i; f = f * f * (3.0 - 2.0 * f);
   ivec2 c = ivec2(i);
   return mix(mix(windHash(c), windHash(c + ivec2(1, 0)), f.x), mix(windHash(c + ivec2(0, 1)), windHash(c + ivec2(1, 1)), f.x), f.y);
-}
+}`;
+
+/**
+ * Fragment GLSL: `grassWave(p)`, the lightening (or slight darkening) of wavy ground at world spot p. Near the eye blades
+ * lie over with the surface fog's own air (gpuSurfaceFog `bindAir`: its eddies, wind, and every body, swing and spell
+ * that pushes it); past that field, gust patches of noise rolling downwind stand in for it.
+ */
+export const SWAY_GROUND = `
+uniform vec4 uWave;
+uniform sampler2D uAir; uniform vec4 uAirW; // the air field's corner (m), z: 1 while it runs
+${WIND_NOISE}
 float grassGust(vec2 p){
   if (uWave.z <= 0.0) return 0.0;
   vec2 d = uWave.xy;

@@ -24,7 +24,7 @@ export function mown(e: Extract<SimEvent, { type: 'tileBroken' }>, state: SimSta
     out.spawn({
       kind: 'leaf', x, y, z: tiles.ground(x, y) + 0.08 + Math.random() * k.tall[1] * 0.8,
       vx: (ax + (Math.random() - 0.5)) * b.along, vy: (ay + (Math.random() - 0.5)) * b.along, vz: Math.random() * b.up,
-      life: pick(b.life), size: 0.035, r: c[0] * t[0] * l, g: c[1] * t[1] * l, b: c[2] * t[2] * l, glow: false,
+      life: pick(b.life), size: 1 / BLADES.texels, r: c[0] * t[0] * l, g: c[1] * t[1] * l, b: c[2] * t[2] * l, glow: false,
     });
   }
 }

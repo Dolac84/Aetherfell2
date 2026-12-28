@@ -334,12 +334,16 @@ export class GpuRenderer {
     // Walls near the eye first, then the land, then what lies farther: little is painted that something nearer hides.
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time, f.moss, f.doors);
     this.structures.scene = this.post.sceneTarget;
-    this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames ?? [], f.moss, f.doors, () => this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples, this.sway, f.moss, f.hearts));
+    const land = (): void => {
+      // Standing grass before the ground it hides.
+      if (this.blades.grown(f.time) > 0) this.blades.pass.draw(vp, cam, h, f.eye, f.env, f.tiles, f.bodies ?? NONE_NEAR, f.time, this.sway, this.year, this.terrain.tracks, this.surfaceFog.pass);
+      this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples, this.sway, f.moss, f.hearts);
+    };
+    this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames ?? [], f.moss, f.doors, land);
     if (this.hullWater.grown(f.time) > 0) this.hullWater.pass.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.farBuildings.draw(vp, cam, f.eye, f.env, f.volume, f.hearts?.spent ?? NONE);
     this.hiz.capture(this.post.depthTexture, w, h, vp, f.eye, NEAR, FAR, this.post.sceneTarget);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards, this.sway);
-    if (this.blades.grown(f.time) > 0) this.blades.pass.draw(vp, cam, f.eye, f.env, f.tiles, f.bodies ?? NONE_NEAR, f.time, this.year, this.terrain.tracks, this.surfaceFog.pass);
     this.motes.drawLit(vp, cam, f.env, h, f.motes);
     this.post.surfaces(false);
     this.casters.update(this.sprites.casters, this.solid.origin.x, this.solid.origin.y);

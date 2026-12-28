@@ -1,4 +1,4 @@
-// Tall grass: how each kind of standing grass looks (single blades a pixel wide) and how the air, bodies and feet bend it
+// Tall grass: how each kind of standing grass looks (single blades a ground pixel wide) and how the air, bodies and feet bend it
 import { TILES } from './tiles';
 import type { TileKind } from '../types';
 
@@ -28,28 +28,40 @@ export const BLADE_KINDS: Record<string, BladeKind> = {
 };
 export const BLADE_IDS = Object.keys(BLADE_KINDS);
 
-/** `count` blades a square metre in `tufts` tufts, drawn within `range` m; from `full` m outwards ever fewer of them. */
+/**
+ * Every blade stands on a texel of the ground of its own and is that texel wide: `count` of the 256 a square metre has, in
+ * `tufts` tufts, as thick as that out to `full` m. From there ever fewer (distance to the power of `-fall`), and the last
+ * sink away over the last `rim` m before `range`, so the grass runs out into the land with no edge to see.
+ */
 export const BLADES = {
-  count: 64,
-  tufts: 9,
-  range: 14,
-  full: 4,
-  /** Distance bands (m from the eye) that share a draw, and the bends a blade has in each. */
-  bands: [{ to: 4, bends: 3 }, { to: 7, bends: 3 }, { to: 10, bends: 2 }, { to: 14, bends: 1 }] as const,
+  texels: 16,
+  count: 22,
+  tufts: 6,
+  full: 3.5,
+  fall: 1.5,
+  range: 96,
+  rim: 40,
+  /** Bends a blade has within so many m of the eye; past these it is one straight piece. */
+  bends: [{ to: 3.5, bends: 3 }, { to: 10, bends: 2 }] as const,
   /** Air moving this fast (m/s, the surface fog's field) lays a blade half over; the most it bends (radians); its shiver (share of that, Hz). */
   air: { half: 2.6, most: 1.75, shiver: 0.09, beat: [2.2, 4.6] as const },
-  /** A body leans blades away out to its radius plus `reach` m, by up to `lean` radians. */
-  body: { most: 8, reach: 0.4, lean: 1.5, tall: 1.4 },
+  /** The first `most` bodies `within` m of the eye lean blades away out to its radius plus `reach` m, by up to `lean` radians. */
+  body: { most: 8, within: 16, reach: 0.4, lean: 1.5, tall: 1.4 },
   /** How dark a blade is at the dirt, alone and deep in a patch (1 = as at its middle), and how light at its tip. */
   foot: [0.5, 0.26] as const,
   tip: 1.22,
+  /** How much a blade's texels differ from each other in brightness, as the ground's do. */
+  grain: 0.22,
   /** Seconds a grown-back blade takes to come up. */
   rise: 2.5,
   /** A cut tile throws this many bits, this fast (m/s) along the blade that cut it. */
-  bits: { count: 14, along: 2.6, up: 1.8, life: [1.2, 2.6] as const },
+  bits: { count: 8, along: 2.6, up: 1.8, life: [1.2, 2.6] as const },
 };
 
 export const bladesOn = (kind: TileKind): BladeKind | undefined => BLADE_KINDS[TILES[kind]?.blades ?? ''];
+
+/** Share of a patch's blades that stand this far off (m). */
+export const bladeShare = (d: number): number => (d <= BLADES.full ? 1 : (BLADES.full / d) ** BLADES.fall) * Math.max(0, Math.min(1, (BLADES.range - d) / BLADES.rim));
 
 /** These grounds and every standing grass that grows on them: what lives on a ground lives in its grass too. */
 export function withGrass(kinds: readonly TileKind[]): TileKind[] {

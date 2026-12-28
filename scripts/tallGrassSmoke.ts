@@ -1,6 +1,8 @@
 // TALL GRASS: patches stand where the land puts them; an edge mows them, a fist or a floor above does not; the cut stays low, grows back, burns and comes back; coin is rare; it hides who crouches
 import { CONTENT, gather } from '../src/content';
-import { BLADES, BLADE_KINDS, bladesOn } from '../src/content/tallGrass';
+import { BLADES, BLADE_KINDS, bladeShare, bladesOn } from '../src/content/tallGrass';
+import { BladePlots } from '../src/render/gpu/gpuBladePlots';
+import { bladeLayout } from '../src/render/gpu/gpuBlades';
 import { TILES, tileCode } from '../src/content/tiles';
 import { shapeId } from '../src/content/shapes';
 import { inGrass } from '../src/sim/sight';
@@ -24,7 +26,16 @@ for (let y = -1024; y < 1024; y += 3) for (let x = -1024; x < 1024; x += 3) {
 }
 check('tall grass stands in patches on open grass, most of it left short', tall / all > 0.05 && tall / all < 0.25, `${((tall / all) * 100).toFixed(1)}% of grassy ground`);
 check('every grass named by a tile is a kind of blade', Object.values(TILES).every((t) => t.blades === undefined || !!BLADE_KINDS[t.blades]));
-check('blades thin out with distance and none are drawn past the reach', BLADES.bands.every((b, i, a) => i === 0 || b.to > (a[i - 1]?.to ?? 0)) && (BLADES.bands.at(-1)?.to ?? 99) <= BLADES.range && BLADES.range < 20);
+const layout = bladeLayout();
+check('no two blades of a tile share a ground pixel', layout.length === BLADES.count && new Set(layout.map((b) => b.y * BLADES.texels + b.x)).size === BLADES.count);
+const shares = Array.from({ length: BLADES.range + 1 }, (_, d) => bladeShare(d));
+check('grass is thickest at the feet and thins out all the way to nothing', shares[1] === 1 && shares.every((v, d) => d === 0 || v <= (shares[d - 1] ?? 0)) && shares.every((v, d) => d === 0 || (shares[d - 1] ?? 0) - v < 0.25) && shares[BLADES.range] === 0);
+
+let sends = 0;
+const card = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? () => void sends++ : () => ({})) }) as WebGL2RenderingContext;
+const plots = new BladePlots(card);
+/** Chunks of grass sent to the card while the eye looks about for a while. */
+const looked = (): number => { const was = sends; for (let i = 0; i < 90; i++) plots.update(me.pos, sim.tiles, i / 60); return sends - was; };
 
 const open = openSpot(sim, Math.floor(me.pos.x), Math.floor(me.pos.y));
 const [OX, OY] = [Math.floor(open.x), Math.floor(open.y)];
@@ -60,10 +71,14 @@ stand(club);
 swing();
 check('  ... nor does a club', count(CUT) === 0, club);
 stand(blade);
+looked();
+const still = looked();
 const seen = swing();
+const mown = looked();
 const laid = count(CUT);
 check('one swing of a blade mows the swathe in front', laid >= 2 && laid <= 12, `${blade}: ${laid} tiles`);
 check('  ... each told to everyone as grass broken, so all see and hear it', seen.filter((e) => e.type === 'tileBroken' && e.tile === TALL).length === laid);
+check('  ... and only the land that was cut is sent to the card again', still === 0 && mown >= 1 && mown <= 4, `${still} then ${mown}`);
 check('  ... none of it behind', sim.tiles.kind(OX - 2, OY) === TALL);
 for (let i = 0; i < 40; i++) sim.step();
 check('  ... and it stays cut', count(CUT) === laid);
