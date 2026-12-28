@@ -303,7 +303,7 @@ export class GpuRenderer {
     this.terrain.tracks?.upload(f.tracks);
     this.light.upload(f.lightmap.lights, f.eye.x, f.eye.y);
     sendDoors(this.gl, f.doors);
-    this.solid.update(f.eye, f.tiles, f.volume, f.frames ?? [], f.doors);
+    this.solid.update(f.eye, f.tiles, f.volume, f.frames ?? [], f.doors, f.time);
     // The air and its cloud shadows are built before the light pass reads them.
     this.clouds.prepare(f.eye, f.env, f.weather, f.time, { tiles: f.tiles, burning: f.burning, volume: f.volume });
     const fog = this.surfaceFog.grown(f.time) > 0;

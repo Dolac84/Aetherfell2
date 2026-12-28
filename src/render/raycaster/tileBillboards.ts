@@ -62,6 +62,8 @@ interface ChunkFlora {
   /** Step of the year its colours were worked out for. */
   step: number;
   items: TileBillboard[];
+  /** The pass over the woods it was last asked for in. */
+  used: number;
 }
 
 const NO_FLORA: Pick<ChunkFlora, 'items'> = { items: [] };
@@ -85,6 +87,7 @@ export class TileBillboards {
   /** Draw range per form (from the height of its first individual). */
   private ranges = new Map<string, number>();
   private hand = 1;
+  private pass = 0;
   /** A chunk has taken the year's new colours this frame. */
   private turned = false;
 
@@ -134,6 +137,7 @@ export class TileBillboards {
     const k = packKey(cx, cy);
     const step = year ? yearStep(year.phase) : -1;
     const hit = this.cache.get(k);
+    if (hit) hit.used = this.pass;
     if (hit && hit.chunk === c && hit.version === c.version) {
       // One chunk a frame, so a wood turns tree by tree and no frame pays for all of it.
       if (hit.step !== step && !this.turned) (this.turned = true), (hit.step = step), this.turn(tiles, hit.items, year);
@@ -141,7 +145,7 @@ export class TileBillboards {
     }
     const items: TileBillboard[] = [];
     // Rebuilt (rain wets a tile, a door opens): unchanged tiles keep their object, so they don't count as culled (cullFade.ts).
-    const prev = hit && hit.chunk === c ? new Map(hit.items.map((t) => [t.idx, t])) : null;
+    const prev = hit ? new Map(hit.items.map((t) => [t.idx, t])) : null;
     for (let j = 0; j < CHUNK_SIZE; j++) {
       for (let i = 0; i < CHUNK_SIZE; i++) {
         const idx = j * CHUNK_SIZE + i;
@@ -169,9 +173,10 @@ export class TileBillboards {
       }
     }
     this.turn(tiles, items, year);
-    const entry = { chunk: c, version: c.version, step, items };
+    const entry = { chunk: c, version: c.version, step, items, used: this.pass };
     this.cache.set(k, entry);
-    if (this.cache.size > 400) this.cache.clear();
+    // Only woods left behind go: a tree in view given a new object would lose its shadow and grow it again.
+    if (this.cache.size > 400) for (const [key, f] of this.cache) if (f.used < this.pass - 600) this.cache.delete(key);
     return entry;
   }
 
@@ -182,6 +187,7 @@ export class TileBillboards {
    */
   each(tiles: ReadonlyTiles, camX: number, camY: number, camZ: number, fx: number, fy: number, rx: number, ry: number, year: FloraYear | null, fn: (b: TileBillboard, fade: number, burning: boolean) => void): void {
     this.turned = false;
+    this.pass++;
     const hand = -ry * fx + rx * fy < 0 ? -1 : 1;
     if (hand !== this.hand) {
       // Mirrored screen: the cached objects point at pictures painted the other way round.

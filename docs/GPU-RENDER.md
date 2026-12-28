@@ -57,6 +57,8 @@ If WebGL2 is missing, nothing is drawn and the console says the game needs WebGL
 - Particles: the CPU moves them and picks the colour of the moment; dither fade and fog in the shader, light from the light pass.
 - Structures march in each brick's own small numbers (`uEyeCell` + `uEyeFrac` relative to the brick origin, depth from `uVP0` with the eye at 0). The ship's cells sit at the dock 60 km out, where float steps are 4 mm: marching there gave noise and rings on all ship lighting that crawled as the view moved.
 
+- Shadows never pop: what is culled dissolves (picture and shadow) over `CULL_FADE.time`, what is drawn again comes back whole with its shadow growing in from what was left (`cullFade.ts`, `CullKey.cast`), a column's room for casters is shared out by height and shade, not by view (`gpuCasters.ts`), and an airship that joins or leaves the nearest two does it the same way (`gpuFrameShade.ts`). A drawn thing must keep its object between frames, or its shadow starts over.
+
 ## Kept cheap (same picture, less work)
 Measure with `scripts/passBench.mjs <picture folder> <scenes>` (`OUT=<build>`): ms per pass and a picture per scene; compare two builds' pictures before trusting a speed-up.
 - Land (`gpuTerrainTiles.ts`): each level is drawn in 16-cell squares, only those in view and outside the finer level; its far trees are a packed list (2 bytes each) made when the level is filled.

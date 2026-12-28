@@ -203,8 +203,8 @@ export class GpuSolid {
     this.shapes = makeShapeTextures(gl);
   }
 
-  update(eye: { x: number; y: number; z: number }, tiles: ReadonlyTiles, vol: ReadonlyVolume, frames: readonly VolumeFrame[], doors: DoorSwings): void {
-    this.frames.update(eye, vol, frames);
+  update(eye: { x: number; y: number; z: number }, tiles: ReadonlyTiles, vol: ReadonlyVolume, frames: readonly VolumeFrame[], doors: DoorSwings, time: number): void {
+    this.frames.update(eye, vol, frames, time);
     const st = GPU_SOLID.step;
     const ox = Math.floor(eye.x / st) * st - S / 2;
     const oy = Math.floor(eye.y / st) * st - S / 2;

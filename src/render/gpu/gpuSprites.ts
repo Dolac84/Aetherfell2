@@ -237,7 +237,7 @@ export class GpuSprites {
       d[o + 20] = b.leanX ?? 0;
       d[o + 21] = b.leanY ?? 0;
       d[o + 22] = b.hung ? 1 : 0;
-      d[o + 23] = 0;
+      d[o + 23] = b.rooted ? 1 : 0;
       o += STRIDE;
     }
     this.drawn = o / STRIDE;

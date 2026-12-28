@@ -6,7 +6,8 @@ import { lerp } from '../lighting';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { TileBillboards, type TileBillboard } from '../raycaster/tileBillboards';
 import { floraYear } from '../raycaster/floraYear';
-import { CULL_FADE, CullFade, type CullKey } from './cullFade';
+import { CullFade, type CullKey } from './cullFade';
+import { castReach } from '../gpu/gpuCasters';
 import { itemSprite, missingSprite } from './sprites';
 import type { Sprite } from './sprites';
 import { flightStrip } from './flightStrip';
@@ -62,6 +63,8 @@ export interface Billboard {
   leanX?: number;
   leanY?: number;
   hung?: boolean;
+  /** It grows or stands on its tile and never moves: its shadow gives way to a creature's where many meet (gpuCasters.ts). */
+  rooted?: boolean;
   /** Snow on what faces up of it, 0..1. */
   snow?: number;
 }
@@ -131,6 +134,7 @@ export class SpriteRenderer {
     b.leanY = 0;
     b.hung = false;
     b.snow = 0;
+    b.rooted = false;
     this.list.push(b);
     return b;
   }
@@ -190,7 +194,7 @@ export class SpriteRenderer {
   collect(p: Projection, state: SimState, tiles: ReadonlyTiles, localId: number | null, alphaOf: (e: Entity) => number, time: number, hitFlash: Map<number, number>, hidden: Hidden | null = null): readonly Billboard[] {
     for (const b of this.list) this.pool.push(b);
     this.list.length = 0;
-    this.cull.begin();
+    this.cull.begin(time);
     const world = { tiles, wind: state.weather.wind, things: state.entities, tick: state.tick };
     // One painting budget for the whole frame, opened before anything picks a picture: opened later,
     // creatures always found it spent and kept one picture per side (no walking, no swings).
@@ -223,13 +227,18 @@ export class SpriteRenderer {
       if (b) {
         b.sway = t.sway;
         b.snow = t.snow;
-        this.cull.drawn(t, -1, fade);
+        b.rooted = true;
+        b.shade = this.cull.drawn(t, -1, fade);
       }
     });
     // Just culled (left the view, behind a wall): dissolves, picture and shadow, last in the list so a full cap drops it first.
-    this.cull.end(time, (key, id) => this.stillThere(key, id, state, alphaOf) && (key.x - p.cam.x) ** 2 + (key.y - p.cam.y) ** 2 <= CULL_FADE.reach ** 2, (k, fade) => {
-      this.make(k.x, k.y, k.z, k.sprite, 0, k.flip ?? false, 0, 0, k.scale, k.tint ?? null, fade, k.colours).snow = k.snow ?? 0;
+    this.cull.end((key, id) => this.stillThere(key, id, state, alphaOf) && castReach(key.x - p.cam.x, key.y - p.cam.y) > 0, (k, fade, shade, id) => {
+      const b = this.make(k.x, k.y, k.z, k.sprite, 0, k.flip ?? false, 0, 0, k.scale, k.tint ?? null, fade, k.colours);
+      b.snow = k.snow ?? 0;
+      b.shade = shade;
+      b.rooted = id < 0;
     });
+    for (const b of this.list) b.shade *= castReach(b.x - p.cam.x, b.y - p.cam.y);
     return this.list;
   }
 
@@ -310,7 +319,7 @@ export class SpriteRenderer {
       if (l) (b.leanX = l.x), (b.leanY = l.y), (b.hung = l.hung);
     }
     const rec = this.drawn.get(e.id);
-    if (b && rec) this.cull.drawn(rec, e.id, fade);
+    if (b && rec) b.shade = this.cull.drawn(rec, e.id, fade);
   }
 
   /** A chain from its tie aboard down to the ring of the thing at (x, y, z): links every 0.15 m, sagging a little when slack. */
