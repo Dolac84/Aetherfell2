@@ -40,7 +40,8 @@ function burn(seed: number, tile: number, wind: number, first: number, then: num
   const X = 5000 + (k % 60) * 97;
   const Y = 5000 + Math.floor(k / 60) * 97;
   w.hold = first;
-  for (let y = -REACH; y <= REACH; y++) for (let x = -REACH; x <= REACH; x++) sim.tiles.setKind(X + x, Y + y, tile as 0);
+  // Longer downwind, so the fire never runs out of the field into whatever grows beyond it.
+  for (let y = -REACH; y <= REACH; y++) for (let x = -REACH; x <= REACH * 2; x++) sim.tiles.setKind(X + x, Y + y, tile as 0);
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) sim.state.queues.effects.push({ target: { kind: 'tile', x: X + x, y: Y + y }, effects: [{ type: 'heat', amount: 1 }], source: null, from: null });
   const out: Burn = { mid: 0, end: 0, burntMid: 0, burnt: 0, doused: 0, east: 0, west: 0 };
   for (let t = 0; t < HALF * 2; t++) {

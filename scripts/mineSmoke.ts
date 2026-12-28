@@ -58,9 +58,15 @@ for (const raised of [false, true]) {
   // Struck at chest height, so on cells the upper of the two gives first.
   const kindAt = (x: number, y: number): number => (raised ? s.volume.matAt(x, y, z0 + 2) : sim.tiles.kind(x + 0.5, y + 0.5));
   let held = false;
-  for (let t = 0; t < 3000 && kindAt(X + 5, Y) === VEIN; t++) {
-    run(sim, 1);
-    held ||= v.actor.weapon === 'pick';
+  // Now and then a vein gives nothing (yield.ore): then another one stands there.
+  const gave = (): boolean => ores(v) > 0 || [...s.entities.values()].some((e) => e.item?.id.includes('Ore') && Math.hypot(e.pos.x - X, e.pos.y - Y) < 12);
+  for (let k = 0; k < 4 && !gave(); k++) {
+    if (k) put(X + 5, Y, VEIN);
+    for (let t = 0; t < 3000 && kindAt(X + 5, Y) === VEIN; t++) {
+      run(sim, 1);
+      held ||= v.actor.weapon === 'pick';
+    }
+    run(sim, 2);
   }
   check(`the miner takes the pick in hand${where}`, held);
   check(`the ore vein gives way to the pick${where}`, kindAt(X + 5, Y) !== VEIN, `${CONTENT.tiles[kindAt(X + 5, Y)]?.name}`);

@@ -3,6 +3,7 @@ import type { ReadonlyTiles, ReadonlyVolume } from '../../types';
 import { CONTENT } from '../../content';
 import { groundTile } from '../../content/matterStates';
 import { SURFACES } from '../../content/surfaces';
+import { bladesOn } from '../../content/tallGrass';
 import { TRACKS } from '../../content/tracks';
 import type { NearBody } from './wakes';
 
@@ -87,6 +88,9 @@ export class Tracks {
     const off = (w.left ? 1 : -1) * T.side * b.radius;
     const x = b.x - hy * off;
     const y = b.y + hx * off;
+    // Tall grass goes down under the whole body, not just the sole, and lies there till it has risen again.
+    const trod = bladesOn(groundTile(tiles, x, y))?.trod;
+    if (trod) return this.press(x, y, hx, hy, T.foot[0] * b.radius * trod.wide, T.foot[1] * b.radius * trod.wide * 1.5, 0, trod.flat);
     const pr = SURFACES[CONTENT.tiles[groundTile(tiles, x, y)]?.floor ?? '']?.print;
     if (!pr || (pr.wet && tiles.wet(x, y) <= T.wet)) return;
     this.press(x, y, hx, hy, T.foot[0] * b.radius, T.foot[1] * b.radius, pr.dent, pr.dark);

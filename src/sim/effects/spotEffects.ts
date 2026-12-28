@@ -138,7 +138,7 @@ export function strikeSpot(ctx: SimContext, x: number, y: number, z: number, amo
   if (door && z === GROUND_Z) ctx.tiles.setDoor(x, y, 0);
   ctx.emit({ type: 'tileBroken', x, y, z, tile: inf.code, ...(source !== null ? { by: source } : {}), ...(gone.length ? { gone } : {}) });
   // A blast flattens what grows and scatters it: only a blade brings anything home.
-  const wasted = !inf.solid && inf.shape === 'billboard' && boost === 1 && kind !== 'cut';
+  const wasted = !inf.solid && (inf.shape === 'billboard' || inf.blades !== undefined) && boost === 1 && kind !== 'cut';
   const got = yd && !wasted ? gather(content, yd, by, ctx.rng, onIt(ctx, yd, x, y)) : [];
   // A thin piece is not a whole block: laid and broken again, it gives back no more than it took.
   const drops = shape ? noMoreThanItTook(content, inf.code, shape, got) : got;

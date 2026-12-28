@@ -9,7 +9,16 @@ const back = (into: string, minutes: [number, number], above = 0.22): TileLater<
 /** What is left where a plant was taken, coming up again by itself while the air is warm enough to grow in. */
 const cut = (name: string, into: string, minutes: [number, number], floor = 'grass'): TileEntry => ({ name, floor, material: 'grass', shape: 'billboard', sprite: 'cutStems', flammability: 0.3, fuel: 20, later: back(into, minutes) });
 
+/** Tall grass on a ground: one stroke of a blade lays a tile of it low, fire runs through it, and both come back by themselves. */
+const standing = (name: string, tall: string, low: string, burnt: string, blades: string, floor: string): Record<string, TileEntry> => ({
+  [tall]: { durability: 2, breaksInto: low, yield: picks('yield.tallGrass', 1), name: `tall ${name}`, floor, material: 'grass', blades, flammability: 0.75, fuel: 45, burnsInto: burnt },
+  [low]: { durability: 18, breaksInto: floor, yield: { loot: 'yield.earth', tool: 'dig', skill: 'labour', without: 0 }, name: `cut ${name}`, floor, material: 'grass', blades: `${blades}Cut`, flammability: 0.2, fuel: 30, burnsInto: burnt, later: back(tall, [25, 50]) },
+  [burnt]: { name: `burnt ${name}`, floor: 'ash', material: 'ash', later: back(low, [12, 24]) },
+});
+
 export const PLANT_TILES: Record<string, TileEntry> = {
+  ...standing('grass', 'tallGrass', 'cutGrass', 'burntGrass', 'meadow', 'grass'),
+  ...standing('golden grass', 'goldGrass', 'cutGold', 'burntGold', 'gold', 'brush'),
   bush: { durability: 14, breaksInto: 'cutBush', yield: picks('yield.brushwood', 0.4), name: 'bush', floor: 'grass', material: 'wood', shape: 'billboard', sprite: 'bush', leafy: 1, leaf: 0x507c36, sway: 0.06, flammability: 0.65, fuel: 110 },
   berryBush: { durability: 5, breaksInto: 'pickedBush', yield: picks('yield.berries', 0.7, 'fruit'), name: 'berry bush', floor: 'grass', material: 'wood', shape: 'billboard', sprite: 'berryBush', leafy: 1, leaf: 0x507c36, sway: 0.06, flammability: 0.6, fuel: 110 },
   fern: { durability: 5, breaksInto: 'cutFern', yield: picks('yield.fern', 0.5), name: 'ferns', floor: 'grass', material: 'grass', shape: 'billboard', sprite: 'fern', leafy: 0.5, sway: 0.1, flammability: 0.5, fuel: 70 },

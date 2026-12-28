@@ -78,7 +78,7 @@ export const BIOMES: Record<string, BiomeDef> = {
     ground: 'grass',
     // Pine and birch on stony ground: scree runs, boulders, bracken, and outcrops where the ore breaks the surface.
     trees: { tile: 'pine', density: 0.028, mix: [{ tile: 'deadTree', share: 0.08 }, { tile: 'birch', share: 0.15 }] },
-    patches: [{ tile: 'gravel', salt: 510, scale: 30, above: 0.68 }],
+    patches: [{ tile: 'gravel', salt: 510, scale: 30, above: 0.68 }, { tile: 'tallGrass', salt: 562, scale: 10, above: 0.66 }],
     scatter: [
       { tile: 'rock', chance: 0.016 },
       { tile: 'oreOutcrop', chance: 0.0015 },
@@ -125,6 +125,7 @@ export const BIOMES: Record<string, BiomeDef> = {
     // Thin enough to walk between and to draw: a woodland patch peaks near one tile in ten.
     trees: { tile: 'oak', density: 0.06, mix: [{ tile: 'birch', share: 0.25 }] },
     // Old woods: thick undergrowth, deadfall, and mushrooms in the leaf litter.
+    patches: [{ tile: 'tallGrass', salt: 561, scale: 9, above: 0.67 }],
     scatter: [
       { tile: 'bush', chance: 0.038 },
       { tile: 'berryBush', chance: 0.012 },
@@ -145,7 +146,7 @@ export const BIOMES: Record<string, BiomeDef> = {
     ground: 'brush',
     // Lone wind-bent trees, scrub, stony flats where flint lies loose, and old cairns on the skyline.
     trees: { tile: 'oak', density: 0.006, mix: [{ tile: 'deadTree', share: 0.45 }] },
-    patches: [{ tile: 'gravel', salt: 530, scale: 45, above: 0.72 }],
+    patches: [{ tile: 'gravel', salt: 530, scale: 45, above: 0.72 }, { tile: 'goldGrass', salt: 563, scale: 16, above: 0.62 }],
     scatter: [
       { tile: 'bush', chance: 0.022 },
       { tile: 'berryBush', chance: 0.003 },
@@ -164,6 +165,7 @@ export const BIOMES: Record<string, BiomeDef> = {
     when: {},
     ground: 'grass',
     trees: { tile: 'oak', density: 0.025, mix: [{ tile: 'birch', share: 0.3 }] },
+    patches: [{ tile: 'tallGrass', salt: 560, scale: 13, above: 0.64 }],
     scatter: [
       { tile: 'bush', chance: 0.004 },
       { tile: 'berryBush', chance: 0.002 },

@@ -75,3 +75,8 @@ Measure with `scripts/passBench.mjs <picture folder> <scenes>` (`OUT=<build>`): 
 - `gpuSolid.ts` and `gpuSolidWater.ts` send the ground round the eye again only when a chunk, brick or door in reach has changed.
 - Never ask the page for its size in a frame (a `ResizeObserver` tells it), and never make land for an effect: read only `tiles.loaded` ground.
 - A shader input needs its type in the pattern in `gpuPrograms.ts` `compile`, or `attrib` gives -1 and the draw is silently dropped.
+
+## Tall grass (gpuBlades.ts, gpuBladesShader.ts)
+- One pixel wide lines, one instance per TILE of grass within `BLADES.range`; each blade is made in the vertex shader from the tile and its number, so nothing per blade is stored or sent. The tile list is rebuilt only when the eye changes tile or land near it changes, and nothing is drawn where none stands.
+- A blade is a rod held at its foot: it leans by the surface fog's own moving air (`GpuSurfaceFog.bindAir`: wind round walls, bodies, swings, spells), by bodies in it (`wakes.bodies`), and lies down where the track map says it was trodden. No noise, no scrolling wave.
+- Nearer bands bend at more points and hold more blades (`BLADES.bands`); each blade sinks away at its own distance. Drawn as surfaces, so sun, lamps, shadows and fog fall on it as on the ground.

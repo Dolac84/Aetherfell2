@@ -2,7 +2,7 @@ import type { Entity, Handling, ItemDef, SimContext, SimSystem, SwingState, Weap
 import { actorHandling, aimAngle, burdenCost, chargeTicks, dirAngle, dragAngle, feelAt, handsOf, isDisabled, itemDef, lookDrag, nearestDir, rowAt, swingSlow, thingDef, weaponStats } from '../../content';
 import { giftOf, heartActs } from '../hearts';
 import { openWater, splash } from '../splash';
-import { strikeSurface, wearHeld } from './meleeSurface';
+import { strikeSurface, wearHeld, mow } from './meleeSurface';
 import { flungAt, pourOut } from '../heldReact';
 import { brandBlow } from './meleeBrand';
 import { type Met, aimBlow, bladeMeets, lookOf } from '../bodyParts';
@@ -265,6 +265,7 @@ function strike(ctx: SimContext, e: Entity, sw: SwingState): void {
   const across = Math.cos(sw.angle);
   const side = Math.abs(across) < 0.05 ? 0 : Math.sign(across);
   stirWater(ctx, e, sw, reach, side, base.speed ?? 1);
+  if (w.kind === 'cut') mow(ctx, e, sw, reach, sh.arc, w.damage * skill);
 
   // The blade's own path through the look says who it meets and where: squarely before a graze, then in the order it comes to them.
   const look = lookOf(ctx, e);

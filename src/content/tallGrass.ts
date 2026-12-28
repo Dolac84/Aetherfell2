@@ -1,0 +1,58 @@
+// Tall grass: how each kind of standing grass looks (single blades a pixel wide) and how the air, bodies and feet bend it
+import { TILES } from './tiles';
+import type { TileKind } from '../types';
+
+/** One kind of standing grass; a tile names its kind in `blades`. */
+export interface BladeKind {
+  /** Shortest and tallest blade (m). */
+  tall: readonly [number, number];
+  /** Colour at the middle of a blade, the paler one its tips and dry blades turn towards, and the share of dry blades. */
+  colour: readonly [number, number, number];
+  dry: readonly [number, number, number];
+  drier: number;
+  /** Row of the year it turns with (content/year.ts). */
+  turn: string;
+  /** How far it lies over to a push (1 = tall soft grass; a stub hardly gives). */
+  gives: number;
+  /** What a foot presses into it: how flat it lies after, and how many times wider than the foot it goes down. None: too short. */
+  trod?: { flat: number; wide: number };
+  /** Someone crouching in it is made out from this share of the distance (on top of `rules.senses.crouch`). None: hides nobody. */
+  hides?: number;
+}
+
+export const BLADE_KINDS: Record<string, BladeKind> = {
+  meadow: { tall: [0.3, 0.68], colour: [66, 112, 42], dry: [158, 152, 78], drier: 0.14, turn: 'grass', gives: 1, trod: { flat: 0.95, wide: 2.6 }, hides: 0.35 },
+  meadowCut: { tall: [0.05, 0.11], colour: [104, 122, 56], dry: [168, 158, 92], drier: 0.4, turn: 'grass', gives: 0.15 },
+  gold: { tall: [0.34, 0.78], colour: [168, 140, 70], dry: [214, 190, 116], drier: 0.4, turn: 'brush', gives: 1, trod: { flat: 0.95, wide: 2.6 }, hides: 0.35 },
+  goldCut: { tall: [0.05, 0.11], colour: [176, 152, 88], dry: [212, 190, 124], drier: 0.5, turn: 'brush', gives: 0.15 },
+};
+export const BLADE_IDS = Object.keys(BLADE_KINDS);
+
+/** `count` blades a square metre in `tufts` tufts, drawn within `range` m; from `full` m outwards ever fewer of them. */
+export const BLADES = {
+  count: 64,
+  tufts: 9,
+  range: 14,
+  full: 4,
+  /** Distance bands (m from the eye) that share a draw, and the bends a blade has in each. */
+  bands: [{ to: 4, bends: 3 }, { to: 7, bends: 3 }, { to: 10, bends: 2 }, { to: 14, bends: 1 }] as const,
+  /** Air moving this fast (m/s, the surface fog's field) lays a blade half over; the most it bends (radians); its shiver (share of that, Hz). */
+  air: { half: 2.6, most: 1.75, shiver: 0.09, beat: [2.2, 4.6] as const },
+  /** A body leans blades away out to its radius plus `reach` m, by up to `lean` radians. */
+  body: { most: 8, reach: 0.4, lean: 1.5, tall: 1.4 },
+  /** How dark a blade is at the dirt, alone and deep in a patch (1 = as at its middle), and how light at its tip. */
+  foot: [0.5, 0.26] as const,
+  tip: 1.22,
+  /** Seconds a grown-back blade takes to come up. */
+  rise: 2.5,
+  /** A cut tile throws this many bits, this fast (m/s) along the blade that cut it. */
+  bits: { count: 14, along: 2.6, up: 1.8, life: [1.2, 2.6] as const },
+};
+
+export const bladesOn = (kind: TileKind): BladeKind | undefined => BLADE_KINDS[TILES[kind]?.blades ?? ''];
+
+/** These grounds and every standing grass that grows on them: what lives on a ground lives in its grass too. */
+export function withGrass(kinds: readonly TileKind[]): TileKind[] {
+  const floors = new Set(kinds.map((k) => TILES[k]?.floor));
+  return [...kinds, ...Object.values(TILES).filter((t) => t.blades !== undefined && floors.has(t.floor)).map((t) => t.code)];
+}

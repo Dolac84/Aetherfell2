@@ -1,5 +1,6 @@
 // What crumbles when something breaks: the very picture of a body, prop, item or tile, knocked along the blow that broke it
 import { type Entity, GROUND_Z, type ItemId, type ReadonlyTiles, type ReadonlyVolume, type SimEvent, type SimState } from '../../types';
+import { bladesOn } from '../../content/tallGrass';
 import { TILES } from '../../content/tiles';
 import { dirAngle } from '../../content/swingAngle';
 import { itemSprite, type Sprite } from '../entities/sprites';
@@ -51,6 +52,8 @@ export class Breaks {
         break;
       }
       case 'tileBroken': {
+        // Cut grass flies as its own blades (vfx/mown.ts); the ground it stood on is still there.
+        if (bladesOn(e.tile)) break;
         const z = e.z !== undefined && e.z !== GROUND_Z ? e.z : tiles.ground(e.x + 0.5, e.y + 0.5);
         spawn(drawn.tileDrawn(e.x, e.y) ?? this.wall(e.tile, e.x + 0.5, e.y + 0.5, z));
         break;

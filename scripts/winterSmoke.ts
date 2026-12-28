@@ -110,7 +110,9 @@ if (who?.npc && who.ai && who.actor) {
     }
     who.pos = { ...who.npc.home };
     let axe = false;
-    for (let i = 0; i < 20 * 300 && woodIn(ctx, stack) === 0; i++) { sim.step(); s.weather.time = 0.45; if (who.actor.sheet.needs) Object.assign(who.actor.sheet.needs, { hunger: 0, rest: 0, company: 0, coin: 0, roam: 0 }); axe ||= who.actor.weapon === CONTENT.rules.firewood.axe; }
+    // Theirs alone to fell: a neighbour after the same tree would have the two walk round each other.
+    const alone = (): void => { for (const o of s.entities.values()) if (o !== who && o.ai?.chore?.job === 'chop') delete o.ai.chore; };
+    for (let i = 0; i < 20 * 300 && woodIn(ctx, stack) === 0; i++) { alone(); sim.step(); s.weather.time = 0.45; if (who.actor.sheet.needs) Object.assign(who.actor.sheet.needs, { hunger: 0, rest: 0, company: 0, coin: 0, roam: 0 }); axe ||= who.actor.weapon === CONTENT.rules.firewood.axe; }
     check('short of wood, they take the axe to a tree, stack the logs and put the axe back, worn as it is', !!tree && axe && woodIn(ctx, stack) > 0 && stack.stored.some((i) => splitWear(i.id).base === CONTENT.rules.firewood.axe), `${woodIn(ctx, stack)} logs, ${who.ai.chore?.job ?? ''} ${JSON.stringify(stack.stored)}`);
   }
 } else check('a household with a hearth and a pile', false, `${homes.length}`);

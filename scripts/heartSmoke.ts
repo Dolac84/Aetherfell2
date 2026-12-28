@@ -77,7 +77,7 @@ const blow = (made: Made, tile: string, item?: string): { left: string; ev: SimE
     const [a, b] = [blow(plain, tile), blow(titan, tile)];
     check(down ? `by the titan’s heart one blow brings down the ${name}` : `but not the ${name} somebody built`, a.left === name && (b.left === name) === !down && acts(b.ev, 'act') > 0 === down, `elsewhere ${a.left}; here ${b.left}, ${b.ev.filter((e) => e.type === 'tileBroken').length} broken`);
   }
-  const flung = (m: Made): { far: number; ev: SimEvent[] } => {
+  const fling = (m: Made): { far: number; ev: SimEvent[]; hit: boolean } => {
     put(m.me, CX - 20.5, CY + 6.5);
     if (m.me.actor) (m.me.actor.weapon = null), (m.me.actor.sheet.stamina = m.me.actor.sheet.maxStamina);
     const foe = spawner(m.sim).spawn('raider', CX - 19.2, CY + 6.5);
@@ -89,7 +89,13 @@ const blow = (made: Made, tile: string, item?: string): { left: string; ev: SimE
       return { yaw: 0, attack: i < 2 };
     });
     m.sim.state.entities.delete(foe.id);
-    return { far, ev };
+    return { far, ev, hit: foe.hp < 400 };
+  };
+  // The raider may land the first blow and spoil the punch: then again.
+  const flung = (m: Made): { far: number; ev: SimEvent[] } => {
+    let r = fling(m);
+    for (let k = 0; k < 4 && !r.hit; k++) (m.me.hp = m.me.maxHp), (r = fling(m));
+    return r;
   };
   const [a, b] = [flung(plain), flung(titan)];
   check('a bare fist there throws a raider right across a yard', b.far > 7 && b.far < 22 && b.far > a.far * 3 && acts(b.ev, 'act') > 0, `${a.far.toFixed(1)} m elsewhere, ${b.far.toFixed(1)} m here`);

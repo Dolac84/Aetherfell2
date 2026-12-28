@@ -3,6 +3,7 @@ import { GROUND_Z } from '../../types';
 import { heldTool, rowAt, spotYield, takeBlows } from '../../content';
 import { heldMeets } from '../heldReact';
 import { eyeOf, lookOf } from '../bodyParts';
+import { bladesOn } from '../../content/tallGrass';
 import { openWater } from '../splash';
 
 /**
@@ -132,4 +133,34 @@ function tipToGround(ctx: SimContext, e: Entity, w: WeaponStats, reach: number):
   const cell = ctx.matter.cellAt(x, y, e.z - 0.2);
   if (cell) touchSpot(ctx, e, w, cell.x, cell.y, cell.z);
   else if (Math.abs(ctx.tiles.ground(x, y) - e.z) < 1.2) touchSpot(ctx, e, w, Math.floor(x), Math.floor(y), GROUND_Z);
+}
+
+/** Highest its feet may be over a tile for its blade to reach the grass there (m). */
+const MOW_HIGH = 1.1;
+
+/** An edge going by takes the standing grass inside its sweep, whoever it hits: each tile takes the blow as any tile would (spotEffects). */
+export function mow(ctx: SimContext, e: Entity, sw: SwingState, reach: number, arc: number, amount: number): void {
+  const { tiles } = ctx;
+  const { x, y } = e.pos;
+  const cos = Math.cos(e.angle);
+  const sin = Math.sin(e.angle);
+  // A chop or a thrust still clears the strip it goes down.
+  const half = Math.max(arc / 2, 0.3);
+  for (let ty = Math.floor(y - reach); ty <= Math.floor(y + reach); ty++) {
+    for (let tx = Math.floor(x - reach); tx <= Math.floor(x + reach); tx++) {
+      if (!bladesOn(tiles.kind(tx, ty))?.hides) continue;
+      const dx = tx + 0.5 - x;
+      const dy = ty + 0.5 - y;
+      const d = Math.hypot(dx, dy);
+      if (d > reach + 0.35 || Math.abs(e.z - tiles.ground(tx + 0.5, ty + 0.5)) > MOW_HIGH) continue;
+      const ahead = dx * cos + dy * sin;
+      // Half a tile of leeway to the side, so what stands at the feet goes too.
+      const off = Math.abs(dy * cos - dx * sin);
+      if (ahead < -0.3 || Math.max(0, off - 0.45) > Math.max(0, ahead) * Math.tan(Math.min(1.5, half))) continue;
+      ctx.state.queues.effects.push({
+        target: { kind: 'tile', x: tx, y: ty }, effects: [{ type: 'damage', amount, kind: 'cut' }], scale: 1, source: e.id,
+        from: { x, y }, ...(sw.dir ? { swing: sw.dir } : {}), charge: sw.power,
+      });
+    }
+  }
 }

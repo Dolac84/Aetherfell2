@@ -24,6 +24,21 @@ export function rustle(e: AudioEngine, out: AudioNode, t: number, level: number,
   }
 }
 
+/** Standing grass cut by an edge: a dry hiss that falls as the blade goes through, a scatter of snapping stems, then the cut lengths landing. `dry` 0 green to 1 straw. */
+export function scythe(e: AudioEngine, out: AudioNode, t: number, level: number, dry: number): void {
+  const top = 3600 + dry * 1800;
+  e.burst(out, t, jit(0.16, 0.2), level, 'bandpass', jit(top, 0.12), { q: 0.8, to: top * 0.45, attack: 0.02 });
+  for (let i = rint(4, 7); i > 0; i--) e.burst(out, t + rnd(0.01, 0.12), 0.012, level * rnd(0.4, 0.9), 'bandpass', rnd(1500, 3000) * (1 + dry * 0.5), { q: 2.5, attack: 0.001 });
+  e.burst(out, t + 0.18, jit(0.3, 0.25), level * 0.28, 'highpass', jit(3000, 0.2), { q: 0.5, attack: 0.1 });
+}
+
+/** Legs going through standing grass: blades dragging over them and springing back behind. */
+export function brush(e: AudioEngine, out: AudioNode, t: number, level: number, dry: number): void {
+  const f = 2400 + dry * 1400;
+  e.burst(out, t, jit(0.22, 0.25), level, 'bandpass', jit(f, 0.15), { q: 0.6, to: jit(f * 1.4, 0.1), attack: 0.08 });
+  e.burst(out, t + jit(0.14, 0.3), jit(0.16, 0.25), level * 0.5, 'highpass', jit(f * 1.5, 0.15), { q: 0.6, attack: 0.05 });
+}
+
 /** Worn metal shifting: plates and rings tapping one another, more of them the heavier the harness (kg). */
 export function jingle(e: AudioEngine, out: AudioNode, t: number, kg: number, level: number): void {
   const big = clamp(kg / 10, 0.15, 1);

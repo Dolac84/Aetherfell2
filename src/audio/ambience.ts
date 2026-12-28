@@ -54,7 +54,7 @@ export class Ambience {
   private sampleTimer = 0;
   private steerTimer = 0;
   private gust = { start: 0, len: 1, peak: 0, next: 0 };
-  private around: Record<AmbientNeed, number> = { trees: 0, water: 0, fire: 0, wind: 0, dry: 1, bare: 1, cold: 0, sand: 0, high: 0, built: 0, folk: 0 };
+  private around: Record<AmbientNeed, number> = { trees: 0, grass: 0, water: 0, fire: 0, wind: 0, dry: 1, bare: 1, cold: 0, sand: 0, high: 0, built: 0, folk: 0 };
   private talkers: Entity[] = [];
   private nextTalk = 3;
   /** 0..1: how much snow swallows what is far off (gameAudio dulls it by this). */

@@ -112,6 +112,8 @@ for (const f of fleets) Object.assign(f, { stage: 'there', from: { x: open.x + 5
 away(open.x, open.y - 40);
 run(30);
 const spot = clearSpot(ctx, thingDef(CONTENT, CONTENT.groups.traders?.ship?.thing ?? '').craft as CraftDef, open, (near.id * 2.399) % (Math.PI * 2));
+// No tree on the way to the ladder: the last steps there are walked straight.
+for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (sim.tiles.blocked(spot.x + x, spot.y + y)) sim.tiles.setKind(Math.floor(spot.x + x), Math.floor(spot.y + y), CONTENT.tileIds.grass as never);
 Object.assign(near, { stage: 'there', journey: 'trade', from: { ...spot }, to: { ...spot }, start: s.tick, end: s.tick + 99999 });
 for (const e of [...s.entities.values()]) if (e.ai && !e.crew && Math.hypot(e.pos.x - spot.x, e.pos.y - spot.y) < 200) s.entities.delete(e.id);
 run(40);

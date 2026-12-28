@@ -1,6 +1,7 @@
 import type { BrainDef, BrainId, FactionDef, FactionId, FightStyle, HabitatDef } from '../types';
 import { Tile } from '../types';
 import { tileCode as T } from './tiles';
+import { withGrass } from './tallGrass';
 
 /** Ways of fighting (sim/ai/tactics.ts): how far off they circle, how readily they strike, guard, let blows miss, fan out. */
 export const STYLES: Record<'beast' | 'brawler' | 'soldier' | 'mage' | 'folk' | 'brute', FightStyle> = {
@@ -273,7 +274,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
 };
 
 /** What lives where, by ground and time of day. */
-export const HABITATS: HabitatDef[] = [
+const GROUNDS: HabitatDef[] = [
   // Woodland grazers, thinning out on open steppe and snow.
   { thing: 'deer', tiles: [Tile.Grass, Tile.Brush, Tile.Snow], seasons: { spring: 1.4, winter: 0.6 }, day: 4, night: 2, group: [1, 2], nightGroup: [1, 2], clear: 20, biomes: { weights: { forest: 1.6, meadow: 1, highland: 0.8, marsh: 0.5, steppe: 0.4, snow: 0.35, peaks: 0, pineWoods: 1 } } },
   // Packs keep to wild country: the snows, the high hills and deep woods, seldom the farmland.
@@ -304,3 +305,6 @@ export const HABITATS: HabitatDef[] = [
   { realm: 'underworld', thing: 'bat', tiles: [T('caveFloor'), T('mud'), T('gravel'), T('flagstone')], day: 6, night: 6, group: [3, 6], nightGroup: [3, 6] },
   { realm: 'underworld', thing: 'caveRat', tiles: [T('flagstone'), T('cryptFloor'), T('gravel'), T('tiledFloor'), T('caveFloor')], day: 3, night: 3, group: [1, 3], nightGroup: [1, 3] },
 ];
+
+/** Where each kind lives: its grounds, and the tall grass on them. */
+export const HABITATS: HabitatDef[] = GROUNDS.map((h) => ({ ...h, tiles: withGrass(h.tiles) }));

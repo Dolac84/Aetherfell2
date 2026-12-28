@@ -6,7 +6,7 @@ import { bloodOf, bodyHeight, bodyOf, feelingOf, isFollower, thingDef, wantOf } 
 import { findPath, findWay } from './paths';
 import { companion } from '../kin';
 import { lightOn } from '../lightAt';
-import { alarmOf, sightTo } from '../sight';
+import { alarmOf, inGrass, sightTo } from '../sight';
 
 /** Someone the creature can see (in range in 3D, with a clear line from eye to eye). */
 export interface Seen {
@@ -102,7 +102,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
     if (o.player && (o.player.downed > 0 || o.player.cheats?.unseen)) continue;
     // Height counts (a foe on a rampart above is farther than its shadow), and walls, floors and hills hide
     // what is behind them. Whoever just hurt it is noticed anyway.
-    // Someone crouching is lower (a crate or a low wall hides them) and harder to make out at all (rules.senses.crouch).
+    // Someone crouching is lower (a crate or a low wall hides them) and harder to make out at all (rules.senses.crouch), most of all in tall grass.
     const oz = o.z + bodyHeight(ctx.content, ctx.state.tick, o) * 0.85;
     const d = Math.hypot(o.pos.x - me.pos.x, o.pos.y - me.pos.y, oz - eye);
     const provoked = me.actor.lastAttacker === o.id;
@@ -111,7 +111,7 @@ export function sense(ctx: SimContext, me: Creature, brain: BrainDef, night: boo
     const known = provoked || me.ai.target === o.id || tick - (aware?.[o.id] ?? -1e9) < keep;
     // Blood on a body is smelt round corners and in the dark.
     const smelt = S.nose !== undefined && !!o.actor.stains && d <= S.nose * bloodOf(ctx.content, o);
-    if (smelt ? false : known ? d > far : d > sightTo(ctx, me, S, o.pos.x, o.pos.y, night, night ? lightOn(ctx, o) : 1) * (o.actor.crouch ? ctx.content.rules.senses.crouch : 1)) continue;
+    if (smelt ? false : known ? d > far : d > sightTo(ctx, me, S, o.pos.x, o.pos.y, night, night ? lightOn(ctx, o) : 1) * (o.actor.crouch ? ctx.content.rules.senses.crouch * inGrass(ctx, o) : 1)) continue;
     if (!provoked && !smelt && !ctx.matter.clearLine(me.pos.x, me.pos.y, eye, o.pos.x, o.pos.y, oz)) continue;
     const fear = S.alarm > 0 && d <= A.within && o.faction !== me.faction ? (alarmOf(ctx, o, me)?.fear ?? 0) * S.alarm : 0;
     if (aware) aware[o.id] = tick;

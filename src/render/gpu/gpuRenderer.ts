@@ -51,6 +51,8 @@ import { GpuYear } from './gpuYear';
 import { GpuTerrain } from './gpuTerrain';
 import { GpuTracks } from './gpuTracks';
 import type { Tracks } from '../vfx/tracks';
+import type { NearBody } from '../vfx/wakes';
+import { GpuBlades } from './gpuBlades';
 import { GpuTileBlocks } from './gpuTileBlocks';
 import { camBasis, viewProj } from './glUtil';
 import type { GpuCard } from './gpuCard';
@@ -104,6 +106,8 @@ export interface GpuFrame {
   /** Rings on the water from things that fell or waded in. */
   ripples: Ripples;
   tracks: Tracks;
+  /** The nearest bodies: they part the standing grass (gpuBlades). */
+  bodies?: readonly NearBody[];
   /** Rings of light running out through glowing moss from steps. */
   moss: MossRings;
   /** What stirs the surface fog this frame. */
@@ -120,6 +124,8 @@ interface TimerExt {
   TIME_ELAPSED_EXT: number;
   GPU_DISJOINT_EXT: number;
 }
+
+const NONE_NEAR: readonly NearBody[] = [];
 
 /** A pass the first picture can do without: skipped until its programs are built, then grown in. */
 class Follower<T> {
@@ -166,6 +172,7 @@ export class GpuRenderer {
   private readonly sway = new WindSway();
   private readonly fx: GpuRain;
   private readonly motes: GpuMotes;
+  private readonly blades: Follower<GpuBlades>;
   private readonly overlay: GpuOverlay;
   private readonly sky: GpuSky;
   private readonly clouds: GpuClouds;
@@ -220,6 +227,7 @@ export class GpuRenderer {
     this.sprites = new GpuSprites(gl);
     this.fx = new GpuRain(gl);
     this.motes = new GpuMotes(gl);
+    this.blades = later(() => new GpuBlades(gl));
     this.overlay = new GpuOverlay(gl);
     this.sky = new GpuSky(gl);
     this.clouds = new GpuClouds(gl);
@@ -331,6 +339,7 @@ export class GpuRenderer {
     this.farBuildings.draw(vp, cam, f.eye, f.env, f.volume, f.hearts?.spent ?? NONE);
     this.hiz.capture(this.post.depthTexture, w, h, vp, f.eye, NEAR, FAR, this.post.sceneTarget);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards, this.sway);
+    if (this.blades.grown(f.time) > 0) this.blades.pass.draw(vp, cam, f.eye, f.env, f.tiles, f.bodies ?? NONE_NEAR, f.time, this.year, this.terrain.tracks, this.surfaceFog.pass);
     this.motes.drawLit(vp, cam, f.env, h, f.motes);
     this.post.surfaces(false);
     this.casters.update(this.sprites.casters, this.solid.origin.x, this.solid.origin.y);

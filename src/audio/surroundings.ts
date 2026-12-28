@@ -1,6 +1,7 @@
 // What the ear finds round the listener: fire, water, trees, cold, sand, roofs, people awake and creatures that may call
 import type { Entity, ReadonlyTiles, SimState } from '../types';
 import { unpackKey, unpackSpot } from '../types';
+import { bladesOn } from '../content/tallGrass';
 import { TILES } from '../content/tiles';
 import { CONTENT, airChill, isNight, rainAt, snowShare, thingDef } from '../content';
 import { groundTile } from '../content/matterStates';
@@ -69,6 +70,7 @@ export function surroundings(state: SimState, tiles: ReadonlyTiles, me: Entity, 
 
   let water = 0;
   let trees = 0;
+  let grass = 0;
   let sand = 0;
   let snow = 0;
   let roofs = 0;
@@ -84,7 +86,9 @@ export function surroundings(state: SimState, tiles: ReadonlyTiles, me: Entity, 
       if (floor === 'sand') sand++;
       if (floor === 'snow') snow++;
       if (!state.volume.openSky(x, y, g + 1)) roofs++;
-      trees += TILES[tiles.kind(x, y)].leafy ?? 0;
+      const kind = tiles.kind(x, y);
+      trees += TILES[kind].leafy ?? 0;
+      if (bladesOn(kind)?.hides) grass++;
     }
   }
 
@@ -115,6 +119,7 @@ export function surroundings(state: SimState, tiles: ReadonlyTiles, me: Entity, 
       fire: Math.min(1, fire * 0.3),
       water: Math.min(1, water),
       trees: t,
+      grass: clamp01((grass / n) * 2),
       bare: 1 - t,
       cold: clamp01(0.5 + chill * 1.5),
       // A beach is sand too, but it is the sea you hear there.

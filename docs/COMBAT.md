@@ -122,6 +122,7 @@
   the row's effects. New "standing in" rule = a data row, never a check in another system.
 - Factions decide who may hurt whom (`friendlyFire`): a swing skips its own side, and `applyToEntity` drops harmful
   effects (damage, push, heat, chill, holding/slowing/wounding statuses) a same-side source sends (blasts, bolts, thrown things).
+- Grass mown: an edged swing (`w.kind === 'cut'`) sends its damage to every tile of standing grass under its arc (`meleeSurface.ts` `mow`), as an effect like any blow; fists and clubs do not. Crouched in it you are seen from nearer (`sim/sight.ts` `inGrass`).
 - Water stirred (`sim/splash.ts`, `rules.splash`): one `splash` event (surface z, force from ½·mass·speed², size, velocity)
   for a body falling through the surface, any body wading or swimming (a ring every `step` metres moved), and a blow whose tip
   path (`swings[dir].tip`: lowest point, dive share, tip speed) passes under it (weapon weight, reach, pace, charge).

@@ -280,7 +280,7 @@ export const RULES: RulesDef = {
     look: { near: 2, ticks: 60 },
     // The alarm bell in a raid, and the few strokes at daybreak: how many, how many ticks apart; the watch within `call` m of it turns out.
     ring: { strokes: 14, hour: 3, every: 24, call: 160 },
-    bury: { dig: 200, grave: 'grave', out: 5, row: 6, gap: 1.8, most: 8, on: ['grass', 'brush', 'snow', 'sand', 'mud', 'sedge', 'peat', 'ash', 'caveFloor'] },
+    bury: { dig: 200, grave: 'grave', out: 5, row: 6, gap: 1.8, most: 8, on: ['grass', 'tallGrass', 'cutGrass', 'brush', 'goldGrass', 'cutGold', 'snow', 'sand', 'mud', 'sedge', 'peat', 'ash', 'caveFloor'] },
     loose: 7, missing: 8, litter: 6, mend: { per: 2, work: 100, most: 120, cost: { wood: 'plank', ironWood: 'plank', grass: 'plank', stone: 'roughStone', clay: 'brick', earth: 'grain' } },
   },
   tunes: { phrase: 40, reach: 9, gives: 'heartened', each: 120, most: 6000, company: 0.01, coin: 0.02, charm: 0.1, keep: 10, crowd: 6, xp: 0.05, round: 5, song: 15, warms: 0.08, sung: 'sung' },

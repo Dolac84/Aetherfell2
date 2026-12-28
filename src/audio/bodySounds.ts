@@ -1,9 +1,10 @@
 // Sounds of bodies and blows: steps, swings, strikes, hits, deaths, voices, spells, traps, frost, breakage, gear (split from gameAudio.ts)
 import { TICK_RATE, type DamageKind, type Entity, type SimEvent, type SimState, ungraded } from '../types';
+import { bladesOn } from '../content/tallGrass';
 import { TILES } from '../content/tiles';
 import { handTaken } from '../content/picking';
 import { CONTENT, itemDef, rainAt, thingDef, spellFor } from '../content';
-import { burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, nockArrow, personVoice, pluck, rustle, rint, rnd, speak, speciesVoice, step, strike, swing, twang } from './sfx';
+import { brush, burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, nockArrow, personVoice, pluck, rustle, scythe, rint, rnd, speak, speciesVoice, step, strike, swing, twang } from './sfx';
 
 import type { Struck, SwingOpts } from './sfx';
 import { bookOpens, bookShuts } from './bookSounds';
@@ -47,6 +48,8 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       const pace = speed > 0.3 ? speed / (def?.actor?.speed ?? 4) : 1;
       step(e, out, t, ground, { level: (ev.entity === localId ? 0.09 : 0.06) * (ent?.actor?.crouch ? CONTENT.rules.senses.step.crouch : 1), mass, wet, foot, pace, ...gaitOf(ent) });
       clink(e, out, t, ent, pace);
+      const grass = a.tiles ? bladesOn(a.tiles.kind(ev.x, ev.y)) : undefined;
+      if (grass?.hides && Math.abs((ent?.z ?? 0) - (a.tiles?.ground(ev.x, ev.y) ?? 0)) < grass.tall[1]) brush(e, out, t, 0.05 * Math.min(1.5, pace) * (ent?.actor?.crouch ? 0.5 : 1) * Math.min(1.4, Math.sqrt(mass / 70)), grass.drier);
       break;
     }
     case 'swing': {
@@ -119,6 +122,12 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       if (!out) break;
       const was = TILES[ev.tile];
       const mat = CONTENT.materials[was?.material ?? 'wood'];
+      // Standing grass hisses as the edge goes through it, once for the whole swathe.
+      const grass = bladesOn(ev.tile);
+      if (grass?.hides) {
+        scythe(e, out, t, 0.16 * fatigue(a.recent.hit('mown', t, 0.3)), grass.drier);
+        break;
+      }
       // Picked by a hand or a sickle, not smashed: a stem gives.
       if (ev.by !== undefined && handTaken(was)) {
         pluck(e, out, t, ev.by === localId ? 0.1 : 0.14, mat?.sound === 'wood');

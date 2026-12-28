@@ -91,7 +91,8 @@ for (const raised of [false, true]) {
   if (me.actor) me.actor.sheet.skills.athletics.level = 12;
   let t = 0;
   for (; t < 20 * 40 && h.faction !== party; t++) {
-    if (me.seat === undefined) {
+    // Thrown off, they land before they try again.
+    if (me.seat === undefined && !me.kb) {
       me.pos = { x: h.pos.x + 1.2, y: h.pos.y };
       me.z = h.z;
       if (me.actor) me.actor.wantRide = h.id;

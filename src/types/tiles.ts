@@ -89,6 +89,8 @@ export interface TileInfo {
   readonly leafy?: number;
   /** Share of its height its top bends in a full wind (content/sway.ts); trees a little, ferns and reeds a lot. None: stands still. */
   readonly sway?: number;
+  /** Kind of grass standing on it as single blades (content/tallGrass.ts). */
+  readonly blades?: string;
   /** Damage it takes before it breaks when struck (after the material's resistance). None = it cannot be broken by blows. */
   readonly durability?: number;
   /** What it becomes when it breaks (a door becomes a plank floor). */

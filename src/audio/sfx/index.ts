@@ -6,7 +6,7 @@ export type { Element } from './spells';
 export { lutePhrase } from './lute';
 export { strike, step, swing, creak, nockArrow, twang, quiver } from './materials';
 export type { StepOpts, Struck, SwingOpts } from './materials';
-export { chew, gulp, gush, heldFast, jingle, leather, pluck, rustle, whir } from './foley';
+export { brush, chew, gulp, gush, heldFast, jingle, leather, pluck, rustle, scythe, whir } from './foley';
 export { wings } from './wildCalls';
 export { Recent, crowded, fatigue, hashString, jit, rnd, rint, clamp, stable } from './vary';
 export { personVoice, speech, talk, cry, murmur } from './speech';

@@ -31,7 +31,7 @@ export interface AmbientPart {
 }
 
 /** What around you a sound goes by, 0..1 each. `cold`: 0.5 is freezing; `sand`: dry sand, no beach; `high`: mountain country; `built`: roofs about; `folk`: people out talking. */
-export type AmbientNeed = 'trees' | 'water' | 'fire' | 'wind' | 'dry' | 'bare' | 'cold' | 'sand' | 'high' | 'built' | 'folk';
+export type AmbientNeed = 'trees' | 'grass' | 'water' | 'fire' | 'wind' | 'dry' | 'bare' | 'cold' | 'sand' | 'high' | 'built' | 'folk';
 
 export interface AmbientSound {
   /** 'sky' plays only in a realm with open sky (the surface); 'deep' only in a realm without one (below). */
@@ -63,6 +63,8 @@ export const AMBIENT_SOUNDS: Readonly<Record<string, AmbientSound>> = {
   nightjar: { where: 'sky', time: 'night', needs: { bare: 0.4, dry: 0.8 }, below: { cold: 0.4, sand: 0.5 }, every: [25, 70], far: [20, 50], parts: [{ wave: 'sawtooth', freq: [700, 900], dur: 1.8, level: 0.01, band: 1500, q: 4, tremolo: 0.95, tremoloRate: 32, vibrato: 0.03, vibratoRate: 0.7, attack: 0.15, hold: 0.7 }] },
   creak: { where: 'sky', needs: { trees: 0.2, wind: 0.35 }, every: [8, 25], far: [4, 20], parts: [{ wave: 'sawtooth', freq: [70, 110], dur: 0.9, level: 0.045, band: 700, q: 8, to: 1.3, tremolo: 0.9, tremoloRate: 22 }] },
   rustle: { where: 'sky', needs: { trees: 0.15, wind: 0.2 }, below: { cold: 0.5 }, every: [4, 14], far: [3, 15], parts: [{ noise: 'highpass', freq: [2500, 4000], dur: 0.6, level: 0.03, attack: 0.2, hold: 0.3, q: 0.7 }] },
+  /** Wind combing standing grass: a long dry breath near your knees. */
+  grassSigh: { where: 'sky', needs: { grass: 0.12, wind: 0.12 }, every: [2, 7], far: [2, 8], parts: [{ noise: 'bandpass', freq: [2600, 3900], dur: 1.3, level: 0.035, attack: 0.5, hold: 0.3, to: 0.7, q: 0.5 }, { noise: 'highpass', freq: [4200, 5600], dur: 0.8, level: 0.012, attack: 0.3, hold: 0.2, q: 0.6, at: 0.3 }] },
   lap: { where: 'sky', needs: { water: 0.25 }, below: { cold: 0.6 }, every: [3, 9], far: [3, 12], parts: [{ noise: 'lowpass', freq: [700, 1100], dur: 0.4, level: 0.075, count: [1, 3], gap: 0.5, to: 0.6, attack: 0.08 }, { wave: 'sine', freq: [420, 760], dur: 0.06, level: 0.02, count: [0, 3], gap: 0.17, to: 1.7, attack: 0.004, at: 0.15 }] },
   // Cold: hardly a bird, wood tightening, dry snow running before the wind.
   loneCrow: { where: 'sky', time: 'day', needs: { cold: 0.5, dry: 0.3 }, below: { sand: 0.3 }, every: [45, 120], far: [35, 75], parts: [{ wave: 'sawtooth', freq: [480, 600], dur: 0.3, level: 0.032, count: [1, 2], gap: 0.6, to: 0.76, band: 1200, q: 3, tremolo: 0.4, tremoloRate: 36 }] },
