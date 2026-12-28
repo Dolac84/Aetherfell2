@@ -13,6 +13,9 @@ export interface Pose3 {
   reach: number;
 }
 
+/** How far in the view's side edges stand against a 16:9 view's (1 = as far, or farther), for what rests by them. */
+export const sideOf = (w: number, h: number): number => Math.min(1, w / h / (16 / 9));
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 

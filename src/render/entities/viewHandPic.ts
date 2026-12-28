@@ -35,7 +35,7 @@ const mix = (a: V3, i: number, b: V3, j: number, c: V3, k: number): V3 => ({ x: 
 /** `v` (unit) taken to the nearest of the ways `steps` to a full turn, staying at `was` until well past half way to the next. */
 export function stepWay(v: V3, steps: number, was?: V3): V3 {
   const st = (Math.PI * 2) / steps;
-  if (was && dot(v, was) > Math.cos(st * 0.75)) return was;
+  if (was && dot(v, was) > Math.cos(st * 0.85)) return was;
   const up = Math.round(Math.asin(Math.max(-1, Math.min(1, v.y))) / st) * st;
   const n = Math.max(1, Math.round(Math.cos(up) * steps));
   const an = (Math.round((Math.atan2(v.x, v.z) / (Math.PI * 2)) * n) / n) * Math.PI * 2;

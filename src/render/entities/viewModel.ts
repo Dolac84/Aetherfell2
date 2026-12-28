@@ -20,7 +20,7 @@ import { itemWorldSize } from './itemArt';
 import { ViewBow } from './viewBow';
 import { ViewMotes } from './viewFx';
 import { ViewFlame } from './viewFlame';
-import { fromHand, mix, smooth, toHand, type Pose3 } from './viewPose';
+import { fromHand, mix, sideOf, smooth, toHand, type Pose3 } from './viewPose';
 import { PoseMover, arcAt, arcFor, edgeAt, strikePose, throughPose, throughShare, type SwingStart } from './viewCut';
 import { ViewGrip } from './viewGrip';
 import { ViewBite } from './viewBite';
@@ -195,8 +195,11 @@ export class ViewModel {
     this.mover = bare ? fists.mover : this.armed;
     const moves = bare ? vm.punch : vm;
     const stand = poseOf(a.guard ? vm.punch.guard : vm.punch.rest);
+    // It rests by the view's right edge; a narrower view brings that edge in.
+    if (!a.guard) stand.x *= sideOf(W, H);
     if (bare) fists.wait(vm.punch, stand, vm, dt);
     const rest = bare ? (fists.left ? poseOf(vm.punch.low) : stand) : fromHand(a.guard && !bow ? gp : item?.look?.hangs ? vm.hangs : vm.rest);
+    if (!a.guard && !bare) rest.x *= sideOf(W, H);
     let set: number | null = null;
     let drawn: number | null = null;
     let strain = 0;
@@ -263,7 +266,7 @@ export class ViewModel {
         const hd = actorHandling(CONTENT, thingDef(CONTENT, e.def), a.weapon);
         const full = chargeTicks(CONTENT, hd, c.angle);
         const frac = c.t <= ch.tap ? 0 : Math.min(1, (c.t + al - ch.tap) / Math.max(1, full - ch.tap));
-        this.drawn = smooth((c.t + al) / 6);
+        this.drawn = smooth((c.t + al) / 4);
         this.aimS = -mo.draw * frac;
         move.pull(mix(rest, arcAt(arc, this.aimS), this.drawn), mo.aim, 1, dt);
         edge = edgeAt(vm, arc, this.aimS);

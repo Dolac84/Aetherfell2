@@ -7,7 +7,7 @@ import { heldCover } from './heldCover';
 import { stripPic, type StripPic } from './stripPic';
 import { drawHand, type ArmLook } from './viewArm';
 import { ViewCells } from './viewCells';
-import { smooth } from './viewPose';
+import { sideOf, smooth } from './viewPose';
 
 /** What the bow is told each frame. `set` 0..1 while the arrow is brought to the string, then `drawn` 0..1 the string back (both null = not drawing), `strain` how long past full (0..1); `loosed` = the string was just let go. */
 export interface BowFrame {
@@ -81,7 +81,7 @@ export class ViewBow {
     return this.cells.place(p);
   }
 
-  private step(f: BowFrame, d: ViewmodelDef['shoot']): BowPose {
+  private step(f: BowFrame, d: ViewmodelDef['shoot'], side: number): BowPose {
     const dt = f.dt;
     // Let go: the limbs throw the string, and the whole bow jumps on toward the shot and tips over its grip.
     if (f.loosed && this.wasDrawn) {
@@ -98,7 +98,7 @@ export class ViewBow {
     if (f.set !== null) this.set = Math.max(this.set, f.set);
     else if (this.pull < 0.03) this.set = Math.max(0, this.set - dt / d.away);
     const kicked = this.gone < d.beats.back;
-    const goal: BowPose = { ...(f.guard ? d.guard : (drawn !== null && this.set > d.beats.rise) || kicked ? d.drawn : this.set > 0.02 ? d.nock : d.rest) };
+    const goal: BowPose = { ...(f.guard ? d.guard : (drawn !== null && this.set > d.beats.rise) || kicked ? d.drawn : this.set > 0.02 ? d.nock : { ...d.rest, x: d.rest.x * side }) };
     if (drawn !== null) {
       // First a small sink and lean in (the breath before the pull), then up on to the mark ahead of the string coming back.
       const w = Math.sin(Math.PI * part(this.set, d.beats.rise, 1));
@@ -126,7 +126,7 @@ export class ViewBow {
     const d = vm.shoot;
     const pic = stripPic(f.bow);
     if (!pic?.string) return;
-    const p = this.step(f, d);
+    const p = this.step(f, d, sideOf(vp.width, vp.height));
     // Held at full draw the arms tire: a slow sway and a finer tremble, growing.
     const tire = f.strain * d.strain;
     const wob = { x: (Math.sin(f.time * 5.1) * 1.6 + Math.sin(f.time * 43) * 0.5) * tire, y: (Math.cos(f.time * 3.7) * 1.6 + Math.cos(f.time * 37) * 0.5) * tire };

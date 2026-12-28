@@ -6,7 +6,7 @@ import type { P2, Phase, ViewMove, ViewShot } from './viewFilm';
 /** What a good move keeps to. Places and lengths in screen heights, turns in rad, times in frames (60 a second). */
 export const VIEW_MARKS = {
   /** At rest: share of the view painted; how far below the middle and to a side it sits; the steepest and flattest lean of its line (rad off level). */
-  rest: { area: [0.02, 0.2], low: 0.12, side: 0.08, lean: [0.2, 1.4] },
+  rest: { area: [0.005, 0.06], low: 0.22, side: 0.45, lean: [0.2, 1.4] },
   /** The most of the crosshair's circle covered while you wait or aim, and the most of the view painted at any time. */
   mark: 0.05,
   most: 0.16,
