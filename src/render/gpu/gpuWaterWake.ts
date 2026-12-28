@@ -25,11 +25,11 @@ float wakeAt(vec2 p){
     vec2 q = p - w.xy; float s = length(w.zw), r = max(0.2, b.x);
     if (dot(q, q) > r * r * 196.0) continue;
     vec2 u = s > 0.05 ? w.zw / s : vec2(1.0, 0.0), v = vec2(-u.y, u.x);
-    float a = dot(q, u), c = abs(dot(q, v)), back = max(0.0, -a), go = min(1.0, s / 2.0), A = ${f(GPU_WAKE.wake)} * b.y * (0.6 + r);
+    float a = dot(q, u), c = abs(dot(q, v)), back = max(0.0, -a), front = max(0.0, a), go = min(1.0, s / 2.0), A = ${f(GPU_WAKE.wake)} * b.y * (0.6 + r);
     float body = exp(-dot(q, q) / (r * r * 2.0));
     float bow = exp(-((a - r) * (a - r) + c * c * 0.7) / (r * r * 1.4)) - 0.8 * exp(-((a + r * 1.3) * (a + r * 1.3) + c * c) / (r * r * 1.6));
     // Sized by the body: a wader's waves are short and die within a few body widths, not a ship's long Kelvin wake.
-    float k = max(9.8 / max(0.3, s * s), 6.2832 / (1.6 * r)), arm = c - back * 0.45, tail = exp(-back / (r * (2.0 + 3.0 * go)));
+    float k = max(9.8 / max(0.3, s * s), 6.2832 / (1.6 * r)), arm = c - back * 0.45, tail = exp(-back / (r * (2.0 + 3.0 * go)) - front * front / (r * r * 0.5)); // (the V starts at the body: nothing of it runs ahead)
     float vee = exp(-arm * arm / (r * r * 0.35 + back * r * 0.12)) * cos(k * (back + c) * 0.9) * tail;
     float trans = smoothstep(0.0, r * 0.5, -arm) * sin(k * back) * tail * 0.5;
     h += A * (body * 0.3 * sin(uTime * 3.0) * (1.0 - go) + (bow + vee + trans) * go);
