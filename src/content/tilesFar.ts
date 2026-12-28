@@ -5,7 +5,7 @@ import { trunk } from './forms';
 
 export const FAR_TILES: Record<string, TileEntry> = {
   snowBoulder: { name: 'snowed boulder', floor: 'snow', material: 'stone', shape: 'billboard', solid: true, sprite: 'snowBoulder', height: 1.3, durability: 200, breaksInto: 'snow', yield: { loot: 'yield.stone', tool: 'quarry', skill: 'labour' } },
-  thornTree: { name: 'thorn tree', floor: 'sand', material: 'wood', shape: 'billboard', solid: true, sprite: 'thornTree', height: 5, durability: 130, breaksInto: 'sand', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, leafy: 0.5, leaf: 0x7a8050, sway: 0.02, flammability: 0.7, fuel: 140, burnsInto: 'burntTree', crown: 0.6 },
+  thornTree: { roots: 2, name: 'thorn tree', floor: 'sand', material: 'wood', shape: 'billboard', solid: true, sprite: 'thornTree', height: 5, durability: 130, breaksInto: 'sand', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, leafy: 0.5, leaf: 0x7a8050, sway: 0.02, flammability: 0.7, fuel: 140, burnsInto: 'burntTree', crown: 0.6 },
   /** The best metal there is, and only the desert has it. */
   redOutcrop: { name: 'red ore', floor: 'sand', material: 'stone', shape: 'billboard', solid: true, sprite: 'redOutcrop', height: 1.4, durability: 220, breaksInto: 'gravel', yield: { loot: 'yield.redOre', tool: 'quarry', skill: 'labour' } },
   // Some traveller who did not get across: what they carried is still under them.

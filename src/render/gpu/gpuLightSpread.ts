@@ -40,7 +40,7 @@ void main(){
       // A painted facing: only from samples facing much the same way, so the light keeps the picture's form at full size.
       bool qs = false; vec3 qv = sn; if (shaped) qv = spriteNormal(qn, qs); if (qs) w *= pow(max(0.0, dot(qv, sn)), 4.0) + 0.02;
     }
-    else w *= pow(max(0.0, dot(qn.xyz * 2.0 - 1.0, n)), 8.0);
+    else w *= pow(max(0.0, dot(qn.xyz * 2.0 - 1.0, n)), 8.0) * max(0.05, 1.0 - 4.0 * abs(qa.a - al.a)) + 2e-4; // not over the edge of a stone's shadow; a lone bump takes its nearest neighbour's light
     vec3 l = texelFetch(uLight, lq, 0).rgb; l = l * l * 4.0;
     float wb = (i == 0 ? 1.0 - t.x : t.x) * (j == 0 ? 1.0 - t.y : t.y) + 1e-3;
     sum += l * w * wb; ws += w * wb;

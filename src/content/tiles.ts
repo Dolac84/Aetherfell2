@@ -32,6 +32,7 @@ export interface TileEntry {
   far?: RGB;
   crown?: number;
   leaf?: number;
+  roots?: number;
   leafy?: number;
   sway?: number;
   /** Damage it takes from blows before it breaks (none = blows cannot break it). */
@@ -66,8 +67,8 @@ export interface TileEntry {
 const BASE: Record<string, TileEntry> = {
   grass: { durability: 18, breaksInto: 'grass', yield: { loot: 'yield.earth', tool: 'dig', skill: 'labour', without: 0 }, name: 'grass', floor: 'grass', material: 'grass', flammability: 0.2, fuel: 60 },
   brush: { durability: 18, breaksInto: 'brush', yield: { loot: 'yield.earth', tool: 'dig', skill: 'labour', without: 0 }, name: 'dry brush', floor: 'brush', material: 'grass', flammability: 0.75, fuel: 100 },
-  oak: { durability: 160, breaksInto: 'stump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'oak', floor: 'grass', material: 'wood', shape: 'billboard', solid: true, sprite: 'oak', leafy: 1, leaf: 0x5c7c30, sway: 0.025, height: 7.5, flammability: 0.35, fuel: 160, burnsInto: 'burntTree', crown: 1 },
-  pine: { durability: 160, breaksInto: 'pineStump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'pine', floor: 'snow', material: 'wood', shape: 'billboard', solid: true, sprite: 'pine', leafy: 1, leaf: 0x34502e, sway: 0.02, height: 8.5, flammability: 0.4, fuel: 140, burnsInto: 'burntTree', crown: 1 },
+  oak: { roots: 3, durability: 160, breaksInto: 'stump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'oak', floor: 'grass', material: 'wood', shape: 'billboard', solid: true, sprite: 'oak', leafy: 1, leaf: 0x5c7c30, sway: 0.025, height: 7.5, flammability: 0.35, fuel: 160, burnsInto: 'burntTree', crown: 1 },
+  pine: { roots: 2.2, durability: 160, breaksInto: 'pineStump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'pine', floor: 'snow', material: 'wood', shape: 'billboard', solid: true, sprite: 'pine', leafy: 1, leaf: 0x34502e, sway: 0.02, height: 8.5, flammability: 0.4, fuel: 140, burnsInto: 'burntTree', crown: 1 },
   water: { name: 'water', floor: 'water', material: 'water', liquid: true, level: true, freezesInto: 'ice' },
   ice: { durability: 60, breaksInto: 'water', name: 'ice', floor: 'ice', material: 'ice', level: true, meltsInto: 'water', slide: 0.6 },
   sand: { durability: 12, breaksInto: 'sand', name: 'sand', floor: 'sand', material: 'sand' },
@@ -83,7 +84,7 @@ const BASE: Record<string, TileEntry> = {
   flagstone: { made: true, durability: 400, breaksInto: 'rubble', name: 'flagstones', floor: 'flagstone', material: 'stone' },
   ruinWall: { durability: 500, breaksInto: 'rubble', name: 'ancient wall', floor: 'flagstone', material: 'stone', shape: 'block', solid: true, wall: 'ruin', height: 4, far: [108, 108, 112] },
   ash: { name: 'ash', floor: 'ash', material: 'ash', later: { into: 'grass', minutes: [12, 24] } },
-  burntTree: { name: 'charred trunk', floor: 'ash', material: 'wood', shape: 'billboard', solid: true, sprite: 'charredTrunk', height: 5, later: { into: 'ash', minutes: [20, 40] } },
+  burntTree: { roots: 1.8, name: 'charred trunk', floor: 'ash', material: 'wood', shape: 'billboard', solid: true, sprite: 'charredTrunk', height: 5, later: { into: 'ash', minutes: [20, 40] } },
   rock: { durability: 140, breaksInto: 'grass', yield: { loot: 'yield.stone', tool: 'quarry', skill: 'labour' }, name: 'boulder', floor: 'grass', material: 'stone', shape: 'billboard', solid: true, sprite: 'boulder', height: 1.3 },
   standingStone: { name: 'standing stone', floor: 'grass', material: 'stone', shape: 'billboard', solid: true, sprite: 'standingStone', height: 3.2 },
   snow: { name: 'snow', floor: 'snow', material: 'snow' },
@@ -91,7 +92,7 @@ const BASE: Record<string, TileEntry> = {
   sedge: { durability: 18, breaksInto: 'sedge', yield: { loot: 'yield.peat', tool: 'dig', skill: 'labour', without: 0 }, name: 'marsh sedge', floor: 'sedge', material: 'grass', flammability: 0.05, fuel: 60 },
 
   // Trees, plants and stones grown from forms (content/forms.ts): `sprite` names the form.
-  deadTree: { durability: 110, breaksInto: 'stump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'dead tree', floor: 'grass', material: 'wood', shape: 'billboard', solid: true, sprite: 'deadTree', height: 6, sway: 0.01, flammability: 0.6, fuel: 120 },
+  deadTree: { roots: 2.6, durability: 110, breaksInto: 'stump', yield: { loot: 'yield.timber', tool: 'chop', skill: 'labour' }, name: 'dead tree', floor: 'grass', material: 'wood', shape: 'billboard', solid: true, sprite: 'deadTree', height: 6, sway: 0.01, flammability: 0.6, fuel: 120 },
   // Worked fields: furrows sprout, sprouts ripen; ripe grain reaps (a sickle) to grain and bare earth, or burns to stubble; a dug furrow gives its clay once; nothing grows in cold air, and what still stands at the hard frost is lost (its ground lies till spring); folk sow all again.
   furrow: { made: true, durability: 14, breaksInto: 'reaped', yield: { loot: 'yield.clay', tool: 'dig', skill: 'labour', without: 0 }, sown: 'furrow', name: 'ploughed furrow', floor: 'mud', material: 'earth', later: { into: 'sprouts', minutes: [10, 20], air: { above: 0.3 } } },
   sprouts: { made: true, durability: 4, breaksInto: 'furrow', name: 'green shoots', floor: 'mud', material: 'grass', shape: 'billboard', sprite: 'sprouts', leafy: 0.3, sway: 0.08, flammability: 0.2, fuel: 30, burnsInto: 'stubble', sown: 'furrow', later: { into: 'wheat', minutes: [50, 90], air: { above: 0.3 } } },
@@ -209,6 +210,7 @@ function build(): { byCode: Record<TileKind, TileInfo>; ids: Record<string, Tile
       ...(e.far ? { far: e.far } : {}),
       ...(e.crown !== undefined ? { crown: e.crown } : {}),
       ...(e.leaf !== undefined ? { leaf: e.leaf } : {}),
+      ...(e.roots !== undefined ? { roots: e.roots } : {}),
       ...(e.leafy !== undefined ? { leafy: e.leafy } : {}),
       ...(e.sway !== undefined ? { sway: e.sway } : {}),
       ...(e.durability !== undefined ? { durability: e.durability } : {}),

@@ -23,6 +23,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Rock cut by picks: rough rusty bands.
   mineRock: {
+    relief: { rough: 3.4, stones: 0.7 },
     base: [70, 58, 48],
     spin: true,
     layers: [
@@ -33,6 +34,7 @@ export const UNDER_SURFACES: Record<string, SurfaceDef> = {
   },
   // Rock shot through with glinting metal.
   ore: {
+    relief: { rough: 4, fleck: 2, stones: 0.6 },
     base: [62, 56, 54],
     spin: true,
     layers: [

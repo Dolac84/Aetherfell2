@@ -1,4 +1,5 @@
 import type { SurfaceDef } from '../types';
+import type { SurfaceRelief } from '../types/tiles';
 import { BUILD_SURFACES } from './surfacesBuild';
 import { UNDER_SURFACES } from './surfacesUnder';
 import { WONDER_SURFACES } from './tilesWonders';
@@ -16,8 +17,12 @@ export const SURFACE_SOAK = 0.15;
 /** How far each component of a placed surface may drift in colour when the surface sets no `drift` of its own. */
 export const SURFACE_DRIFT = { hue: 6, sat: 0.12, light: 0.09 } as const;
 
+/** A surface's bumps (cm) where it sets none of its own (SurfaceDef.relief): any new ground stands up by its own layers. */
+export const SURFACE_RELIEF: SurfaceRelief = { rough: 1.4, seam: 1.8, fleck: 1, round: 0, stones: 0, roots: 0 };
+
 export const SURFACES: Record<string, SurfaceDef> = {
   grass: {
+    relief: { rough: 3.2, stones: 0.14, roots: 0.8 },
     turn: 'grass',
     wave: 1,
     print: { dent: 0.1, dark: 0.6 },
@@ -30,6 +35,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   brush: {
+    relief: { rough: 3, stones: 0.35, roots: 0.8 },
     turn: 'brush',
     wave: 0.7,
     print: { dent: 0.1, dark: 0.5 },
@@ -48,6 +54,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     layers: [{ kind: 'grain', salt: 5, amount: [8, 11, 12] }],
   },
   sedge: {
+    relief: { rough: 3.6, stones: 0.12, roots: 0.7 },
     turn: 'sedge',
     wave: 0.9,
     print: { dent: 0.1, dark: 0.55 },
@@ -61,6 +68,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   sand: {
+    relief: { rough: 1.2, stones: 0.1, roots: 0.45 },
     print: { dent: 0.7, dark: 0.2 },
     soak: 0.7,
     base: [196, 178, 128],
@@ -68,6 +76,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     layers: [{ kind: 'grain', salt: 4, amount: [30, 26, 20] }],
   },
   trail: {
+    relief: { rough: 2, stones: 0.5, roots: 1 },
     holds: 0.55,
     print: { dent: 0.5, dark: 0.4, wet: true },
     soak: 0.65,
@@ -80,6 +89,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   cobble: {
+    relief: { rough: 1, seam: 3.5, round: 3 },
     holds: 0.5,
     base: [128, 122, 110],
     layers: [
@@ -88,6 +98,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   road: {
+    relief: { rough: 1.6, stones: 0.32, roots: 0.7 },
     holds: 0.45,
     print: { dent: 0.5, dark: 0.4, wet: true },
     soak: 0.4,
@@ -130,6 +141,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   planks: {
+    relief: { rough: 0.4, seam: 1.2 },
     holds: 0.8,
     soak: 0.4,
     base: [134, 96, 60],
@@ -139,6 +151,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   rock: {
+    relief: { rough: 4, fleck: 1.8, stones: 0.7, roots: 0.4 },
     soak: 0.25,
     base: [58, 52, 58],
     spin: true,
@@ -150,6 +163,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   flagstone: {
+    relief: { rough: 0.7, seam: 2.2 },
     holds: 0.5,
     base: [112, 110, 104],
     layers: [
@@ -158,6 +172,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   ash: {
+    relief: { rough: 1.6, stones: 0.25, roots: 0.8 },
     holds: 0.8,
     soak: 0.9,
     base: [46, 42, 40],
@@ -168,6 +183,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   snow: {
+    relief: { rough: 1.6, stones: 0.12, roots: 0.4 },
     print: { dent: 1, dark: 0.12 },
     soak: 0.6,
     base: [222, 228, 238],
@@ -183,6 +199,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   ice: {
+    relief: { rough: 0, seam: 0, fleck: 0 },
     holds: 0.55,
     base: [150, 196, 222],
     shine: 0.7,
@@ -263,6 +280,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
     ],
   },
   peat: {
+    relief: { rough: 3, stones: 0.1, roots: 1 },
     holds: 0.75,
     print: { dent: 0.7, dark: 0.35, wet: true },
     soak: 0.85,

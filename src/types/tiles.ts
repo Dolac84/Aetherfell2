@@ -1,4 +1,4 @@
-export type { SurfaceLayer, SurfaceDef, BiomeWhen, BiomeDef, BiomeWeights, LandLayer, LandMask, CountryId, CountriesDef, WayGradeDef, DeckLook, ShoreRule, WaterGenDef, WorldGenDef } from './worldgen';
+export type { SurfaceLayer, SurfaceDef, BiomeWhen, BiomeDef, BiomeWeights, LandLayer, LandMask, CountryId, CountriesDef, WayGradeDef, DeckLook, ShoreRule, SurfaceRelief, WaterGenDef, WorldGenDef } from './worldgen';
 import type { ShownState } from './matter';
 import type { YieldDef } from './defs/recipes';
 /**
@@ -83,6 +83,8 @@ export interface TileInfo {
   readonly crown?: number;
   /** Colour of the leaves it sheds (0xRRGGBB): drifting down in the wind, showered off when struck (render/vfx/leafFall.ts). None: sheds none. */
   readonly leaf?: number;
+  /** Its roots run this far out over the ground round it, m (at most 3; shown as far as that ground lets them, SurfaceDef.relief). */
+  readonly roots?: number;
   /** 0..1: how much living green it is (trees, bushes, ferns): wind rustles it and the music hears woodland. */
   readonly leafy?: number;
   /** Share of its height its top bends in a full wind (content/sway.ts); trees a little, ferns and reeds a lot. None: stands still. */

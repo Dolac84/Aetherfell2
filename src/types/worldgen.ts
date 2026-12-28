@@ -54,8 +54,22 @@ export interface SurfaceDef {
   readonly holds?: number;
   /** How its colour turns through the year (content/year.ts TURNS). */
   readonly turn?: string;
+  /** How it stands up and sinks seen close, in cm (content/surfaces.ts SURFACE_RELIEF for what it leaves out). */
+  readonly relief?: Partial<SurfaceRelief>;
   /** 0..1: bands of blades laid over by the wind roll across it (grass, brush, sedge; content/sway.ts). */
   readonly wave?: number;
+}
+
+/** A ground's bumps (render/gpu/gpuRelief.ts), painted from its own layers: `rough` cm between the grain's lows and highs; `seam` cm its mortar,
+ * joints and lines lie under it; `fleck` cm light specks and patches stand over it and dark ones sink; `round` cm a laid stone's middle
+ * stands over its edges; `stones` 0..1 how many loose stones lie in it; `roots` 0..1 how much of a tree's roots shows through it. */
+export interface SurfaceRelief {
+  readonly rough: number;
+  readonly seam: number;
+  readonly fleck: number;
+  readonly round: number;
+  readonly stones: number;
+  readonly roots: number;
 }
 
 /** When a biome applies: first matching biome (in registry order) wins. Bounds are exclusive. */

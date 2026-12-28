@@ -81,7 +81,7 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
 
 /**
  * GLSL for solid passes. They do no lighting: each writes what its pixel is (`surfaceOut(albedo, normal, kind)`, kind 1 =
- * surface; sprites use `spriteOut(albedo, instance)`, lit from all sides and known by number to their own shadow, or
+ * surface, down to 0.76 where its own bumps keep the sun off (gpuRelief); sprites use `spriteOut(albedo, instance)`, lit from all sides and known by number to their own shadow, or
  * `spriteFacing(albedo, instance, n, open)` with the painted facing and openness, which the light pass lights by and
  * `spriteNormal` reads back) and puts only what glows plus the fog in the colour. The one light pass (`gpuLight.ts`) lights every pixel.
  * A sprite's normal bytes (b, a) are 0 when it has none; with one they are its facing folded onto a square (1..255).
@@ -131,6 +131,8 @@ uvec3 surfPcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y +=
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 /** Three steady randoms 0..1 for an integer spot (no sin, so far from the origin they never band). */
 vec3 surfRand(ivec3 k){ return vec3(surfPcg(uvec3(k)) >> 8u) / 16777216.0; }
+/** Where texel p of a surface that may spin lands at the spot 'key': turned and mirrored by its cell. */
+ivec2 surfSpin(ivec2 p, ivec3 key){ uint b = surfPcg(uvec3(key + 7)).x; if ((b & 4u) != 0u) p.x = ${TEX - 1} - p.x; for (uint q = 0u; q < (b & 3u); q++) p = ivec2(${TEX - 1} - p.y, p.x); return p; }
 vec4 surfAt(int idx, ivec2 p, int lod){ int n = ${TEX} >> lod; return texelFetch(uSurf, ivec2(idx % 16, idx / 16) * n + ((p >> lod) & (n - 1)), lod); }
 vec4 surfMip(int idx, ivec2 p){ vec4 a = surfAt(idx, p, surfLod); return surfLodT > 0.0 ? mix(a, surfAt(idx, p, surfLod + 1), surfLodT) : a; }
 vec3 surfIdx(int idx, vec2 uv){ return surfMip(idx, ivec2(floor(uv))).rgb; }
@@ -143,7 +145,7 @@ vec3 surf(int mat, bool wall, vec2 uv, ivec3 key){
   ivec2 p = ivec2(floor(uv)) & ${TEX - 1};
   if (surfGloss < 0.0) surfGloss = surfGlossOf(mat, wall);
   float sa = floor(d.a * 255.0 + 0.5); surfShine = max(surfShine, mod(sa, 128.0) / 127.0);
-  if (sa >= 128.0) { uint b = surfPcg(uvec3(key + 7)).x; if ((b & 4u) != 0u) p.x = ${TEX - 1} - p.x; for (uint q = 0u; q < (b & 3u); q++) p = ivec2(${TEX - 1} - p.y, p.x); }
+  if (sa >= 128.0) p = surfSpin(p, key);
   vec4 t = surfMip(idx, p); float region = surfLod > 0 ? 0.0 : floor(surfAt(idx, p, 0).a * 255.0 + 0.5);
   vec3 r = surfRand(ivec3(key.xy, key.z * 64 + int(region))) - 0.5;
   if (region > 0.0 && surfLodT > 0.0) r = mix(r, surfRand(ivec3(key.xy, key.z * 64)) - 0.5, surfLodT); // regions merge as detail fades

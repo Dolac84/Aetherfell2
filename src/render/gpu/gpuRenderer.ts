@@ -295,6 +295,7 @@ export class GpuRenderer {
     const vp = viewProj(f.eye, cam, NEAR, FAR);
     this.year.update(f.weather, f.realm, this.sampler.source?.()?.seed ?? 0, f.eye.x, f.eye.y);
     this.terrain.update(f.eye.x, f.eye.y);
+    this.terrain.carve(f.eye.x, f.eye.y);
     this.terrain.tracks?.upload(f.tracks);
     this.light.upload(f.lightmap.lights, f.eye.x, f.eye.y);
     sendDoors(this.gl, f.doors);

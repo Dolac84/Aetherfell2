@@ -18,6 +18,7 @@ import { shoreField } from './gpuShore';
 import { TILE, tileBounds, tiledIndices, tilesSeen, treeCells, viewSides } from './gpuTerrainTiles';
 import type { Ripples } from './gpuWater';
 import type { GpuTracks } from './gpuTracks';
+import { GpuRelief } from './gpuRelief';
 import type { GpuSurfaceFog } from './gpuSurfaceFog';
 import { terrainShaders } from './gpuTerrainShader';
 import { LIQUID_SHINE } from './gpuSurfaces';
@@ -50,6 +51,8 @@ interface Level {
   rgba: Uint32Array;
   code: Uint8Array;
   codeTex: WebGLTexture;
+  /** Goes up whenever a tile code on it may have changed. */
+  codes: number;
   seen?: StateLevel['seen'];
   st: Uint8Array;
   stDirty: boolean;
@@ -79,11 +82,13 @@ export class GpuTerrain {
   /** The footprint map, read by the near levels. */
   tracks: GpuTracks | null = null;
   air: GpuSurfaceFog | null = null;
+  private readonly relief: GpuRelief;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly lod: TerrainLod, private readonly tiles: ReadonlyTiles, private readonly surf: WebGLTexture, private readonly year: GpuYear) {
     const sh = terrainShaders(V);
     this.prog = compile(gl, sh.vs, sh.fs);
     this.trees = new FarTrees(gl, N, year);
+    this.relief = new GpuRelief(gl);
     const idx = tiledIndices(N);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
@@ -93,7 +98,7 @@ export class GpuTerrain {
     for (let L = 0; L < GPU_TERRAIN.levels; L++) {
       const c = new Uint8Array(V * V * 4);
       this.levels.push({
-        cs: LEVEL_CELL[L] ?? 1, ox: NaN, oy: NaN, frame: 0, built: -1, coarse: true, valid: false, recolour: false,
+        cs: LEVEL_CELL[L] ?? 1, ox: NaN, oy: NaN, frame: 0, built: -1, coarse: true, valid: false, recolour: false, codes: 0,
         hTex: makeTexture(gl, gl.RGBA32F, V, V, gl.RGBA, gl.FLOAT),
         cTex: makeTexture(gl, gl.RGBA8, V, V, gl.RGBA, gl.UNSIGNED_BYTE),
         lo: new Float32Array(SQ * SQ), hi: new Float32Array(SQ * SQ),
@@ -123,7 +128,7 @@ export class GpuTerrain {
   /** Refills at most two levels a frame, finest first (a level moves when the eye passes its snap step, or refills once finer blocks it was missing have been built). */
   update(ex: number, ey: number): void {
     this.frame++;
-    if (this.frame % 4 === 0) for (let L = 0; L < GPU_TERRAIN.texLevels; L++) { const l = this.levels[L]; if (l && l.valid && refreshGroundState(this.gl, this.tiles, l, V, this.year.white, this.frame % 32 === 0)) l.recolour = true; }
+    if (this.frame % 4 === 0) for (let L = 0; L < GPU_TERRAIN.texLevels; L++) { const l = this.levels[L]; if (l && l.valid && refreshGroundState(this.gl, this.tiles, l, V, this.year.white, this.frame % 32 === 0)) (l.recolour = true), l.codes++; }
     if (this.lod.painted !== this.paintedSeen) {
       this.paintedSeen = this.lod.painted;
       for (let L = 0; L < GPU_TERRAIN.texLevels; L++) { const l = this.levels[L]; if (l) l.recolour = true; }
@@ -142,6 +147,12 @@ export class GpuTerrain {
       budget--;
       this.fill(l, ox, oy);
     }
+  }
+
+  /** Paints the near ground's bumps where the eye came or the ground changed (its shaders must be built). */
+  carve(ex: number, ey: number): void {
+    const l = this.levels[0];
+    this.relief.step(ex, ey, l?.valid ? l : null, N);
   }
 
   private fill(l: Level, ox: number, oy: number): void {
@@ -194,7 +205,7 @@ export class GpuTerrain {
     l.ox = ox;
     l.oy = oy;
     // States are indexed by cell from the origin: re-read them with the move, or fire/wet show shifted until the next refresh.
-    if (textured) (l.stDirty = true), (l.seen = undefined), l.code.fill(255), refreshGroundState(gl, this.tiles, l, V, this.year.white, true);
+    if (textured) (l.stDirty = true), (l.seen = undefined), l.code.fill(255), refreshGroundState(gl, this.tiles, l, V, this.year.white, true), l.codes++;
     l.frame = this.frame;
     l.built = this.lod.built;
     l.coarse = coarse;
@@ -228,6 +239,7 @@ export class GpuTerrain {
     gl.uniform3fv(loc(gl, p, 'uHeartCol'), hearts?.edgeCols ?? NO_HEARTS);
     this.tracks?.bind(p, 7);
     this.air?.bindAir(p, 8);
+    this.relief.bind(p, 9, [env.lx, env.ly, env.lz]);
     gl.uniform1f(loc(gl, p, 'uRainWet'), env.rain * (1 - env.snow) > 0 ? 0.5 : 0);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     gl.uniform4fv(loc(gl, p, 'uWave'), sway.wave);
