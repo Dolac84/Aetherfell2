@@ -6,10 +6,9 @@ import { artColours } from './artGrow';
 import { lookDress } from './artSprites';
 import { wornLook, type WornLook } from './gearArt';
 import { hex } from '../color';
-import { paintHand } from './viewFist';
-import { BAR } from './viewFistLook';
+import { showHand } from './viewHandPic';
 import type { ViewGrip } from './viewGrip';
-import { WRIST, dot, gestureFrame, gripFrame, poseHand, type HandFrame, type HandPart } from './handRig';
+import { WRIST, dot, gestureFrame, gripFrame, type HandFrame } from './handRig';
 
 /** How your arms look: packed colours of your own skin and sleeve, and the piece worn on them (if any). */
 export interface ArmLook {
@@ -124,11 +123,8 @@ export function armSpans(hand: Pt, E: Pt, hx: number, hy: number, W: number, H: 
   return n;
 }
 
-const spans: ArmSpan[] = [];
-const parts: HandPart[] = [];
-
-/** How the hand on the weapon was last drawn (scripts/sense/viewFilm.ts reads it): rad its wrist is bent off straight, the ways its back faces and its forearm and the grip it holds run. */
-export const handSeen = { drawn: false, bent: 0, back: { x: 0, y: 0, z: 1 } as Pt, fore: { x: 0, y: -1, z: 0 } as Pt, axis: { x: 0, y: 1, z: 0 } as Pt };
+/** How the hand on the weapon was last drawn (scripts/sense/viewFilm.ts reads it): rad its wrist is bent off straight, the ways its back faces and its forearm and the grip it holds run, and which picture each hand (side, gripping or free) last showed. */
+export const handSeen = { drawn: false, bent: 0, back: { x: 0, y: 0, z: 1 } as Pt, fore: { x: 0, y: -1, z: 0 } as Pt, axis: { x: 0, y: 1, z: 0 } as Pt, pics: {} as Record<string, string> };
 
 /** One of your hands to draw: held up at `at` (m from the eye), seen at `sx`/`sy` on screen. */
 export interface HandHold {
@@ -201,15 +197,6 @@ export function drawHand(vp: { width: number; height: number; pixels: Uint32Arra
     const k = hold.hook ?? { y: 1, z: 0 };
     o = { x: -(f.y.x * k.y + f.z.x * k.z) * h, y: -(f.y.y * k.y + f.z.y * k.z) * h, z: -(f.y.z * k.y + f.z.z * k.z) * h };
   }
-  let n = poseHand(parts, f, o, hold.shape, h);
-  if (hold.bar !== undefined) {
-    const p = parts[n] ?? (parts[n] = { c: { x: 0, y: 0, z: 0 }, a: [f.x, f.y, f.z], r: [0, 0, 0], id: BAR });
-    p.c = { x: 0, y: 0, z: 0 };
-    p.a = [f.x, f.y, f.z];
-    p.r = [h * 1.6, h * 0.2, h * 0.2];
-    p.id = BAR;
-    n++;
-  }
   // The wrist, and the forearm off it: toward where the shoulder would put the elbow, turned back if the wrist would bend too far.
   const wr = { x: o.x + (f.y.x * WRIST.y + f.z.x * WRIST.z) * h, y: o.y + (f.y.y * WRIST.y + f.z.y * WRIST.z) * h, z: o.z + (f.y.z * WRIST.y + f.z.z * WRIST.z) * h };
   const Wp = { x: at.x + wr.x, y: at.y + wr.y, z: at.z + wr.z };
@@ -230,13 +217,5 @@ export function drawHand(vp: { width: number; height: number; pixels: Uint32Arra
     handSeen.back = f.z;
     handSeen.axis = hold.grip.axis;
   }
-  const E = along(Wp, F, def.fore);
-  const H = vp.height;
-  const fh = vm.focal * H;
-  const z = Math.max(def.near, at.z);
-  const s = fh / z;
-  const ax = at.x / z;
-  const ay = at.y / z;
-  const m = armSpans(Wp, E, hold.sx + s * (wr.x - ax * wr.z), hold.sy - s * (wr.y - ay * wr.z), vp.width, H, vm.focal, def, spans);
-  paintHand(vp, { x: hold.sx, y: hold.sy, z, s, ax, ay, fh, parts, n, h, ...(hold.bar !== undefined ? { bar: hold.bar } : {}), r: hold.r, g: hold.g, b: hold.b, arm: spans, arms: m }, hold.look, hold.fade ? { ...def, fade: hold.fade } : def, hold.cover);
+  showHand(vp, hold, f, o, F, h);
 }

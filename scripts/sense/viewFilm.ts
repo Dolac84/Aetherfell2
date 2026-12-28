@@ -33,6 +33,8 @@ export interface ViewShot {
   foreTurn: number;
   handTurn: number;
   bladeTurn: number;
+  /** Which picture each hand shows. */
+  pics: Record<string, string>;
 }
 /** `way`: the way the weapon really swung (a spear only stabs and chops), or the move asked for. */
 export interface ViewMove { weapon: string; move: string; way: string; tap?: boolean; hit?: 'flesh' | 'hard'; shots: ViewShot[]; pictures: Uint32Array[] }
@@ -82,6 +84,7 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
       const f = { yaw: was.yaw + (look.yaw - was.yaw) * k, pitch: was.pitch + (look.pitch - was.pitch) * k, bob: 0, bobAmp: 0, eye: { x: 0, y: 0, z: 0 }, alpha: k, dt: 1 / 60, time: 1 + frame++ / 60, wind: { x: 0, y: 0 }, swim: false };
       const env = computeEnv(sim.state, 0, me.pos.x, me.pos.y);
       handSeen.drawn = false;
+      handSeen.pics = {};
       vm.draw(vp, me, env, lm, f as Parameters<ViewModel['draw']>[4]);
       const sw = a.swing;
       const c = a.charge;
@@ -113,7 +116,7 @@ export function filmView(form: string, move: string, o: { tap?: boolean; picture
       const turn = (p: readonly number[], r: readonly number[]): number => Math.acos(Math.max(-1, Math.min(1, (p[0] ?? 0) * (r[0] ?? 0) + (p[1] ?? 0) * (r[1] ?? 0) + (p[2] ?? 0) * (r[2] ?? 0))));
       const now = { x: [hx.x, hx.y, hx.z] as [number, number, number], b: [bl.x, bl.y, bl.z] as [number, number, number], f: [handSeen.fore.x, handSeen.fore.y, handSeen.fore.z] as [number, number, number] };
       if (keep) {
-        shots.push({ phase, t: frame / 60, hand: put(tr.hand), tip: put(tr.tip), line: [put(tr.line[0]), put(tr.line[1])], area: n / (VW * VH), left: lefts / (VW * VH), right: (n - lefts) / (VW * VH), mark: mark / Math.max(1, marks), mid: n ? put({ x: sx / n, y: sy / n }) : { x: 0, y: 0 }, bent: handSeen.drawn ? handSeen.bent : 0, foreTurn: last && handSeen.drawn ? turn(last.f, now.f) : 0, handTurn: last && handSeen.drawn ? turn(now.x, last.x) : 0, bladeTurn: last ? turn(now.b, last.b) : 0 });
+        shots.push({ phase, t: frame / 60, hand: put(tr.hand), tip: put(tr.tip), line: [put(tr.line[0]), put(tr.line[1])], area: n / (VW * VH), left: lefts / (VW * VH), right: (n - lefts) / (VW * VH), mark: mark / Math.max(1, marks), mid: n ? put({ x: sx / n, y: sy / n }) : { x: 0, y: 0 }, bent: handSeen.drawn ? handSeen.bent : 0, foreTurn: last && handSeen.drawn ? turn(last.f, now.f) : 0, handTurn: last && handSeen.drawn ? turn(now.x, last.x) : 0, bladeTurn: last ? turn(now.b, last.b) : 0, pics: handSeen.pics });
         if (o.pictures) pictures.push(vp.pixels.slice());
       }
       last = handSeen.drawn ? now : null;

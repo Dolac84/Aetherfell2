@@ -1,38 +1,27 @@
-// Your hands and forearms painted straight into the first-person view: the jointed hand's parts traced cell by cell, nearest first, on a lit forearm in your sleeve or arm gear
-import type { Surface } from '../vfx/glow';
-import type { HeldCover } from './heldCover';
+// One picture of your hand and forearm: the jointed hand's parts traced cell by cell, nearest first, on a lit forearm in your sleeve or arm gear
 import type { ViewmodelDef } from '../../types';
 import type { ArmLook, ArmSpan } from './viewArm';
-import { AMB, ARM, BLOOD, armAt, bloodyAt, BAR, DIF, LX, LY, LZ, textured } from './viewFistLook';
+import { AMB, ARM, BLOOD, armAt, bloodyAt, BAR, DIF, textured } from './viewFistLook';
 import type { HandPart, V3 } from './handRig';
-import { scaled, toView } from './viewFistGrid';
+import { rimmed, type HandPic } from './viewFistGrid';
 import { GLOW, nearestTone, shadeCells, toneCells } from './viewFistTone';
 
 /**
- * One hand to paint: its anchor (the point held, or the hand's middle) on screen at `x`, `y`, `z` m ahead, `s` px per m there,
- * `ax`/`ay` the anchor's x/z and y/z (the way the eye looks at it), `fh` px per m at 1 m; its jointed parts (m from the
- * anchor), the knuckles' middle `o` and the hand's wrist way `fy` (for what a worn piece covers), `h` m per hand size.
+ * One hand to paint, seen from far off so it lies as flat as a drawn thing: `s` cells per m, the point held at cell (0, 0) and `z` m
+ * ahead; its jointed parts (m from there), `h` m per hand size, and the way the light comes from in the picture (right, down, toward you).
  */
 export interface HandShot {
-  x: number;
-  y: number;
   z: number;
   s: number;
-  ax: number;
-  ay: number;
-  fh: number;
   parts: readonly HandPart[];
   n: number;
   h: number;
   /** A bar through the fist (a glider's brake), packed colour: the part with id BAR. */
   bar?: number;
-  r: number;
-  g: number;
-  b: number;
+  light: readonly [number, number, number];
   arm: readonly ArmSpan[];
   arms: number;
 }
-
 
 // Each part's screen box, then for each of its three axes the ray's coordinate along it: per px across, per px down, at the anchor, per m deeper.
 const FLAT = 1.8;
@@ -45,28 +34,14 @@ let ids = new Uint8Array(0);
 let zb = new Float32Array(0);
 
 
-// The light in view space (x right, y up, z ahead): the screen's upper left, toward you.
-const VL = { x: LX, y: -LY, z: -LZ };
-
-/**
- * Paints hand `h` and its arm into the view in your own colours (`look`): lit from the upper left like every picture,
- * banded into a few shades, edged dark where it meets the scene and where a part lies in front of another.
- * `cuff`: how much of the forearm shows bare skin below a plain sleeve.
- */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
-export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: ViewmodelDef['hands']['arm'], held?: HeldCover): void {
-  const cuff = def.cuff;
-  const fade = def.fade;
-  const texels = def.texels;
-  const tones = def.tones;
-  // Painted on a coarser grid (`texels` from the middle to the knuckles), each cell a square of screen pixels, as pictures are.
-  const g = Math.max(1, Math.floor((shot.h * shot.s) / texels));
-  const h = g === 1 ? shot : scaled(shot, g);
-  const W = Math.ceil(vp.width / g);
-  const H = Math.ceil(vp.height / g);
+/** Paints `h` and its arm in your own colours (`look`), in a few flat shades, edged dark round it and where a part lies in front of another. */
+export function paintHand(h: HandShot, look: ArmLook, def: ViewmodelDef['hands']['arm']): HandPic | null {
+  const { cuff, fade, tones } = def;
   const s = h.s;
-  // Each part's box on screen, and its ray coefficients.
+  const [LX, LY, LZ] = h.light;
+  const fh = s * h.z;
   if (coef.length < h.n * STRIDE) coef = new Float64Array(h.n * STRIDE * 2);
   let x0 = Infinity;
   let x1 = -Infinity;
@@ -75,9 +50,9 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
   for (let k = 0; k < h.n; k++) {
     const q = h.parts[k] as HandPart;
     const o = k * STRIDE;
-    const cx = h.x + s * (q.c.x - h.ax * q.c.z);
-    const cy = h.y - s * (q.c.y - h.ay * q.c.z);
-    const rr = s * Math.max(q.r[0], q.r[1], q.r[2]) * (1.05 + Math.abs(h.ax) + Math.abs(h.ay));
+    const cx = s * q.c.x;
+    const cy = -s * q.c.y;
+    const rr = s * Math.max(q.r[0], q.r[1], q.r[2]) * 1.05;
     coef[o] = cx - rr;
     coef[o + 1] = cy - rr;
     coef[o + 2] = cx + rr;
@@ -90,7 +65,7 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
       coef[b] = e.x / (r * s);
       coef[b + 1] = -e.y / (r * s);
       coef[b + 2] = -(q.c.x * e.x + q.c.y * e.y + q.c.z * e.z) / r;
-      const d = (h.ax * e.x + h.ay * e.y + e.z) / r;
+      const d = e.z / r;
       coef[b + 3] = d;
       A += d * d;
     }
@@ -112,11 +87,11 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
     y0 = Math.min(y0, a.y0 - r, a.y1 - r);
     y1 = Math.max(y1, a.y0 + r, a.y1 + r);
   }
-  const bx = Math.max(0, Math.floor(x0) - 1);
-  const by = Math.max(0, Math.floor(y0) - 1);
-  const bw = Math.min(W, Math.ceil(x1) + 2) - bx;
-  const bh = Math.min(H, Math.ceil(y1) + 2) - by;
-  if (bw <= 0 || bh <= 0) return;
+  const bx = Math.floor(x0) - 1;
+  const by = Math.floor(y0) - 1;
+  const bw = Math.ceil(x1) + 2 - bx;
+  const bh = Math.ceil(y1) + 2 - by;
+  if (!(bw > 0 && bh > 0)) return null;
   const n = bw * bh;
   if (col.length < n) {
     col = new Uint32Array(n * 2);
@@ -173,7 +148,7 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
         const i = (y - by) * bw + (x - bx);
         const nz = Math.sqrt(1 - c * c);
         const zl = a.z0 + (a.z1 - a.z0) * t;
-        const z = zl - (nz * rr * zl) / h.fh;
+        const z = zl - (nz * rr * zl) / fh;
         if (z >= (zb[i] as number)) continue;
         const along = a.t0 + (a.t1 - a.t0) * t;
         // Thinned out past the wrist in an ordered dither, so the forearm melts away and never walls off the view.
@@ -190,15 +165,16 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
   // --- The hand: each cell's ray traced through every part whose box it is in; the nearest hit is lit by its own curve.
   // Gloved: what is worn on the arms dresses the whole hand, else the plain glove.
   const glove = look.piece ? look.piece.colour('shell') : look.glove;
-  const gloveTex = look.piece ? look.piece.surface : look.gloveTex;
-  const vl = Math.hypot(h.ax, h.ay, 1);
+  // A weave is finer than a finger's few cells: it would only speckle it.
+  const worn = look.piece ? look.piece.surface : look.gloveTex;
+  const gloveTex = worn === 'cloth' ? 'skin' : worn;
   const cx0 = Math.max(bx, Math.floor(hx0));
   const cx1 = Math.min(bx + bw - 1, Math.ceil(hx1));
   const cy0 = Math.max(by, Math.floor(hy0));
   const cy1 = Math.min(by + bh - 1, Math.ceil(hy1));
   if (act.length < h.n) act = new Int32Array(h.n * 2);
   for (let y = cy0; y <= cy1; y++) {
-    const v = y + 0.5 - h.y;
+    const v = y + 0.5;
     const fy = y + 0.5;
     // The parts this row of cells crosses.
     let na = 0;
@@ -214,7 +190,7 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
     const ex0 = Math.max(cx0, Math.floor(rx0));
     const ex1 = Math.min(cx1, Math.ceil(rx1));
     for (let x = ex0; x <= ex1; x++) {
-      const u = x + 0.5 - h.x;
+      const u = x + 0.5;
       const fx = x + 0.5;
       let best = -1;
       let bt = Infinity;
@@ -261,9 +237,9 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
       nx /= nl;
       ny /= nl;
       nz /= nl;
-      const lam = Math.max(0, nx * VL.x + ny * VL.y + nz * VL.z);
+      const lam = Math.max(0, nx * LX - ny * LY - nz * LZ);
       // Turned toward you it is lit full; edge-on it dims, so each round part reads as round.
-      const face = Math.max(0, -(nx * h.ax + ny * h.ay + nz) / vl);
+      const face = Math.max(0, -nz);
       const shade = 0.8 + 0.2 * face;
       if (q.id === BAR) {
         put(i, h.bar ?? 0xff303030, (AMB + DIF * lam) * shade, false);
@@ -273,6 +249,6 @@ export function paintHand(vp: Surface, shot: HandShot, look: ArmLook, def: Viewm
       ids[i] = q.id;
     }
   }
-  shadeCells(col, ids, bw, bh, tones, h.r, h.g, h.b);
-  toView(vp, g, bx, by, bw, bh, col, ids, zb, h.h * 0.35, held);
+  shadeCells(col, ids, bw, bh, tones);
+  return rimmed(bx, by, bw, bh, col, ids, zb, h.h * 0.35, h.z);
 }

@@ -5,9 +5,6 @@ import type { ArmLook } from './viewArm';
 export const ARM = 1;
 export const BAR = 9;
 
-export const LX = -0.45;
-export const LY = -0.62;
-export const LZ = 0.64;
 export const AMB = 0.42;
 export const DIF = 0.72;
 
@@ -15,14 +12,14 @@ export const DIF = 0.72;
 export function textured(tex: Texture, lambert: number, spec: number, along: number, across: number, x: number, y: number): number {
   const grain = (((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 8) & 255) / 255;
   if (tex === 'metal') return AMB * 0.7 + DIF * 0.6 * lambert + 0.9 * Math.max(0, (spec - 0.72) / 0.28) * Math.max(0, (spec - 0.72) / 0.28) + (grain - 0.5) * 0.05;
-  if (tex === 'cloth') return (AMB + DIF * lambert) * (0.93 + 0.07 * grain) * (frac(along * 7 + across * 0.7) < 0.14 ? 0.78 : 1);
+  if (tex === 'cloth') return (AMB + DIF * lambert) * (frac(along * 7 + across * 0.7) < 0.14 ? 0.78 : 1);
   if (tex === 'skin' || tex === 'scales') {
     const s2 = spec * spec;
     const s4 = s2 * s2;
     // No grain: banded into flat tones, grain would only speckle the edges between them.
     return AMB + DIF * lambert + 0.14 * s4 * s4 * s2;
   }
-  return (AMB + DIF * lambert) * (0.95 + 0.05 * grain);
+  return AMB + DIF * lambert;
 }
 const frac = (v: number): number => v - Math.floor(v);
 

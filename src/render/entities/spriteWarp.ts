@@ -1,6 +1,6 @@
 // A held item's picture warped to read as 3D in first person: tilted, foreshortened, slanted and tapered
 import { paintItem } from './itemArt';
-import { coverBox, type HeldCover } from './heldCover';
+import type { HeldCover } from './heldCover';
 import { CONTENT } from '../../content';
 
 /** First-person pictures are finer: near the eye, their pixels match a person standing close by. */
@@ -127,6 +127,27 @@ function place(s: HeldSprite, w: Warp, out?: WarpPoints): Place {
   return fwd;
 }
 
+/** Does the picture `s` laid by `w` (as `blitWarped` left it in the cover) show at this pixel? */
+export function warpHit(s: HeldSprite, w: Warp, x: number, y: number): boolean {
+  const ax = Math.sin(w.angle);
+  const ay = -Math.cos(w.angle);
+  const dx = x + 0.5 - w.x;
+  const dy = y + 0.5 - w.y;
+  const dl = dx * ax + dy * ay;
+  const dc = dy * ax - dx * ay;
+  let a = 0;
+  let c = 0;
+  let p = 1;
+  for (let i = 0; i < 3; i++) {
+    a = dl / (w.side * p * w.along);
+    c = (dc / (w.side * p) - a * w.shear) / w.across;
+    p = 1 / (1 + w.taper * Math.max(0, Math.min(1.2, a / s.tipLen)));
+  }
+  const u = GRIP_U + (a + c) * R2;
+  const v = GRIP_V + (c - a) * R2;
+  return u >= 0 && v >= 0 && u < 1 && v < 1 && (s.px[Math.floor(v * VIEW_ART) * VIEW_ART + Math.floor(u * VIEW_ART)] as number) >>> 24 >= 128;
+}
+
 /** Paints a sprite warped by `w` over the frame and says where its middle and tip landed. */
 export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints, cover?: HeldCover): void {
   const fwd = place(s, w, out);
@@ -152,9 +173,9 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints,
   const bx1 = Math.min(vp.width - 1, Math.ceil(x1) + 1);
   const by0 = Math.max(0, Math.floor(y0) - 1);
   const by1 = Math.min(vp.height - 1, Math.ceil(y1) + 1);
-  if (cover) coverBox(cover, bx0, by0, bx1, by1);
   const along = Math.abs(w.along) < 0.12 ? (w.along < 0 ? -0.12 : 0.12) : w.along;
   const across = Math.abs(w.across) < 0.12 ? (w.across < 0 ? -0.12 : 0.12) : w.across;
+  if (cover) cover.item = { s, w: { ...w, along, across } };
   const flare = w.flare * 70;
   const side = Math.round(Math.sqrt(s.px.length));
   if (vp.warped) {
@@ -200,7 +221,6 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints,
       const g = Math.min(255, (sg / n) * w.g + flare);
       const b = Math.min(255, (sb / n) * w.b + flare);
       vp.pixels[y * vp.width + x] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
-      if (cover) cover.mask[(y - by0) * cover.w + (x - bx0)] = 1;
     }
   }
 }

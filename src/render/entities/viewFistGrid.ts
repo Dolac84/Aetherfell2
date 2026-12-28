@@ -1,141 +1,122 @@
-// Your first-person hand's coarse grid: a shot scaled down to it, and its painted cells written onto the view with dark edges
+// A finished picture of your hand: its painted cells edged dark, and laid on the view turned and sized as a held item's picture is
 import type { Surface } from '../vfx/glow';
-import type { ArmSpan } from './viewArm';
-import type { HandShot } from './viewFist';
 import type { HeldCover } from './heldCover';
+import { warpHit } from './spriteWarp';
+import { OWN } from './viewFistTone';
 
 export const ch = (c: number, s: number): number => (c >>> s) & 255;
 
-/** `h` on a grid `g` times coarser. */
-export function scaled(h: HandShot, g: number): HandShot {
-  for (let i = 0; i < h.arms; i++) {
-    const a = h.arm[i] as ArmSpan;
-    const o = cells[i] ?? (cells[i] = { ...a });
-    o.x0 = a.x0 / g;
-    o.y0 = a.y0 / g;
-    o.r0 = a.r0 / g;
-    o.x1 = a.x1 / g;
-    o.y1 = a.y1 / g;
-    o.r1 = a.r1 / g;
-    o.t0 = a.t0;
-    o.t1 = a.t1;
-    o.z0 = a.z0;
-    o.z1 = a.z1;
-  }
-  return { ...h, x: h.x / g, y: h.y / g, s: h.s / g, fh: h.fh / g, arm: cells };
+/** `w` x `h` cells from (`x`, `y`), the point held at cell (0, 0): colours (0 = nothing there) and how much farther than that point each lies (m). */
+export interface HandPic {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  px: Uint32Array;
+  z: Float32Array;
 }
-const cells: ArmSpan[] = [];
 
-let rowZ = new Float32Array(64);
-let row = new Uint32Array(0);
+const dark = (c: number, r: number, g: number, b: number): number => ((c & 0xff000000) | (((ch(c, 16) * b) | 0) << 16) | (((ch(c, 8) * g) | 0) << 8) | ((ch(c, 0) * r) | 0)) >>> 0;
 
-/**
- * Writes the box of cells (`bx`, `by`, `bw` x `bh`, each `g` px square) onto the view: a dark rim outside what was painted,
- * a darker line along the edge of each part that lies more than `gap` m in front of the one beside it. Over a held item's
- * `cover`, a pixel of the hand farther than the item there is left to the item.
- */
-export function toView(vp: Surface, g: number, bx: number, by: number, bw: number, bh: number, col: Uint32Array, ids: Uint8Array, zb: Float32Array, gap: number, cover?: HeldCover): void {
-  if (row.length < bw) {
-    row = new Uint32Array(bw * 2);
-    rowZ = new Float32Array(bw * 2);
-  }
-  const cv = cover?.on ? cover : null;
-  const H = Math.ceil(vp.height / g);
-  const px = vp.pixels;
-  const VW = vp.width;
-  const VH = vp.height;
-  const over = (i: number, j: number, id: number): boolean => {
-    const o = ids[j] as number;
-    return o !== 0 && o !== id && (zb[j] as number) > (zb[i] as number) + gap;
-  };
-  // Each row of cells: its colours worked out once, painted into the first screen row, then copied down the rest.
-  for (let y = 0; y < bh; y++) {
-    const yy = by + y;
-    if (yy < 0 || yy >= H) continue;
-    let any = false;
-    for (let x = 0; x < bw; x++) {
-      const i = y * bw + x;
+/** The painted cells with a dark rim outside them, and a darker line along the edge of each part that lies more than `gap` m in front of the one beside it. */
+export function rimmed(bx: number, by: number, bw: number, bh: number, col: Uint32Array, ids: Uint8Array, zb: Float32Array, gap: number, at: number): HandPic {
+  const px = new Uint32Array(bw * bh);
+  const z = new Float32Array(bw * bh);
+  const beside = [-1, 1, -bw, bw] as const;
+  // The box has an empty cell all round.
+  for (let y = 1; y < bh - 1; y++) {
+    for (let i = y * bw + 1; i < y * bw + bw - 1; i++) {
       const id = ids[i] as number;
-      let c = 0;
-      if (id === 0) {
-        const l = x > 0 ? (ids[i - 1] as number) : 0;
-        const r = x < bw - 1 ? (ids[i + 1] as number) : 0;
-        const u = y > 0 ? (ids[i - bw] as number) : 0;
-        const d = y < bh - 1 ? (ids[i + bw] as number) : 0;
-        if (l || r || u || d) {
-          const j = l ? i - 1 : r ? i + 1 : u ? i - bw : i + bw;
-          const k = col[j] as number;
-          rowZ[x] = zb[j] as number;
-          c = (0xff000000 | (((ch(k, 16) * 0.28) | 0) << 16) | (((ch(k, 8) * 0.25) | 0) << 8) | ((ch(k, 0) * 0.25) | 0)) >>> 0;
-        }
-      } else {
-        c = col[i] as number;
-        rowZ[x] = zb[i] as number;
-        if ((x > 0 && over(i, i - 1, id)) || (x < bw - 1 && over(i, i + 1, id)) || (y > 0 && over(i, i - bw, id)) || (y < bh - 1 && over(i, i + bw, id))) c = (0xff000000 | (((ch(c, 16) * 0.66) | 0) << 16) | (((ch(c, 8) * 0.64) | 0) << 8) | ((ch(c, 0) * 0.66) | 0)) >>> 0;
+      if (!id) continue;
+      let over = false;
+      for (const k of beside) {
+        const j = i + k;
+        const o = ids[j] as number;
+        if (o === 0) {
+          if (px[j]) continue;
+          px[j] = dark(col[i] as number, 0.25, 0.25, 0.28);
+          z[j] = (zb[i] as number) - at;
+        } else if (o !== id && (zb[j] as number) > (zb[i] as number) + gap) over = true;
       }
-      row[x] = c;
-      if (c) any = true;
+      px[i] = over ? dark(col[i] as number, 0.66, 0.64, 0.66) : (col[i] as number);
+      z[i] = (zb[i] as number) - at;
     }
-    if (!any) continue;
-    const sy = yy * g;
-    const ey = Math.min(VH, sy + g);
-    const top = sy * VW;
-    const dg = cv?.grid;
-    if (dg) {
-      for (let x = 0; x < bw; x++) {
-        const c = row[x] as number;
-        if (!c) continue;
-        const cz = rowZ[x] as number;
-        const x0 = (bx + x) * g;
-        const x1 = Math.min(VW, x0 + g);
-        for (let yr = sy; yr < ey; yr++) {
-          const gy = Math.floor(yr / dg.g) * dg.w;
-          for (let xx = x0; xx < x1; xx++) if ((dg.z[gy + Math.floor(xx / dg.g)] as number) >= cz) px[yr * VW + xx] = c;
-        }
-      }
-      continue;
+  }
+  return { x: bx, y: by, w: bw, h: bh, px, z };
+}
+
+/** How a hand's picture is laid on screen: the point held at (`x`, `y`) px, `cell` px a cell, turned `turn` rad clockwise, lit `r` `g` `b`; that point `z` m ahead, the thing held running off deeper by `zx`, `zy` m a cell. */
+export interface HandLay {
+  x: number;
+  y: number;
+  cell: number;
+  turn: number;
+  r: number;
+  g: number;
+  b: number;
+  z: number;
+  zx: number;
+  zy: number;
+}
+
+/** Lays `p` on the view. Of a held item (`cover`) whatever lies nearer than the hand there keeps its pixels. */
+export function layHand(vp: Surface, p: HandPic, l: HandLay, cover?: HeldCover): void {
+  const c = Math.cos(l.turn) / l.cell;
+  const s = Math.sin(l.turn) / l.cell;
+  // The picture's corners on screen.
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const u of [p.x, p.x + p.w]) {
+    for (const v of [p.y, p.y + p.h]) {
+      const y = l.y + (u * s + v * c) * l.cell * l.cell;
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
     }
-    if (cv && ey > cv.y0 && sy < cv.y0 + cv.h) {
-      // Over the item: pixel by pixel, each against the item's depth there.
-      for (let x = 0; x < bw; x++) {
-        const c = row[x] as number;
-        if (!c) continue;
-        const cz = rowZ[x] as number;
-        const x0 = (bx + x) * g;
-        const x1 = Math.min(VW, x0 + g);
-        // Judged once per cell, so the line where the item passes behind the hand runs along the cells, not in specks.
-        const front = cv.z0 + cv.zy * ((sy + ey) / 2) + cv.zx * ((x0 + x1) / 2) < cz;
-        for (let yr = sy; yr < ey; yr++) {
-          const my = yr - cv.y0;
-          const inY = my >= 0 && my < cv.h;
-          let o = yr * VW + x0;
-          for (let xx = x0; xx < x1; xx++, o++) {
-            const mx = xx - cv.x0;
-            if (front && inY && mx >= 0 && mx < cv.w && cv.mask[my * cv.w + mx]) continue;
-            px[o] = c;
-          }
-        }
-      }
-      continue;
-    }
-    for (let x = 0; x < bw; x++) {
-      const c = row[x] as number;
-      if (!c) continue;
-      const x0 = (bx + x) * g;
-      const x1 = Math.min(VW, x0 + g);
-      for (let o = top + x0; o < top + x1; o++) px[o] = c;
-    }
-    // The same row again below, run by run of painted cells (so whatever lies between shows through).
-    for (let x = 0; x < bw; ) {
-      if (!row[x]) {
-        x++;
+  }
+  const W = vp.width;
+  const grid = cover?.on ? cover.grid : null;
+  const item = cover?.on && !grid ? cover.item : null;
+  const lit = (q: number): number => (q >>> 24 === OWN ? (q | 0xff000000) >>> 0 : (0xff000000 | (Math.min(255, ch(q, 16) * l.b) << 16) | (Math.min(255, ch(q, 8) * l.g) << 8) | Math.min(255, ch(q, 0) * l.r)) >>> 0);
+  for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(vp.height - 1, Math.ceil(y1)); y++) {
+    const dy = y + 0.5 - l.y;
+    // Along this row the picture's place is (u0 + x c, v0 - x s): the stretch of it inside the picture.
+    const u0 = dy * s - (l.x - 0.5) * c - p.x;
+    const v0 = dy * c + (l.x - 0.5) * s - p.y;
+    let a = 0;
+    let b = W;
+    for (const [o, k, n] of [[u0, c, p.w], [v0, -s, p.h]] as const) {
+      if (Math.abs(k) < 1e-9) {
+        if (o < 0 || o >= n) b = -1;
         continue;
       }
-      let e = x;
-      while (e < bw && row[e]) e++;
-      const a = top + (bx + x) * g;
-      const b = top + Math.min(VW, (bx + e) * g);
-      for (let yr = sy + 1; yr < ey; yr++) px.copyWithin(a + (yr - sy) * VW, a, b);
+      const m0 = -o / k;
+      const m1 = (n - o) / k;
+      a = Math.max(a, Math.min(m0, m1));
+      b = Math.min(b, Math.max(m0, m1));
+    }
+    let x = Math.ceil(a);
+    const row = y * W;
+    while (x < b) {
+      const u = u0 + x * c;
+      const v = v0 - x * s;
+      const cu = Math.floor(u);
+      const cv = Math.floor(v);
+      // On to where the row leaves this cell.
+      const nu = c > 1e-9 ? (cu + 1 - u) / c : c < -1e-9 ? (cu - u) / c : W;
+      const nv = s > 1e-9 ? (v - cv) / s : s < -1e-9 ? (v - cv - 1) / s : W;
+      const e = Math.min(W, Math.max(x + 1, Math.ceil(x + Math.min(nu, nv))), Math.ceil(b));
+      const i = cv * p.w + cu;
+      const q = cu >= 0 && cv >= 0 && cu < p.w && cv < p.h ? (p.px[i] as number) : 0;
+      if (q) {
+        const k = lit(q);
+        const z = p.z[i] as number;
+        if (grid) {
+          const gy = Math.floor(y / grid.g) * grid.w;
+          for (let xx = x; xx < e; xx++) if ((grid.z[gy + Math.floor(xx / grid.g)] as number) >= l.z + z) vp.pixels[row + xx] = k;
+        } else if (item && z > (cu + 0.5 + p.x) * l.zx + (cv + 0.5 + p.y) * l.zy) {
+          for (let xx = x; xx < e; xx++) if (!warpHit(item.s, item.w, xx, y)) vp.pixels[row + xx] = k;
+        } else vp.pixels.fill(k, row + x, row + e);
+      }
       x = e;
     }
   }

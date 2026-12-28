@@ -58,10 +58,6 @@ export class ViewEat {
     const def0 = itemDef(CONTENT, id);
     if (y - e.size * sc > H) return;
     blitWarped(vp, heldSprite(id, def0), { x, y, side: e.size * sc, angle: a, along: 1, across: 1, shear: 0, taper: 0, r, g, b, flare: 0 }, this.pts, heldCover);
-    // The thing stands upright through the hand at its depth: fingers nearer close over it, the palm lies behind.
-    heldCover.z0 = Math.max(CONTENT.viewmodel.hands.arm.near, p.z);
-    heldCover.zx = 0;
-    heldCover.zy = 0;
     heldCover.on = true;
     // The hand round the thing's middle: reaching open for something picked up and closing on it as it rises.
     const m = this.pts.mid;

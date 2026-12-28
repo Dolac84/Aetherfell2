@@ -61,7 +61,7 @@ export function projectWarp(w: Warp, s: HeldSprite, pose: HandPose, vm: Viewmode
 
 /**
  * Paints the item and the hand round it. The hand's grip runs the way the picture landed on screen (its depth from the pose),
- * and the item's depth is that line's, so whatever of the hand lies nearer covers it and the rest lies behind it.
+ * so whatever of the hand lies nearer covers it and the rest lies behind it.
  */
 export function drawHeld(vp: Surface, sprite: HeldSprite, warp: Warp, pts: WarpPoints, pose: HandPose, item: ItemDef | null, shown: string, look: ArmLook, vm: ViewmodelDef, held: ViewGrip, dt: number): void {
   blitWarped(vp, sprite, warp, pts, heldCover);
@@ -70,12 +70,9 @@ export function drawHeld(vp: Surface, sprite: HeldSprite, warp: Warp, pts: WarpP
   const grips = vm.hands.grips;
   const gd = (item && (grips[itemForm(item)] ?? grips[parseGear(CONTENT.gear, shown)?.form ?? ''])) || grips.default;
   const z = Math.max(vm.hands.arm.near, pose.z);
-  const s = (vm.focal * vp.height) / z;
   const ax = pose.x / z;
   const ay = pose.y / z;
   let axis = { x: p3.dx, y: p3.dy, z: p3.dz };
-  // Screen px per metre along the grip, and its way on screen.
-  let k = s * Math.hypot(axis.x - ax * axis.z, axis.y - ay * axis.z);
   let ux = pts.tip.x - h.x;
   let uy = pts.tip.y - h.y;
   const ul = Math.hypot(ux, uy);
@@ -87,21 +84,8 @@ export function drawHeld(vp: Surface, sprite: HeldSprite, warp: Warp, pts: WarpP
     const b = 2 * dz * (ux * ax - uy * ay);
     const c = dz * dz * (ax * ax + ay * ay) - (1 - dz * dz);
     const m = (-b + Math.sqrt(Math.max(0, b * b - 4 * c))) / 2;
-    if (m > 1e-3) {
-      axis = { x: m * ux + ax * dz, y: -m * uy + ay * dz, z: dz };
-      k = s * m;
-    }
-  } else {
-    ux = axis.x - ax * axis.z;
-    uy = -(axis.y - ay * axis.z);
-    const l = Math.hypot(ux, uy) || 1;
-    ux /= l;
-    uy /= l;
+    if (m > 1e-3) axis = { x: m * ux + ax * dz, y: -m * uy + ay * dz, z: dz };
   }
-  const q = axis.z / Math.max(1e-3, k);
-  heldCover.z0 = z - (h.x * ux + h.y * uy) * q;
-  heldCover.zx = ux * q;
-  heldCover.zy = uy * q;
   heldCover.on = true;
   drawHand(vp, { at: pose, sx: h.x, sy: h.y, side: 1, look, r: warp.r, g: warp.g, b: warp.b, fade: vm.hands.arm.held, grip: { axis, def: gd, held, dt }, shape: vm.hands.shapes[gd.shape], cover: heldCover });
   heldCover.on = false;

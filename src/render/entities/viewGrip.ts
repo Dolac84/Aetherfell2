@@ -79,7 +79,7 @@ export class ViewGrip {
     this.tip += (tip - this.tip) * k;
     this.bend += (bend - this.bend) * k;
     const [cy, cx, cz] = [Math.cos(this.tip) * Math.cos(this.bend), Math.sin(this.tip) * Math.cos(this.bend), Math.sin(this.bend)];
-const F = { x: f.y.x * cy + f.x.x * cx + f.z.x * cz, y: f.y.y * cy + f.x.y * cx + f.z.y * cz, z: f.y.z * cy + f.x.z * cx + f.z.z * cz };
+    const F = { x: f.y.x * cy + f.x.x * cx + f.z.x * cz, y: f.y.y * cy + f.x.y * cx + f.z.y * cz, z: f.y.z * cy + f.x.z * cx + f.z.z * cz };
     return unit({ x: F.x, y: Math.min(F.y, -a.level), z: F.z });
   }
 }

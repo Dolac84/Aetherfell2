@@ -26,6 +26,8 @@ export const VIEW_MARKS = {
   /** One frame's step against the steps either side (a pop), from this long; places it doubles back while easing. */
   pop: { from: 0.09, times: 3.2 },
   jitter: 6,
+  /** Hands are pictures: how often one goes back to a picture it left within `back` frames, and the share of slow frames that may bring a new one. */
+  pics: { back: 6, flips: 1, fresh: 0.25 },
   /** At a craft: the most of the view that comes or goes in one frame, and the least painted on each side of it at once. */
   blink: 0.016,
   hands: 0.006,
@@ -83,6 +85,23 @@ export function judgeView(m: ViewMove): { bad: string[]; numbers: string } {
   const most = Math.max(...s.map((q) => q.area));
   num('most', most);
   if (most > M.most) bad.push('walls off the view');
+  let flips = 0;
+  let fresh = 0;
+  let slow = 0;
+  for (const who of new Set(s.flatMap((q) => Object.keys(q.pics)))) {
+    const seen = s.map((q) => q.pics[who]);
+    seen.forEach((p, i) => {
+      if (!i || p === undefined || seen[i - 1] === undefined) return;
+      if (s[i]?.phase !== 'strike' && s[i]?.phase !== 'through') slow++;
+      if (p === seen[i - 1]) return;
+      if (s[i]?.phase !== 'strike' && s[i]?.phase !== 'through') fresh++;
+      if (seen.slice(Math.max(0, i - M.pics.back), i - 1).includes(p)) flips++;
+    });
+  }
+  num('flips', flips, 0);
+  num('new pictures', fresh / Math.max(1, slow));
+  if (flips > M.pics.flips) bad.push('a hand flickers between two pictures');
+  if (fresh / Math.max(1, slow) > M.pics.fresh) bad.push('a hand turns like a model');
   if (m.move === 'craft') {
     // Hands and what they hold rise and sink: nothing blinks in or out, and both hands are at it.
     const blink = Math.max(...s.map((q, i) => (i ? Math.abs(q.area - (s[i - 1] as ViewShot).area) : 0)));
