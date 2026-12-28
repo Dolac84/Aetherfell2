@@ -1,5 +1,6 @@
 // Body states seen from outside as data rows: reeling from a blow, gliding, climbing, swimming, treading water, in the air, sidestepping, squared up to a foe, casting (left hand)
 import type { PostureDef, Turn } from '../types';
+import { CAST_POSTURES } from './castGestures';
 import { ABOARD_POSTURES } from './posturesAboard';
 import { DEED_POSTURES } from './posturesDeeds';
 
@@ -328,7 +329,8 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
     },
     tilt: [6, 7],
   },
-  // Casting with the left hand (the right holds the weapon): the empty arm held out, the palm working the spell.
+  // Working a spell with the left hand: each form its own way, then drawing one in the air.
+  ...CAST_POSTURES,
   cast: {
     when: ['casting'],
     over: true,

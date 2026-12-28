@@ -1,6 +1,7 @@
 export { speciesVoice, individual, speak } from './voices';
 export type { VoiceProfile, Utterance, Gesture } from './voices';
-export { castSpell, burstSpell, runeMotif, statusOn, elementsOf, effectBurst, runSpell } from './spells';
+export { chant } from './chant';
+export { castSpell, burstSpell, runeMotif, runeStrike, windUp, statusOn, elementsOf, effectBurst, runSpell } from './spells';
 export type { Element } from './spells';
 export { lutePhrase } from './lute';
 export { strike, step, swing, creak, nockArrow, twang, quiver } from './materials';

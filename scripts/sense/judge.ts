@@ -1,4 +1,5 @@
 // `npm run judge`: every body, prop, item, effect and sound judged from its pixels and samples; lists only failures not in known.txt (`learn` rewrites that). `npm run judge <name..> [key=value..]` gives the numbers of those
+import { castAsks, castSheet, filmCast, judgeCast } from './castFilm';
 import { CONTENT, spellFor, thingDef } from '../../src/content';
 import { AMBIENT_SOUNDS } from '../../src/audio/ambientSounds';
 import { type Clip, clipsOf, isBody, names } from './clips';
@@ -34,6 +35,20 @@ if (process.argv[2] === 'view') {
     const v = judgeView(film);
     console.log(`${v.bad.length ? 'FAIL' : 'ok  '} view ${form} ${move}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
     if (dir) fs.writeFileSync(`${dir}/${form}_${move}.png`, sheetOf(film, 5));
+  }
+  process.exit(0);
+}
+
+// `cast [spell..] [sheet=dir]`: spells worked by hand in first person, every form plain and bent by elements and augments.
+if (process.argv[2] === 'cast') {
+  const all = process.argv.slice(3);
+  const dir = all.find((w) => w.startsWith('sheet='))?.slice(6);
+  const ask = all.filter((w) => !w.includes('='));
+  for (const spell of ask.length ? ask : castAsks()) {
+    const film = filmCast(spell, !!dir);
+    const v = judgeCast(film);
+    console.log(`${v.bad.length ? 'FAIL' : 'ok  '} cast ${spell}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
+    if (dir) fs.writeFileSync(`${dir}/cast_${spell.replaceAll('+', '_')}.png`, castSheet(film, 5));
   }
   process.exit(0);
 }
@@ -173,8 +188,7 @@ if (sounds.length) {
       });
       if (best[0]) a.bad.push(`sounds like ${best[0]}`);
     }
-    // Magic sings; only real things may not beep.
-    say(s.label, a.bad.filter((x) => x !== 'a bare beep' || !/^sound (spell|rune)/.test(s.label)), a.numbers);
+    say(s.label, a.bad, a.numbers);
   });
 }
 
@@ -182,6 +196,11 @@ if (sounds.length) {
 if (whole) for (const [form, move] of [...viewAsks(['sword', 'bow'], []), ...viewAsks(VIEW_FORMS.filter((f) => f !== 'sword' && f !== 'bow'), ['left', 'overhead', 'thrust', 'upRight'])]) {
   const v = judgeView(filmView(form, move));
   say(`view ${form} ${move}`, v.bad, v.numbers);
+}
+
+if (whole) for (const spell of castAsks()) {
+  const v = judgeCast(filmCast(spell));
+  say(`cast ${spell}`, v.bad, v.numbers);
 }
 
 if (whole) {

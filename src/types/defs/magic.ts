@@ -2,6 +2,7 @@ import type { Burst, LightDef } from './things';
 import type { Color } from '../math';
 import type { DamageKind, Effect } from '../effects';
 import type { RuneId, SpellId, StatusId } from './ids';
+import type { RuneManner } from './casting';
 
 
 /** How a spell is let go: the form rune decides it (a bare spell flies as a bolt). Times are ticks. */
@@ -34,6 +35,8 @@ export interface SpellDef {
   /** The rune words spoken aloud, e.g. "Ign Vor Mag". */
   words: string;
   runes: readonly RuneId[];
+  /** What it is made of once pairs have twisted, one entry a rune. */
+  elements: readonly RuneId[];
   cost: number;
   /** Ticks of channelling before it is let go. */
   channel: number;
@@ -105,6 +108,8 @@ export interface MoteLook {
 export interface SpellLook {
   /** The main motes: the bolt's body, the burst, the wave. */
   motes: MoteLook;
+  /** The same layer of each element by itself, first the leading one: where the parts show side by side instead of blended. */
+  parts?: readonly MoteLook[];
   /** A quieter second layer left behind: smoke after fire, mist after frost, grit after a quake. */
   wake?: MoteLook;
   /** How many strands a bolt's trail twists into around its path (0 = one straight stream). */
@@ -116,7 +121,7 @@ export interface SpellLook {
 }
 
 /** The parts a spell's motes are drawn in, each with its own see-through-ness. */
-export type SpellPart = 'body' | 'strand' | 'shed' | 'wake' | 'hand' | 'burst' | 'cone' | 'nova' | 'ward' | 'beam' | 'glow';
+export type SpellPart = 'body' | 'strand' | 'shed' | 'wake' | 'hand' | 'burst' | 'cone' | 'nova' | 'ward' | 'beam' | 'glow' | 'gather';
 
 /** An essence rune's own look, before it is mixed into a spell. */
 export type EssenceLook = Omit<SpellLook, 'seed'>;
@@ -209,6 +214,8 @@ export interface RuneDef {
   text: string;
   /** Never laid by hand: only made when two elements twist together. */
   hidden?: boolean;
+  /** How it bends the caster's hand and voice (elements and augments; a form has a whole gesture, content/castGestures.ts). */
+  manner?: RuneManner;
   essence?: EssencePart;
   form?: FormPart;
   augment?: AugmentPart;

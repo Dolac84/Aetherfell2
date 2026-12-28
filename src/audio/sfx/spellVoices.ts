@@ -102,12 +102,13 @@ export const ELEMENT_SOUNDS: Record<Element, ElementSound> = {
       { src: 'sine', hz: [1500, 2500], to: 0.7, level: 0.025, dur: 0.05, count: [3, 6], scatter: 1, delay: 0.5 },
     ],
   },
-  // Glassy tinkles over an icy hiss and a shimmering ring; it lands with a crackle of ice locking.
+  // Ice locking across a pond: dry cracks running off, a strained creak, a cold hiss; it lands with a crackle of it shattering.
   frost: {
     cast: [
-      { src: 'triangle', hz: [1800, 2600], to: 1.3, level: 0.03, dur: 0.25, count: [5, 8], scatter: 0.5 },
-      { src: 'noise', filter: 'highpass', hz: [4000, 4400], fixed: true, to: 0.5, level: 0.12, dur: 0.9 },
-      { src: 'sine', hz: [2900, 3400], level: 0.015, dur: 1.2, tremolo: 0.7, trem: 14, attack: 0.05 },
+      { src: 'noise', hz: [2400, 5200], fixed: true, q: 7, level: 0.15, dur: 0.045, attack: 0.001, count: [6, 10], scatter: 0.7 },
+      { src: 'noise', filter: 'highpass', hz: [4000, 4400], fixed: true, to: 0.5, level: 0.11, dur: 0.9 },
+      { src: 'noise', hz: [620, 820], to: 1.7, q: 5, level: 0.1, dur: 0.8, attack: 0.06 },
+      { src: 'triangle', hz: [1800, 2600], to: 1.3, level: 0.008, dur: 0.1, count: [2, 3], scatter: 0.5 },
     ],
     burst: [
       { src: 'noise', filter: 'highpass', hz: [2500, 5000], fixed: true, q: 2, level: 0.12, dur: 0.03, count: [9, 14], scatter: 0.8 },
@@ -129,16 +130,20 @@ export const ELEMENT_SOUNDS: Record<Element, ElementSound> = {
       { src: 'noise', hz: [250, 900], fixed: true, q: 3, level: 0.1, dur: 0.05, count: [8, 13], scatter: 1.2, delay: 0.1 },
     ],
   },
-  // A rising chime over an airy shimmer.
+  // A heart, slow and close, leaves opening all round it and a warm breath let out.
   life: {
     cast: [
-      { src: 'sine', hz: [640, 680], level: 0.04, dur: 0.6, chord: [1, 1.25, 1.5, 2, 2.5], step: 0.07, attack: 0.01 },
-      { src: 'noise', hz: [2000, 2400], q: 4, level: 0.05, dur: 1.3, attack: 0.2, hold: 0.3 },
-      { src: 'sine', hz: [1300, 1400], level: 0.015, dur: 1.4, vibrato: 0.01, rate: 5, attack: 0.15 },
+      { src: 'sine', hz: [60, 68], from: 1.5, glide: 0.06, level: 0.13, dur: 0.35, attack: 0.012 },
+      { src: 'sine', hz: [54, 60], from: 1.4, glide: 0.06, level: 0.09, dur: 0.35, attack: 0.012, delay: 0.4 },
+      { src: 'noise', hz: [1900, 3000], fixed: true, q: 1.2, level: 0.07, dur: 0.22, attack: 0.05, count: [4, 7], scatter: 0.9 },
+      { src: 'noise', hz: [520, 620], to: 1.5, q: 1.4, level: 0.13, dur: 1.3, attack: 0.25, hold: 0.3 },
+      { src: 'triangle', hz: [212, 224], to: 1.12, level: 0.03, dur: 1.4, attack: 0.3, hold: 0.3 },
     ],
     burst: [
-      { src: 'sine', hz: [640, 680], level: 0.045, dur: 0.6, chord: [1, 1.5, 2, 3], step: 0.05, attack: 0.01 },
-      { src: 'noise', hz: [2200, 2600], q: 4, level: 0.06, dur: 1, attack: 0.05 },
+      { src: 'noise', hz: [1700, 2800], fixed: true, q: 1.1, level: 0.09, dur: 0.2, attack: 0.03, count: [6, 9], scatter: 0.9 },
+      { src: 'noise', hz: [600, 700], to: 1.6, q: 1.2, level: 0.16, dur: 1, attack: 0.08 },
+      { src: 'sine', hz: [60, 68], from: 1.5, glide: 0.06, level: 0.12, dur: 0.35, attack: 0.01 },
+      { src: 'triangle', hz: [220, 232], to: 1.12, level: 0.03, dur: 1.1, attack: 0.1 },
     ],
   },
   // A wet, buzzing gurgle with sour bubbles.
@@ -190,8 +195,8 @@ export const ELEMENT_SOUNDS: Record<Element, ElementSound> = {
   // A soft swelling glow.
   warmth: {
     cast: [
-      { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.4, level: 0.036, dur: 1.4, hold: 0.2, attack: 0.08 },
-      { src: 'noise', filter: 'lowpass', hz: [1000, 1100], level: 0.1, dur: 1.4, attack: 0.1 },
+      { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.4, level: 0.022, dur: 1.4, hold: 0.2, attack: 0.08 },
+      { src: 'noise', filter: 'lowpass', hz: [1000, 1100], level: 0.15, dur: 1.4, attack: 0.1 },
     ],
     burst: [
       { src: 'triangle', hz: [430, 450], from: 0.75, glide: 0.3, level: 0.04, dur: 1.4, hold: 0.5, attack: 0.05 },
@@ -217,10 +222,10 @@ export const ELEMENT_SOUNDS: Record<Element, ElementSound> = {
       { src: 'noise', hz: [1500, 1900], to: 0.6, q: 4, level: 0.06, dur: 0.6, attack: 0.08 },
     ],
     burst: [
-      { src: 'sine', hz: [380, 430], level: 0.09, dur: 1.4, chord: [1, 2.71, 5.2], step: 0.004, attack: 0.003, tremolo: 0.35, trem: 6 },
-      { src: 'sine', hz: [380, 430], level: 0.04, dur: 0.9, delay: 0.35, attack: 0.02, tremolo: 0.35, trem: 6 },
-      { src: 'sine', hz: [380, 430], level: 0.018, dur: 0.9, delay: 0.7, attack: 0.03 },
-      { src: 'noise', hz: [900, 1100], to: 0.5, q: 2, level: 0.12, dur: 0.25 },
+      { src: 'noise', filter: 'lowpass', hz: [700, 900], to: 0.3, level: 0.34, dur: 0.5, attack: 0.002 },
+      { src: 'noise', hz: [900, 1100], to: 0.5, q: 2, level: 0.22, dur: 0.35, attack: 0.002, count: [3, 3], scatter: 0.2 },
+      { src: 'sawtooth', hz: [92, 104], to: 0.7, level: 0.09, dur: 1, attack: 0.004, tremolo: 0.6, trem: 17, band: { at: 5, q: 3 } },
+      { src: 'sine', hz: [380, 430], level: 0.03, dur: 0.9, chord: [1, 2.71, 5.2], step: 0.004, attack: 0.003, tremolo: 0.35, trem: 6 },
     ],
   },
   // Sound drawn in and shut away: a breath that darkens to nothing, a soft low close.
@@ -284,24 +289,26 @@ export const DELIVERY_SOUNDS: Record<DeliveryType, readonly SoundLayer[]> = {
     { src: 'noise', hz: [2800, 3200], to: 0.4, q: 3, level: 0.12, dur: 0.5, attack: 0.002 },
     { src: 'sawtooth', hz: [600, 700], to: 0.5, level: 0.035, dur: 0.5, attack: 0.002, band: { at: 2, q: 3 } },
   ],
-  // A ringing of metal as the spell sinks into the blade.
+  // Hot metal quenched as the spell sinks into the blade: a scrape up its length, the hiss, a dull shiver of steel.
   brand: [
-    { src: 'triangle', hz: [900, 1000], level: 0.05, dur: 1, attack: 0.01, vibrato: 0.006, rate: 5 },
-    { src: 'noise', filter: 'highpass', hz: [3800, 4200], to: 0.5, level: 0.06, dur: 0.4, attack: 0.2 },
+    { src: 'noise', hz: [2000, 2300], to: 1.8, q: 9, level: 0.16, dur: 0.35, attack: 0.02 },
+    { src: 'noise', filter: 'highpass', hz: [3400, 3800], to: 0.4, level: 0.1, dur: 1, attack: 0.03, delay: 0.2 },
+    { src: 'triangle', hz: [410, 450], chord: [1, 2.76], step: 0.002, level: 0.02, dur: 0.5, attack: 0.003, delay: 0.2 },
   ],
-  // A soft thump as it lands and a little two-note chime as it wakes.
+  // The hand slapped down flat, and the sign scorching into the ground.
   glyph: [
-    { src: 'sine', hz: [120, 140], from: 1.8, glide: 0.06, level: 0.1, dur: 0.3, attack: 0.004 },
-    { src: 'sine', hz: [700, 800], chord: [1, 1.5], step: 0.08, level: 0.03, dur: 0.5, delay: 0.3 },
+    { src: 'sine', hz: [95, 115], from: 1.8, glide: 0.05, level: 0.16, dur: 0.3, attack: 0.003 },
+    { src: 'noise', hz: [900, 1200], to: 0.4, q: 0.9, level: 0.2, dur: 0.12, attack: 0.002 },
+    { src: 'noise', filter: 'highpass', hz: [2600, 3000], to: 0.6, level: 0.05, dur: 1.2, attack: 0.08, delay: 0.2, hold: 0.3 },
   ],
-  // An airy whistle rising as the wisp wakes.
+  // Wings unfolding and beating off upward, a thread of a whistle after them.
   sprite: [
-    { src: 'sine', hz: [400, 450], to: 2.5, level: 0.035, dur: 1, vibrato: 0.03, rate: 6, attack: 0.3 },
-    { src: 'noise', hz: [1900, 2100], to: 1.5, q: 2, level: 0.035, dur: 1, attack: 0.3 },
+    { src: 'noise', hz: [700, 1000], to: 1.5, q: 1.4, level: 0.13, dur: 0.08, attack: 0.01, count: [6, 9], scatter: 0.8 },
+    { src: 'noise', hz: [1500, 1800], to: 1.9, q: 12, level: 0.12, dur: 0.9, attack: 0.2, delay: 0.1 },
   ],
-  // A slow inward swell closing around you.
+  // A breath held and pressed in against the ribs.
   body: [
-    { src: 'noise', hz: [2400, 2800], to: 0.3, q: 2, level: 0.08, dur: 1.2, attack: 0.5, hold: 0.2 },
-    { src: 'sine', hz: [200, 220], from: 0.5, glide: 0.6, level: 0.05, dur: 1.4, attack: 0.4, hold: 0.3 },
+    { src: 'noise', hz: [1500, 1800], to: 0.3, q: 1.3, level: 0.13, dur: 0.9, attack: 0.2, hold: 0.2 },
+    { src: 'sine', hz: [78, 88], from: 1.5, glide: 0.1, level: 0.12, dur: 0.6, attack: 0.02, delay: 0.3 },
   ],
 };

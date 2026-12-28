@@ -17,6 +17,7 @@
  */
 import type { DamageKind } from './effects';
 import type { SwingDir } from './input';
+import type { DeliveryType } from './defs/magic';
 
 export type ArtId = string;
 
@@ -220,13 +221,15 @@ export interface PostureDef {
   over?: boolean;
   /** Shown only by a body manning a fitting whose `stance` (or its post's) is this (cue 'manning'). */
   stance?: string;
+  /** Shown only while gathering or letting go a spell of this form; `big`: of a spell with a big way about it. */
+  cast?: { form: DeliveryType; phase: 'gather' | 'loose'; big: boolean };
   /** Pictures round one cycle. */
   frames: number;
   /**
    * What moves it round its cycle, `pace` of it per cycle: seconds ('time'), metres walked ('ground') or climbed
-   * ('height'); 'rise': vertical speed, `pace` m/s rising at the first picture to `pace` falling at the last (no loop).
+   * ('height'); 'cast': how far the spell in hand is gathered or let go (no loop); 'rise': vertical speed, `pace` m/s rising at the first picture to `pace` falling at the last (no loop).
    */
-  drive: 'time' | 'ground' | 'height' | 'rise';
+  drive: 'time' | 'ground' | 'height' | 'rise' | 'cast';
   pace: number;
   roles: Readonly<Record<string, readonly Turn[]>>;
   stride?: number;

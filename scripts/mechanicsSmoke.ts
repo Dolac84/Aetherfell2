@@ -658,7 +658,7 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
       for (const e of sim.step()) seen.add(e.type);
       if (seen.has('spellCast')) break;
     }
-    check('a hexer gathers and casts a spell', seen.has('charge') && seen.has('spellCast'), [...seen].join(','));
+    check('a hexer gathers and casts a spell', seen.has('chant') && seen.has('spellCast'), [...seen].join(','));
     check('casting spends the creature\'s aether', sheetOf(hx).mana < mana0, `${mana0} → ${sheetOf(hx).mana}`);
   }
 }

@@ -1,12 +1,13 @@
 // Motes things give off every frame: flames on what burns with firelight, smoke and trails, a held torch, burning and chilled bodies, bolts
-import type { BurstDef, Entity, SimState, SpellLook } from '../../types';
-import { CONTENT, heldLight, isDark, offHanded, spellFor, thingDef } from '../../content';
+import { TICK_RATE, type BurstDef, type CastGather, type Entity, type SimState, type SpellLook } from '../../types';
+import { CONTENT, castBeats, gestureOf, heldLight, isDark, offHanded, spellFor, thingDef } from '../../content';
 import { fx } from './particleKinds';
 
 /** Where the motes go (the particle system). */
 export interface MoteSink {
   one(d: BurstDef, x: number, y: number, z: number, vx: number, vy: number, vz: number, lifeMul?: number, sizeMul?: number): void;
   spellTrail(look: SpellLook, id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, dt: number): void;
+  spellGather(look: SpellLook, g: CastGather, x: number, y: number, z: number, angle: number, ready: number, lit: number, dt: number): void;
   spellGlow(look: SpellLook, x: number, y: number, z: number, radius: number, height: number, dt: number): void;
 }
 
@@ -87,9 +88,17 @@ export function emitThings(out: MoteSink, state: SimState, camX: number, camY: n
     const aura = e.actor?.aura ? spellFor(CONTENT, e.actor.aura.spell) : null;
     if (aura) out.spellGlow(aura.look, e.pos.x, e.pos.y, e.z, d.body.radius + 0.1, d.body.height, dt);
     // Your own brand is drawn on the weapon in your hand (entities/viewFx.ts).
-    const hand = (dx * dx + dy * dy > 0.5 ? e.actor?.brand : undefined) ?? e.actor?.sheet.channel;
+    const hand = dx * dx + dy * dy > 0.5 ? e.actor?.brand : undefined;
     const hs = hand ? spellFor(CONTENT, hand.spell) : null;
     if (hs) out.spellGlow(hs.look, e.pos.x + Math.cos(e.angle) * 0.5, e.pos.y + Math.sin(e.angle) * 0.5, e.z + d.body.height * 0.7, 0.08, 0.25, dt * 0.6);
+    const ch = e.actor?.sheet.channel;
+    const cs = ch ? spellFor(CONTENT, ch.spell) : null;
+    if (ch && cs) {
+      const at = ch.t / TICK_RATE;
+      let lit = 0;
+      for (const b of castBeats(CONTENT, cs)) if (at >= b.at) lit = Math.max(0, 1 - (at - b.at) / 0.15);
+      out.spellGather(cs.look, gestureOf(cs).motes, e.pos.x, e.pos.y, e.z, e.angle, Math.min(1, ch.t / cs.channel), lit, dt);
+    }
     if (d.mote) {
       out.one(fx('ember'), e.pos.x, e.pos.y, e.z, 0, 0, 0);
     }

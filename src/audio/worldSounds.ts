@@ -1,7 +1,7 @@
 // Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech, thunder (split from gameAudio.ts)
 import type { SimEvent, SimState } from '../types';
 import { CONTENT, itemDef, thingDef, spellFor } from '../content';
-import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, rint, rnd, runeMotif, stable, statusOn, step, strike, swing } from './sfx';
+import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, rint, rnd, runeStrike, stable, statusOn, step, strike, swing } from './sfx';
 
 import { clink } from './poseSounds';
 import { asGround, asItem, treadOn } from './struck';
@@ -59,8 +59,8 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       }
       break;
     case 'spellPrepared':
-      // The runes rush home into the book, each singing its own note: every spell has its own little tune.
-      if (ev.entity === localId) runeMotif(e, e.sfx, t, CONTENT, spellFor(CONTENT, ev.spell)?.runes ?? [], a.keyRoot, 0.035);
+      // The runes rush home into the book one on another's heels, each still what it is.
+      if (ev.entity === localId) (spellFor(CONTENT, ev.spell)?.runes ?? []).slice(0, 8).forEach((id, i) => runeStrike(e, e.sfx, t + i * jit(0.055, 0.2), CONTENT, id, 0.3, 0.16));
       break;
     case 'runeLearned':
       // The music engine plays an in-key shimmer for a.

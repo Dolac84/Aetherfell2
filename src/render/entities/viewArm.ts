@@ -122,7 +122,7 @@ export function armSpans(hand: Pt, E: Pt, hx: number, hy: number, W: number, H: 
 }
 
 /** How the hand on the weapon was last drawn (scripts/sense/viewFilm.ts reads it): rad its wrist is bent off straight, the ways its back faces and its forearm and the grip it holds run, and which picture each hand (side, gripping or free) last showed. */
-export const handSeen = { drawn: false, bent: 0, back: { x: 0, y: 0, z: 1 } as Pt, fore: { x: 0, y: -1, z: 0 } as Pt, axis: { x: 0, y: 1, z: 0 } as Pt, pics: {} as Record<string, string> };
+export const handSeen = { drawn: false, bent: 0, back: { x: 0, y: 0, z: 1 } as Pt, fore: { x: 0, y: -1, z: 0 } as Pt, axis: { x: 0, y: 1, z: 0 } as Pt, pics: {} as Record<string, string>, free: null as null | { x: number; y: number; bent: number; fore: Pt } };
 
 /** One of your hands to draw: held up at `at` (m from the eye), seen at `sx`/`sy` on screen. */
 export interface HandHold {
@@ -213,5 +213,6 @@ export function drawHand(vp: { width: number; height: number; pixels: Uint32Arra
     handSeen.back = f.z;
     handSeen.axis = hold.grip.axis;
   }
+  else if (hold.gesture && !hold.fore) handSeen.free = { x: hold.sx, y: hold.sy, bent: Math.acos(Math.max(-1, Math.min(1, dot(F, f.y)))), fore: F };
   showHand(vp, hold, f, o, F, h);
 }

@@ -90,6 +90,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0.2,
     text: 'Augment: much stronger and a little wider, but costly and slow to channel.',
+    manner: { hand: { size: 1.28, weight: 0.5, tremble: 0.003, quick: -0.2 }, voice: { level: 1.25, pitch: 0.9, throat: 1.12, slow: 1.15 } },
     augment: augment({ power: 1.6, cost: 1.7, channel: 1.5, area: 1.15, adjective: 'Grand', look: { size: 1.35, density: 1.6, spread: 1.15, life: 1.15, strands: 1 } }),
   },
   swift: {
@@ -99,6 +100,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0,
     text: 'Augment: channels in a flash and flies faster, but hits softer.',
+    manner: { hand: { size: 0.88, weight: -0.2, quick: 0.8 }, voice: { slow: 0.68, pitch: 1.05 } },
     augment: augment({ power: 0.8, channel: 0.4, speed: 1.5, carried: true, adjective: 'Swift', look: { size: 0.8, life: 0.7, spread: 1.3, jitter: 0.6, streak: 1.4 } }),
   },
   wide: {
@@ -108,6 +110,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0.1,
     text: 'Augment: bursts, waves, novas and glyphs reach much further; an aura or brand spreads to friends near you. A little weaker.',
+    manner: { hand: { size: 1.18, sway: 0.006, hz: 0.8 }, voice: { slow: 1.3, level: 1.1 } },
     augment: augment({ power: 0.85, cost: 1.3, channel: 1.15, area: 1.7, carried: true, adjective: 'Wide', look: { density: 1.4, spread: 1.6, life: 1.2 } }),
   },
   twin: {
@@ -117,6 +120,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0.15,
     text: 'Augment: one more at once (fanned out, a wider echo, another friend), each weaker.',
+    manner: { hand: { again: 1, curl: 0.05 }, voice: { again: 1 } },
     augment: augment({ power: 0.75, cost: 1.5, channel: 1.25, copies: 1, adjective: 'Twin', look: { density: 0.8, strands: 1 } }),
   },
   seek: {
@@ -126,6 +130,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0.1,
     text: 'Augment: finds a target: bolts and glyphs steer, beams and waves turn, a nova lands on a foe, an aura or brand on a friend. Slower.',
+    manner: { hand: { sway: 0.011, hz: 2.4 }, voice: { rise: 3, breath: 0.1 } },
     augment: augment({ cost: 1.25, channel: 1.1, speed: 0.85, seek: 1, carried: true, adjective: 'Seeking', look: { swirl: 1.5, strands: 1 } }),
   },
   linger: {
@@ -135,6 +140,7 @@ export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 0,
     channel: 0.15,
     text: 'Augment: where it bursts it keeps working a while, and everything it leaves lasts twice as long. Weaker.',
+    manner: { hand: { quick: -0.4, weight: 0.15 }, voice: { slow: 1.5, breath: 0.2, rise: -1 } },
     augment: augment({ power: 0.8, cost: 1.3, channel: 1.2, lasting: 2, adjective: 'Lingering', look: { life: 1.6, density: 1.1 } }),
   },
 };

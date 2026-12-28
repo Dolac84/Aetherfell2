@@ -15,6 +15,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 8,
     channel: 0.15,
     text: 'Burns what it touches and sets dry things alight. Soaked into a body it keeps out cold and wet.',
+    manner: { hand: { weight: -0.3, tremble: 0.003, sway: 0.004, hz: 3.5, curl: 0.22, quick: 0.2 }, voice: { rasp: 0.35, level: 1.1, rise: 2 } },
     essence: {
       hit: [{ type: 'damage', amount: 10, kind: 'fire' }, { type: 'heat', amount: 1 }],
       burst: { radius: 1, effects: [{ type: 'heat', amount: 1 }] },
@@ -38,6 +39,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 7,
     channel: 0.15,
     text: 'Soaks bodies and ground and puts fires out. Heavy: bolts of it fall in an arc.',
+    manner: { hand: { weight: 0.25, sway: 0.016, hz: 0.9, curl: 0.12, quick: -0.2 }, voice: { slow: 1.2, throat: 1.08, breath: 0.12, rise: -1 } },
     essence: {
       hit: [{ type: 'damage', amount: 3, kind: 'blunt' }, { type: 'soak', amount: 1 }, { type: 'push', force: 3 }],
       burst: { radius: 2.4, effects: [{ type: 'soak', amount: 1 }] },
@@ -61,6 +63,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 9,
     channel: 0.2,
     text: 'Chills and slows, and freezes water into ice you can walk on. Soaked into a body it smothers flames.',
+    manner: { hand: { size: 0.9, tremble: 0.0035, jerk: 0.35 }, voice: { pitch: 1.06, breath: 0.4, level: 0.85, throat: 0.94 } },
     essence: {
       hit: [{ type: 'damage', amount: 8, kind: 'cold' }, { type: 'chill', amount: 1 }],
       burst: { radius: 2.6, effects: [{ type: 'chill', amount: 1 }] },
@@ -84,6 +87,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 6,
     channel: 0.1,
     text: 'Shoves and staggers, fans flames downwind and fills a sail. Soaked into a body it lifts it off the ground.',
+    manner: { hand: { size: 1.12, weight: -0.5, sway: 0.02, hz: 1.5, curl: 0.08, quick: 0.35 }, voice: { breath: 0.55, slow: 1.1, pitch: 1.05, rise: 1 } },
     essence: {
       hit: [{ type: 'push', force: 11, lift: 3 }, { type: 'status', id: 'staggered', ticks: 8 }],
       burst: { radius: 1.5, effects: [{ type: 'push', force: 4 }] },
@@ -106,6 +110,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 8,
     channel: 0.25,
     text: 'A blow of stone that batters and knocks off feet. Heavy. Soaked into a body it steadies it and restores stamina.',
+    manner: { hand: { size: 0.95, weight: 1, tremble: 0.001, quick: -0.1 }, voice: { pitch: 0.82, throat: 1.18, rasp: 0.3, slow: 1.15, rise: -2 } },
     essence: {
       hit: [{ type: 'damage', amount: 8, kind: 'blunt' }, { type: 'push', force: 5, lift: 4 }, { type: 'status', id: 'staggered', ticks: 12 }],
       burst: { radius: 1.2, effects: [{ type: 'damage', amount: 4, kind: 'blunt' }] },
@@ -129,6 +134,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 10,
     channel: 0.1,
     text: 'A crack of lightning that jolts and stuns; soaked bodies take double. Soaked into a body it quickens it.',
+    manner: { hand: { jerk: 0.95, tremble: 0.004, quick: 0.8 }, voice: { pitch: 1.12, slow: 0.72, level: 1.2, rasp: 0.2, rise: 4 } },
     essence: {
       hit: [{ type: 'damage', amount: 9, kind: 'shock' }, { type: 'status', id: 'staggered', ticks: 5 }],
       burst: { radius: 1.3, effects: [{ type: 'damage', amount: 4, kind: 'shock' }, { type: 'heat', amount: 0.5 }] },
@@ -153,6 +159,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 10,
     channel: 0.25,
     text: 'Closes wounds on whatever it reaches, friend or foe. Laid with Earth it sinks into rot.',
+    manner: { hand: { weight: -0.1, sway: 0.007, hz: 0.6, curl: 0.18, quick: -0.3 }, voice: { slow: 1.25, breath: 0.15, rise: 1, level: 0.9 } },
     essence: {
       hit: [{ type: 'heal', amount: 14 }],
       burst: { radius: 1.5, effects: [{ type: 'heal', amount: 5 }] },
@@ -177,6 +184,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     cost: 6,
     channel: 0.15,
     text: 'Your voice, let go somewhere else: it calls out where it lands and whoever hears comes to see. Rings ice, glass and clay apart. Soaked into a body it holds its noise in. Laid with Earth it is buried into silence.',
+    manner: { hand: { tremble: 0.007, size: 1.05 }, voice: { level: 1.3, slow: 1.35, again: 1 } },
     essence: {
       hit: [{ type: 'damage', amount: 4, kind: 'blunt' }, { type: 'damage', amount: 6, kind: 'sonic' }, { type: 'status', id: 'staggered', ticks: 14 }],
       burst: { radius: 2, effects: [{ type: 'voice', carry: 1 }, { type: 'damage', amount: 6, kind: 'sonic' }] },
@@ -205,6 +213,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     channel: 0,
     hidden: true,
     text: 'Life sunk into earth: decay that sickens and leaves a lingering cloud.',
+    manner: { hand: { weight: 0.5, sway: 0.008, hz: 2.2, curl: 0.35 }, voice: { pitch: 0.86, rasp: 0.7, breath: 0.25, rise: -3 } },
     essence: {
       hit: [{ type: 'damage', amount: 4, kind: 'poison' }, { type: 'status', id: 'poisoned', ticks: 160 }],
       burst: { radius: 1.8, effects: [{ type: 'status', id: 'poisoned', ticks: 100 }] },
@@ -228,6 +237,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     channel: 0,
     hidden: true,
     text: 'Sound buried in earth: whoever it takes makes no noise, cannot call for help and cannot speak a spell.',
+    manner: { hand: { size: 0.8, weight: 0.3, quick: -0.3 }, voice: { breath: 1, level: 0.4, slow: 1.2, rise: -2 } },
     essence: {
       hit: [{ type: 'status', id: 'silenced', ticks: 120 }],
       burst: { radius: 2.4, effects: [{ type: 'status', id: 'silenced', ticks: 70 }] },
@@ -252,6 +262,7 @@ const ELEMENT_RUNES: Record<RuneId, RuneDef> = {
     channel: 0,
     hidden: true,
     text: 'Fire through water: scalding cloud that does not catch, and staggers. Soaked into a body it sweats out cold and poison.',
+    manner: { hand: { weight: -0.4, sway: 0.014, hz: 1.8, curl: 0.15, tremble: 0.003 }, voice: { breath: 0.7, rasp: 0.15, rise: 2 } },
     essence: {
       hit: [{ type: 'damage', amount: 9, kind: 'fire' }, { type: 'status', id: 'staggered', ticks: 6 }],
       burst: { radius: 2.2, effects: [{ type: 'damage', amount: 3, kind: 'fire' }] },

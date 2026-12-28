@@ -109,6 +109,7 @@ export { fromAfar, paysIn, rackOf, waysBy, waysOf, worthIn, yieldsOf } from './f
 export { bodyHeight, bodyOf, grownBy, isYoung, errandRealm, growNeeds, lasting, needSpot, pickErrand, pressing, ticksPerHour, tooFull, wantOf } from './needs';
 
 export { composeSpell, spellFor, spellKey } from './spellcraft';
+export { castBeats, castManner, castPose, castProgress, gestureOf, looseTime } from './casting';
 export { runeRing } from './runeRing';
 export { describeSpell, effectWords } from './spellText';
 export { composeLook, essenceLook } from './spellLook';

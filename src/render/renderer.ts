@@ -19,7 +19,7 @@ import { ViewModel, type ViewFrame } from './entities/viewModel';
 import { CameraJolt } from './cameraJolt';
 import { CameraEye } from './cameraEye';
 import { ScreenFeel } from './screenFeel';
-import { CONTENT, airChill, snowShare, swimming, unsteady, isFloored } from '../content';
+import { CONTENT, airChill, snowShare, swimming, unsteady, isFloored, spellFor } from '../content';
 import type { Surface } from './vfx/glow';
 import { ViewGlider } from './entities/viewGlider';
 import { Particles } from './vfx/particles';
@@ -171,6 +171,8 @@ export class Renderer {
     }
     const by = e.type === 'thrown' ? state.entities.get(e.entity)?.thrownBy : null;
     if (by != null) this.sprites.thrown(by);
+    const spell = e.type === 'spellCast' ? spellFor(CONTENT, e.spell) : null;
+    if (spell && e.type === 'spellCast') this.sprites.castOff(e.entity, spell);
     if (e.type === 'hit') {
       this.hitFlash.set(e.target, 0.6);
       if (e.target === localId && e.damage > 0) this.hurt = Math.min(1, this.hurt + e.damage / 30);

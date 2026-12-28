@@ -1,12 +1,13 @@
 // Your bare hands in first person: fists that punch along the swing paths, the other hand at rest, guarding, or opened to cast.
-import type { MoteLook, SimEvent, SpellId, ViewmodelDef } from '../../types';
-import { CONTENT, spellFor } from '../../content';
-import { glowDisc } from '../vfx/glow';
+import type { SimEvent, SpellId, ViewmodelDef } from '../../types';
+import { CONTENT } from '../../content';
 import type { Surface } from '../vfx/glow';
 import { drawHand, type ArmLook, type HandHold } from './viewArm';
 import { mixShape } from './handRig';
 import { smooth, type Pose3 } from './viewPose';
+import { ViewCast } from './viewCast';
 import { ViewEat } from './viewEat';
+import type { ViewMotes } from './viewFx';
 
 type Point = { x: number; y: number; z: number };
 /** A chain climbed runs straight up through both fists. */
@@ -30,6 +31,8 @@ export interface HandsFrame {
   lone?: boolean;
   /** A spell being gathered (the caster's sheet). */
   channel: { spell: SpellId; t: number } | null;
+  /** Where the spell's motes go, painted over the hands. */
+  motes: ViewMotes;
   /** The walk's bob, the turn's drag and the item's weight on the main hand (m), shared by the other. */
   moved: Point;
   /** Your arms' colours and gear. */
@@ -43,24 +46,21 @@ export interface HandsFrame {
 }
 
 /**
- * Empty-handed, the fists follow the swing paths (viewFists.ts), knuckles first and the forearm straight behind them. Gathering a spell raises the left hand, armed or not, its glow swelling as the
- * spell readies. The left hand eases between places and slips below the view when nothing calls for it.
+ * Empty-handed, the fists follow the swing paths (viewFists.ts), knuckles first and the forearm straight behind them. A spell is worked by the left hand, armed or not, its own way for each form (viewCast.ts). The left hand eases between places and slips below the view when nothing calls for it.
  */
 export class ViewHands {
   private off: Point | null = null;
   private readonly offV = { x: 0, y: 0, z: 0 };
   /** True while the other hand is eating, taking or casting. */
   get busy(): boolean {
-    return this.eat.busy || this.freed !== null || this.fizzled > 0;
+    return this.eat.busy || this.cast.loosing || this.cast.fizzled > 0;
   }
 
   /** How far into holding a chain (0..1), and metres climbed (for the hand-over-hand). */
   climb = 0;
   private climbed = 0;
   private lastZ: number | null = null;
-  /** A spell just let go (its look, seconds since), or one that fizzled (seconds of shudder left). */
-  private freed: { look: MoteLook; t: number } | null = null;
-  private fizzled = 0;
+  private readonly cast = new ViewCast();
   private readonly eat = new ViewEat();
   /** The other hand's way (knuckles, back of the hand) and shape, eased toward what it is doing. */
   private readonly offWay = { fingers: { x: 0, y: 0, z: 1 }, back: { x: 0, y: 1, z: 0 }, shape: 'rest' as const };
@@ -73,31 +73,20 @@ export class ViewHands {
   onEvent(e: SimEvent, localId: number, def: ViewmodelDef['hands']): void {
     if (e.type === 'consumed' && e.entity === localId) this.eat.start(e.item, 'eat');
     else if (e.type === 'pickup' && e.player === localId && !this.eat.busy) this.eat.start(e.item, 'take');
-    else if (e.type === 'spellCast' && e.entity === localId) {
-      const sp = spellFor(CONTENT, e.spell);
-      if (sp) this.freed = { look: sp.look.motes, t: 0 };
-    } else if (e.type === 'fizzle' && e.entity === localId) this.fizzled = def.release.time;
+    this.cast.onEvent(e, localId, def.cast);
   }
 
   draw(vp: Surface, f: HandsFrame, def: ViewmodelDef['hands'], focal: number): void {
     const W = vp.width;
     const H = vp.height;
-    const sp = f.channel ? spellFor(CONTENT, f.channel.spell) : undefined;
-    const cast: { look: MoteLook; frac: number } | null = sp && f.channel ? { look: sp.look.motes, frac: Math.min(1, f.channel.t / Math.max(1, sp.channel)) } : null;
+    const cast = this.cast.step(f.channel, f.dt, f.time);
     this.climb += ((f.climbing ? 1 : 0) - this.climb) * (1 - Math.exp(-def.follow * f.dt));
     if (f.climbing && this.lastZ !== null) this.climbed += Math.min(0.5, Math.abs(f.eyeZ - this.lastZ));
     this.lastZ = f.eyeZ;
-    // Letting a spell go shoves the hand out toward the aim and flares its glow; a fizzle shudders it.
-    const rel = def.release;
-    let out = 0;
-    if (this.freed) {
-      const u = (this.freed.t += f.dt) / rel.time;
-      if (u >= 1) this.freed = null;
-      else out = u < rel.snap ? smooth(u / rel.snap) : 1 - smooth((u - rel.snap) / (1 - rel.snap));
-    }
-    this.fizzled = Math.max(0, this.fizzled - f.dt);
-    const judder = (this.fizzled / rel.time) * rel.judder;
-    const want = f.climbing || this.eat.busy || f.book ? def.away : cast || this.freed || this.fizzled > 0 ? def.cast : f.work > 0.5 && !f.lone ? def.work : def.away;
+    const fizzled = this.cast.fizzled;
+    const judder = (fizzled / def.cast.fizzle) * def.cast.judder;
+    const want = f.climbing || this.eat.busy || f.book ? def.away : (cast ?? (fizzled > 0 ? def.work : f.work > 0.5 && !f.lone ? def.work : def.away));
+    const rate = cast ? def.cast.follow : def.follow;
     const off = this.off ?? (this.off = { ...def.away });
     // Eating or drinking takes the other hand at once (it comes back up from below after).
     if (this.eat.busy || f.book) {
@@ -108,7 +97,7 @@ export class ViewHands {
     for (let left = f.dt; left > 1e-6; left -= 1 / 240) {
       const h = Math.min(left, 1 / 240);
       for (const a of ['x', 'y', 'z'] as const) {
-        this.offV[a] += ((want[a] - off[a]) * def.follow - 2 * this.offV[a]) * def.follow * h;
+        this.offV[a] += ((want[a] - off[a]) * rate - 2 * this.offV[a]) * rate * h;
         off[a] += this.offV[a] * h;
       }
     }
@@ -117,11 +106,17 @@ export class ViewHands {
       return { x: W / 2 + p.x * sc, y: H / 2 - p.y * sc, s: def.size * sc, p };
     };
     const paint = (h: { x: number; y: number; s: number; p: Point }, side: number, how: Pick<HandHold, 'grip' | 'gesture' | 'shape'>): void => drawHand(vp, { at: h.p, sx: h.x, sy: h.y, side, look: f.look, r: f.r, g: f.g, b: f.b, ...how });
-    // The other hand's gesture: open and reaching for a spell (curling as it gathers), flung open to let it go, clenched on a fizzle.
+    // The other hand's gesture: the spell's own, clenched on a fizzle, or what it is at.
     const gest = def.gestures;
-    const g = cast ? gest.cast : this.freed ? gest.release : this.fizzled > 0 ? gest.fizzle : f.guard ? gest.guard : f.work > 0.5 ? gest.work : gest.rest;
-    const shapeTo = cast ? (mixShape(this.mixed, def.shapes.open, def.shapes.claw, cast.frac * 0.7), this.mixed) : def.shapes[g.shape];
-    const ks = this.wayReady ? 1 - Math.exp(-def.shapeRate * f.dt) : 1;
+    const g = cast ?? (fizzled > 0 ? gest.fizzle : f.guard ? gest.guard : f.work > 0.5 ? gest.work : gest.rest);
+    let shapeTo = def.shapes['shape' in g ? g.shape : 'rest'];
+    if (cast) {
+      mixShape(this.mixed, def.shapes[cast.from], def.shapes[cast.to], cast.mix);
+      // Restless elements keep the fingers working, one after another.
+      for (let i = 0; i < 4; i++) this.mixed.curl[i] = Math.max(0, Math.min(1, (this.mixed.curl[i] ?? 0) + Math.sin(f.time * cast.play.hz * 6.3 + i * 0.9) * cast.play.curl));
+      shapeTo = this.mixed;
+    }
+    const ks = this.wayReady ? 1 - Math.exp(-(cast ? def.cast.shape : def.shapeRate) * f.dt) : 1;
     this.wayReady = true;
     mixShape(this.offShape, this.offShape, shapeTo, ks);
     for (const [w, to] of [[this.offWay.fingers, g.fingers], [this.offWay.back, g.back]] as const) {
@@ -129,32 +124,13 @@ export class ViewHands {
       w.y += (to.y - w.y) * ks;
       w.z += (to.z - w.z) * ks;
     }
-    // A gathering spell trembles the hand a little as it nears its full strength.
-    const shiver = cast ? cast.frac * def.shiver : 0;
-    const shake = shiver + judder;
     // It changes sides only out of view.
     if (off.y < -0.45 || !this.wayReady) this.side = f.swapped ? -1 : 1;
     const m = this.side;
-    const left = at({ x: off.x * m + f.moved.x + rel.push.x * m * out + Math.sin(f.time * 47) * shake, y: off.y + f.moved.y + rel.push.y * out + Math.cos(f.time * 39) * shake, z: off.z + f.moved.z + rel.push.z * out });
-    if (left.y - left.s * 2.5 < H) {
-      paint(left, -m, { gesture: this.offWay, shape: this.offShape });
-      if (this.freed) {
-        const fade = 1 - this.freed.t / rel.time;
-        const c = this.freed.look.core;
-        const e = this.freed.look.edge;
-        const r = left.s * def.glow * rel.flare * (0.6 + 0.4 * fade);
-        glowDisc(vp, left.x, left.y - left.s * 1.1, r * 1.8, e.r, e.g, e.b, 0.4 * fade);
-        glowDisc(vp, left.x, left.y - left.s * 1.1, r, c.r, c.g, c.b, 0.8 * fade);
-      }
-      if (cast) {
-        const c = cast.look.core;
-        const e = cast.look.edge;
-        const pulse = 1 + Math.sin(f.time * 9) * 0.12;
-        const r = left.s * (def.glow + cast.frac * def.glow * 1.5) * pulse;
-        glowDisc(vp, left.x, left.y - left.s * 1.1, r * 1.8, e.r, e.g, e.b, 0.2 + cast.frac * 0.25);
-        glowDisc(vp, left.x, left.y - left.s * 1.1, r, c.r, c.g, c.b, 0.45 + cast.frac * 0.4);
-      }
-    }
+    const left = at({ x: off.x * m + f.moved.x + Math.sin(f.time * 47) * judder, y: off.y + f.moved.y + Math.cos(f.time * 39) * judder, z: off.z + f.moved.z });
+    if (left.y - left.s * 2.5 < H) paint(left, -m, { gesture: this.offWay, shape: this.offShape });
+    const turned = (v: Point): Point => ({ x: -v.x * m, y: v.y, z: v.z });
+    this.cast.paint(vp, left.p, turned(this.offWay.fingers), turned(this.offWay.back), cast?.to === 'point', def.size, at, f.motes, def.cast, f.dt, f.time);
     if (this.climb > 0.01) {
       // Each hand reaches up the chain in turn as the other pulls down; both slide up into view as you take hold.
       const c = def.climb;

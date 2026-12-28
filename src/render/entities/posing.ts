@@ -106,7 +106,8 @@ export function poseSolids(asm: Pick<Assembled, 'solids' | 'joints' | 'def' | 'm
   const post = move && !layered ? undefined : CONTENT.postures[base];
   const loop = post?.drive !== 'rise';
   const pu = post && !loop ? (nb > 1 ? bf / (nb - 1) : 0) : bf / nb;
-  const ou = over ? (frame % no) / no : 0;
+  const oneWay = over?.drive === 'cast';
+  const ou = over ? (frame % no) / (oneWay ? Math.max(1, no - 1) : no) : 0;
   const step = MOVE_STEPS[mf] ?? MOVE_STEPS[0]!;
   const [af, as] = airOf(air);
   const airSpeed = Math.hypot(af, as);
@@ -129,7 +130,7 @@ export function poseSolids(asm: Pick<Assembled, 'solids' | 'joints' | 'def' | 'm
     const laid = over && p.act ? over.roles[p.act] : undefined;
     // A move played over legs turns only the roles it names; the rest walk, step or stand as they were.
     const moved = !!move && !!p.act && (!layered || !!move.roles[p.act]);
-    if (laid) turn = turnAt(laid, ou, true);
+    if (laid) turn = turnAt(laid, ou, !oneWay);
     else if (moved) {
       const keys = move.roles[p.act!];
       const a = keyTurn(keys, step[0]);

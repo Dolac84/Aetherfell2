@@ -1,5 +1,5 @@
 // Every effect's particles (blows, fire, splashes, spells, rain splashes) from events and emitters, into the one particle system
-import { type BurstDef, GROUND_Z, type MoteLook, type ParticleKind, type ReadonlyTiles, type ReadonlyVolume, type SimEvent, type SimState, type SpellLook, type Vec2 } from '../../types';
+import { type BurstDef, type CastGather, GROUND_Z, type MoteLook, type ParticleKind, type ReadonlyTiles, type ReadonlyVolume, type SimEvent, type SimState, type SpellLook, type Vec2 } from '../../types';
 import { CONTENT, composeSpell, heldLight, itemDef, spellFor, thingDef } from '../../content';
 import type { Env } from '../lighting';
 import { emitFire, type FireSink } from './fireEmitter';
@@ -12,7 +12,7 @@ import { footfall } from './footfalls';
 import { eventPuffs } from './eventPuffs';
 import { emitRapids, emitSplash } from './splashEmitter';
 import { dropLeaves, shakeLeaves } from './leafFall';
-import { spellBeam, spellBurst, spellCone, spellGlow, spellHand, spellNova, spellTrail, spellWard, type SpellSink } from './spellEmitters';
+import { spellBeam, spellBurst, spellCone, spellGlow, spellGather, spellHand, spellLoose, spellNova, spellTrail, spellWard, type SpellSink } from './spellEmitters';
 import { type KindMote, fx } from './particleKinds';
 import { Motes } from './motes';
 import type { Gusts } from './moteGusts';
@@ -50,6 +50,10 @@ export class Particles implements FireSink, MoteSink, SpellSink {
 
   spellGlow(look: SpellLook, x: number, y: number, z: number, radius: number, height: number, dt: number): void {
     spellGlow(this, look, x, y, z, radius, height, dt);
+  }
+
+  spellGather(look: SpellLook, g: CastGather, x: number, y: number, z: number, angle: number, ready: number, lit: number, dt: number): void {
+    spellGather(this, look, g, x, y, z, angle, ready, lit, dt);
   }
 
   /** A world mote of one of the fixed kinds. */
@@ -156,11 +160,13 @@ export class Particles implements FireSink, MoteSink, SpellSink {
       case 'charge': {
         const c = state.entities.get(e.entity);
         if (!c) break;
-        // A caster gathering a spell shows that spell's own motes at its hand; a fighter gleams as the blow peaks.
-        const ch = c.actor?.sheet.channel?.spell;
-        const sp = ch ? spellFor(CONTENT, ch) : null;
-        if (sp) spellHand(this, sp.look, c.pos.x, c.pos.y, c.z, c.angle);
-        else if (e.stage === 'full') this.play(fx('chargeGleam'), e.x + Math.cos(c.angle) * 0.6, e.y + Math.sin(c.angle) * 0.6, c.z + 1.2);
+        if (e.stage === 'full') this.play(fx('chargeGleam'), e.x + Math.cos(c.angle) * 0.6, e.y + Math.sin(c.angle) * 0.6, c.z + 1.2);
+        break;
+      }
+      case 'chant': {
+        const c = state.entities.get(e.entity);
+        const sp = spellFor(CONTENT, e.spell);
+        if (c && sp) spellHand(this, sp.look, c.pos.x, c.pos.y, c.z, c.angle);
         break;
       }
       case 'runeLinked': {
@@ -192,7 +198,7 @@ export class Particles implements FireSink, MoteSink, SpellSink {
         else if (del.type === 'cone') spellCone(this, d.look, c.pos.x, c.pos.y, c.z + 1.3, c.angle, del.range, del.width);
         // A sprite's shot leaves the sprite itself, not a hand.
         if (c.projectile) spellBurst(this, d.look, c.pos.x, c.pos.y, c.z, 0.3);
-        else if (del.type !== 'body') spellHand(this, d.look, c.pos.x, c.pos.y, c.z, c.angle);
+        else spellLoose(this, d.look, del.type, c.pos.x, c.pos.y, c.z, c.angle);
         break;
       }
       case 'footstep':

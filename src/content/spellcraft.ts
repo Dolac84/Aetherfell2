@@ -144,6 +144,7 @@ function compose(c: Content, runes: readonly RuneId[]): Composed {
     name: [...adjectives, ...counted(els.map((e) => e.def.name)), noun].join(' '),
     words: defs.map((d) => d.word).join(' '),
     runes: [...runes],
+    elements: els.map((e) => e.id),
     cost: Math.max(1, Math.round(defs.reduce((s, d) => s + d.cost, 0) * cost)),
     channel: Math.max(2, Math.round(defs.reduce((s, d) => s + d.channel, 0) * channel * 20)),
     power,

@@ -1,6 +1,6 @@
 import { PropRocks } from './propRocks';
 import type { DrawnBody } from '../vfx/crumble';
-import type { Entity, ReadonlyTiles, SimState, ThingDef } from '../../types';
+import type { Entity, ReadonlyTiles, SimState, ThingDef, SpellDef } from '../../types';
 import { CONTENT, grownBy, isFloored, itemDef, mended, parseGear, thingDef } from '../../content';
 import { lerp } from '../lighting';
 import { sideFrom, type Projection } from '../raycaster/camera';
@@ -186,6 +186,9 @@ export class SpriteRenderer {
   }
 
   /** Someone threw an item: their body plays the throw. */
+  castOff(id: number, spell: SpellDef): void {
+    this.art.castOff(id, spell);
+  }
   thrown(id: number): void {
     this.art.thrown(id);
   }

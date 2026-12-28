@@ -36,6 +36,7 @@ function loudness(ctx: SimContext, ev: SimEvent): number {
   // A thrown voice is nowhere near its owner: a hush on them does not hold it in.
   if (ev.type === 'voiceThrown') return m * ev.carry;
   const quiet = hush(ctx, ev);
+  if (ev.type === 'chant') return m * ev.loud * quiet;
   if (ev.type !== 'footstep') return m * quiet;
   const e = ctx.state.entities.get(ev.entity);
   if (!e) return 0;

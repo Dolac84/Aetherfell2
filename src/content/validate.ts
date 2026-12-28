@@ -115,6 +115,7 @@ export function validateContent(c: Content): string[] {
   }
   for (const [id, it] of Object.entries(c.items)) if (it.teaches) need(it.teaches in c.runes, `item '${id}'`, `rune '${it.teaches}'`);
   for (const [id, r] of Object.entries(c.runes)) {
+    need(!!r.form || (!!r.manner?.hand && !!r.manner.voice), `rune '${id}'`, 'its way of bending the hand and voice (`manner`)');
     const w = `rune '${id}'`;
     if ((r.essence ? 1 : 0) + (r.form ? 1 : 0) + (r.augment ? 1 : 0) !== 1) out.push(`${w}: must be exactly one of essence, form or augment`);
     for (const t of r.essence?.twists ?? []) need(!!c.runes[t.with]?.essence && !!c.runes[t.into]?.essence, w, `twist elements '${t.with}' and '${t.into}'`);

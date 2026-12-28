@@ -43,7 +43,9 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
   const amb = AMBIENT_SOUNDS[name];
   const what = opts.what ?? 'call';
   let fire: () => void;
-  if (events.includes(name)) fire = () => a.onEvent(eventOf(name, st, opts), sim.state, me.id);
+  // A spell is spoken for as long as it takes, by someone seen at it.
+  if (name === 'chant') fire = () => { const sheet = who.actor?.sheet; if (sheet) sheet.channel = { spell: opts.spell ?? 'fire', t: 0 }; a.onEvent(eventOf(name, st, opts), sim.state, me.id); };
+  else if (events.includes(name)) fire = () => a.onEvent(eventOf(name, st, opts), sim.state, me.id);
   else if (name === 'voice') {
     if (!VOICES.includes(what) && !thingDef(CONTENT, who.def).speech) throw new Error(`voice what=${VOICES.join('|')}`);
     fire = () => a.say(who, what as 'call', 1);
@@ -73,6 +75,7 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
   }
   const buf = await off.startRendering();
   if (who !== me) sim.state.entities.delete(who.id);
+  delete me.actor?.sheet.channel;
   if (broke) throw broke;
   const from = Math.round(LEAD * RATE);
   const both = new Int16Array((buf.length - from) * 2);

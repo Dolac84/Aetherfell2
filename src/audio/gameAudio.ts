@@ -26,6 +26,7 @@ import { CraftSounds } from './craftSounds';
 import { HullSounds } from './hullSounds';
 import { SurfSounds } from './surfSounds';
 import { HeartSounds } from './heartSounds';
+import { CastSounds } from './castSounds';
 import { MagicSounds } from './magicSounds';
 import { AirSounds } from './airSounds';
 import { PoseSounds } from './poseSounds';
@@ -79,6 +80,7 @@ export class GameAudio {
   private work = new WorkSounds();
   private beats = new BeatSounds();
   private magic = new MagicSounds();
+  private casts = new CastSounds();
   private air = new AirSounds();
   private poses = new PoseSounds();
   private stands = new ThingSounds();
@@ -354,6 +356,7 @@ export class GameAudio {
     this.work.onEvent(this, ev, localId);
     this.hearts.onEvent(this, ev, localId);
     this.magic.onEvent(this, ev);
+    this.casts.onEvent(this, ev, state, localId ?? -1);
     this.self.onEvent(this, ev, state, localId);
   }
 
@@ -402,6 +405,7 @@ export class GameAudio {
     this.work.update(this, state, me);
     this.beats.update(this, state, me);
     this.magic.update(this, state, me, dt);
+    this.casts.update(this, state, me);
     this.air.update(this, state, me, dt);
     this.poses.update(this, state, me, dt);
     this.stands.update(this, state, me, dt);

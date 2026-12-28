@@ -17,7 +17,7 @@ export const engine = {
   amb: {},
   ctx: { currentTime: 0, sampleRate: 48000 },
   room: { points: () => [], now: { enclosed: 0 } },
-  emitters: { take: () => ({}) },
+  emitters: { take: () => ({}), hold: () => undefined },
   spatial: () => ({}),
   layer: () => layer,
   burst: (_o: unknown, _t: number, dur: number, level: number, _k: string, freq: number) => played.push({ freq, level, dur, wet: false }),

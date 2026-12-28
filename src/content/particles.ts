@@ -7,7 +7,7 @@ import type { ParticleDef, ParticleKind, SpellPart } from '../types';
 export const PARTICLE_RULES = { pixel: 0.1, max: 30000, near: [0.3, 1.8], gustLift: 0.35, streakMost: 40 } as const;
 
 /** How solid each part of a spell is drawn (1 = solid); a spell's `anchors` draw those parts solid. Spells read as light, the bolt itself as their anchor. */
-export const SPELL_OPACITY: Record<SpellPart, number> = { body: 1, strand: 0.45, shed: 0.3, wake: 0.25, hand: 0.35, burst: 0.45, cone: 0.35, nova: 0.4, ward: 0.3, beam: 0.6, glow: 0.3 };
+export const SPELL_OPACITY: Record<SpellPart, number> = { body: 1, strand: 0.45, shed: 0.3, wake: 0.25, hand: 0.35, burst: 0.45, cone: 0.35, nova: 0.4, ward: 0.3, beam: 0.6, glow: 0.3, gather: 0.55 };
 
 const STILL = { swirl: 0, jitter: 0, drag: 0 } as const;
 

@@ -55,6 +55,10 @@ export class LightMap {
     };
     for (const e of state.entities.values()) {
       const d = thingDef(CONTENT, e.def);
+      // A spell gathering in a hand lights the caster and what stands by, brighter as it readies.
+      const ch = e.actor?.sheet.channel;
+      const spell = ch ? spellFor(CONTENT, ch.spell) : null;
+      if (ch && spell && near(e.pos.x, e.pos.y, 10)) add(spell.light, 0.25 + 0.6 * Math.min(1, ch.t / spell.channel), e.pos.x + Math.cos(e.angle) * 0.6, e.pos.y + Math.sin(e.angle) * 0.6, e.z + 1.3, e.id, false);
       // A thing's own light, a bolt's, or the light of what an actor holds in its hand.
       const held = e.projectile || d.light ? undefined : heldLight(CONTENT, e);
       const L = e.projectile ? spellFor(CONTENT, e.projectile.spell)?.light : d.light ?? held;

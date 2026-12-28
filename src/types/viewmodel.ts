@@ -81,7 +81,7 @@ export interface HandGestureDef {
   back: { x: number; y: number; z: number };
   shape: HandShapeId;
 }
-export type HandGesture = 'rest' | 'guard' | 'cast' | 'release' | 'fizzle' | 'work' | 'reach' | 'hold' | 'draw';
+export type HandGesture = 'rest' | 'guard' | 'fizzle' | 'work' | 'reach' | 'hold' | 'draw';
 /** How a hand closes round a thing held: square across the palm, or diagonally (at most `slant` rad) when it points on along the forearm; the wrist bends at most `bend` rad toward the palm or the back of the hand; closed as `shape`. */
 export interface HandGripDef {
   slant: number;
@@ -162,13 +162,11 @@ export interface ViewmodelDef {
   inertia: { side: number; up: number; ahead: number; stiff: number; damp: number; most: number; tilt: number; reset: number };
   /**
    * Bare hands (render/entities/viewHands.ts): fists `size` m from middle to knuckles, in your own skin, on your arm (`arm`). The other (left)
-   * hand stays `away` below the view unless it has something to do: at `work` holding the piece you work, at `cast` while you gather a spell (glowing `glow` of its
-   * size, more as it readies, trembling `shiver` m when nearly ready);
+   * hand stays `away` below the view unless it has something to do: at `work` holding the piece you work, working a spell its own way (`cast`);
    * it moves there on a spring of `follow` rad/s. Places are like a HandPose's: m right, up and ahead of the eye. The bare right fist
    * is held and thrown by `punch`.
    * Holding a chain, what is held goes down and both fists grip it at `climb` (each `x` m either side), reaching
-   * `reach` m up and down in turn, one hand's pull every `grip` m climbed. Letting a spell go shoves the hand out by
-   * `release.push` (out in `snap` of `time` s, then back) with its glow flared `flare` times; a fizzle judders it `judder` m.
+   * `reach` m up and down in turn, one hand's pull every `grip` m climbed.
    */
   hands: {
     size: number;
@@ -182,7 +180,12 @@ export interface ViewmodelDef {
      */
     arm: { shoulder: { x: number; y: number; z: number }; upper: number; fore: number; elbowAt: { x: number; y: number; z: number }; bend: { x: number; y: number; z: number }; wrist: number; elbow: number; inHand: number; near: number; ulnar: number; radial: number; fade: { from: number; to: number }; held: { ulnar: number; radial: number; level: number }; sleeve: string; glove: { rgb: number; surface: Surface }; cuff: number; steps: number; curls: number; pixel: number; tones: readonly number[]; region: string };
     work: { x: number; y: number; z: number };
-    cast: { x: number; y: number; z: number };
+    /**
+     * A spell in the left hand (render/entities/viewCast.ts; the gesture itself is content/castGestures.ts): the hand keeps up with it at `follow` rad/s and closes at `shape`/s.
+     * Its light is `glow` hand sizes across, `swell` more as it readies, `flare` times that as it goes and as each rune is worked in, held `ball` hand sizes in front of the palm
+     * (`tip` along a pointing finger); `motes` scales what gathers there, drawn in at `pull`/s. A fizzle judders the hand `judder` m for `fizzle` s.
+     */
+    cast: { follow: number; shape: number; glow: number; swell: number; flare: number; ball: number; tip: number; motes: number; pull: number; judder: number; fizzle: number };
     away: { x: number; y: number; z: number };
     climb: { x: number; y: number; z: number; reach: number; grip: number };
     /**
@@ -195,7 +198,6 @@ export interface ViewmodelDef {
     grips: Readonly<Record<string, HandGripDef>> & { default: HandGripDef };
     gestures: Readonly<Record<HandGesture, HandGestureDef>>;
     hold: { y: number; z: number };
-    release: { push: { x: number; y: number; z: number }; time: number; snap: number; flare: number; judder: number };
     /**
      * Eating or drinking (render/entities/viewEat.ts): the thing's picture, `size` m across, comes up in the other hand
      * from `from` to `to` over `rise` of `time` s, leans `lean` rad and tips `tip` rad more toward you, and goes down over `fall`.
@@ -205,8 +207,6 @@ export interface ViewmodelDef {
     /** The runebook raised (render/entities/viewRunes.ts), thrust from `from` to `to`, `size` m a picture width, leaning `lean` rad and `tip` more when up; its timing is content/runeShow.ts. */
     book: Omit<BringDef, 'time' | 'rise' | 'fall'>;
     follow: number;
-    glow: number;
-    shiver: number;
   };
   /** While you swing or wind up, the walk's bob on the hand fades out (and back in after) at this rate (1/s). */
   bobFade: number;

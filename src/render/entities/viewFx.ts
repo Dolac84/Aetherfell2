@@ -19,11 +19,24 @@ interface Mote {
   b: number;
   /** 'spark', 'ember' and 'wisp' add light; 'drop' and 'puff' cover what is behind. */
   kind: 'spark' | 'drop' | 'puff' | 'ember' | 'wisp';
+  /** Drawn in to here, while it is there to draw them. */
+  to?: PullSpot;
 }
+
+/** A moving spot motes are drawn to at `k`/s; `k` 0 lets them go. */
+export interface PullSpot {
+  x: number;
+  y: number;
+  k: number;
+}
+
+/** How a spell's substance shows this near: light, spitting sparks, drops or smoke. */
+const nearKind = (m: MoteLook): Mote['kind'] => (m.glow >= 0.5 ? (m.streak >= 3 && m.jitter > 1 ? 'spark' : 'wisp') : m.soft >= 0.5 ? 'puff' : 'drop');
 
 export class ViewMotes {
   private readonly motes: Mote[] = [];
   private spawnBrand = 0;
+  private spawnCast = 0;
 
   /** A spell soaked into the weapon: its colours glow along the blade (from its middle `mid` to `tip`) and motes drift off it. */
   brand(vp: Surface, mid: { x: number; y: number }, tip: { x: number; y: number }, m: MoteLook, f: { time: number }, dt: number, H: number): void {
@@ -54,6 +67,39 @@ export class ViewMotes {
     glowDisc(vp, tip.x, tip.y, 9 * scale * pulse, m.core.r, m.core.g, m.core.b, 0.3);
   }
 
+  /** One mote of a spell's own substance at (x, y) px. */
+  private bit(m: MoteLook, x: number, y: number, vx: number, vy: number, life: number, scale: number, to?: PullSpot): void {
+    const c = Math.random() < 0.55 ? m.core : m.edge;
+    this.motes.push({ x, y, vx, vy, life, age: 0, size: (1 + Math.min(2.5, m.size * 9) * Math.random()) * scale, r: c.r, g: c.g, b: c.b, kind: nearKind(m), ...(to ? { to } : {}) });
+  }
+
+  /** A spell gathering at `to`: each of its elements (`parts`) drawn in out of the air from `r` px round it, winding as it comes; `k` 0..1 how thick. */
+  gather(parts: readonly MoteLook[], to: PullSpot, r: number, k: number, dt: number, H: number): void {
+    const scale = H / 200;
+    this.spawnCast = Math.min(12, this.spawnCast + dt * 95 * k);
+    for (; this.spawnCast >= 1; this.spawnCast--) {
+      const m = parts[Math.random() < 0.55 ? 0 : Math.floor(Math.random() * parts.length)];
+      if (!m) return;
+      const a = Math.random() * Math.PI * 2;
+      const d = r * (0.6 + Math.random() * 0.6);
+      const wind = d * (1.5 + m.swirl * 2);
+      this.bit(m, to.x + Math.cos(a) * d, to.y + Math.sin(a) * d, -Math.sin(a) * wind + (Math.random() - 0.5) * m.jitter * 14 * scale, Math.cos(a) * wind - m.lift * 3 * scale, 0.28 + Math.random() * 0.25, scale, to);
+    }
+  }
+
+  /** A spell leaving the hand at (x, y) px: its elements burst off along (vx, vy) px/s, fanned `wide` rad. */
+  burst(parts: readonly MoteLook[], x: number, y: number, vx: number, vy: number, wide: number, n: number, H: number): void {
+    const a0 = Math.atan2(vy, vx);
+    const v = Math.max(H * 0.25, Math.min(H * 1.6, Math.hypot(vx, vy)));
+    for (let i = 0; i < n; i++) {
+      const m = parts[i % parts.length];
+      if (!m) return;
+      const a = a0 + (Math.random() - 0.5) * wide;
+      const s = v * (0.3 + Math.random() * 0.8);
+      this.bit(m, x, y, Math.cos(a) * s, Math.sin(a) * s, 0.2 + Math.random() * 0.35, H / 200);
+    }
+  }
+
   /** `n` motes thrown off at (x, y) px, about along (vx, vy) px/s and scattered round it (drops of what a blade struck, sparks off a hard one). */
   fling(x: number, y: number, vx: number, vy: number, n: number, kind: 'drop' | 'spark', c: { r: number; g: number; b: number }, H: number): void {
     const v = Math.hypot(vx, vy);
@@ -81,9 +127,16 @@ export class ViewMotes {
       const t = m.age / m.life;
       const px = m.x;
       const py = m.y;
+      if (m.to && m.to.k > 0) {
+        const e = 1 - Math.exp(-m.to.k * (0.4 + t) * dt);
+        m.vx += ((m.to.x - m.x) * m.to.k - m.vx) * e;
+        m.vy += ((m.to.y - m.y) * m.to.k - m.vy) * e;
+      }
       m.x += m.vx * dt;
       m.y += m.vy * dt;
-      if (m.kind === 'spark' || m.kind === 'drop' || m.kind === 'ember') {
+      if (m.to && m.to.k > 0) {
+        // Falls no way but in.
+      } else if (m.kind === 'spark' || m.kind === 'drop' || m.kind === 'ember') {
         m.vy += g * dt;
         m.vx *= 1 - dt * 1.2;
       } else if (m.kind === 'puff') {

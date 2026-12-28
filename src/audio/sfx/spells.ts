@@ -2,6 +2,7 @@ import type { Content, Effect, RuneId, SpellDef, StatusDef } from '../../types';
 import type { AudioEngine } from '../engine';
 import { clamp, hashString, jit, rint, rnd, stable } from './vary';
 import { ELEMENT_RUNS } from './spellRuns';
+import { DIAL_SOUNDS, ELEMENT_STRIKES, FORM_WINDS } from './runeStrikes';
 import { DELIVERY_SOUNDS, ELEMENT_SOUNDS, type Element, type SoundLayer } from './spellVoices';
 
 /**
@@ -12,8 +13,7 @@ import { DELIVERY_SOUNDS, ELEMENT_SOUNDS, type Element, type SoundLayer } from '
  * tinkles, push whooshes, blunt force rumbles, healing chimes. The delivery shapes the sound
  * (a fast bolt is short and bright, a lobbed orb thumps, a wave sweeps, a nova blooms outward, a
  * ward swells inward), power makes it deeper and louder, and the spell colour tints it.
- * On top, each rune sings its own note (from its spoken word), so a spell has a little melody
- * players learn by ear, tuned to the key the music is in.
+ * Nothing in a cast is a note for its own sake: every rune is heard as what it is (runeStrikes.ts), and spoken (chant.ts).
  *
  * A new rune or status needs no audio code: its effects already say how it sounds. The recipes
  * themselves are data in spellVoices.ts.
@@ -223,8 +223,8 @@ function runeSemitone(c: Content, id: RuneId): number {
   return degree + octave;
 }
 
-/** Casting: the elements in the spell's shape, then each rune singing its note. `own`: the caster's seed, for every hand shapes magic a little its own way. */
-export function castSpell(e: AudioEngine, out: AudioNode, t: number, c: Content, s: SpellDef, keyRoot: number, own = 0): void {
+/** Letting go: the elements in the spell's shape, and what its augments do to them. `own`: the caster's seed, for every hand shapes magic a little its own way. */
+export function castSpell(e: AudioEngine, out: AudioNode, t: number, c: Content, s: SpellDef, own = 0): void {
   const sh = shapeOf(s);
   sh.p *= 1 + 0.12 * stable(own, 1);
   sh.dur *= 1 + 0.15 * stable(own, 2);
@@ -242,7 +242,34 @@ export function castSpell(e: AudioEngine, out: AudioNode, t: number, c: Content,
     const top = els[0];
     if (top) playElement(e, out, t + sh.dur * 0.4, top[0], top[1] * 0.6, sh, 'burst', big);
   }
-  runeMotif(e, out, t, c, s.runes, keyRoot, 0.04);
+  for (const id of new Set(s.runes)) dialSounds(e, out, t, c, id, sh.level * 0.4, clamp(sh.dur, 0.35, 0.8));
+  // Each one more leaves on the heels of the last, a little higher and fainter.
+  const lead = els[0];
+  for (let k = 1; k < Math.min(3, s.copies) && lead; k++) playElement(e, out, t + 0.09 * k, lead[0], lead[1] * (0.6 - k * 0.15), { ...sh, p: sh.p * (1 + 0.12 * k), dur: sh.dur * 0.7 }, 'cast');
+}
+
+/** What an augment does, heard; false for a rune that turns no dial. */
+function dialSounds(e: AudioEngine, out: AudioNode, t: number, c: Content, id: RuneId, level: number, dur: number): boolean {
+  const a = c.runes[id]?.augment;
+  if (!a) return false;
+  for (const d of DIAL_SOUNDS) if (a[d.dial] > d.over) playLayers(e, out, t, d.layers, 1, level, dur, 0.02, 1, 1);
+  return true;
+}
+
+/** One rune worked in, `dur` s long: an element's stuff caught in the hand, a form's stir of the air, an augment's push. */
+export function runeStrike(e: AudioEngine, out: AudioNode, t: number, c: Content, id: RuneId, level: number, dur: number): void {
+  const r = c.runes[id];
+  if (!r || dialSounds(e, out, t, c, id, level * 0.4, dur)) return;
+  if (r.form) return playLayers(e, out, t, FORM_WINDS[r.form.delivery.type], 1, level * 0.9, dur * 1.2, 0.03, 1, 1);
+  const top = ranked(elementsOf(c, r.essence?.hit ?? []), 1)[0]?.[0] ?? 'arcane';
+  const rows = ELEMENT_STRIKES[top];
+  playLayers(e, out, t, rows ?? ELEMENT_SOUNDS[top].cast, jit(1, 0.06), level * (rows ? 0.4 : 1), dur, 0.01, 1, 1);
+}
+
+/** The form's wind-up under the words, `secs` long. */
+export function windUp(e: AudioEngine, out: AudioNode, t: number, s: SpellDef, secs: number): void {
+  const sh = shapeOf(s);
+  playLayers(e, out, t, FORM_WINDS[s.delivery.type], sh.p, sh.level * 0.5, Math.max(0.15, secs), 0.05, 1, 1);
 }
 
 /** One breath of a spell at work (flying, lingering, clinging, gathering): its elements' own hiss or hum, `dur` seconds long, `rise` its pitch. */
@@ -266,7 +293,7 @@ export function burstSpell(e: AudioEngine, out: AudioNode, t: number, c: Content
   for (const [el, w] of els) playElement(e, out, t, el, w, sh, 'burst', big);
 }
 
-/** The runes of a spell sung as a quick rising figure in the current key. */
+/** Runes sung as a quick rising figure in the current key (wounds closing; a cast has no tune). */
 export function runeMotif(e: AudioEngine, out: AudioNode, t: number, c: Content, runes: readonly RuneId[], keyRoot: number, level: number): void {
   // keyRoot is a pitch class (0 = C); the figure sits around the octave above middle C.
   const base = 523.25 * Math.pow(2, keyRoot / 12);
@@ -291,7 +318,8 @@ export function statusOn(e: AudioEngine, out: AudioNode, t: number, c: Content, 
   const sh: Shape = { dur: 0.35, attack: 0.02, p, level: level * 0.6, sweep: harmful ? -1 : 1 };
   for (const [el, w] of ranked(mix, 2)) playElement(e, out, t, el, w * 0.7, sh, 'cast');
   const f = 500 * p * jit(1, 0.05);
-  e.tone(out, 'sine', f, t, 0.45, level * 0.03, { to: harmful ? f * 0.7 : f * 1.35, attack: 0.02 });
+  e.tone(out, 'sine', f, t, 0.45, level * 0.012, { to: harmful ? f * 0.7 : f * 1.35, attack: 0.02 });
+  e.burst(out, t, 0.45, level * 0.12, 'bandpass', f, { q: 3, attack: 0.03, to: harmful ? f * 0.6 : f * 1.5 });
 }
 
 /** Any list of effects going off around a point (a trap, a thrown flask): its elements, sized by radius. */

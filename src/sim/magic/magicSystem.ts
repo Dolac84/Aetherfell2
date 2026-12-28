@@ -1,5 +1,5 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
-import { bodyOf, handsOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
+import { bodyOf, castManner, handsOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
 import { cast } from './magicCast';
 import { stepFlight } from './magicFlight';
 
@@ -54,7 +54,7 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
     else {
       s.channel = { spell: def.id, t: 0 };
       s.skills.evocation.xp += 2;
-      ctx.emit({ type: 'charge', entity: e.id, stage: 'start', x: e.pos.x, y: e.pos.y });
+      ctx.emit({ type: 'chant', entity: e.id, spell: def.id, loud: castManner(content, def).voice.level, x: e.pos.x, y: e.pos.y });
     }
   }
 

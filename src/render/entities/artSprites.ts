@@ -1,7 +1,7 @@
 // Picks the picture for any entity drawn from art (creature, person, prop): which individual, pose, frame and side
 import { storied, storyOf } from './storyDress';
-import type { ArtDef, ArtId, BodyLook, DressDef, Entity, SwingDir } from '../../types';
-import { CONTENT, isFloored, motionOf, thingDef } from '../../content';
+import type { ArtDef, ArtId, BodyLook, DressDef, Entity, SpellDef, SwingDir } from '../../types';
+import { CONTENT, isFloored, looseTime, motionOf, thingDef } from '../../content';
 import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { viewBand } from './bodyPaint';
@@ -132,6 +132,8 @@ export class ArtSprites {
   private lastPrune = 0;
   /** When each thrower let go (NaN until its next picture takes the time). */
   private throws = new Map<number, number>();
+  /** The spell each caster has just let go, and when (as `throws`). */
+  private loosed = new Map<number, { spell: SpellDef; at: number }>();
   /** Pixels per metre times `detail`: the paperdoll paints the same bodies finer than the world does, and unlit by the scene (`scene` false: light painted in). */
   constructor(
     private readonly detail = 1,
@@ -155,6 +157,11 @@ export class ArtSprites {
   /** Someone let an item go (the 'thrown' event): they play the throw from its release. */
   thrown(id: number): void {
     this.throws.set(id, NaN);
+  }
+
+  /** Someone let a spell go (the 'spellCast' event): the hand follows it out. */
+  castOff(id: number, spell: SpellDef): void {
+    this.loosed.set(id, { spell, at: NaN });
   }
 
   /** One still picture of a recipe that looks the same from every side (a chain link), in its own colours. */
@@ -273,7 +280,15 @@ export class ArtSprites {
     tr.mirror = flip;
     const act = def.gait ? moveFrame(e, this.throws.get(e.id), time) : null;
     if (act && flip) act[0] = mirrorDir(act[0] as SwingDir);
-    const cues = def.gait ? bodyCues(e, world, tr.off, turned?.side) : undefined;
+    let loosed: { spell: SpellDef; u: number } | undefined;
+    const go = this.loosed.get(e.id);
+    if (go) {
+      if (Number.isNaN(go.at)) go.at = time;
+      const u = (time - go.at) / looseTime(CONTENT, go.spell);
+      if (u >= 1 || u < 0) this.loosed.delete(e.id);
+      else loosed = { spell: go.spell, u };
+    }
+    const cues = def.gait ? bodyCues(e, world, tr.off, turned?.side, loosed) : undefined;
     const seed = rhash(e.id, 5, 55);
     const state = cues ? postureFor(bank.asm, cues, false) : undefined;
     const ps = state ? CONTENT.postures[state] : undefined;
@@ -331,6 +346,7 @@ export class ArtSprites {
     if (th !== undefined && Number.isNaN(th)) this.throws.set(e.id, time);
     if (time - this.lastPrune > 5) {
       for (const [eid, t] of this.throws) if (time - t > 2) this.throws.delete(eid);
+      for (const [eid, l] of this.loosed) if (!(time - l.at < 2)) this.loosed.delete(eid);
       this.lastPrune = time;
       for (const [eid, t] of this.tracked) if (time - t.last > 10) this.tracked.delete(eid), this.dressedNow.delete(eid);
     }

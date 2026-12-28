@@ -13,6 +13,8 @@ export function composeLook(essences: readonly EssencePart[], tweaks: readonly (
   const weights = looks.map((_, i) => (i === 0 ? lead : (1 - lead) / (looks.length - 1)));
   const seed = hash01(id);
   let motes = blendMotes(looks.map((l) => l.motes), weights);
+  // Each different element keeps a layer of its own, thickest first in line.
+  let parts = [...new Set(looks.map((l) => l.motes))];
   const wakes = looks.map((l, i) => ({ m: l.wake, w: weights[i] ?? 0 })).filter((x): x is { m: MoteLook; w: number } => !!x.m);
   let wake = wakes.length ? blendMotes(wakes.map((x) => x.m), wakes.map((x) => x.w)) : undefined;
   let strands = Math.max(0, ...looks.map((l) => l.strands));
@@ -21,18 +23,22 @@ export function composeLook(essences: readonly EssencePart[], tweaks: readonly (
   for (const t of tweaks) {
     if (!t) continue;
     motes = tweakMotes(motes, t);
+    parts = parts.map((m) => tweakMotes(m, t));
     if (wake) wake = tweakMotes(wake, t);
     strands += t.strands ?? 0;
   }
   // Stronger spells are fuller and a little bigger.
   const p = Math.max(0.3, power);
-  motes = { ...motes, density: motes.density * Math.sqrt(p), size: motes.size * Math.pow(p, 0.25), streak: Math.min(10, motes.streak) };
+  const full = (m: MoteLook): MoteLook => ({ ...m, density: m.density * Math.sqrt(p), size: m.size * Math.pow(p, 0.25), streak: Math.min(10, m.streak) });
+  motes = full(motes);
+  parts = parts.map(full);
   // The seed shifts the core colour slightly towards the edge colour or away from it.
   const shift = (seed - 0.5) * 0.3;
   motes = { ...motes, core: mixColor(motes.core, motes.edge, Math.max(0, shift)) };
   strands = Math.max(0, Math.min(5, Math.round(strands + (seed > 0.8 ? 1 : 0))));
   const anchors = [...new Set(looks.flatMap((l) => l.anchors ?? []))];
-  return wake ? { motes, wake, strands, seed, anchors } : { motes, strands, seed, anchors };
+  const sides = parts.length > 1 ? { parts } : {};
+  return wake ? { motes, ...sides, wake, strands, seed, anchors } : { motes, ...sides, strands, seed, anchors };
 }
 
 /** An essence's look, or plain glowing motes in its colour when it has none. */

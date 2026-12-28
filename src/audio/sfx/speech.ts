@@ -38,7 +38,7 @@ const VOICED = 'bdgzvjmnlrw';
 export type { SpokenMarks };
 
 /** One consonant at time t, shaped by the mouth of the vowel after it. */
-function consonant(e: AudioEngine, out: AudioNode, t: number, c: string, f: number, f2: number, level: number, pv: PersonVoice): void {
+export function consonant(e: AudioEngine, out: AudioNode, t: number, c: string, f: number, f2: number, level: number, pv: PersonVoice): void {
   if (PLOSIVE.includes(c)) {
     const fq = c === 'p' || c === 'b' ? 900 : c === 't' || c === 'd' ? 4200 : 2100;
     e.burst(out, t, 0.025, level * (VOICED.includes(c) ? 0.35 : 0.6), 'bandpass', fq / pv.throat, { q: 1.2 });
@@ -62,13 +62,13 @@ function consonant(e: AudioEngine, out: AudioNode, t: number, c: string, f: numb
 }
 
 /** One vowel: a buzzing throat through two mouth resonances, gliding from `fromMouth` if a liquid (l, r, w) led in. */
-function vowel(e: AudioEngine, out: AudioNode, t: number, dur: number, f: number, fTo: number, v: string, level: number, pv: PersonVoice, lead = '', heat = 0): void {
+export function vowel(e: AudioEngine, out: AudioNode, t: number, dur: number, f: number, fTo: number, v: string, level: number, pv: PersonVoice, lead = '', heat = 0, attack = 0.018): void {
   const a = VOWELS[v[0] ?? 'a'] ?? [600, 1400];
   const b = VOWELS[v[v.length - 1] ?? 'a'] ?? a;
   const k = 1 / pv.throat;
   const glide = lead === 'r' ? 1300 : lead === 'l' ? 1000 : lead === 'w' ? 700 : 0;
   const rasp = clamp(pv.rasp + heat * 0.3, 0, 1);
-  const opt = { to: fTo, vibrato: 0.006, vibratoRate: rnd(4.5, 6.5), tremolo: rasp * 0.7, tremoloRate: rnd(28, 55), attack: 0.018 };
+  const opt = { to: fTo, vibrato: 0.006, vibratoRate: rnd(4.5, 6.5), tremolo: rasp * 0.7, tremoloRate: rnd(28, 55), attack };
   e.tone(out, 'sawtooth', f, t, dur, level, { ...opt, band: { freq: a[0] * k * (1 - pv.nasal * 0.25), q: 4 + pv.nasal * 6, to: b[0] * k }, also: { freq: (glide || a[1]) * k, q: 7, to: b[1] * k, share: 0.55 - pv.nasal * 0.2 } });
   if (pv.breath > 0.08) e.burst(out, t, dur, level * pv.breath * 0.7, 'bandpass', a[1] * k, { q: 1.6, attack: 0.02 });
 }

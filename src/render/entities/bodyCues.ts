@@ -1,6 +1,6 @@
 // What a body is doing that its picture shows (swims, gliding, climbing, in the air, casting, working, sidestepping, squared up to a foe), read from its own state so every player sees it on every body, and the body state (content/postures.ts) that plays it
-import type { BodyCue, Entity, PostureDef, ReadonlyTiles } from '../../types';
-import { CONTENT, actTime, beatRow, limps, swims, thingDef } from '../../content';
+import type { BodyCue, Entity, PostureDef, ReadonlyTiles, SpellDef } from '../../types';
+import { CONTENT, actTime, beatRow, castManner, castProgress, limps, spellFor, swims, thingDef } from '../../content';
 import type { Assembled } from './assembler';
 import { airKey } from './posing';
 
@@ -19,6 +19,14 @@ const AIR_AFTER = 0.12;
 
 const cues = new Set<BodyCue>();
 let stanceNow: string | undefined;
+/** The spell in hand, gathering or going, and how far along. */
+let castNow: { form: SpellDef['delivery']['type']; phase: 'gather' | 'loose'; big: boolean; u: number } | undefined;
+/** A spell this much bigger in its way than a plain one is thrown with the whole arm. */
+const BIG_FROM = 1.15;
+function casting(spell: SpellDef, phase: 'gather' | 'loose', u: number): NonNullable<typeof castNow> {
+  const { hand } = castManner(CONTENT, spell);
+  return { form: spell.delivery.type, phase, big: hand.size > BIG_FROM, u: phase === 'gather' ? castProgress(hand, u) : u };
+}
 /** Metres from the fitting it keeps within which a body standing still is at it (keepers stand a little behind). */
 const AT_FITTING = 1.8;
 
@@ -40,14 +48,17 @@ function atFitting(e: Entity, world: CueWorld | undefined): string | undefined {
   return own ?? (def.rests && Math.abs(fit.control?.v ?? 0) < 0.05 ? def.rests : def.stance);
 }
 /** Its cues now (the set, and the stance postureFor reads, are reused: read them at once). */
-/** `sidestep`: its hips are square to where it faces while it goes sideways (bodyTurn.ts). */
-export function bodyCues(e: Entity, world: CueWorld | undefined, offGround: number, sidestep = false): ReadonlySet<BodyCue> {
+/** `sidestep`: its hips are square to where it faces while it goes sideways (bodyTurn.ts); `loosed`: a spell just let go, `u` (0..1) of the way through. */
+export function bodyCues(e: Entity, world: CueWorld | undefined, offGround: number, sidestep = false, loosed?: { spell: SpellDef; u: number }): ReadonlySet<BodyCue> {
   cues.clear();
   const a = e.actor;
   if (Math.hypot(e.vel.x, e.vel.y) > 0.3) cues.add('moving');
   if (e.player?.gliding) cues.add('gliding');
   if (e.player?.climbing) cues.add('climbing');
-  if (a?.sheet.channel || a?.sheet.drawing) cues.add('casting');
+  const ch = a?.sheet.channel;
+  const held = ch ? spellFor(CONTENT, ch.spell) : null;
+  castNow = held && ch ? casting(held, 'gather', ch.t / held.channel) : loosed ? casting(loosed.spell, 'loose', loosed.u) : undefined;
+  if (ch || castNow || a?.sheet.drawing) cues.add('casting');
   if (a?.working) cues.add('working');
   if (a?.crouch) cues.add('crouching');
   if (e.seat !== undefined) cues.add('riding');
@@ -91,6 +102,7 @@ export function postureFor(asm: Assembled, now: ReadonlySet<BodyCue>, over: bool
   rows ??= Object.entries(CONTENT.postures);
   for (const [id, p] of rows) {
     if (!!p.over !== over || !p.when.every((c) => now.has(c)) || p.unless?.some((c) => now.has(c)) || (p.stance !== undefined && p.stance !== stanceNow)) continue;
+    if (p.cast && (!castNow || p.cast.form !== castNow.form || p.cast.phase !== castNow.phase || p.cast.big !== castNow.big)) continue;
     if (Object.keys(p.roles).every((r) => has.has(r))) return id;
   }
   return undefined;
@@ -101,7 +113,8 @@ export function postureFrame(p: PostureDef, e: Entity, time: number, walked: num
   let f: number;
   const beat = p.beat && tick !== undefined ? beatRow(CONTENT, e) : undefined;
   if (beat?.row === p && tick !== undefined) [time, seed] = [actTime(beat.since, tick), 0];
-  if (p.drive === 'rise') f = Math.round(Math.min(1, Math.max(0, (p.pace - e.vz) / (2 * p.pace))) * (p.frames - 1));
+  if (p.drive === 'cast') f = Math.min(p.frames - 1, Math.floor((castNow?.u ?? 0) * p.frames));
+  else if (p.drive === 'rise') f = Math.round(Math.min(1, Math.max(0, (p.pace - e.vz) / (2 * p.pace))) * (p.frames - 1));
   else f = Math.floor(((p.drive === 'ground' ? walked : p.drive === 'height' ? climbed : time) / p.pace + seed) * p.frames);
   return ((f % p.frames) + p.frames) % p.frames;
 }

@@ -37,6 +37,7 @@ export type { MaterialId, ThingId, ItemId, SpellId, RuneId, StatusId, BrainId, L
 export type { SoundClass, MaterialDef, LightDef, HeldLightDef, WeaponStats, ShootDef, FlightDef, Burst, RealmDef, ThingDef, FlyDef, SwimDef, MotionDef, MountDef } from './defs/things';
 export type { BreakDef, ItemCategory, ItemForm, VesselBody, ItemLook, ItemDef, GlideDef } from './defs/items';
 export type { Delivery, DeliveryType, SpellDef, MoteLook, SpellLook, SpellPart, EssenceLook, LookTweak, EssencePart, FormPart, AugmentPart, RuneDef, RuneRingRules, StatusDef } from './defs/magic';
+export type { CastBeat, CastGather, CastGesture, CastKey, CastWay, HandManner, RuneManner, VoiceManner } from './defs/casting';
 export type { BehaviourDef, BehaviourKind, BrainDef, SenseDef, FightStyle, PersonMind, SpellHabit, LootEntry, LootDef, HabitatDef, Placement, PopulationEntry } from './defs/brains';
 export type { RaidDef } from './defs/raids';
 export type { HeartDef } from './defs/hearts';

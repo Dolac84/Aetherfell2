@@ -384,7 +384,7 @@ export class ViewModel {
     const crafting = bow && this.work.mix > 0.05 ? { ...stand, x: here.x, y: here.y - 0.5 * (1 - smooth((this.work.mix - 0.05) / 0.85)), z: here.z } : null;
     const idle = lone ? null : fists.idle;
     const aside = idle ? { ...idle, x: idle.x + moved.x, y: idle.y + moved.y - dip * 0.5, z: idle.z + moved.z } : null;
-    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
+    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, motes: this.motes, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
     const book = (by: typeof moved): void => this.runes.draw(vp, e, real, vm.hands, vm.focal, warp, by, look, lone ? (this.flipped ? 'left' : 'right') : null);
     if (this.flipped) this.book = () => book({ ...moved, x: -moved.x });
     else book(moved);
