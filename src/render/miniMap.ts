@@ -28,6 +28,7 @@ export interface MiniLabel {
 }
 
 export interface MiniMapFrame {
+  def: MiniMapDef;
   /** How far the land has grown out from you, in metres of the miniature (0: nothing; radius + band: all of it). */
   front: number;
   /** 0 closed .. 1 fully open, eased. */
@@ -85,12 +86,16 @@ export class MiniMap {
   private wasOpen = false;
   private anchor: Anchor | null = null;
   private readonly marks: MiniMark[] = [];
-  private readonly out: MiniMapFrame = { front: 0, shown: 0, x: 0, y: 0, base: 0, feet: 0, ground: 0, angle: 0, sky: true, marks: this.marks };
+  private readonly out: MiniMapFrame;
+
+  constructor(private readonly def: MiniMapDef = CONTENT.miniMap) {
+    this.out = { def, front: 0, shown: 0, x: 0, y: 0, base: 0, feet: 0, ground: 0, angle: 0, sky: true, marks: this.marks };
+  }
 
   /** Moves the opening on by `dt` seconds; null while wholly closed (nothing to draw). You stand at x, y on `feet` over
    * land of height `groundHere`; those are taken as its spot when it opens. */
   step(dt: number, state: SimState, me: Entity | undefined, x: number, y: number, feet: number, groundHere: number): MiniMapFrame | null {
-    const d = CONTENT.miniMap;
+    const d = this.def;
     if (!me) this.open = false;
     const a = this.anchor;
     const away = !!a && (Math.hypot(x - a.x, y - a.y) > d.leave || a.realm !== state.realm);
@@ -128,11 +133,20 @@ export class MiniMap {
     return o;
   }
 
+  /** Carried with you: the land round x, y, whose level there is `ground`, standing `shown` of the way over what it lies on. */
+  held(state: SimState, me: Entity, x: number, y: number, ground: number, shown: number, angle: number): MiniMapFrame {
+    const d = this.def;
+    const k = Math.min(1, shown);
+    Object.assign(this.out, { shown: k, front: miniFront(k, d), x, y, base: d.height * shown, feet: 0, ground, angle, sky: CONTENT.realms[state.realm]?.sky ?? true });
+    this.collect(state, me, x, y, d);
+    return this.out;
+  }
+
   /** Which beam a look from `eye` along `fwd` rests on: the one passing nearest the line of sight, which then stands brighter. */
   aim(f: MiniMapFrame | null, eye: { x: number; y: number; z: number }, fwd: readonly [number, number, number]): void {
     this.aimed = null;
     if (!f) return;
-    const d = CONTENT.miniMap;
+    const d = this.def;
     let best: MiniMark | undefined;
     let off = AIM;
     for (const m of f.marks) {

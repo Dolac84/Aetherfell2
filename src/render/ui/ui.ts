@@ -11,7 +11,6 @@ import { SceneCard } from './sceneCard';
 import { drawJournal } from './pages';
 import { TalkWindow, type TalkKey } from './talkWindow';
 import { buildTitleMenu } from './titleMenu';
-import { Runebook } from './runebook';
 import { CraftWindow } from './craftWindow';
 import { MapLabels } from './mapLabels';
 import { makeMovable } from './movable';
@@ -35,7 +34,6 @@ export type { MenuAction, UiCallbacks, UiFrame } from './uiTypes';
 export class GameUI {
   private root: HTMLElement;
   private hud: Hud;
-  private book: Runebook;
   private making: CraftWindow;
   private map: MapLabels;
   private prompt: HTMLElement;
@@ -92,7 +90,6 @@ export class GameUI {
     this.side.addEventListener('click', (ev) => {
       if (ev.target instanceof Element && ev.target.closest('[data-close]')) this.toggle('journal');
     });
-    this.book = new Runebook(host, { prepare: (r) => this.cb.prepare(r), close: () => this.toggle('runebook') });
     this.making = new CraftWindow(host, { craft: (r) => this.cb.craft(r), close: () => this.toggle('craft') });
     this.bag = new BagWindow(host, {
       use: (id) => this.cb.use(id),
@@ -143,7 +140,7 @@ export class GameUI {
 
   /** True while a panel that needs the mouse is open. */
   get blocking(): boolean {
-    return this.menuOpen || this.settings.open || this.sideMode !== null || this.book.open || this.making.open || this.bag.open || this.doll.open || this.store.open || !this.dialogue.classList.contains('hidden');
+    return this.menuOpen || this.settings.open || this.sideMode !== null || this.making.open || this.bag.open || this.doll.open || this.store.open || !this.dialogue.classList.contains('hidden');
   }
 
   /** The frame-rate and details corner (F3, or the Video setting). */
@@ -167,7 +164,7 @@ export class GameUI {
     else if (is[0] !== was[0]) this.cb.hands('bag');
   }
 
-  private turn(what: 'inventory' | 'paperdoll' | 'journal' | 'map' | 'runebook' | 'craft' | 'debug' | 'escape' | 'settings'): void {
+  private turn(what: 'inventory' | 'paperdoll' | 'journal' | 'map' | 'craft' | 'debug' | 'escape' | 'settings'): void {
     if (what === 'debug') {
       this.setDebug(!this.debugOn);
       return;
@@ -183,7 +180,7 @@ export class GameUI {
         this.cb.choose(this.talk.leaveAt);
         return;
       }
-      const anyOpen = this.settings.open || this.sideMode !== null || this.bag.open || this.doll.open || this.store.open || this.map.open || this.book.open || this.making.open;
+      const anyOpen = this.settings.open || this.sideMode !== null || this.bag.open || this.doll.open || this.store.open || this.map.open || this.making.open;
       if (!anyOpen) {
         this.settings.toggle(true);
         return;
@@ -194,16 +191,9 @@ export class GameUI {
       this.doll.toggle(false);
       this.store.toggle(null);
       this.map.toggle(false);
-      this.book.toggle(false);
       this.making.toggle(false);
     } else if (what === 'craft') {
       this.making.toggle();
-    } else if (what === 'runebook') {
-      this.book.toggle();
-      if (this.book.open) {
-        this.sideMode = null;
-        this.map.toggle(false);
-      }
     } else if (what === 'map') {
       this.map.toggle();
     } else if (what === 'paperdoll') {
@@ -294,7 +284,6 @@ export class GameUI {
     const e = f.local;
     const p = e?.player;
     if (e && p) {
-      if (this.book.open) this.book.update(e);
       if (this.making.open) {
         const cart = pulledBy(f.state, CONTENT, e);
         const reach = CONTENT.rules.crafting.heatReach;

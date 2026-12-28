@@ -1,5 +1,5 @@
 // The UI's shapes: what the title menu can ask for, the callbacks GameUI calls out with, and what it is given each frame.
-import type { BodyRegionId, CheatValue, Entity, ItemId, ItemStack, Making, NetStatus, RuneId, SimState, ThrowAim } from '../../types';
+import type { BodyRegionId, CheatValue, Entity, ItemId, ItemStack, Making, NetStatus, SimState, ThrowAim } from '../../types';
 import type { Projection } from '../raycaster/camera';
 import type { MiniLabel } from '../miniMap';
 
@@ -25,8 +25,6 @@ export interface UiCallbacks {
   stow(entity: number, item: ItemId, put: boolean): void;
   /** The trade box: offer these for those to whoever you are talking to. */
   barter(give: ItemStack[], take: ItemStack[]): void;
-  /** Runebook: make these runes the prepared spell. */
-  prepare(runes: readonly RuneId[]): void;
   /** The making window: work this recipe ('' stops). */
   craft(recipe: string): void;
   /** Title menu: set out (a new traveller brings what they chose on the making screen). */

@@ -1,7 +1,7 @@
 // frame orchestration: camera, env, lights, billboards, particles, then the GPU frame
 import type { JobPool } from '../jobs/jobPool';
 import { artPaintOn } from './entities/assembler';
-import type { Entity, ReadonlyTiles, RuneDrawView, SimEvent, SimState, VolumeFrame, WorldSampler } from '../types';
+import type { Entity, ReadonlyTiles, RuneDrawView, SimEvent, SimState, SpellPagesView, VolumeFrame, WorldSampler } from '../types';
 import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
 import { MossRings } from './gpu/gpuMoss';
 import { realmEase } from './env';
@@ -12,6 +12,7 @@ import { LEVEL_CELL, TerrainLod } from './raycaster/terrainLod';
 import { farColours } from './raycaster/lodLooks';
 import { project } from './raycaster/camera';
 import { camBasis } from './gpu/glUtil';
+import { BookMap } from './bookMap';
 import { MiniMap, type MiniLabel } from './miniMap';
 import type { Camera, Projection } from './raycaster/camera';
 import { SpriteRenderer } from './entities/spriteRenderer';
@@ -57,6 +58,10 @@ export interface FrameInput {
   zoom?: number;
   /** Your runebook raised and the runes being drawn in it (local, like the look). */
   runes?: RuneDrawView | null;
+  /** Your runebook held open on the spells you cast lately. */
+  pages?: SpellPagesView | null;
+  /** Your runebook held open under the small map. */
+  bookMap?: boolean;
 }
 
 /** Strafe lean (Quake-like, gentle): at most `max` radians, reached at `full` m/s sideways, easing at `rate` per second. */
@@ -120,6 +125,7 @@ export class Renderer {
   lastProjection: Projection | null = null;
   /** The map (M): the knee-high miniature of the land round you; `open` is set from the interface. */
   readonly miniMap = new MiniMap();
+  private readonly bookMap = new BookMap();
   lastEnv: Env | null = null;
   stats = { gpuMs: 0, totalMs: 0 };
   /** Look options from the settings menu (main.ts keeps these up to date). */
@@ -298,7 +304,7 @@ export class Renderer {
     if (env.open) this.sea.spray(this.particles, tiles, cx, cy, f.dt);
     breathe(this.particles, state, tiles, env, this.wakes.bodies, cx, cy, this.time, f.dt);
     this.fogStirs.collect(this.wakes.bodies, tiles, env.open ? state.weather.wind : null, this.time);
-    this.runeCircles.collect(state, me?.id ?? null, f.runes?.links ?? null, cam, (e) => {
+    this.runeCircles.collect(state, me?.id ?? null, f.runes?.links ?? (f.pages || f.bookMap ? [] : null), cam, (e) => {
       const k = alphaOf(e);
       return { x: lerp(e.prev.x, e.pos.x, k), y: lerp(e.prev.y, e.pos.y, k), z: lerp(e.prevZ, e.z, k) };
     }, f.dt);
@@ -314,10 +320,13 @@ export class Renderer {
     const feel = this.feel.step(f.dt, state, tiles, env, me ?? undefined);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.fov,
-      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes ? { view: f.runes, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
+      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes || f.pages || f.bookMap ? { view: f.runes ?? null, pages: f.pages ?? null, map: !!f.bookMap, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
+      heldMap: () => this.bookMap.step(f.dt, state, me ?? undefined, mx, my, tiles.ground(mx, my), f.yaw, this.viewModel.runeLayout?.map ?? null),
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, asleep: !!me?.player?.rest, feel, levels: this.options.colourLevels, fx: this.options.fx },
     });
-    this.runeSheet.draw(me ? this.viewModel.runeLayout : null, f.dt);
+    const drawn = me ? this.viewModel.runeLayout : null;
+    if (drawn?.map && this.gpu) drawn.map.labels = this.gpu.heldLabels;
+    this.runeSheet.draw(drawn, f.dt);
     return true;
   }
 

@@ -1,5 +1,5 @@
 // GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
-import type { Entity, ItemId, ReadonlyTiles, SimEvent, SimState, TileInfo, VoicedBeat, WeaponStats } from '../types';
+import type { Entity, ItemId, ReadonlyTiles, SimEvent, SimState, SpellPagesView, TileInfo, VoicedBeat, WeaponStats } from '../types';
 import { CONTENT, soundShare, thingDef, weaponStats } from '../content';
 import { AudioEngine } from './engine';
 import { handled } from './handSounds';
@@ -28,6 +28,8 @@ import { SurfSounds } from './surfSounds';
 import { HeartSounds } from './heartSounds';
 import { CastSounds } from './castSounds';
 import { MagicSounds } from './magicSounds';
+import { MapSounds } from './mapSounds';
+import { PageSounds } from './pageSounds';
 import { AirSounds } from './airSounds';
 import { PoseSounds } from './poseSounds';
 import { ThingSounds } from './thingSounds';
@@ -80,6 +82,8 @@ export class GameAudio {
   private work = new WorkSounds();
   private beats = new BeatSounds();
   private magic = new MagicSounds();
+  private pages = new PageSounds();
+  private bookMap = new MapSounds();
   private casts = new CastSounds();
   private air = new AirSounds();
   private poses = new PoseSounds();
@@ -337,6 +341,16 @@ export class GameAudio {
   /** Your own hands at work in a window: heard by you alone. */
   hands(act: HandAct, item?: ItemId): void {
     if (this.e) handled(this.e, act, item);
+  }
+
+  /** The runebook held open on the spells you cast lately (null: it is not). */
+  readPages(v: SpellPagesView | null): void {
+    this.pages.follow(this, v);
+  }
+
+  /** The small map over your open runebook, and where you look with it. */
+  readMap(up: boolean, yaw: number, pitch: number): void {
+    this.bookMap.follow(this, up, yaw, pitch);
   }
 
   onEvent(ev: SimEvent, state: SimState, localId: number | null): void {

@@ -6,7 +6,7 @@ import { jit, runSpell, rnd } from './sfx';
 import { thingsNear } from '../nearby';
 
 /** Each state of a spell: loudness, one breath and the gap to the next (s), how far it is heard (m), its weight when channels run short. */
-const RUNS = {
+export const RUNS = {
   fly: { level: 1, breath: 0.4, every: 0.24, far: 45, prio: 1.1 },
   zone: { level: 0.9, breath: 1.1, every: 0.75, far: 30, prio: 0.8 },
   sprite: { level: 0.5, breath: 1, every: 0.8, far: 22, prio: 0.6 },

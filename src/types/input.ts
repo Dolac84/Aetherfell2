@@ -57,7 +57,7 @@ export interface InputSnapshot {
   cast: boolean;
   /** Runes picked in the runebook to prepare as the new spell this tick ([] clears it). */
   prepare: RuneId[] | null;
-  /** The runebook raised in the other hand: the runes linked so far this draw, in order (null = the book is down). Held, not a press. */
+  /** The runebook raised in the other hand: the runes linked so far this draw, in order (none while it is open on the spells cast lately; null = the book is down). Held, not a press. */
   drawing: RuneId[] | null;
   useItem: ItemId | null;
   dropItem: ItemId | null;
@@ -143,6 +143,22 @@ export interface RingSpot {
   rune: RuneId;
   x: number;
   y: number;
+}
+
+/** What the view shows of the runebook held open on the spells you cast lately (input/spellPages.ts turns it, render/entities/viewPages.ts shows it). Places are screen heights from the middle of the view, y down. */
+export interface SpellPagesView {
+  /** The latest first. */
+  rows: readonly (readonly RuneId[])[];
+  /** Runes known, whose ring the demonstration is drawn on. */
+  known: readonly RuneId[];
+  pen: { x: number; y: number };
+  /** The row under the finger, and the one shown on the left page (-1 with nothing cast yet). */
+  over: number | null;
+  shown: number;
+  /** Seconds the one shown has been shown. */
+  since: number;
+  /** The row under the finger was just chosen: the book shuts on it. */
+  picked: boolean;
 }
 
 /** What the view shows of the runebook while it is up (input/runeDraw.ts draws it, render/entities/viewRunes.ts shows it). */

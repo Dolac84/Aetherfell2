@@ -44,9 +44,9 @@ export class GpuMiniMap {
     this.clouds = c;
   }
 
-  draw(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, time: number): void {
-    this.labels.length = 0;
-    const d = CONTENT.miniMap;
+  draw(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, time: number, labels = this.labels): void {
+    labels.length = 0;
+    const d = f?.def ?? CONTENT.miniMap;
     const lv = f ? this.terrain.heights(levelFor(d.block, d.reach)) : null;
     if (!f || !lv) return;
     const gl = this.gl;
@@ -154,14 +154,14 @@ export class GpuMiniMap {
     gl.drawArrays(gl.TRIANGLES, 0, 36);
     gl.depthFunc(gl.LESS);
     gl.disable(gl.BLEND);
-    this.label(vp0, f, cx, cy, cz, k);
+    this.label(vp0, f, cx, cy, cz, k, labels);
   }
 
   /** The real sky over it (units 2 and 3: the cloud maps), rain, lightning and lit windows. */
   private sky(f: MiniMapFrame, env: Env, skyLo: number, night: number): void {
     const gl = this.gl;
     const p = this.prog;
-    const d = CONTENT.miniMap;
+    const d = f.def;
     if (this.clouds) this.clouds.bind(p, 2);
     else {
       gl.uniform1i(loc(gl, p, 'uMap'), 2);
@@ -187,8 +187,8 @@ export class GpuMiniMap {
   /** The sparks' places this frame (round its middle, metres over its base) and how bright each is: each drifts up from the
    * ground on a slow turn, brightest midway, then starts again. */
   private sparks(f: MiniMapFrame, time: number, floor: number): void {
-    const m = CONTENT.miniMap.motes;
-    const R = CONTENT.miniMap.radius;
+    const m = f.def.motes;
+    const R = f.def.radius;
     const n = Math.min(MINI_MOTES, m.count);
     for (let i = 0; i < n; i++) {
       const h1 = (Math.sin(i * 12.9898) * 43758.5453) % 1;
@@ -204,8 +204,8 @@ export class GpuMiniMap {
   }
 
   /** Each named mark's name, just over its beam's top, placed by this frame's view. */
-  private label(vp0: Float32Array, f: MiniMapFrame, cx: number, cy: number, cz: number, k: number): void {
-    const d = CONTENT.miniMap;
+  private label(vp0: Float32Array, f: MiniMapFrame, cx: number, cy: number, cz: number, k: number, labels: MiniLabel[]): void {
+    const d = f.def;
     for (const mk of f.marks) {
       if (!mk.name) continue;
       const mx = (mk.x - f.x) * k;
@@ -220,7 +220,7 @@ export class GpuMiniMap {
       const sx = ((vp0[0] ?? 0) * x + (vp0[4] ?? 0) * y + (vp0[8] ?? 0) * z + (vp0[12] ?? 0)) / w;
       const sy = ((vp0[1] ?? 0) * x + (vp0[5] ?? 0) * y + (vp0[9] ?? 0) * z + (vp0[13] ?? 0)) / w;
       if (Math.abs(sx) > 1.1 || Math.abs(sy) > 1.1) continue;
-      this.labels.push({ text: mk.name, x: sx * 0.5 + 0.5, y: 0.5 - sy * 0.5, kind: mk.kind, alpha: (rise - 0.5) * 2 * Math.min(1, f.shown * 2) });
+      labels.push({ text: mk.name, x: sx * 0.5 + 0.5, y: 0.5 - sy * 0.5, kind: mk.kind, alpha: (rise - 0.5) * 2 * Math.min(1, f.shown * 2) });
     }
   }
 }

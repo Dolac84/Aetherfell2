@@ -67,6 +67,7 @@ export const VIEWMODEL: ViewmodelDef = {
     climb: { x: 0.012, y: -0.1, z: 0.42, reach: 0.09, grip: 0.45 },
     eat: { from: { x: -0.2, y: -0.7, z: 0.45 }, to: { x: -0.08, y: -0.13, z: 0.34 }, size: 0.12, time: 0.9, rise: 0.3, fall: 0.3, lean: 0.2, tip: 1.3 },
     book: { from: { x: -0.12, y: -0.5, z: 0.2 }, to: { x: -0.235, y: -0.105, z: 0.46 }, size: 0.27, lean: 0.5, tip: -0.62 },
+    read: { x: 0, y: 0, z: 0.3, size: 0.375, lean: 0, taper: 0.06 },
     take: { from: { x: -0.22, y: -0.7, z: 0.45 }, to: { x: -0.14, y: -0.15, z: 0.4 }, size: 0.1, time: 0.55, rise: 0.35, fall: 0.4, lean: 0.5, tip: 0 },
     shapes: {
       fist: { curl: [1, 1, 1, 1], spread: 0, thumb: 1 },

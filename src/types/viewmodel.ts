@@ -206,6 +206,8 @@ export interface ViewmodelDef {
     take: BringDef;
     /** The runebook raised (render/entities/viewRunes.ts), thrust from `from` to `to`, `size` m a picture width, leaning `lean` rad and `tip` more when up; its timing is content/runeShow.ts. */
     book: Omit<BringDef, 'time' | 'rise' | 'fall'>;
+    /** Where the book is held to be read, open under your eyes: its place, size, lean, and how much the pages' far edge draws together. */
+    read: { x: number; y: number; z: number; size: number; lean: number; taper: number };
     follow: number;
   };
   /** While you swing or wind up, the walk's bob on the hand fades out (and back in after) at this rate (1/s). */

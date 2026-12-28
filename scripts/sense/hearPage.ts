@@ -43,6 +43,8 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
   const amb = AMBIENT_SOUNDS[name];
   const what = opts.what ?? 'call';
   let fire: () => void;
+  /** Your runebook held open, each tick `at` s into it. */
+  let held: ((at: number) => void) | null = null;
   // A spell is spoken for as long as it takes, by someone seen at it.
   if (name === 'chant') fire = () => { const sheet = who.actor?.sheet; if (sheet) sheet.channel = { spell: opts.spell ?? 'fire', t: 0 }; a.onEvent(eventOf(name, st, opts), sim.state, me.id); };
   else if (events.includes(name)) fire = () => a.onEvent(eventOf(name, st, opts), sim.state, me.id);
@@ -50,7 +52,18 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
     if (!VOICES.includes(what) && !thingDef(CONTENT, who.def).speech) throw new Error(`voice what=${VOICES.join('|')}`);
     fire = () => a.say(who, what as 'call', 1);
   } else if (amb) fire = () => { const e = a.e; const out = a.pin(me.pos.x + amb.far[0], me.pos.y, me.z + 2); if (e && out) for (const p of amb.parts) playPart(e, out, p, e.now + (p.at ?? 0)); };
-  else if (live) fire = () => undefined;
+  else if (name === 'recentSpells' || name === 'bookMap') {
+    const open = secs - 0.7;
+    const book = (type: 'bookRaised' | 'bookShut'): void => a.onEvent(eventOf(type, st, {}), sim.state, me.id);
+    const rows = [opts.spell?.split('+') ?? ['frost', 'nova'], ['fire', 'bolt']];
+    fire = () => book('bookRaised');
+    held = (at) => {
+      if (at >= open && at < open + TICK) book('bookShut');
+      const up = at >= 0 && at < open;
+      if (name === 'recentSpells') return a.readPages(up ? { rows, known: CONTENT.runeOrder, pen: { x: 0, y: 0 }, over: null, shown: 0, since: at, picked: false } : null);
+      a.readMap(up, Math.max(0, at - 1) * 1.6, 0);
+    };
+  } else if (live) fire = () => undefined;
   else throw new Error(`'${name}' makes no sound: an event, 'voice who= what=', 'music style=', 'world', or one of ${Object.keys(AMBIENT_SOUNDS).join(', ')}`);
   // The world's bed and its birds stay out of a single sound (its own bus stays open: thunder plays there).
   if (name !== 'world' && hid.ambience) hid.ambience.update = () => undefined;
@@ -68,6 +81,7 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
       }
       a.update(sim.state, sim.tiles, sim.matter, me, TICK);
       if (i === Math.round(LEAD / TICK)) fire();
+      held?.(t - Math.round(LEAD / TICK) * TICK);
     };
     if (i === 0 || !live) frame();
     // A throw in here would leave the recording waiting for ever.

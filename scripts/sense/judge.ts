@@ -57,6 +57,8 @@ const events = (process.env.EVENTS ?? '').split(',');
 const words = process.argv.slice(2);
 const learn = words[0] === 'learn';
 const whole = learn || !words.length;
+/** Heard and nothing else: the world where you stand, your runebook held open. */
+const HEARD: Record<string, number> = { world: 6, recentSpells: 3.4, bookMap: 3.4 };
 const things = Object.keys(CONTENT.things);
 const bodies = things.filter(isBody);
 const props = things.filter((id) => !isBody(id) && CONTENT.art[thingDef(CONTENT, id).sprite ?? '']);
@@ -118,22 +120,23 @@ const surfaces = [...new Set(Object.values(CONTENT.tiles).filter((t) => t && !t.
 function soundsOf(a: Ask): void {
   const { name, opts } = a;
   const given = Object.entries(opts).map(([k, v]) => ` ${k}=${v}`).join('');
-  if (events.includes(name) || name in AMBIENT_SOUNDS || name === 'world') event(name, opts, name + given);
+  if (events.includes(name) || name in AMBIENT_SOUNDS || name in HEARD) event(name, opts, name + given);
   else if (CONTENT.things[name]?.actor) for (const what of opts.what ? [opts.what] : ['hurt', 'death', 'attack']) sounds.push({ label: `voice ${name} ${what}`, ask: { name: 'voice', opts: { ...opts, who: name, what } }, pair: what === 'hurt' && !CONTENT.things[name]?.speech });
   else if (spellFor(CONTENT, name)) for (const e of ['spellCast', 'spellBurst']) event(e, { ...opts, spell: name }, `${e} ${name}`);
 }
 
 const picked: Ask[] = whole ? [...bodies, ...props, ...items, ...Object.keys(CONTENT.effects).filter((k) => (CONTENT.effects[k]?.count ?? 0) > 1), ...CONTENT.runeOrder.map((r) => (spellFor(CONTENT, r) ? r : `fire+${r}`)), ...events].map((name) => ({ name, opts: {} })) : asksOf(words, [...names(events), ...Object.keys(AMBIENT_SOUNDS)]);
 for (const a of picked) {
-  if (!whole && a.name !== 'world' && !(a.name in AMBIENT_SOUNDS) && !names(events).includes(a.name) && !spellFor(CONTENT, a.name) && !a.name.includes(':')) {
+  if (!whole && !(a.name in HEARD) && !(a.name in AMBIENT_SOUNDS) && !names(events).includes(a.name) && !spellFor(CONTENT, a.name) && !a.name.includes(':')) {
     console.log(`'${a.name}': ${near(a.name, names(events))}`);
     continue;
   }
-  if (!(a.name in AMBIENT_SOUNDS) && a.name !== 'world') picture(a);
+  if (!(a.name in AMBIENT_SOUNDS) && !(a.name in HEARD)) picture(a);
   soundsOf(a);
 }
 if (whole) {
   for (const name of Object.keys(AMBIENT_SOUNDS)) event(name, {});
+  for (const name of ['recentSpells', 'bookMap']) event(name, {});
   for (const m of Object.keys(CONTENT.materials)) event('strike', { material: m }, `strike ${m}`);
   for (const m of surfaces) event('footstep', { surface: m, who: 'villager' }, `footstep ${m}`);
   // A need (hunger, cold) is heard in the body's own noises while it lasts, not as it comes.
@@ -157,7 +160,7 @@ if (sounds.length) {
   await Promise.all(pages.map(async (p) => {
     for (let i = next++; i < sounds.length; i = next++) {
       const s = sounds[i] as (typeof sounds)[number];
-      const secs = Number(s.ask.opts.secs ?? (s.ask.name === 'world' ? 6 : 1.6));
+      const secs = Number(s.ask.opts.secs ?? HEARD[s.ask.name] ?? 1.6);
       const quiet = (h: Heard): boolean => judgeSound(h, bed).bad.includes('makes no sound');
       const t0 = performance.now();
       try {

@@ -303,6 +303,8 @@ export interface RulesDef {
   conduct: Partial<Record<DamageKind, { reach: number; keep: number; jumps: number; look: SpellId }>>;
   senses: SenseRules;
   ring: RuneRingRules;
+  /** The runebook's list of spells cast lately: `first` of them at the first level of evocation, `perLevel` more a level, never over `most`. */
+  recent: { first: number; perLevel: number; most: number };
   herds: HerdRules;
 }
 

@@ -1,5 +1,5 @@
 // Spell motes: the bloom of a bolt bursting, cones, novas, wards, the casting hand and a bolt's trail, all from the spell's blended look
-import type { CastGather, DeliveryType, MoteLook, SpellLook, SpellPart } from '../../types';
+import type { CastGather, DeliveryType, MoteLook, SpellDef, SpellLook, SpellPart } from '../../types';
 import { SPELL_OPACITY } from '../../content/particles';
 import { TAU } from './particleKinds';
 
@@ -67,6 +67,16 @@ function anyPart(look: SpellLook): MoteLook {
   const list = look.parts;
   if (!list || list.length < 2 || Math.random() < LEAD) return list?.[0] ?? look.motes;
   return list[1 + Math.floor(Math.random() * (list.length - 1))] ?? look.motes;
+}
+
+/** A spell let go, as everyone sees it leave (x, y, z the caster's feet): its form's own bloom and what the hand throws off. `shot`: from a sprite, not a hand. */
+export function spellOut(out: SpellSink, s: SpellDef, x: number, y: number, z: number, angle: number, shot = false): void {
+  const d = s.delivery;
+  if (d.type === 'nova') spellNova(out, s.look, x, y, z, d.radius);
+  else if (d.type === 'body' || d.type === 'brand') spellWard(out, s.look, x, y, z);
+  else if (d.type === 'cone') spellCone(out, s.look, x, y, z + 1.3, angle, d.range, d.width);
+  if (shot) spellBurst(out, s.look, x, y, z, 0.3);
+  else spellLoose(out, s.look, d.type, x, y, z, angle);
 }
 
 /** Initial speed that carries a mote `dist` metres in `secs` against its own drag. */

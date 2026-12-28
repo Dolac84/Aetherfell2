@@ -1,5 +1,5 @@
 // What the first-person view is told each frame: where you look and stand, the time and the wind.
-import type { RuneDrawView } from '../../types';
+import type { RuneDrawView, SpellPagesView } from '../../types';
 
 export interface ViewFrame {
   yaw: number;
@@ -17,6 +17,6 @@ export interface ViewFrame {
   wind: { readonly x: number; readonly y: number };
   /** Afloat in deep water. */
   swim?: boolean;
-  /** Your runebook raised: the ring of runes, the pen and the line drawn; `fov`/`aspect` place them as the world camera does. */
-  runes?: { view: RuneDrawView; fov: number; aspect: number } | null;
+  /** Your runebook raised: the ring of runes, the pen and the line drawn, the pages of spells cast lately, or the small map over it; `fov`/`aspect` place them as the world camera does. */
+  runes?: { view: RuneDrawView | null; pages?: SpellPagesView | null; map?: boolean; fov: number; aspect: number } | null;
 }

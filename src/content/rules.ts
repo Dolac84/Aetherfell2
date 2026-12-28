@@ -199,6 +199,7 @@ export const RULES: RulesDef = {
   crouch: { height: 0.62 },
   sprint: { pace: 1.7, cost: 18 },
   rest: { ail: 0.25, rough: [{ type: 'sate', need: 'rest', amount: 0.09 }, { type: 'heal', amount: 3 }, { type: 'knit', share: 0.05 }, { type: 'restore', stat: 'stamina', amount: 30 }], near: 18, wake: 8, rested: 0.15, most: 12, speed: 240, budget: 22, ears: 0.5, roused: 45 },
+  recent: { first: 3, perLevel: 1, most: 8 },
   ring: { step: 0.09, least: 0.24, most: 0.38, hit: 0.037, pen: 0.95, reach: 1.35, tap: 0.25 },
   // Full iron (about 14 kg) on a body of Might 4 (46 kg limit): about 15% slower, 30% in deep water, a quarter slower to get its wind back.
   wind: { status: 'winded', from: 0.15, until: 0.45 },

@@ -11,7 +11,7 @@ const KEYS: readonly string[] = [
   '<kbd>LMB</kbd> swing · <b>hold</b> to wind up a heavy blow (costs stamina)',
   'mouse sideways = sweep that way · still = thrust · pull down = chop. Walls, doors and trees can be struck too',
   '<kbd>RMB</kbd> guard: drag the view toward the side a blow comes from as you raise it (still = straight, for thrusts); just before a hit, the right way, parries',
-  '<kbd>Q</kbd>/<kbd>MMB</kbd> cast · <kbd>B</kbd> runebook',
+  '<kbd>Q</kbd>/<kbd>MMB</kbd> cast · <kbd>B</kbd> runebook: <b>hold</b> to draw a spell, tap for the ones you cast lately',
   '<kbd>E</kbd> use / talk / open / revive / sleep in a bed · <kbd>Z</kbd> rest or wait here (again to get up)',
   '<kbd>F</kbd> grab, then throw · <kbd>G</kbd> throw what is in your hands (look down to set it at your feet)',
   '<kbd>R</kbd> sheathe or draw what is in your hands',
@@ -19,7 +19,7 @@ const KEYS: readonly string[] = [
   '<kbd>I</kbd>/<kbd>Tab</kbd> bag (drag items onto the world to throw, or things lying nearby into the bag)',
   '<kbd>C</kbd> you: armour on a paperdoll, stats, skills, afflictions (double-click armour in the bag to wear it, drag anything onto the hands to hold it)',
   '<kbd>K</kbd> making · <kbd>P</kbd> make the last thing again · walls, floors, kits and furniture are made as pieces: hold one, look where it goes, <kbd>LMB</kbd> place · <kbd>T</kbd> turn it',
-  '<kbd>J</kbd> journal · <kbd>M</kbd> map',
+  '<kbd>J</kbd> journal · <kbd>M</kbd> map (hold: small map in your runebook)',
   '<kbd>F5</kbd> save · <kbd>F9</kbd> load · <kbd>F3</kbd> frame rate',
   '<kbd>Esc</kbd>/<kbd>O</kbd> settings and debug cheats · <kbd>Esc</kbd> also closes windows and leaves a conversation',
 ];

@@ -1,7 +1,9 @@
 // Your runebook in the view: the book thrust open in the other hand, the hand that draws, and where every rune, line and circle is this frame (vfx/runeSheet.ts paints those)
-import type { Entity, RuneId, ViewmodelDef } from '../../types';
-import { CONTENT, composeSpell, spellKey } from '../../content';
+import type { Entity, RuneId, SpellPagesView, ViewmodelDef } from '../../types';
+import { BOOK_MAP, BOOK_MAP_HOLD as M, CONTENT, PAGES, composeSpell, spellKey } from '../../content';
 import { RUNE_SHOW as S } from '../../content/runeShow';
+import { mapFacing, mapView, type Lens, type MapPose } from '../bookMap';
+import type { MiniLabel } from '../miniMap';
 import { camBasis } from '../gpu/glUtil';
 import { glowDisc, type Surface } from '../vfx/glow';
 import { WARN, legible, runeColour, spellHues, type Rgb } from '../vfx/runeColour';
@@ -11,6 +13,7 @@ import { RuneShow } from './runeShow';
 import { blitWarped, type HeldSprite, type WarpPoints } from './spriteWarp';
 import { drawHand, type ArmLook } from './viewArm';
 import type { ViewFrame } from './viewFrame';
+import { placePages, type PagesSeen } from './viewPages';
 
 type P2 = { x: number; y: number };
 type P3 = { x: number; y: number; z: number };
@@ -47,6 +50,10 @@ export interface RuneLayout {
   title: string;
   note: string;
   low: boolean;
+  /** The spells cast lately, while the book is held open on them. */
+  pages?: PagesSeen;
+  /** The small map over the open pages: how it lies, where north's letter goes, how fast it turns (rad/s) and the names on it. */
+  map?: MapPose & { lens: Lens; north: P2; turn: number; labels: readonly MiniLabel[] };
   time: number;
   dt: number;
 }
@@ -82,6 +89,14 @@ export class ViewRunes {
   private penAt = { x: 0, y: 0 };
   private penV = { x: 0, y: 0 };
   private hand = 0;
+  /** The pages last shown (kept while the book shuts on them), and the row that was on the left one. */
+  private pages: SpellPagesView | null = null;
+  private turned = -1;
+  /** How much of the book's place is the map's (0..1), how far it faces you, and where you looked last. */
+  private under = 0;
+  private facing = 0;
+  private pose: MapPose | null = null;
+  private yaw = 0;
   /** This frame's drawing in the air, or null with the book down. */
   layout: RuneLayout | null = null;
 
@@ -101,8 +116,19 @@ export class ViewRunes {
   draw(vp: Surface, e: Entity, f: ViewFrame, hands: ViewmodelDef['hands'], focal: number, light: Rgb, moved: P3, look: ArmLook, lone: 'left' | 'right' | null = null): void {
     const show = this.show;
     if (f.runes) this.lens = { fov: f.runes.fov, aspect: f.runes.aspect };
-    show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel);
-    const drawing = show.phase === 'open';
+    const pages = f.runes?.pages ?? null;
+    const looks = camBasis(f.yaw, f.pitch, this.lens.fov, 1).fwd[2];
+    const facing = mapFacing(Math.asin(clamp(looks, 1)));
+    const fresh = !show.busy;
+    show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel, pages ? 'read' : f.runes?.map ? 'map' : null);
+    const mapped = show.phase === 'map';
+    if (fresh) this.under = Number(mapped);
+    else if (show.phase !== 'shut') this.under += (Number(mapped) - this.under) * (1 - Math.exp(-f.dt * M.tilt.rate));
+    this.facing = fresh ? facing : this.facing + (facing - this.facing) * (1 - Math.exp(-f.dt * M.tilt.rate));
+    if (pages) this.pages = pages;
+    else if (show.phase !== 'shut') this.pages = null;
+    const read = this.pages;
+    const drawing = show.phase === 'open' || show.phase === 'read';
     this.hand += ((drawing ? 1 : 0) - this.hand) * (1 - Math.exp(-f.dt * (drawing ? S.hand.in : S.hand.out)));
     const v = show.view;
     if (!show.busy || !v) {
@@ -110,18 +136,33 @@ export class ViewRunes {
       this.lean = { x: 0, y: 0 };
       return;
     }
-    const key = spellKey(v.links);
+    const links = read ? (read.rows[read.shown] ?? []) : v.links;
+    if (read && read.shown !== this.turned && show.phase === 'read') show.touch();
+    this.turned = read?.shown ?? -1;
+    const key = spellKey(links);
     if (key !== this.madeKey) {
       this.madeKey = key;
-      this.made = madeOf(v.links);
+      this.made = madeOf(links);
     }
     // The book leans after the pen, a little late.
-    const want = drawing ? v.pen : { x: 0, y: 0 };
+    const want = !drawing ? { x: 0, y: 0 } : read ? { x: read.pen.x, y: -read.pen.y } : v.pen;
     const late = 1 - Math.exp(-f.dt * S.lean.rate);
-    this.lean.x += (clamp(want.x * S.lean.by, S.lean.most) - this.lean.x) * late;
-    this.lean.y += (clamp(want.y * S.lean.by, S.lean.most) - this.lean.y) * late;
+    const by = read ? PAGES.pen.lean : S.lean.by;
+    this.lean.x += (clamp(want.x * by, S.lean.most) - this.lean.x) * late;
+    this.lean.y += (clamp(want.y * by, S.lean.most) - this.lean.y) * late;
     const book = this.book(vp, hands, focal, light, moved, look, lone === 'right' ? -1 : 1);
     this.layout = this.place(e, f, book);
+    const p = this.pose;
+    if (p && p.k > 0) {
+      const lens = camBasis(0, 0, this.lens.fov, this.lens.aspect);
+      const turn = Math.atan2(Math.sin(f.yaw - this.yaw), Math.cos(f.yaw - this.yaw)) / Math.max(f.dt, 1 / 240);
+      this.layout.map = { ...p, lens, north: mapView(p, f.yaw, lens).at([0, -M.north * BOOK_MAP.radius, 0]), turn, labels: [] };
+    }
+    this.yaw = f.yaw;
+    if (read) {
+      const core = legible(this.made.core);
+      Object.assign(this.layout, { pages: placePages(read, show, e, book, f.time, f.dt), pen: drawing ? read.pen : null, core, edge: this.made.core, hues: this.made.hues, low: false });
+    }
     // One hand has enough to do with the book: the runes follow the look alone.
     if (!lone) this.pen(vp, hands, focal, light, look, f.dt);
   }
@@ -134,10 +175,20 @@ export class ViewRunes {
     const back = show.recoil;
     const H = vp.height;
     const at = (a: number, b: number): number => a + (b - a) * u;
-    const p = { x: at(def.from.x, def.to.x) * m + moved.x + this.lean.x, y: at(def.from.y, def.to.y) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, def.to.z) - back) };
+    // Held out to be drawn in, or brought under your eyes to be read.
+    const r = show.reading;
+    // Under the map it faces you as you look down and sinks, lying back, as you look up.
+    const w = this.under;
+    const q = Math.max(0, Math.min(1, this.facing));
+    const of = (a: number, b: number): number => a + (b - a) * w;
+    const tilt = of(Math.PI / 2, M.tilt.up + (M.tilt.down - M.tilt.up) * q);
+    const R = hands.read;
+    const by = { ...R, x: of(R.x, M.up.x + (M.down.x - M.up.x) * q), y: of(R.y, M.up.y + (M.down.y - M.up.y) * q), z: of(R.z, M.z), size: of(R.size, M.size) };
+    const near = (a: number, b: number): number => a + (b - a) * r;
+    const p = { x: at(def.from.x, near(def.to.x, by.x)) * m + moved.x + this.lean.x, y: at(def.from.y, near(def.to.y, by.y)) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, near(def.to.z, by.z)) - back) };
     const sc = (focal * H) / p.z;
-    const side = def.size * sc;
-    const angle = (def.lean + u * def.tip) * m + this.lean.x * 3 - back * 2.5;
+    const side = near(def.size, by.size) * sc;
+    const angle = near(def.lean + u * def.tip, by.lean) * m + this.lean.x * 3 - back * 2.5;
     const [s, c] = [Math.sin(angle), Math.cos(angle)];
     const mid = (LEAF.foot + LEAF.head) / 2;
     const mx = vp.width / 2 + p.x * sc;
@@ -148,27 +199,45 @@ export class ViewRunes {
     const cx = mx - c * over;
     const cy = my - s * over;
     if (cy - side > H) return middle;
-    const { cover, leaf } = bookArt();
+    const { cover, leaf, page: clear } = bookArt();
+    const lies = Math.PI / 2 + (tilt - Math.PI / 2) * Math.max(0, Math.min(1, r));
+    // A page lying back is seen as it truly would be: `deep` is how much farther each part of it is along the spine.
+    const deep = (side / sc / p.z) * Math.cos(lies);
+    const taper = by.taper * Math.max(0, r) + (deep / (1 - deep * mid)) * LEAF.head;
+    const wide = 1 + (taper / LEAF.head) * mid;
+    const long = Math.sin(lies);
+    this.pose = w > 0.02 && show.risen > 0 ? { ...middle, r: (M.radius * side) / H, tilt: lies, k: show.risen } : null;
+    const shade = 1 - (1 - of(PAGES.swing.shade, M.shade)) * Math.max(0, Math.min(1, r)) * Math.max(0, Math.min(1, show.open));
     const glow = this.made.core;
-    const lit = 0.18 * Math.min(1, Math.max(0, show.open)) + 0.5 * show.pulse;
+    const lit = of(0.18, 0.05) * Math.min(1, Math.max(0, show.open)) + 0.5 * show.pulse;
     // `turn` 0 lies on the right, 1 has swung over to the left; edge on (a half) it stands toward you, so it looks taller.
-    const page = (art: HeldSprite, turn: number, shade: number): void => {
+    const page = (art: HeldSprite, turn: number, dim: number): void => {
       const a = (0.12 + turn * 0.76) * Math.PI;
       const near = 1 + 0.16 * Math.sin(a);
       const foot = mid * near;
-      const k = shade * (0.72 + 0.28 * Math.abs(Math.cos(a)));
-      const shine = art === leaf ? lit : 0;
-      blitWarped(vp, art, { x: cx - s * side * foot, y: cy + c * side * foot, side, angle, along: near, across: Math.cos(a) * near, shear: 0, taper: 0, r: light.r * k + (glow.r / 255) * shine, g: light.g * k + (glow.g / 255) * shine, b: light.b * k + (glow.b / 255) * shine, flare: 0 }, this.pts);
+      const k = dim * shade * (0.72 + 0.28 * Math.abs(Math.cos(a)));
+      const shine = art === cover ? 0 : lit;
+      blitWarped(vp, art, { x: cx - s * side * foot * long * wide, y: cy + c * side * foot * long * wide, side: side * wide, angle, along: near * long * wide, across: Math.cos(a) * near, shear: 0, taper, r: light.r * k + (glow.r / 255) * shine, g: light.g * k + (glow.g / 255) * shine, b: light.b * k + (glow.b / 255) * shine, flare: 0 }, this.pts);
     };
     const open = Math.max(0, Math.min(1.06, show.open));
-    page(leaf, 0, 1);
+    const n = PAGES.leaves.n;
+    const over01 = (i: number): number => (r > 0.02 ? show.leaf(i) : 0);
+    const read = over01(n - 1) >= 1;
+    page(over01(0) > 0 ? clear : leaf, 0, 1);
     // The cover goes first and the leaves flutter after it.
     const turns = [open, ...[0.16, 0.34, 0.52].map((late) => Math.max(0, Math.min(1, (open - late) / (1 - late))) * (0.96 - late * 0.12))];
     for (let i = turns.length - 1; i >= 0; i--) if ((turns[i] as number) < 0.5) page(i ? leaf : cover, turns[i] as number, 0.95);
-    turns.forEach((t, i) => t >= 0.5 && page(i || open > 0.98 ? leaf : cover, t, 0.95));
+    turns.forEach((t, i) => t >= 0.5 && page(read ? clear : i || open > 0.98 ? leaf : cover, t, 0.95));
+    // Leaves turn over on the way to the pages, the last of them clear.
+    if (!read) for (const left of [false, true]) for (let i = 0; i < n; i++) {
+      const q = left ? i : n - 1 - i;
+      const t = over01(q) * open;
+      if (t > 0 && t < 0.5 !== left) page(t < 0.5 || q < n - 1 ? leaf : clear, t, 0.97);
+    }
     if (open > 0.3) glowDisc(vp, cx, cy - side * 0.06, side * (0.3 + 0.12 * show.pulse), glow.r, glow.g, glow.b, 0.2 * open + 0.45 * show.pulse);
     // The hand closes round the spine's foot, thumb over the pages.
-    const down = side * (mid - LEAF.foot - 0.05);
+    const foot = LEAF.foot + 0.05;
+    const down = (side * long * (mid - foot) * wide) / (1 + (taper / LEAF.head) * foot);
     const [hx, hy] = [cx - s * down, cy + c * down];
     drawHand(vp, { at: { x: (hx - vp.width / 2) / sc, y: (H / 2 - hy) / sc, z: p.z }, sx: hx, sy: hy, side: -m, look, r: light.r, g: light.g, b: light.b, grip: { axis: { x: s, y: c, z: 0 }, def: hands.grips.default }, shape: this.grip, scale: S.hand.scale });
     return middle;

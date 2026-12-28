@@ -32,6 +32,8 @@ export interface Sheet {
   runes: RuneId[];
   /** The runes of the spell readied for casting (empty = none). */
   prepared: RuneId[];
+  /** Spells let go lately, the latest first (travellers; the runebook lists them). */
+  recent?: RuneId[][];
   /** A spell being channelled: let go when `t` reaches its channel time. */
   channel?: { spell: SpellId; t: number };
   /** Runes being linked in a raised runebook right now (everyone sees the hand glow and hears each rune). */

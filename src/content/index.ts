@@ -111,6 +111,9 @@ export { bodyHeight, bodyOf, grownBy, isYoung, errandRealm, growNeeds, lasting, 
 export { composeSpell, spellFor, spellKey } from './spellcraft';
 export { castBeats, castManner, castPose, castProgress, gestureOf, looseTime } from './casting';
 export { runeRing } from './runeRing';
+export { BOOK_MAP, BOOK_MAP_HOLD } from './bookMap';
+export { PAGES, pagesRoom, recentSpells, rememberSpell, pageRow, pageRowUnder } from './spellPages';
+export { demoAt, spellDemo } from './spellDemo';
 export { describeSpell, effectWords } from './spellText';
 export { composeLook, essenceLook } from './spellLook';
 export type { Composed } from './spellcraft';

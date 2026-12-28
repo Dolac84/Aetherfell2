@@ -1,11 +1,14 @@
 // The one particle system: every particle (crumbs, sparks, flames, smoke, drops, spell motes) is a pixel moved by its kind's data
-import { PARTICLE_KINDS, type ParticleKind, type ReadonlyTiles, type ReadonlyVolume, type Vec2 } from '../../types';
+import { PARTICLE_KINDS, type MoteLook, type ParticleKind, type ReadonlyTiles, type ReadonlyVolume, type Vec2 } from '../../types';
 import { CONTENT } from '../../content';
 import { PARTICLE_RULES } from '../../content/particles';
 import { type Gusts, gustMotes } from './moteGusts';
 
 /** Floats per particle in `data`, the GPU's vertex layout (gpu/gpuMotes.ts): x y z size, r g b glow, life fade streak opacity. */
 export const MOTE_STRIDE = 12;
+/** What the particles meet: the world, or a bare stage (vfx/spellMini.ts). */
+export type MoteGround = Pick<ReadonlyTiles, 'loaded' | 'ground' | 'blocked'>;
+export type MoteWalls = Pick<ReadonlyVolume, 'floorBelow' | 'solidBetween'>;
 /** Walls and 3D cells are checked each time a particle crosses a line of this grid (m). */
 const GRID = 0.5;
 const G = 9.8;
@@ -43,38 +46,65 @@ export interface MoteSpawn {
   jitter?: number;
 }
 
+/** A size (m) as whole pixels, as many as its kind allows. */
+export const wholePixels = (kind: ParticleKind, size: number): number => Math.max(1, Math.min(CONTENT.particles[kind].pixels, Math.round(size / PARTICLE_RULES.pixel))) * PARTICLE_RULES.pixel;
+
+/** A spell mote in the given look (its own pull, drag, curl and flutter), its life and size each a little its own. */
+export function addSpellMote(to: Motes, m: MoteLook, x: number, y: number, z: number, vx: number, vy: number, vz: number, sizeMul: number, lifeMul: number, opacity: number): void {
+  const [life, size] = [m.life * lifeMul * (0.6 + Math.random() * 0.6), m.size * sizeMul * (0.7 + Math.random() * 0.6)];
+  const [a, b] = [m.core, m.edge];
+  to.add({ kind: 'magic', x, y, z, vx, vy, vz, life, size: wholePixels('magic', size), r: a.r / 255, g: a.g / 255, b: a.b / 255, r2: b.r / 255, g2: b.g / 255, b2: b.b / 255, glow: m.glow, lift: m.lift, drag: m.drag, swirl: m.swirl, jitter: m.jitter, opacity });
+}
+
 /**
  * Every particle lives in flat typed arrays (no object each) written straight in the GPU's vertex layout. Each frame they
  * fall by their weight, take the wind, bounce off the ground, 3D floors, walls and ceilings, slide to rest and fade
  * out in a dither, all from their kind's numbers (content/particles.ts). No kind has code of its own.
  */
 export class Motes {
-  readonly data = new Float32Array(MAX * MOTE_STRIDE);
+  readonly data: Float32Array;
   count = 0;
   /** Each particle's velocity (m/s), x y z. */
-  readonly vel = new Float32Array(MAX * 3);
+  readonly vel: Float32Array;
   /** Seconds before it lets go and starts to move (the crumble's hold). */
-  readonly hold = new Float32Array(MAX);
-  private readonly life = new Float32Array(MAX);
-  private readonly max = new Float32Array(MAX);
-  private readonly floor = new Float32Array(MAX);
-  private readonly cell = new Int32Array(MAX * 2);
+  readonly hold: Float32Array;
+  private readonly life: Float32Array;
+  private readonly max: Float32Array;
+  private readonly floor: Float32Array;
+  private readonly cell: Int32Array;
   /** 1 once it lies still (a passing push can lift it again: moteGusts.ts). */
-  readonly resting = new Uint8Array(MAX);
+  readonly resting: Uint8Array;
   /** 1 while it slides on a floor: it feels its kind's `roll` of the wind and its life runs. */
-  private readonly ground = new Uint8Array(MAX);
+  private readonly ground: Uint8Array;
   /** Index of its kind in PARTICLE_KINDS. */
-  readonly kind = new Uint8Array(MAX);
+  readonly kind: Uint8Array;
   /** Its own physics: pull down (m/s²), drag, swirl, flutter. */
-  private readonly phys = new Float32Array(MAX * 4);
+  private readonly phys: Float32Array;
   /** Colour at birth and at death (0..1), and its palette (index into `pals`, -1 none). */
-  private readonly cols = new Float32Array(MAX * 6);
-  private readonly pal = new Int16Array(MAX);
+  private readonly cols: Float32Array;
+  private readonly pal: Int16Array;
   private readonly pals: (readonly number[])[] = [];
+
+  /** `most`: how many may live at once. */
+  constructor(private readonly most: number = MAX) {
+    this.data = new Float32Array(most * MOTE_STRIDE);
+    this.vel = new Float32Array(most * 3);
+    this.hold = new Float32Array(most);
+    this.life = new Float32Array(most);
+    this.max = new Float32Array(most);
+    this.floor = new Float32Array(most);
+    this.cell = new Int32Array(most * 2);
+    this.resting = new Uint8Array(most);
+    this.ground = new Uint8Array(most);
+    this.kind = new Uint8Array(most);
+    this.phys = new Float32Array(most * 4);
+    this.cols = new Float32Array(most * 6);
+    this.pal = new Int16Array(most);
+  }
 
   /** Adds one particle; its index, or -1 when the system is full. */
   add(s: MoteSpawn): number {
-    if (this.count >= MAX || !(s.life > 0)) return -1;
+    if (this.count >= this.most || !(s.life > 0)) return -1;
     const n = this.count++;
     const ki = KIND_INDEX.get(s.kind) ?? 0;
     const k = KIND[ki];
@@ -123,7 +153,7 @@ export class Motes {
   }
 
   /** Remembers the 3D floor under particle `n` from height z, and the grid cell it is in. */
-  place(n: number, x: number, y: number, z: number, volume: ReadonlyVolume): void {
+  place(n: number, x: number, y: number, z: number, volume: MoteWalls): void {
     this.cell[n * 2] = Math.floor(x / GRID);
     this.cell[n * 2 + 1] = Math.floor(y / GRID);
     // Only the 3D floor is kept; the land under it is read where the particle is now (it slopes within a cell).
@@ -131,7 +161,7 @@ export class Motes {
   }
 
   /** Moves every particle one frame on; `wind` in metres a second, `gusts` the pushes passing through the air this frame. */
-  update(dt: number, wind: Vec2, tiles: ReadonlyTiles, volume: ReadonlyVolume, gusts?: Gusts): void {
+  update(dt: number, wind: Vec2, tiles: MoteGround, volume: MoteWalls, gusts?: Gusts): void {
     if (gusts) gustMotes(this, gusts, dt);
     const d = this.data;
     let w = 0;
@@ -175,7 +205,7 @@ export class Motes {
     for (let i = 0; i < 3; i++) d[o + 4 + i] = (cs[c + i] ?? 0) + ((cs[c + 3 + i] ?? 0) - (cs[c + i] ?? 0)) * u;
   }
 
-  private fly(n: number, dt: number, wind: Vec2, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
+  private fly(n: number, dt: number, wind: Vec2, tiles: MoteGround, volume: MoteWalls): void {
     const k = KIND[this.kind[n] ?? 0];
     if (!k) return;
     const d = this.data;
@@ -293,11 +323,11 @@ export class Motes {
 }
 
 /** The land here; none yet where it is not made (a speck over far land must not have it made in the middle of a frame). */
-function landAt(tiles: ReadonlyTiles, x: number, y: number): number {
+function landAt(tiles: MoteGround, x: number, y: number): number {
   return tiles.loaded(x, y) ? tiles.ground(x, y) : -Infinity;
 }
 
 /** Whether a particle at (x, y, z) is inside a wall tile or a solid 3D cell. */
-function solidAt(tiles: ReadonlyTiles, volume: ReadonlyVolume, x: number, y: number, z: number): boolean {
+function solidAt(tiles: MoteGround, volume: MoteWalls, x: number, y: number, z: number): boolean {
   return (tiles.loaded(x, y) && tiles.blocked(Math.floor(x), Math.floor(y))) || volume.solidBetween(x, y, z, z + 0.05);
 }

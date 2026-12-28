@@ -1,14 +1,15 @@
 // Paints the runes you draw in the air on a sheet of its own pixels over the view, so letters and words stay sharp at any game resolution
 import type { RuneLayout, RuneSeen } from '../entities/viewRunes';
-import { runeCuts } from '../../content/runeArt';
 import { RUNE_SHOW as S } from '../../content/runeShow';
+import { CONTENT } from '../../content';
+import type { MiniKind } from '../miniMap';
+import { FONT, RuneBrush, TAU, css } from './runeBrush';
+import { PagesPaint } from './pagesPaint';
 import type { Rgb } from './runeColour';
 
-const TAU = Math.PI * 2;
-const SHADE: Rgb = { r: 6, g: 7, b: 16 };
-const DARK = 'rgba(6,7,16,';
-const css = (c: Rgb, a: number): string => `rgba(${c.r | 0},${c.g | 0},${c.b | 0},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
-const FONT = "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif";
+const hex = (s: string): Rgb => ({ r: parseInt(s.slice(1, 3), 16), g: parseInt(s.slice(3, 5), 16), b: parseInt(s.slice(5, 7), 16) });
+/** The names on the small map, in the full map's colours (render/miniMap.ts `MiniKind`). */
+const NAMES: Record<MiniKind, Rgb> = { 0: hex(CONTENT.hud.mapFound), 1: hex(CONTENT.hud.mapUnknown), 2: hex(CONTENT.hud.mapFriend), 4: hex(CONTENT.hud.mapHeart) };
 
 /** The sheet's size for a window `w` x `h` screen pixels: whole screen pixels to each of its own, near `lines` down. */
 export function sheetSize(w: number, h: number): { w: number; h: number; px: number } {
@@ -44,23 +45,15 @@ export function nameBoxes(runes: readonly RuneSeen[], mid: { x: number; y: numbe
   return out;
 }
 
-interface Spark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  age: number;
-  life: number;
-  c: Rgb;
-}
-
 export class RuneSheet {
   private canvas: HTMLCanvasElement | null = null;
   private g: CanvasRenderingContext2D | null = null;
   private shown = false;
   private readonly trail: { x: number; y: number; age: number }[] = [];
-  private readonly sparks: Spark[] = [];
+  private readonly brush = new RuneBrush();
+  private readonly pages = new PagesPaint();
   private slammed = false;
+  private risen = 0;
 
   /** `under`: the game's own canvas, whose place and size on the page this one takes. */
   constructor(private readonly under: HTMLCanvasElement) {}
@@ -71,10 +64,12 @@ export class RuneSheet {
   }
 
   draw(l: RuneLayout | null, dt: number): void {
-    if (!l && !this.sparks.length) {
+    if (!l && !this.brush.sparks.length) {
       if (this.shown && this.canvas) this.canvas.style.display = 'none';
       this.shown = false;
       this.trail.length = 0;
+      this.risen = 0;
+      this.pages.rest();
       return;
     }
     const g = this.open();
@@ -84,14 +79,16 @@ export class RuneSheet {
     g.clearRect(0, 0, W, H);
     g.translate(W / 2, H / 2);
     if (l) {
-      this.circle(g, l, H);
-      this.line(g, l, H);
-      this.runes(g, l, H);
+      this.brush.circle(g, l, H);
+      this.brush.line(g, l, H);
+      this.brush.runes(g, l, H);
       this.words(g, l, H, W);
+      if (l.map) this.map(g, l.map, l.core, H, W, dt);
+      if (l.pages) this.pages.draw(g, this.brush, l.pages, H, l.time, dt);
       this.pen(g, l, H, dt);
       this.flash(g, l, H);
     }
-    this.fly(g, dt);
+    this.brush.fly(g, dt);
   }
 
   private open(): CanvasRenderingContext2D | null {
@@ -117,160 +114,31 @@ export class RuneSheet {
     return this.g;
   }
 
-  /** The magic circle behind the runes: a dark breath to read against, two rings with letters running between them, and a star that gains a point with every rune linked. */
-  private circle(g: CanvasRenderingContext2D, l: RuneLayout, H: number): void {
-    const { r, k, spin } = l.ring;
-    const R = r * H;
-    if (R < 2 || k <= 0) return;
-    g.save();
-    g.translate(l.ring.x * H, l.ring.y * H);
-    const shade = g.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.75);
-    shade.addColorStop(0, `${DARK}${(0.3 * k).toFixed(3)})`);
-    shade.addColorStop(0.6, `${DARK}${(0.42 * k).toFixed(3)})`);
-    shade.addColorStop(1, `${DARK}0)`);
-    g.fillStyle = shade;
-    g.beginPath();
-    g.arc(0, 0, R * 1.75, 0, TAU);
-    g.fill();
-    const beat = 0.55 + 0.45 * l.pulse;
-    // The rings run through the elements' colours and back to the first, turning as they go.
-    const paint = (a: number, dark: number): CanvasGradient | string => {
-      const n = l.hues.length;
-      if (n < 2) return css(l.hues[0] ?? l.core, a);
-      const turn = g.createConicGradient(spin * 0.5, 0, 0);
-      for (let i = 0; i <= n; i++) {
-        const c = l.hues[i % n] as Rgb;
-        turn.addColorStop(i / n, css({ r: c.r * dark, g: c.g * dark, b: c.b * dark }, a));
-      }
-      return turn;
+  /** Over the small map: its names, north's letter on the ring, and sparks struck off the ring as the land climbs, seats and turns. */
+  private map(g: CanvasRenderingContext2D, m: NonNullable<RuneLayout['map']>, c: Rgb, H: number, W: number, dt: number): void {
+    const k = Math.min(1, m.k);
+    const squash = Math.sin(m.tilt);
+    const rim = (far: number): { x: number; y: number } => {
+      const a = Math.random() * TAU;
+      return { x: (m.x + Math.cos(a) * m.r * far) * H, y: (m.y + Math.sin(a) * m.r * far * squash) * H };
     };
-    const ring = (rr: number, w: number, a: number): void => {
-      for (const [wide, c, k2] of [[w + 2.4, SHADE, 0.7], [w + 5, null, 0.22], [w, null, 1]] as const) {
-        g.strokeStyle = c ? css(c, a * k2 * k) : paint(a * k2 * k, 1);
-        g.lineWidth = wide;
-        g.beginPath();
-        g.arc(0, 0, rr, 0, TAU);
-        g.stroke();
-      }
-    };
-    ring(R * S.ring.inner, 1.2, 0.5 * beat);
-    ring(R * S.ring.outer * (1 + 0.02 * l.pulse), 1.4, 0.6 * beat);
-    ring(R * S.ring.rim * (1 + 0.03 * l.pulse), 2, 0.8 * beat);
-    if (l.pulse > 0) ring(R * (S.ring.rim + (1 - l.pulse) * 0.35), 2.5, l.pulse * 0.8);
-    // Between the rings the letters linked so far run round and round; plain ticks before there are any.
-    const letters = l.runes.filter((q) => q.linked);
-    const slots = 36;
-    const mid = (R * (S.ring.outer + S.ring.rim)) / 2;
-    for (let i = 0; i < slots; i++) {
-      const a = (i / slots) * TAU + spin * 0.5;
-      g.save();
-      g.rotate(a);
-      g.translate(0, -mid);
-      const q = letters[i % Math.max(1, letters.length)];
-      if (q) this.cuts(g, q.glyph, R * 0.075, [[1.4, css(q.c, 0.75 * beat * k)]]);
-      else {
-        g.fillStyle = css(l.core, 0.4 * k);
-        g.fillRect(-0.75, -R * (i % 3 ? 0.02 : 0.04), 1.5, R * (i % 3 ? 0.04 : 0.08));
-      }
-      g.restore();
+    const rising = m.k > this.risen && k < 1;
+    const seated = this.risen < 1 && m.k >= 1;
+    if (seated) for (let i = 0; i < 14; i++) {
+      const p = rim(1.12);
+      this.brush.burst(p.x, p.y, c, 1, 150);
     }
-    const points = Math.min(9, 3 + l.line.length);
-    const jump = points < 5 ? 1 : points < 7 ? 2 : 3;
-    g.rotate(-spin);
-    g.strokeStyle = paint((0.34 + 0.4 * l.pulse) * k, 0.8);
-    g.lineWidth = 1.2;
-    for (let i = 0; i < points; i++) {
-      const [a, b] = [(i / points) * TAU, ((i + jump) / points) * TAU];
-      g.beginPath();
-      g.moveTo(Math.sin(a) * R * S.ring.inner, -Math.cos(a) * R * S.ring.inner);
-      g.lineTo(Math.sin(b) * R * S.ring.inner, -Math.cos(b) * R * S.ring.inner);
-      g.stroke();
+    const struck = (rising ? 70 : 0) + Math.min(60, Math.abs(m.turn) * 14);
+    if (Math.random() < struck * dt) {
+      const p = rim(rising ? k : 1.12);
+      this.brush.burst(p.x, p.y, c, 1, rising ? 90 : 45);
     }
-    g.restore();
-  }
-
-  /** The drawn line: a wide glow, a bright core, and light running along it toward the newest rune. */
-  private line(g: CanvasRenderingContext2D, l: RuneLayout, H: number): void {
-    const pts = l.pen && l.line.length ? [...l.line, l.pen] : l.line;
-    if (pts.length < 2) return;
-    g.lineJoin = g.lineCap = 'round';
-    for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1] as { x: number; y: number }, pts[i] as { x: number; y: number }];
-      const loose = l.pen !== null && i === pts.length - 1;
-      const [dx, dy] = [(b.x - a.x) * H, (b.y - a.y) * H];
-      const len = Math.hypot(dx, dy);
-      if (len < 1) continue;
-      const n = Math.max(2, Math.ceil(len / 9));
-      // It quivers like a live thing: hardly at rest, hard as a rune joins, most in its middle.
-      const amp = (loose ? 2.6 : 1.1) + l.pulse * 4;
-      g.beginPath();
-      for (let s = 0; s <= n; s++) {
-        const t = s / n;
-        const w = Math.sin(t * Math.PI) * amp * Math.sin(t * len * 0.09 - l.time * 17 + i * 2.1) * Math.cos(t * len * 0.05 + l.time * 11);
-        const [x, y] = [a.x * H + dx * t - (dy / len) * w, a.y * H + dy * t + (dx / len) * w];
-        if (s) g.lineTo(x, y);
-        else g.moveTo(x, y);
-      }
-      const k = loose ? 0.75 : 1;
-      for (const [w, c, al] of [[8, SHADE, 0.45], [11, l.edge, 0.16], [6, l.edge, 0.4], [3, l.core, 0.95], [1.2, { r: 255, g: 255, b: 255 }, 0.9]] as const) {
-        g.lineWidth = w * (1 + l.pulse * 0.4);
-        g.strokeStyle = css(c, al * k);
-        g.stroke();
-      }
-      for (let q = 0; q < Math.ceil(len / 60); q++) {
-        const t = (l.time * (150 / len) + q / Math.ceil(len / 60)) % 1;
-        this.dot(g, a.x * H + dx * t, a.y * H + dy * t, 4.5, l.core, 0.9);
-      }
-    }
-  }
-
-  private runes(g: CanvasRenderingContext2D, l: RuneLayout, H: number): void {
-    const touched = l.pen !== null;
-    for (const r of [...l.runes].sort((a, b) => Number(a.over) - Number(b.over))) {
-      if (r.k < 0.04) continue;
-      const lit = r.linked || r.over;
-      const breathe = touched && !lit ? Math.sin(l.time * 2.2 + r.x * 9 + r.y * 7) * 1.2 : 0;
-      const size = S.sheet.rune * r.k * (r.over ? S.sheet.over : 1) * (1 + 0.35 * r.flash);
-      const [x, y] = [r.x * H, r.y * H + breathe];
-      const back = size * 0.82;
-      g.fillStyle = `${DARK}${(0.72 * Math.min(1, r.k)).toFixed(3)})`;
-      g.beginPath();
-      g.arc(x, y, back, 0, TAU);
-      g.fill();
-      if (lit) this.dot(g, x, y, back * (1.7 + r.flash), r.c, 0.35 + 0.4 * r.flash);
-      g.strokeStyle = css(r.c, lit ? 0.95 : 0.4);
-      g.lineWidth = lit ? 2 : 1;
-      g.beginPath();
-      g.arc(x, y, back, 0, TAU);
-      g.stroke();
-      if (r.flash > 0) {
-        g.strokeStyle = css(r.c, r.flash);
-        g.lineWidth = 1 + 2 * r.flash;
-        g.beginPath();
-        g.arc(x, y, back * (1 + (1 - r.flash) * 1.6), 0, TAU);
-        g.stroke();
-      }
-      g.save();
-      g.translate(x, y);
-      this.cuts(g, r.glyph, size, lit ? [[6, `${DARK}.9)`], [3.6, css(r.c, 1)], [1.4, '#fff']] : [[5, `${DARK}.9)`], [2.6, css(r.c, 1)]]);
-      g.restore();
-      if (r.flash > 0.93) this.burst(x, y, r.c, 9, 130);
-    }
-  }
-
-  /** A letter's cuts round the middle, `size` tall, stroked with each of `pens` in turn. */
-  private cuts(g: CanvasRenderingContext2D, glyph: string, size: number, pens: readonly (readonly [number, string])[]): void {
-    g.beginPath();
-    for (const [x0, y0, x1, y1] of runeCuts(glyph)) {
-      g.moveTo((x0 - 0.5) * size * 0.7, (0.5 - y0) * size);
-      g.lineTo((x1 - 0.5) * size * 0.7, (0.5 - y1) * size);
-    }
-    g.lineCap = 'round';
-    for (const [w, c] of pens) {
-      g.lineWidth = w;
-      g.strokeStyle = c;
-      g.stroke();
-    }
+    this.risen = m.k;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    this.brush.say(g, 'N', m.north.x * H, m.north.y * H, S.sheet.text + 2, c, k);
+    for (const l of m.labels) this.brush.say(g, l.text, (l.x - 0.5) * W, (l.y - 0.5) * H, S.sheet.text - 1, NAMES[l.kind], l.alpha * k);
   }
 
   private pen(g: CanvasRenderingContext2D, l: RuneLayout, H: number, dt: number): void {
@@ -293,23 +161,16 @@ export class RuneSheet {
       g.lineTo(b.x, b.y);
       g.stroke();
     }
-    if (gone > 3 && Math.random() < gone / 24) this.burst(x, y, l.core, 1, 45);
-    this.dot(g, x, y, 15, l.core, 0.8);
-    this.dot(g, x, y, 5, { r: 255, g: 255, b: 255 }, 1);
+    if (gone > 3 && Math.random() < gone / 24) this.brush.burst(x, y, l.core, 1, 45);
+    this.brush.dot(g, x, y, 15, l.core, 0.8);
+    this.brush.dot(g, x, y, 5, { r: 255, g: 255, b: 255 }, 1);
   }
 
   private words(g: CanvasRenderingContext2D, l: RuneLayout, H: number, W: number): void {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    const say = (text: string, x: number, y: number, size: number, c: Rgb, a: number): void => {
-      g.font = `600 ${size}px ${FONT}`;
-      g.lineWidth = Math.max(3.5, size * 0.28);
-      g.strokeStyle = `${DARK}${(0.92 * a).toFixed(3)})`;
-      g.strokeText(text, Math.round(x), Math.round(y));
-      g.fillStyle = css(c, a);
-      g.fillText(text, Math.round(x), Math.round(y));
-    };
+    const say = (text: string, x: number, y: number, size: number, c: Rgb, a: number): void => this.brush.say(g, text, x, y, size, c, a);
     const k = Math.max(0, l.ring.k * 2 - 1);
     if (!l.pen || k <= 0) return;
     g.font = `600 ${S.sheet.text}px ${FONT}`;
@@ -333,51 +194,15 @@ export class RuneSheet {
     }
     const [x, y] = [l.book.x * H, l.book.y * H];
     const out = 1 - l.slam;
-    this.dot(g, x, y, H * (0.12 + 0.12 * out), l.core, l.slam);
+    this.brush.dot(g, x, y, H * (0.12 + 0.12 * out), l.core, l.slam);
     g.strokeStyle = css(l.core, l.slam);
     g.lineWidth = 1 + 5 * l.slam;
     g.beginPath();
     g.ellipse(x, y, H * (0.08 + 0.26 * out), H * (0.05 + 0.16 * out), -0.1, 0, TAU);
     g.stroke();
-    if (!this.slammed) this.burst(x, y, l.core, 26, 330);
+    if (!this.slammed) this.brush.burst(x, y, l.core, 26, 330);
     this.slammed = true;
   }
 
-  private dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: Rgb, a: number): void {
-    const s = g.createRadialGradient(x, y, 0, x, y, r);
-    s.addColorStop(0, css(c, a));
-    s.addColorStop(0.4, css(c, a * 0.45));
-    s.addColorStop(1, css(c, 0));
-    g.fillStyle = s;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
 
-  private burst(x: number, y: number, c: Rgb, n: number, speed: number): void {
-    for (let i = 0; i < n && this.sparks.length < 160; i++) {
-      const a = Math.random() * TAU;
-      const v = speed * (0.3 + Math.random() * 0.7);
-      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.25 + Math.random() * 0.35, c });
-    }
-  }
-
-  private fly(g: CanvasRenderingContext2D, dt: number): void {
-    const list = this.sparks;
-    const slow = Math.exp(-3.5 * dt);
-    for (let i = list.length - 1; i >= 0; i--) {
-      const s = list[i] as Spark;
-      s.age += dt;
-      if (s.age >= s.life) {
-        list.splice(i, 1);
-        continue;
-      }
-      s.vx *= slow;
-      s.vy = s.vy * slow + 160 * dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      const k = 1 - s.age / s.life;
-      g.fillStyle = css(s.c, k);
-      const z = k > 0.5 ? 3 : 2;
-      g.fillRect(Math.round(s.x), Math.round(s.y), z, z);
-    }
-  }
 }

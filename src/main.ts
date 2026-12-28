@@ -3,7 +3,7 @@
  *   input → sim (or a replica of the host's sim when you are a guest) → net / audio / render.
  */
 import { InputSystem } from './input';
-import { CONTENT, hasTool, itemDef, soakAt } from './content';
+import { CONTENT, hasTool, itemDef, recentSpells, soakAt } from './content';
 import type { UiAction } from './input';
 import { Simulation, createState, previewTraveller } from './sim';
 import { CoopPlay } from './mainCoop';
@@ -17,7 +17,7 @@ import { SceneLook } from './render/sceneLook';
 import type { MenuAction } from './render';
 import { SettingsStore } from './settings';
 import { SettingsLink } from './settingsLink';
-import type { BodyRegionId, CheatValue, Command, InputSnapshot, ItemId, ItemStack, Making, RuneId, SimEvent, SimState, ThrowAim } from './types';
+import type { BodyRegionId, CheatValue, Command, InputSnapshot, ItemId, ItemStack, Making, SimEvent, SimState, ThrowAim } from './types';
 import { Spread, TickClock, startTicker } from './clock';
 import { JobPool } from './jobs/jobPool';
 import { groundMaker } from './jobs/groundMaker';
@@ -96,11 +96,6 @@ const ui = new GameUI(
     },
     barter: (give: ItemStack[], take: ItemStack[]) => input.queueBarter(give, take),
     craft: (recipe: string) => input.queueCraft(recipe),
-    prepare: (runes: readonly RuneId[]) => {
-      input.queuePrepare(runes);
-      ui.toggle('escape');
-      void canvas?.requestPointerLock();
-    },
     menu: (a: MenuAction, name: string, code: string, making?: Making) => startGame(a, name, code, making),
     preview: (m: Making) => previewTraveller(CONTENT, m),
     cheat: (id: string, value: CheatValue) => requestCheat(id, value),
@@ -320,13 +315,16 @@ function frame(now: number): void {
     sceneLook.follow(sim.state, me, alpha, dt, input.mouse, renderer.options.fovDegrees);
   }
   ui.showCover(cover ?? (arrival.covered ? { kind: 'world' } : null), { ...renderer.built, failed: renderer.failed });
+  if (running && input.bookMap && ui.mapOpen) ui.toggle('map');
   renderer.miniMap.open = ui.mapOpen;
-  renderer.render({ state: sim.state, tiles: sim.tiles, localId: me, alpha, selfAlpha: sinceTick, yaw: running ? input.mouse.yaw : menuYaw, pitch: running ? input.mouse.pitch : -0.05, dt, zoom: running ? sceneLook.zoom : 1, runes: running ? input.runeView() : null });
+  renderer.render({ state: sim.state, tiles: sim.tiles, localId: me, alpha, selfAlpha: sinceTick, yaw: running ? input.mouse.yaw : menuYaw, pitch: running ? input.mouse.pitch : -0.05, dt, zoom: running ? sceneLook.zoom : 1, runes: running ? input.runeView() : null, pages: running ? input.pagesView() : null, bookMap: running && input.bookMap });
   // The miniature folds away by itself when you walk off from where you opened it: the map key follows.
   if (renderer.miniMap.folded) {
     renderer.miniMap.folded = false;
     if (ui.mapOpen) ui.toggle('map');
   }
+  audio.readPages(running ? input.pagesView() : null);
+  audio.readMap(running && input.bookMap, input.mouse.yaw, input.mouse.pitch);
   audio.update(sim.state, sim.tiles, sim.matter, running ? meEntity : null, dt);
   const st = renderer.stats;
   ui.update({
@@ -346,12 +344,17 @@ function frame(now: number): void {
 }
 
 input.pickedItem = () => ui.pickedItem();
+input.recent = () => {
+  const id = localEntityId();
+  const sheet = id !== null ? sim.state.entities.get(id)?.actor?.sheet : undefined;
+  return sheet ? recentSpells(CONTENT, sheet) : [];
+};
 input.runebook = () => {
   const id = localEntityId();
   const me = id !== null ? sim.state.entities.get(id) : undefined;
   if (!me?.actor) return null;
   if (hasTool(CONTENT, me, 'runebook')) return me.actor.sheet.runes;
-  ui.toast('No runebook', 'you carry no book to draw a spell in');
+  ui.toast('No runebook', 'you carry no book to open');
   return null;
 };
 ui.spokenBy = (id) => audio.takeSpoken(id);

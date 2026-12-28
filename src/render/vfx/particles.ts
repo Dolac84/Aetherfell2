@@ -13,11 +13,10 @@ import { eventPuffs } from './eventPuffs';
 import { emitRapids, emitSplash } from './splashEmitter';
 import { dropLeaves, shakeLeaves } from './leafFall';
 import { mown } from './mown';
-import { spellBeam, spellBurst, spellCone, spellGlow, spellGather, spellHand, spellLoose, spellNova, spellTrail, spellWard, type SpellSink } from './spellEmitters';
+import { spellBeam, spellBurst, spellGlow, spellGather, spellHand, spellOut, spellTrail, type SpellSink } from './spellEmitters';
 import { type KindMote, fx } from './particleKinds';
-import { Motes } from './motes';
+import { Motes, addSpellMote, wholePixels } from './motes';
 import type { Gusts } from './moteGusts';
-import { PARTICLE_RULES } from '../../content/particles';
 
 
 export type { ParticleKind };
@@ -65,9 +64,7 @@ export class Particles implements FireSink, MoteSink, SpellSink {
 
   /** Every effect's particle goes in here: its size made whole pixels (as many as its kind allows), colours 0..255. */
   private put(kind: ParticleKind, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, r: number, g: number, b: number, r2: number, g2: number, b2: number, glow: number, pal: readonly number[] | null = null, own?: { lift?: number; drag?: number; swirl?: number; jitter?: number; opacity?: number }): void {
-    const px = PARTICLE_RULES.pixel;
-    const n = Math.max(1, Math.min(CONTENT.particles[kind].pixels, Math.round(size / px)));
-    this.motes.add({ kind, x, y, z, vx, vy, vz, life, size: n * px, r: r / 255, g: g / 255, b: b / 255, r2: r2 / 255, g2: g2 / 255, b2: b2 / 255, glow, pal, ...own });
+    this.motes.add({ kind, x, y, z, vx, vy, vz, life, size: wholePixels(kind, size), r: r / 255, g: g / 255, b: b / 255, r2: r2 / 255, g2: g2 / 255, b2: b2 / 255, glow, pal, ...own });
   }
 
   /** A flame, smoke puff or ember of a blaze: pixels stepping through the palette in the fire rules. */
@@ -80,7 +77,7 @@ export class Particles implements FireSink, MoteSink, SpellSink {
 
   /** A spell mote in the given look (its own pull, drag, curl and flutter), with a random 0.6–1.2 variation of its life. */
   mote(m: MoteLook, x: number, y: number, z: number, vx: number, vy: number, vz: number, sizeMul = 1, lifeMul = 1): void {
-    this.put('magic', x, y, z, vx, vy, vz, m.life * lifeMul * (0.6 + Math.random() * 0.6), m.size * sizeMul * (0.7 + Math.random() * 0.6), m.core.r, m.core.g, m.core.b, m.edge.r, m.edge.g, m.edge.b, m.glow, null, { lift: m.lift, drag: m.drag, swirl: m.swirl, jitter: m.jitter, opacity: this.opacity });
+    addSpellMote(this.motes, m, x, y, z, vx, vy, vz, sizeMul, lifeMul, this.opacity);
   }
 
   /** A burst from content/effects.ts, with the count, speed and size scaled for this moment. */
@@ -196,13 +193,8 @@ export class Particles implements FireSink, MoteSink, SpellSink {
         const d = spellFor(CONTENT, e.spell);
         const c = state.entities.get(e.entity);
         if (!d || !c) break;
-        const del = d.delivery;
-        if (del.type === 'nova') spellNova(this, d.look, c.pos.x, c.pos.y, c.z, del.radius);
-        else if (del.type === 'body' || del.type === 'brand') spellWard(this, d.look, c.pos.x, c.pos.y, c.z);
-        else if (del.type === 'cone') spellCone(this, d.look, c.pos.x, c.pos.y, c.z + 1.3, c.angle, del.range, del.width);
         // A sprite's shot leaves the sprite itself, not a hand.
-        if (c.projectile) spellBurst(this, d.look, c.pos.x, c.pos.y, c.z, 0.3);
-        else spellLoose(this, d.look, del.type, c.pos.x, c.pos.y, c.z, c.angle);
+        spellOut(this, d, c.pos.x, c.pos.y, c.z, c.angle, !!c.projectile);
         break;
       }
       case 'footstep':

@@ -47,7 +47,7 @@ export function bodyPace(c: Content, e: Entity, o: { held: ThingDef | null; swim
   if (o.tow !== undefined && !o.feather) k *= o.tow;
   if (a.crouch) k *= P.crouch;
   if (a.sheet.channel) k *= P.channel;
-  else if (a.sheet.drawing) k *= P.draw;
+  else if (a.sheet.drawing?.length) k *= P.draw;
   if (o.ground !== undefined) k *= o.ground;
   return k * moveFactor(c, e.status);
 }

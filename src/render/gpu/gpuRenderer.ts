@@ -18,6 +18,7 @@ import { GpuRuneCircle } from './gpuRuneCircle';
 import type { GroundCircle } from '../vfx/runeCircles';
 import { GpuSpeedLines } from './gpuSpeedLines';
 import { GpuMiniMap } from './gpuMiniMap';
+import type { HeldMap } from '../bookMap';
 import type { MiniLabel, MiniMapFrame } from '../miniMap';
 import { GpuClouds } from './gpuClouds';
 import { GpuGodRays, sunOnScreen } from './gpuGodRays';
@@ -114,6 +115,8 @@ export interface GpuFrame {
   fogStirs: FogStirs;
   /** The map's miniature round you, while it is open or closing (null: none). */
   miniMap: MiniMapFrame | null;
+  /** The small one over your open runebook, asked for once the book under it is painted. */
+  heldMap?: () => HeldMap | null;
   /** Air bent by heat and blasts (post pass). */
   airWarps?: WarpData;
   runeCircles?: readonly GroundCircle[];
@@ -251,6 +254,9 @@ export class GpuRenderer {
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
   }
 
+  /** The names over the small map in your book. */
+  readonly heldLabels: MiniLabel[] = [];
+
   /** Names over the map's marks, placed on screen this frame. */
   get mapLabels(): readonly MiniLabel[] {
     return this.miniMap.pass.labels;
@@ -384,6 +390,9 @@ export class GpuRenderer {
       f.paintHand(hand);
       this.overlay.draw();
     }
+    const held = f.heldMap?.() ?? null;
+    this.heldLabels.length = 0;
+    if (held && this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(viewProj(ORIGIN, held.view, NEAR, FAR), held.eye, f.env, held.frame, f.time, this.heldLabels);
     // Screen effects: the glow of the brightest pixels, and the sun's place for the lens flare.
     const glow = f.post.fx.bloom > 0 ? this.bloom.grown(f.time) : 0;
     const bloom = glow > 0 ? this.bloom.pass.run(this.post.colourTexture, w, h, f.post.fx.tonemap === 'off' ? 1 : 8, eyes) : null;

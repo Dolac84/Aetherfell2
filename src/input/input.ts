@@ -1,13 +1,15 @@
 import { pitchScale } from './look';
-import type { BodyRegionId, InputSnapshot, ItemId, ItemStack, RuneDrawView, RuneId, ThrowAim, WearRequest } from '../types';
+import type { BodyRegionId, InputSnapshot, ItemId, ItemStack, RuneDrawView, RuneId, SpellPagesView, ThrowAim, WearRequest } from '../types';
 import { Keyboard } from './keyboard';
 import { Mouse } from './mouse';
 import { QUICK_SLOTS, QuickSlots } from './quickSlots';
 import { RuneDraw } from './runeDraw';
+import { MapHold } from './mapHold';
+import { SpellPages } from './spellPages';
 import { CONTENT, composeSpell } from '../content';
 
 /** Local UI actions that never touch the simulation. */
-export type UiAction = 'inventory' | 'paperdoll' | 'journal' | 'map' | 'runebook' | 'debug' | 'save' | 'load' | 'escape' | 'host' | 'settings' | 'craft';
+export type UiAction = 'inventory' | 'paperdoll' | 'journal' | 'map' | 'debug' | 'save' | 'load' | 'escape' | 'host' | 'settings' | 'craft';
 
 /**
  * Turns raw keyboard + mouse into one InputSnapshot per sim tick, and a list of local UI actions.
@@ -51,6 +53,12 @@ export class InputSystem {
   runebook: () => readonly RuneId[] | null = () => null;
   /** The runebook raised in the other hand. */
   private readonly book = new RuneDraw();
+  /** Set by main: the spells you cast lately, the latest first. */
+  recent: () => readonly (readonly RuneId[])[] = () => [];
+  /** The runebook held open on them. */
+  private readonly pages = new SpellPages();
+  /** Or under the small map. */
+  private readonly hold = new MapHold();
   /** A mouse button used on the book swings or guards nothing until it is let go. */
   private hush = false;
   /** Set by main: keys pressed while talking go to the dialogue window; false when it had no use for one. */
@@ -77,8 +85,10 @@ export class InputSystem {
     if (k.consume('KeyR')) this.latched.sheathe = true;
     if (k.consume('KeyZ')) this.latched.rest = true;
     if (k.consume('KeyT')) this.latched.turnPiece = true;
+    this.holdMap();
     this.drawRunes();
     if (k.consume('KeyQ') || m.consume(1)) this.latched.cast = true;
+    if (this.latched.cast || this.book.up || this.pages.up) this.hold.drop();
     if (k.consume('Space')) this.latched.jump = true;
     for (let i = 0; i < 10; i++) {
       if (!k.consume(`Digit${i}`)) continue;
@@ -93,7 +103,6 @@ export class InputSystem {
     if (k.consume('KeyK')) this.uiQueue.push('craft');
     // P works the last recipe again: lay the next wall cell without opening the window.
     if (k.consume('KeyP') && this.lastCraft) this.craft = this.lastCraft;
-    if (k.consume('KeyM')) this.uiQueue.push('map');
     if (k.consume('F3')) this.uiQueue.push('debug');
     if (k.consume('F5')) this.uiQueue.push('save');
     if (k.consume('F9')) this.uiQueue.push('load');
@@ -112,22 +121,41 @@ export class InputSystem {
     for (const [code, key] of TALK_KEYS) if (this.keyboard.consume(code) && this.dialogueOpen) this.onTalkKey(key);
   }
 
+  /** M: a tap (or any press while the pointer is free) is the full map; held, the small one rises out of your runebook until you let go. */
+  private holdMap(): void {
+    const k = this.keyboard;
+    const m = this.mouse;
+    const now = performance.now();
+    if (k.consume('KeyM')) {
+      if (!m.locked) this.uiQueue.push('map');
+      else {
+        this.pages.close(m);
+        this.hold.press(now);
+      }
+    }
+    if (!m.locked) return this.hold.drop();
+    if (this.hold.step(k.isDown('KeyM'), now, () => !!this.runebook())) this.uiQueue.push('map');
+  }
+
+  /** The small map is wanted over the open runebook. */
+  get bookMap(): boolean {
+    return this.hold.up;
+  }
+
   /**
    * Hold B with the view caught: the runebook comes up and the mouse draws between its runes (the view holds still).
    * Let go and the line is your spell; click or Q casts it at once; right click takes back a rune; a quick tap opens the
-   * book's pages (or closes them), as does B while a window has the pointer.
+   * book on the spells you cast lately instead.
    */
   private drawRunes(): void {
     const k = this.keyboard;
     const m = this.mouse;
     const book = this.book;
     if (this.hush && !m.isDown(0) && !m.isDown(2)) this.hush = false;
-    if (k.consume('KeyB')) {
-      if (!m.locked) this.uiQueue.push('runebook');
-      else {
-        const known = this.runebook();
-        if (known) book.raise(CONTENT, m, known, performance.now());
-      }
+    if (this.pages.up) return this.readPages();
+    if (k.consume('KeyB') && m.locked) {
+      const known = this.runebook();
+      if (known) book.raise(CONTENT, m, known, performance.now());
     }
     if (!book.up) return;
     this.hush = true;
@@ -140,7 +168,27 @@ export class InputSystem {
     const made = links.length ? composeSpell(CONTENT, links) : null;
     if (links.length) this.prepare = links;
     if (castNow && (!made || made.ok)) this.latched.cast = true;
-    else if (tapped) this.uiQueue.push('runebook');
+    else if (tapped) this.pages.open(m, this.recent(), this.runebook() ?? [], performance.now());
+  }
+
+  /** The book open on your latest spells: the mouse points; a click on one readies it and shuts the book, as do B, a right click or Q (which casts what is ready). */
+  private readPages(): void {
+    const k = this.keyboard;
+    const m = this.mouse;
+    this.hush = true;
+    if (this.pages.picked) return this.pages.close(m);
+    this.pages.step(m, performance.now());
+    const pick = m.consume(0) ? this.pages.pick() : null;
+    if (pick) this.prepare = [...pick];
+    const cast = k.consume('KeyQ');
+    if (cast && m.locked) this.latched.cast = true;
+    const shut = [k.consume('KeyB'), m.consume(2)].some(Boolean);
+    if (cast || shut || !m.locked) this.pages.close(m);
+  }
+
+  /** What the view shows of the book open on your latest spells, if it is. */
+  pagesView(): SpellPagesView | null {
+    return this.pages.shown();
   }
 
   /** What the view shows of the raised runebook, if it is up. */
@@ -205,11 +253,6 @@ export class InputSystem {
     this.craft = recipe;
     if (recipe) this.lastCraft = recipe;
   }
-  /** The runebook asks for these runes to become the prepared spell. */
-  queuePrepare(runes: readonly RuneId[]): void {
-    this.prepare = [...runes];
-  }
-
   /** Called every drawn frame while playing: the arrow keys turn you smoothly, 1.6 rad/s at normal speed. */
   turn(dt: number): void {
     const k = this.keyboard;
@@ -247,7 +290,7 @@ export class InputSystem {
       grab: this.latched.grab,
       cast: this.latched.cast,
       prepare: this.prepare,
-      drawing: this.book.up ? [...this.book.links] : null,
+      drawing: this.book.up ? [...this.book.links] : this.pages.up || this.hold.up ? [] : null,
       useItem: this.useItem,
       dropItem: this.dropItem,
       throwItem: this.throwItem,

@@ -1,5 +1,5 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
-import { bodyOf, castManner, handsOf, isDisabled, isMute, spellFor, spellKey } from '../../content';
+import { bodyOf, castManner, handsOf, isDisabled, isMute, rememberSpell, spellFor, spellKey } from '../../content';
 import { cast } from './magicCast';
 import { stepFlight } from './magicFlight';
 
@@ -42,6 +42,7 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
         else {
           s.mana -= def.cost;
           cast(ctx, e, def, e.player ? e.player.input.pitch * 0.9 : aimPitch(ctx, e), 1 + (s.skills.evocation.level - 1) * 0.08);
+          if (e.player) rememberSpell(content, s, def.runes);
         }
       }
       continue;
@@ -49,7 +50,7 @@ export const magicSystem: SimSystem = (ctx: SimContext) => {
     if (!press) continue;
     const def = spellFor(content, spellKey(s.prepared));
     if (!def) {
-      if (e.player) ctx.emit({ type: 'notice', player: e.id, text: 'No spell prepared. Hold B to raise your runebook and draw one.' });
+      if (e.player) ctx.emit({ type: 'notice', player: e.id, text: 'No spell prepared. Hold B to raise your runebook and draw one, or tap B for one you cast before.' });
     } else if (s.mana < def.cost) ctx.emit({ type: 'fizzle', entity: e.id });
     else {
       s.channel = { spell: def.id, t: 0 };
