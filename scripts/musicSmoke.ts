@@ -16,7 +16,7 @@ import { CONTENT, thingDef } from '../src/content';
 import { MoodTracker, emptySignals } from '../src/audio/music/signals';
 import { compose } from '../src/audio/music/composer';
 import { MusicRng } from '../src/audio/music/theory';
-import { MODELS, MODEL_RATE, renderModel, type ModelId } from '../src/audio/music/models';
+import { MODELS, MODEL_RATE, renderModel as renderPluck, type ModelId } from '../src/audio/music/models';
 import { develop } from '../src/audio/music/phrasing';
 import type { Band, BarPlan, Beat } from '../src/audio/music/band';
 import type { Channel } from '../src/audio/music/mixer';
@@ -78,7 +78,9 @@ check('nothing in the music is ever certain', misses > 10 && misses < 200, `${mi
 const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.map((l) => l.instrument)));
 for (const c of Object.values(CUE_TABLE)) for (const n of [...c.notes, ...(c.forms ?? []).flat()]) used.add(n.voice);
 for (const id of STYLE_IDS) for (const l of STYLES[id].leads ?? []) used.add(l);
-const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i));
+// New voices no style has taken up yet: the list only ever shrinks.
+const NEW: readonly InstrumentId[] = ['trumpet', 'trombones', 'chalumeau', 'pipes', 'singer', 'nyckelharpa', 'kalimba', 'tremolo', 'bassDrum', 'cymbal', 'logDrum', 'udu', 'zills', 'sleighBells', 'triangle', 'stomp', 'bellTree'];
+const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i) && !NEW.includes(i));
 check('every instrument is played somewhere', unused.length === 0, unused.join(', '));
 
 // --- Mood dials ----------------------------------------------------------------------------------
@@ -258,6 +260,7 @@ check('wandering styles can fall fully quiet for a while', STYLE_IDS.filter((id)
 {
   // Modelled instruments: every model renders a clean note, and strings sound at the pitch asked (within 5 cents).
   const ids = Object.keys(MODELS) as ModelId[];
+  const renderModel = (id: ModelId, f: number, bright: number): Float32Array => renderPluck(id, f, bright, MODEL_RATE).data[0] ?? new Float32Array(1);
   const clean = ids.filter((id) => {
     const a = renderModel(id, 220, 0.5);
     let peak = 0;

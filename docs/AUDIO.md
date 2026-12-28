@@ -51,16 +51,21 @@
 - `music/`: `signals.ts` + `signalProbes.ts` (state/events -> 0..1 mood signals), styles as data
   (`styleTypes.ts` incl. meters 2/4..12/8, `stylesDay|Places|Danger.ts`, `styles.ts` collects + picks), `conductor.ts`
   (clock, style changes, tempo glide), `band.ts` (plays layers), `composer.ts`, `theory.ts`, `mixer.ts`,
-  `synth.ts` + `instruments.ts` (patch + kind trait, `strum` for plucked chords) + `patches*.ts` (`patchesDark.ts`: hurdy-gurdy,
-  duduk, bone flute, wraith, monks, war horn, bowed bass, dark pad; `patchesFolk.ts`: shawm, low whistle, gamba, overtone
-  singer), `patchesDrones.ts` (wind, hollow wind, low choir).
-- Modelled voices (`models.ts` data `MODELS`, `patchesModelled.ts`): plucked/hammered strings are Karplus-Strong loops
-  tuned by allpass with pluck position, double courses and wooden body resonances; bars, bells, tines and skins are banks
-  of struck modes. Each note is rendered once per whole tone and brightness into a cached buffer (`ModelBank`, LRU 80)
-  and replayed by playback rate: one source per note instead of an oscillator stack. New plucked/struck instrument = a
-  `MODELS` row + one `modelled(...)` line. Like `EnsembleBank`, the bank warms its renderer between the first frames and,
-  past `FRAME_MS` in one frame, borrows a render a tone or two away and makes the right one in `idle()` (`Synth.idle()`,
-  called by the conductor each update), so no first note stutters (a render is 0.2 to 3.5 ms once warm).
+  `synth.ts` + `instruments.ts` (patch + kind, and the traits composers choose by: `family`, `range`, `parts`, `mood`, `many`, `strum`),
+  `voices.ts` (the three ways to play a rendered sound: `hit`, `pluck`, `hold`), `patchesLive.ts` (the few made as they sound: wind, scrape, whisper, throat singer's whistle).
+- Rendered sounds (`soundBank.ts`, `soundRender.ts`): every voice but the live ones is a sound made ahead, soft and loud,
+  evened to one loudness (`evenGain`) and replayed by one buffer source. A worker core makes it (`JOBS.sound`, asked through
+  `soundWork`; with no worker the bank makes short ones between frames); until it arrives a note borrows a neighbouring pitch or
+  waits a moment (`LATE` in synth.ts) and else is let go. `SoundBank` holds 28 MB, longest unheard out first; a repeated note takes another
+  take or the next pitch's sound, so no two are copies. `bank.prepare()` asks ahead. Check: `ensembleSmoke`.
+  - Plucked and struck (`models.ts` `MODELS`): Karplus-Strong strings swinging in two planes, pluck position, double courses,
+    wooden body; bars, bells and tines as struck modes. New one = a row + a `pluck(...)` line in instruments.ts.
+  - Held (`tones.ts` data, `toneRender.ts`): bow, reed, lips, pipe or throat through a body, players with their own detune, drift and
+    late vibrato, breath or bow noise, an onset and a crossfaded loop. `hold(...)` says how it speaks and lets go; long notes fade from the soft sound to the loud.
+    Keep the renderers' numbers plain (no 32-bit values in closures) or V8 deoptimises them.
+  - Drums (`drums.ts` data, `drumRender.ts`): skin modes with sag, beater contact, wires, sheet metal, small collisions, several takes each.
+- Players' touches (`articulation.ts`): slides, graces, joined notes, bites, breaths, swells and falls as habits per family (`TOUCH`, `OWN`);
+  `articulate()` picks from a note's `Place` in its line, and voices.ts plays it. No tunes in it.
 - Harmony (`harmony.ts` writes, `harmonyData.ts` data): a section is phrases of 4/8/16 bars, each a body (the style's
   written progression, or a walk on `MOVES` per mode family) and a cadence (`CADENCES`: closed, open = half cadence,
   deceptive); pairs make question and answer. Colour on top: applied dominants (`Chord.of`: the chord takes the target's
@@ -87,15 +92,6 @@
   picks rhythm and tutti, wonder chorale. The lead melody, `key` layers and an urgent style's drums are never muted. A long
   `ARC` over 3 to 6 sections lifts and lowers energy (±`depth`) and its high points may double the melody. Check:
   `orchestraSmoke`.
-- Sustained voices (`ensemble.ts` renders, `ensembleData.ts` data): strings, fiddle, cello, flute, ocarina, horns and
-  the warm pad (and the bare `throats`/`saws` behind choir, monks, low choir and dark pad, `sustain`) are rendered once per whole tone (like `models.ts`): a band-limited tone source through body resonances,
-  several players with their own detune, drift and delayed vibrato, bow or breath noise with an attack burst, then an
-  onset and a crossfaded loop played by one looping buffer source. `LEVEL` in `patchesSustained.ts` keeps each where its
-  old oscillator patch sat (measured offline), so `TRIM_DB` holds. A render takes about 2 ms once warm: `EnsembleBank`
-  warms the renderer between the first frames (`idle()`, called by the conductor each update), drafts a short render when
-  cold or past `FRAME_MS` in a frame, borrows a neighbour a tone away, and makes the full render between frames. Keep
-  the renderer's numbers plain (no 32-bit values in closures, warm with whole and fractional pitches) or V8 deoptimises
-  it and a render costs 30 ms. Check: `ensembleSmoke`.
 - Phrasing (`phrasing.ts` data): `FEEL` (per-role lateness, four-bar loudness arch, bass walks into chord changes),
   `DEVELOP` (each section states its motif plainly, later phrases sequence/invert/retrograde/ornament/fragment it).
 - Drones (`role: 'drone'`) follow the chords: each chord change may bring one (layer `chance`), on the root or voice-led
@@ -103,17 +99,13 @@
 - Pace: wilderness styles are slow and sparse; `rest` + `silence` (chance a rest is a long stretch of no music, only
   ambience). Towns and fights are fullest. Battle's base is drums + low strings; leads are left to the reactions.
 - Grooves (`grooves.ts`): perc layers with `on: 'low'|'hands'` play a pattern per meter (accent/hit/ghost);
-  `ghost` adds soft notes on empty eighths. Drums are velocities per step. Skins (`patchesSkins.ts` data): taiko,
-  ritual drum, low tom, snare (wires), frame drum = membrane modes with pitch sag + beater click.
+  `ghost` adds soft notes on empty eighths. Drums are velocities per step.
 - Basslines (`bassLines.ts` data `BASS_FIGURES`): pedal, halves, lilt, walk, descent, tresillo, climb, gallop, drive
   (duple) and sway, waltz, jig, roll (triple); one figure per section by energy (layer `figures` narrows it).
-- Levels (`levels.ts` `TRIM_DB`): every voice measured offline (K-weighted loudest 400 ms) and trimmed to -24 dB
-  (tones) / -22 dB (drums), so layer `level`s mean what they say. Re-measure after changing a patch.
+- Levels: rendered sounds arrive even (-24 dB tones, -22 dB drums, K-weighted loudest 400 ms at vel 0.8), so layer `level`s mean
+  what they say; `levels.ts` `TRIM_DB` trims the live ones and `seatOf` gives a voice its chair for a layer with no `pan`.
   Each style's `mix.level` sets it in the whole mix: everyday styles sit within a few dB of each other (about -36 to
   -41 LUFS when they play, measured offline), and `battle` is the loudest.
-  Pure sub-octave tones go through `Synth.sub()`, which fades them out below 40 Hz (`synth.ts` `SUB`), so low drones keep
-  their weight without spending headroom on rumble no speaker plays.
-- Choir (`patchesChoir.ts`): 4 singers per note, vowel formants turning over the note; used as pad/counter/lead widely.
 - Sways (`sway.ts`): reactions mostly bend the band already playing instead of adding notes: per-role loudness, octave
   lifts, drum fills, a leaning chord, held/clipped notes, and the whole style's tone (shelf) and level (`mixer.sway`).
   Repeated reactions bend harder (TENSION.bend).

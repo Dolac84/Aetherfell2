@@ -16,6 +16,8 @@ import { airCellOf, type AirGrid } from '../content';
 import { waterSpot } from '../sim/world/water';
 import { type PaintArgs, type Room, paintArt } from '../render/entities/paintJob';
 import type { Sprite } from '../render/entities/sprites';
+import { renderSound } from '../audio/music/soundRender';
+import type { Rendered, SoundAsk } from '../audio/music/soundTypes';
 
 const lattices = new Map<number, LatticeSampler>();
 
@@ -83,10 +85,14 @@ export const JOBS = {
   paint: function* (a: PaintArgs): Generator<void, { sprite: Sprite; room: Room }> {
     return paintArt(a);
   },
+  /** One sound of the orchestra: a drum's stroke, a plucked string, a held voice (`audio/music/soundRender.ts`). */
+  sound: function* (a: SoundAsk): Generator<void, Rendered> {
+    return renderSound(a);
+  },
 };
 
-/** Jobs of a few ms that someone is looking at: they go to a core at once, in between the steps of a longer job there. */
-export const QUICK: ReadonlySet<JobKind> = new Set<JobKind>(['paint']);
+/** Jobs of a few ms that someone is looking at or about to hear: they go to a core at once, in between the steps of a longer job there. */
+export const QUICK: ReadonlySet<JobKind> = new Set<JobKind>(['paint', 'sound']);
 
 export type JobKind = keyof typeof JOBS;
 export type JobArgs<K extends JobKind> = Parameters<(typeof JOBS)[K]>[0];

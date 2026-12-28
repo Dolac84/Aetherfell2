@@ -1,13 +1,7 @@
-/**
- * The orchestra. Every instrument is a small recipe of oscillators, filtered noise, FM and
- * envelopes — no samples. A voice budget keeps busy moments from overloading the browser.
- *
- * Adding an instrument = adding one entry to INSTRUMENTS. Styles name instruments by id.
- */
-
-import { ModelBank } from './models';
-import { EnsembleBank } from './ensemble';
+// The orchestra's hands: starts notes, keeps count of what is sounding, holds back notes whose sound is still being made, and the small pieces live patches are built from.
 import { kRate } from '../kRate';
+import type { Articulation } from './articulation';
+import { SoundBank } from './soundBank';
 
 export interface Note {
   /** Start time on the audio clock. */
@@ -19,30 +13,51 @@ export interface Note {
   vel: number;
   /** 0..1 brightness, for instruments that care. */
   bright?: number;
+  /** How the player shapes it; plain when absent. */
+  art?: Articulation;
 }
 
-/** Sub-octave tones fade out between `full` and `floor` Hz: below that no speaker plays them and the ear barely does, so they only eat headroom. */
-export const SUB = { floor: 25, full: 40 };
+/** A note whose sound is still being made. */
+interface Late {
+  key: string;
+  patch: Patch;
+  dst: AudioNode;
+  n: Note;
+}
+
+/** How late (seconds) a note may come in: a struck one hardly at all, a held one by a share of its length. */
+const LATE = { struck: 0.06, share: 0.3, most: 0.6 };
 
 export class Synth {
   /** Notes currently sounding. */
   active = 0;
   budget = 120;
-  readonly models: ModelBank;
-  readonly ensembles: EnsembleBank;
+  readonly bank: SoundBank;
+  private waiting: Late[] = [];
 
   constructor(
     readonly ctx: BaseAudioContext,
     readonly noise: AudioBuffer,
   ) {
-    this.models = new ModelBank(ctx);
-    this.ensembles = new EnsembleBank(ctx);
+    this.bank = new SoundBank(ctx);
+    this.bank.arrived = (key) => this.catchUp(key);
   }
 
-  /** Between frames: the rendered banks warm up and make the notes a busy frame borrowed. */
+  /** Between frames: with no other core to make sounds, one is made here. */
   idle(): void {
-    this.ensembles.idle();
-    this.models.idle();
+    this.bank.idle();
+  }
+
+  /** A sound came in: the notes that waited for it play, if the music has not moved on. */
+  private catchUp(key: string): void {
+    const due = this.waiting.filter((w) => w.key === key);
+    if (due.length === 0) return;
+    this.waiting = this.waiting.filter((w) => w.key !== key);
+    const now = this.ctx.currentTime + 0.005;
+    for (const { patch, dst, n } of due) {
+      const late = Math.max(0, now - n.t);
+      if (late <= Math.max(LATE.struck, Math.min(LATE.most, n.dur * LATE.share))) this.note(patch, dst, late > 0 ? { ...n, t: now, dur: n.dur - late } : n);
+    }
   }
 
   /** May a new note start? Low-priority notes give way first when the orchestra is busy. */
@@ -60,11 +75,17 @@ export class Synth {
     const out = this.ctx.createGain();
     out.connect(dst);
     this.sounding = { out, left: 0 };
+    let missing: string | void;
     try {
-      patch(this, out, n);
+      missing = patch(this, out, n);
     } finally {
       this.sounding = null;
     }
+    if (!missing) return;
+    out.disconnect();
+    // Only so many wait: past that the music has moved on without them.
+    if (this.waiting.length >= 48) this.waiting.shift();
+    this.waiting.push({ key: missing, patch, dst, n });
   }
 
   private track(src: AudioScheduledSourceNode): void {
@@ -121,15 +142,6 @@ export class Synth {
     return o;
   }
 
-  /** A pure sub-octave tone (sine or triangle) at `level`, faded out near the bottom of hearing (`SUB`); skipped when it would be silent. */
-  sub(type: OscillatorType, freq: number, t: number, end: number, dst: AudioNode, level = 1, detune = 0): void {
-    const k = level * Math.min(1, Math.max(0, (freq - SUB.floor) / (SUB.full - SUB.floor)));
-    if (k < 0.01) return;
-    const g = this.gain(dst);
-    g.gain.value = k;
-    this.osc(type, freq, t, end, g, detune, false);
-  }
-
   /** Vibrato that fades in after `delay`. */
   vibrato(o: OscillatorNode, freq: number, depth: number, rate: number, t: number, delay: number, end: number): void {
     const lfo = this.ctx.createOscillator();
@@ -155,29 +167,19 @@ export class Synth {
     return src;
   }
 
-  buffer(buf: AudioBuffer, t: number, end: number, dst: AudioNode): AudioBufferSourceNode {
+  buffer(buf: AudioBuffer, t: number, end: number, dst: AudioNode, from = 0): AudioBufferSourceNode {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.connect(dst);
-    src.start(t);
+    src.start(t, from);
     src.stop(end + 0.05);
     this.track(src);
     return src;
   }
-
-  /** FM pair: a modulator at freq·ratio shakes the carrier by index·freq, the index decaying. */
-  fm(dst: AudioNode, freq: number, ratio: number, index: number, t: number, end: number, indexDecay: number): OscillatorNode {
-    const car = this.osc('sine', freq, t, end, dst);
-    const mg = this.ctx.createGain();
-    mg.connect(car.frequency);
-    this.osc('sine', freq * ratio, t, end, mg, 0, false);
-    mg.gain.setValueAtTime(freq * index, t);
-    mg.gain.setTargetAtTime(freq * index * 0.08, t, Math.max(0.01, indexDecay));
-    return car;
-  }
 }
 
-export type Patch = (s: Synth, out: AudioNode, n: Note) => void;
+/** Builds one note into `out`; answers with the key of the sound it lacks, if it is still being made, and the note then waits for it. */
+export type Patch = (s: Synth, out: AudioNode, n: Note) => string | void;
 
 /** A loop of white noise for breath, hiss and drums (outside the sim, so Math.random is fine). */
 export function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {

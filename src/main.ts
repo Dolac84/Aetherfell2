@@ -22,6 +22,7 @@ import { TickClock, startTicker } from './clock';
 import { JobPool } from './jobs/jobPool';
 import { groundMaker } from './jobs/groundMaker';
 import JobWorker from './jobs/jobWorker?worker&inline';
+import { soundWork } from './audio/music/soundBank';
 import { TICK_DT } from './types';
 
 const TICK_MS = TICK_DT * 1000;
@@ -39,6 +40,8 @@ const settings = new SettingsStore();
 let sim = new Simulation(createState(Math.floor(Math.random() * 1e9)));
 // The far land and towns are built on other CPU cores (src/jobs), the same pool for every world loaded.
 const jobs = new JobPool(() => new JobWorker());
+// The orchestra's sounds are made there too, so a new instrument never costs a frame.
+soundWork.maker = (key, ask, done) => jobs.workers > 0 && (jobs.ask('sound', key, ask, 0, 0, done), true);
 /** The graphics card's canvas and its built shaders, kept for the life of the page: a new world only brings a new view. */
 const card = new GpuCard(canvas);
 let renderer = new Renderer(canvas, card, sim.sampler, sim.tiles, jobs);
