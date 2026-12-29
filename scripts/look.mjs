@@ -2,6 +2,7 @@
 /**
  * `npm run look <sheet.png> <step> ...` (builds first; NOBUILD=1 keeps the last build). Steps, in order:
  *   cheat:<id>[=value]   any cheat of src/content/cheats.ts, e.g. cheat:time=22 cheat:toCoords=81,95 cheat:giveItem=torch cheat:placeThing=crate
+ *   go:<kind>[/<district>]  stand in the middle of the nearest village, city, ruin ... or in a street of one of its districts, e.g. go:megacity/tenements
  *   turn:<yaw>,<pitch>   look this way (radians)          key:<Code>[,secs]   tap or hold a key, e.g. key:KeyB,1.5
  *   click[:secs]         left button (rclick: right)       wait:<secs>         let the world run
  *   point:<x>,<y>       move the freed pointer there (0..1 across and down the page); `down:click` first drags
@@ -9,20 +10,72 @@
  *   js:<code>            run in the page (window.noGrave: sim(), view(), input), e.g. to hold a moment still for its picture
  *   sleep                everyone near lies down, two in the nearest bed (cheat:stopAi first, or they get up again)
  *   tell:<js>            prints a value of the running game, given `sim`, `view` (the renderer), `me` (no commas needed around it)
+ * `before[:commit]` among them: the same pictures of the game before this branch too, in a row above, and how much of each changed.
+ * Without a browser the software card draws them (scripts/soft): the same steps, but only keys that move the body, no windows, bars or words on the screen, and eyes already used to the light.
  * A `down:`/`up:` before a key or `click` holds it through later steps. Env SEED (4242), SIZE (640x360), SETTINGS (json), PORT.
  */
-import { execSync, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFile, execSync, spawn, spawnSync } from 'node:child_process';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { before } from './mainTree.mjs';
+import { softLook } from './soft/run.mjs';
 
-const [sheet, ...steps] = process.argv.slice(2);
-if (!sheet?.endsWith('.png') || !steps.length) {
-  console.error('usage: npm run look <sheet.png> <step> ... (steps: top of scripts/look.mjs)');
+/** Where the places asked for lie, as the steps that take you there: the middle of the nearest of a kind, or an open street of one of its districts. */
+const PLACE = `
+const [, , seed, asked] = process.argv;
+const [kind, ward] = asked.split('/');
+if (!ward) {
+  const s = find(world(Number(seed)).sim, kind);
+  console.log(s ? \`cheat:toCoords=\${Math.round(s.cx)},\${Math.round(s.cy)} wait:1\` : 'none');
+} else {
+  const r = new Rig(kind, Number(seed));
+  const folk = r.go(ward);
+  const { x, y } = r.spot;
+  const eye = (px, py) => r.sim.tiles.ground(px, py) + 1.5;
+  const clear = (px, py) => r.ctx.matter.clearLine(x, y, eye(x, y), px, py, eye(px, py));
+  const met = folk.filter((e) => Math.hypot(e.pos.x - x, e.pos.y - y) < 40 && clear(e.pos.x, e.pos.y));
+  let best = [-1, 0];
+  for (let a = -3.1; a < 3.1; a += 0.2) {
+    const [dx, dy] = [Math.cos(a), Math.sin(a)];
+    let n = 2;
+    while (n < 60 && clear(x + dx * n, y + dy * n)) n += 2;
+    const ahead = met.filter((e) => ((e.pos.x - x) * dx + (e.pos.y - y) * dy) / Math.hypot(e.pos.x - x, e.pos.y - y) > 0.8).length;
+    if (n / 20 + ahead > best[0]) best = [n / 20 + ahead, a];
+  }
+  console.log(\`cheat:toCoords=\${x.toFixed(1)},\${y.toFixed(1)} wait:12 turn:\${best[1].toFixed(1)}\`);
+}`;
+const place = (asked) => new Promise((ok, no) => {
+  const p = execFile('node', ['scripts/try.mjs', '-', process.env.SEED ?? '4242', asked], (e, out) => (e ? no(e) : out.trim() === 'none' ? no(new Error(`go:${asked}: no such place near the start`)) : ok(out.trim().split(' '))));
+  p.stdin.end(PLACE);
+});
+const compare = process.argv.find((a) => /^before(:|$)/.test(a));
+const [sheet, ...asked] = process.argv.slice(2).filter((a) => a !== compare);
+const pictured = (s) => /^(shot|film|tell)(:|$)/.test(s);
+if (!sheet?.endsWith('.png') || !asked.some(pictured)) {
+  console.error('usage: npm run look <sheet.png> <step> ... [before], with a shot or film among the steps (all of them: top of scripts/look.mjs)');
   process.exit(2);
 }
-if (!process.env.NOBUILD) execSync('npx vite build --logLevel error', { stdio: 'inherit' });
-const req = createRequire(import.meta.url);
-const { chromium } = req(req.resolve('playwright', { paths: [process.cwd(), execSync('npm root -g').toString().trim()] }));
+const steps = (await Promise.all(asked.map((s) => (s.startsWith('go:') ? place(s.slice(3)) : [s])))).flat();
+const tree = compare && before(compare.split(':')[1]);
+let b;
+try {
+  const req = createRequire(import.meta.url);
+  const { chromium } = req(req.resolve('playwright', { paths: [process.cwd(), execSync('npm root -g').toString().trim()] }));
+  b = await chromium.launch({ channel: 'chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+} catch {
+  process.exit(await softLook(sheet, steps, tree ? [['before', tree], ['now', process.cwd()]] : [['', process.cwd()]]));
+}
+if (!process.env.NOBUILD || process.env.SHOTS) execSync('npx vite build --logLevel error', { stdio: 'inherit' });
+// The old game's pictures: this same script run in its folder, handing back its shots.
+let old = [];
+if (tree) {
+  const file = resolve(`node_modules/.cache/shots-${process.pid}.json`);
+  const r = spawnSync('node', [resolve(process.argv[1]), sheet, ...steps], { cwd: tree, stdio: 'inherit', env: { ...process.env, SHOTS: file, PORT: String(Number(process.env.PORT ?? 4191) + 1) } });
+  if (r.status) process.exit(r.status);
+  old = JSON.parse(readFileSync(file, 'utf8')).map((s) => ({ ...s, label: `before ${s.label}` }));
+  rmSync(file);
+}
 const PORT = Number(process.env.PORT ?? 4191);
 const [width, height] = (process.env.SIZE ?? '640x360').split('x').map(Number);
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -31,7 +84,6 @@ const quit = (code) => { server.kill(); process.exit(code); };
 setTimeout(() => { console.log('stuck at', at); quit(1); }, 8 * 60000).unref();
 try {
   for (let i = 0; i < 120; i++) { if (await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 250)); }
-  const b = await chromium.launch({ channel: 'chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width, height } });
   p.setDefaultTimeout(240000);
   const errs = new Set();
@@ -95,10 +147,15 @@ try {
     else { console.log(`unknown step "${step}"`); quit(2); }
   }
   at = 'the sheet';
+  if (process.env.SHOTS) {
+    writeFileSync(process.env.SHOTS, JSON.stringify(shots));
+    await b.close();
+    quit(0);
+  }
   const said = await p.evaluate(() => { const s = window.noGrave.sim().state; const e = s.entities.get(Object.values(s.players)[0]); return `seed ${s.seed}, at ${e.pos.x.toFixed(0)},${e.pos.y.toFixed(0)} height ${e.z.toFixed(1)}, step ${s.tick}`; });
   const page = await b.newPage();
-  const url = await page.evaluate(async ([shots, w, h]) => {
-    const cols = Math.ceil(Math.sqrt(shots.length));
+  const url = await page.evaluate(async ([shots, w, h, row]) => {
+    const cols = row || Math.ceil(Math.sqrt(shots.length));
     const c = document.createElement('canvas');
     c.width = cols * w; c.height = Math.ceil(shots.length / cols) * h;
     const g = c.getContext('2d');
@@ -115,7 +172,7 @@ try {
       g.fillText(s.label, x + 6, y + 18);
     }
     return c.toDataURL('image/png');
-  }, [shots, width, height]);
+  }, [[...old, ...shots], width, height, old.length]);
   writeFileSync(sheet, Buffer.from(url.split(',')[1], 'base64'));
   console.log(`${sheet}: ${shots.length} pictures; ${said}${errs.size ? `\npage errors:\n${[...errs].slice(0, 5).join('\n')}` : ''}`);
   await b.close();

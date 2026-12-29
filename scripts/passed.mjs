@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { prune } from './prune.mjs';
 
 /** The game's off-thread squeezing, done on the checks' own clock (scripts/fflateKit.ts says why). */
-const FFLATE_KIT = {
+export const FFLATE_KIT = {
   name: 'fflate-kit',
   setup(b) {
     b.onResolve({ filter: /^fflate$/ }, () => ({ path: `${process.cwd()}/scripts/fflateKit.ts` }));
@@ -16,7 +16,7 @@ const FFLATE_KIT = {
  * Every check rolls the same dice each run: the sim has its own (ctx.rng), but particles, party codes and ids use
  * Math.random, and a check that passed or failed by luck could not be run again to see why.
  */
-const SAME_DICE = 'Math.random=(()=>{let a=0x9e3779b9;return()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};})();';
+export const SAME_DICE = 'Math.random=(()=>{let a=0x9e3779b9;return()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};})();';
 
 /** Smokes with checks on how many ms a step takes. */
 export const TIMED = new Set(['citySmoke', 'heartSmoke', 'simSmoke', 'crowdSmoke', 'sessionSmoke', 'realmPackSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke', 'causticsSmoke']);

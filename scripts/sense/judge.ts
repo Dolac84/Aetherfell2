@@ -159,9 +159,19 @@ if (whole) {
   for (const s of Object.keys(CONTENT.statuses)) if (!CONTENT.statuses[s]?.tags.includes('need')) event('statusOn', { status: s }, `statusOn ${s}`);
 }
 
-if (sounds.length) {
-  const req = createRequire(import.meta.url);
-  const b = await req(req.resolve('playwright', { paths: [process.cwd(), execSync('npm root -g').toString().trim()] })).chromium.launch({ channel: 'chromium' });
+/** The browser that plays the sounds; none on some machines, and then all but the sounds is judged there (never on GitHub). */
+const browser = async () => {
+  try {
+    const req = createRequire(import.meta.url);
+    return await req(req.resolve('playwright', { paths: [process.cwd(), execSync('npm root -g').toString().trim()] })).chromium.launch({ channel: 'chromium' });
+  } catch (e) {
+    if (process.env.CI || learn) throw e;
+    console.log(`${sounds.length} sounds NOT judged: no browser here (GitHub judges them with the pull request)`);
+    return null;
+  }
+};
+const b = sounds.length ? await browser() : null;
+if (b) {
   const record = async (p: Page, ask: Ask, secs: number, take = 0): Promise<Heard> => {
     const raw = Buffer.from(await p.evaluate(`hearIt(${JSON.stringify(ask)}, ${JSON.stringify(events)}, ${secs}, ${take})`), 'base64');
     const s = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
@@ -242,7 +252,7 @@ if (whole) {
     const old = new Set([...known].map(plain));
     const fresh = found.filter((f) => !old.has(plain(f)));
     for (const f of fresh) console.log(`FAIL ${f}`);
-    console.log(`art and sound: ${fresh.length ? `${fresh.length} new failures (fix them, or npm run judge <name> for the numbers)` : 'nothing new fails'}; ${listed.length - fine.length} old ones to fix are in ${KNOWN}`);
+    console.log(`${b ? 'art and sound' : 'art'}: ${fresh.length ? `${fresh.length} new failures (fix them, or npm run judge <name> for the numbers)` : 'nothing new fails'}; ${listed.length - fine.length} old ones to fix are in ${KNOWN}`);
     process.exit(fresh.length ? 1 : 0);
   }
 }

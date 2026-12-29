@@ -16,6 +16,9 @@
     "codemap": "node scripts/codemap.mjs --big",
     "judge": "node scripts/sense/run.mjs",
     "look": "node scripts/look.mjs",
+    "read": "node scripts/read.mjs",
+    "try": "node scripts/try.mjs",
+    "proof": "node scripts/proof.mjs",
     "ship": "node scripts/ship.mjs",
     "why": "node scripts/why.mjs"
   },

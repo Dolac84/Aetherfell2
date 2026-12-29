@@ -9,7 +9,9 @@
 - **Every night** -> the same workflow runs everything on main, uncut, whatever passed before; a failure opens an issue.
   Its browser start opens a new world each night (pull requests always the same one); a failure names it: `SEED=<n> npm run check:boot`.
   By hand: Actions -> check -> Run workflow, or `npm run check all -- --fresh --whole`.
-- `npm run why <PR or run number>`: what failed, in a few lines. `npm run ship`: `CLAUDE.md`. `npm run look`: pictures of the real game (`scripts/look.mjs`).
+- The tools (`CLAUDE.md` says when to use each): `read` (`codeLines.mjs`), `try` (`tryKit.ts` is what a script finds ready; `before` = a second copy of
+  the code from before your branch, `mainTree.mjs`), `look` (a browser if there is one, else `scripts/soft/`: the game's own renderer noted down and drawn
+  on Mesa; it names the packages it lacks), `proof`, `ship`, `why <PR or run number> [wait]` (what failed; `wait` stays until it is in the playable build).
   Green tick = safe to merge. `docs/CODE-MAP.md` is git-ignored (made at session start / by `npm run check`), so it never conflicts.
 - **Merge to main** -> `build` workflow makes `play.html` and publishes it two ways:
   - branch `build` (one commit, only `play.html`): download it from
