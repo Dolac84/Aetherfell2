@@ -14,13 +14,16 @@ const FADE = Math.ceil((255 * T.fadeEvery) / T.life);
 
 interface Walker { d: number; left: boolean; x: number; y: number; seen: number }
 
+/** Bytes a texel: dent, darkening, how flat standing grass lies. */
+export const TRACK_BYTES = 3;
+
 /**
- * Two bytes a texel (dent, darkening). World texel (tx, ty) = floor(metres x res) lives at ((ty & M) x size + (tx & M)) x 2,
+ * World texel (tx, ty) = floor(metres x res) lives at ((ty & M) x size + (tx & M)) x TRACK_BYTES,
  * so the map only wraps as the eye moves; the texels leaving the window are cleared. Render-only: strides are
  * counted from where bodies are drawn, so every machine prints the same feet without anything on the wire.
  */
 export class Tracks {
-  readonly data = new Uint8Array(S * S * 2);
+  readonly data = new Uint8Array(S * S * TRACK_BYTES);
   /** The window's lowest world texel: it holds texels ox .. ox + size - 1. */
   ox = 0;
   oy = 0;
@@ -57,13 +60,13 @@ export class Tracks {
     }
   }
 
-  /** The print's dent and darkening (0..255) at a spot, for checks. */
-  at(x: number, y: number): [number, number] {
+  /** The print's dent, darkening and flattened grass (0..255) at a spot, for checks. */
+  at(x: number, y: number): [number, number, number] {
     const tx = Math.floor(x * T.res);
     const ty = Math.floor(y * T.res);
-    if (tx < this.ox || ty < this.oy || tx > this.ox + M || ty > this.oy + M) return [0, 0];
-    const i = ((ty & M) * S + (tx & M)) * 2;
-    return [this.data[i] ?? 0, this.data[i + 1] ?? 0];
+    if (tx < this.ox || ty < this.oy || tx > this.ox + M || ty > this.oy + M) return [0, 0, 0];
+    const i = ((ty & M) * S + (tx & M)) * TRACK_BYTES;
+    return [this.data[i] ?? 0, this.data[i + 1] ?? 0, this.data[i + 2] ?? 0];
   }
 
   private walk(b: NearBody, tiles: ReadonlyTiles, volume: ReadonlyVolume): void {
@@ -88,16 +91,21 @@ export class Tracks {
     const off = (w.left ? 1 : -1) * T.side * b.radius;
     const x = b.x - hy * off;
     const y = b.y + hx * off;
-    // Tall grass goes down under the whole body, not just the sole, and lies there till it has risen again.
+    const len = T.foot[0] * b.radius;
+    const wid = T.foot[1] * b.radius;
+    // Tall grass goes down a little wider than the sole and lies there till it has risen again; only the sole's own spot darkens.
     const trod = bladesOn(groundTile(tiles, x, y))?.trod;
-    if (trod) return this.press(x, y, hx, hy, T.foot[0] * b.radius * trod.wide, T.foot[1] * b.radius * trod.wide * 1.5, 0, trod.flat);
+    if (trod) {
+      this.press(x, y, hx, hy, len * trod.wide, wid * trod.wide * 1.5, 0, 0, trod.flat);
+      return this.press(x, y, hx, hy, len, wid, 0, trod.dark, 0);
+    }
     const pr = SURFACES[CONTENT.tiles[groundTile(tiles, x, y)]?.floor ?? '']?.print;
     if (!pr || (pr.wet && tiles.wet(x, y) <= T.wet)) return;
-    this.press(x, y, hx, hy, T.foot[0] * b.radius, T.foot[1] * b.radius, pr.dent, pr.dark);
+    this.press(x, y, hx, hy, len, wid, pr.dent, pr.dark, 0);
   }
 
   /** An oval print, wider at the toe, deepest in the middle; a deeper print already there wins. */
-  private press(x: number, y: number, hx: number, hy: number, len: number, wid: number, dent: number, dark: number): void {
+  private press(x: number, y: number, hx: number, hy: number, len: number, wid: number, dent: number, dark: number, flat: number): void {
     const r = Math.ceil(len * 0.5 * T.res) + 1;
     const cx = x * T.res;
     const cy = y * T.res;
@@ -117,9 +125,10 @@ export class Tracks {
         const e = u * u + v * v;
         if (e >= 1) continue;
         const s = Math.min(1, (1 - e) * 2.5);
-        const i = ((ty & M) * S + (tx & M)) * 2;
+        const i = ((ty & M) * S + (tx & M)) * TRACK_BYTES;
         this.data[i] = Math.max(this.data[i] ?? 0, Math.round(dent * s * 255));
         this.data[i + 1] = Math.max(this.data[i + 1] ?? 0, Math.round(dark * s * 255));
+        this.data[i + 2] = Math.max(this.data[i + 2] ?? 0, Math.round(flat * s * 255));
       }
     }
     if (this.x0 > this.x1) [this.x0, this.y0, this.x1, this.y1] = [tx0, ty0, tx1, ty1];
@@ -132,12 +141,12 @@ export class Tracks {
     const B = T.res / 4;
     for (let by = Math.floor(this.y0 / B) * B; by <= this.y1; by += B) for (let bx = Math.floor(this.x0 / B) * B; bx <= this.x1; bx += B) {
       let any = false;
-      for (let ty = by; ty < by + B && !any; ty++) for (let tx = bx; tx < bx + B; tx++) if (this.data[((ty & M) * S + (tx & M)) * 2]) any = true;
+      for (let ty = by; ty < by + B && !any; ty++) for (let tx = bx; tx < bx + B; tx++) if (this.data[((ty & M) * S + (tx & M)) * TRACK_BYTES]) any = true;
       if (!any) continue;
       const x = (bx + B / 2) / T.res;
       const y = (by + B / 2) / T.res;
       if (tiles.ground(x, y) >= top(x, y)) continue;
-      for (let ty = by; ty < by + B; ty++) for (let tx = bx; tx < bx + B; tx++) this.data.fill(0, ((ty & M) * S + (tx & M)) * 2, ((ty & M) * S + (tx & M)) * 2 + 2);
+      for (let ty = by; ty < by + B; ty++) for (let tx = bx; tx < bx + B; tx++) this.data.fill(0, ((ty & M) * S + (tx & M)) * TRACK_BYTES, ((ty & M) * S + (tx & M)) * TRACK_BYTES + TRACK_BYTES);
       this.rows(by, by + B - 1);
     }
   }
@@ -149,12 +158,14 @@ export class Tracks {
     for (let ty = this.y0; ty <= this.y1; ty++) {
       const row = (ty & M) * S;
       for (let tx = this.x0; tx <= this.x1; tx++) {
-        const i = (row + (tx & M)) * 2;
+        const i = (row + (tx & M)) * TRACK_BYTES;
         const a = this.data[i] ?? 0;
         const b = this.data[i + 1] ?? 0;
-        if (a === 0 && b === 0) continue;
+        const c = this.data[i + 2] ?? 0;
+        if (a === 0 && b === 0 && c === 0) continue;
         this.data[i] = Math.max(0, a - FADE);
         this.data[i + 1] = Math.max(0, b - FADE);
+        this.data[i + 2] = Math.max(0, c - FADE);
         any = true;
       }
     }
@@ -171,7 +182,7 @@ export class Tracks {
       for (let ty = this.y0; ty <= this.y1; ty++) {
         const out = ty < ny || ty > ny + M;
         const row = (ty & M) * S;
-        for (let tx = this.x0; tx <= this.x1; tx++) if (out || tx < nx || tx > nx + M) this.data.fill(0, (row + (tx & M)) * 2, (row + (tx & M)) * 2 + 2);
+        for (let tx = this.x0; tx <= this.x1; tx++) if (out || tx < nx || tx > nx + M) this.data.fill(0, (row + (tx & M)) * TRACK_BYTES, (row + (tx & M)) * TRACK_BYTES + TRACK_BYTES);
       }
       this.rows(this.y0, this.y1);
       [this.x0, this.y0, this.x1, this.y1] = [Math.max(this.x0, nx), Math.max(this.y0, ny), Math.min(this.x1, nx + M), Math.min(this.y1, ny + M)];

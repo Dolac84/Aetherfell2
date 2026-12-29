@@ -70,6 +70,18 @@ for (let x = x0; x < x0 + 7; x += 0.02) for (const y of [y0 + TRACKS.side * r, y
   dark = Math.max(dark, b);
 }
 check('grass is squashed darker where feet tread, barely dented', trodden > 0 && dark > 100 && dent < dark / 3, `prints ${trodden} dent ${dent} dark ${dark}`);
+lay('tallGrass', 0);
+const tall = new Tracks();
+walk(tall);
+let [dug, laid, sole, deepest] = [0, 0, 0, 0];
+for (let x = x0; x < x0 + 7; x += 0.02) for (let y = y0 - 1.5; y < y0 + 1.5; y += 0.02) {
+  const [, b, c] = tall.at(x, y);
+  if (b > 0) sole++;
+  if (c > 0) laid++;
+  if (c > 0 && b === 0) dug++;
+  deepest = Math.max(deepest, b);
+}
+check('standing grass is laid flat wider than the sole, but the ground darkens only under the sole, and only a little', sole > 0 && dug > sole && laid * 0.0004 < 6 && deepest < 80, `laid ${laid} sole ${sole} dark ${deepest}`);
 lay('road', 0);
 check('a dry road takes none', prints(walk(new Tracks())) === 0);
 lay('road', 255);

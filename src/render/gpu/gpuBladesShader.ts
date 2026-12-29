@@ -86,7 +86,7 @@ void main(){
   }
   float hard = length(lean), bend = min(hard, ${f(B.air.most)}); vec2 dir = lean / max(hard, 1e-4);
   // Trodden: it lies from the foot up, and rises as the print fills in.
-  float flat1 = uBodies < 0 ? 0.0 : smoothstep(0.0, 0.7, trackAt(p).y * form.z), foot = 1.42 * flat1;
+  float flat1 = uBodies < 0 ? 0.0 : smoothstep(0.0, 0.7, trackAt(p).z * form.z), foot = 1.42 * flat1;
   bend = max(0.05, min(bend, 1.75 - foot));
   float ang = foot + bend * t;
   // A joint that blades farther off do without is on the straight line past it by then, so its going never shows.

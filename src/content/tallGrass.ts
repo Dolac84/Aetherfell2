@@ -14,8 +14,8 @@ export interface BladeKind {
   turn: string;
   /** How far it lies over to a push (1 = tall soft grass; a stub hardly gives). */
   gives: number;
-  /** What a foot presses into it: how flat it lies after, and how many times wider than the foot it goes down. None: too short. */
-  trod?: { flat: number; wide: number };
+  /** What a foot presses into it: how flat it lies after, how many times wider than the foot it goes down, and how dark the ground under the sole turns (0..1). None: too short. */
+  trod?: { flat: number; wide: number; dark: number };
   /** Someone crouching in it is made out from this share of the distance (on top of `rules.senses.crouch`). None: hides nobody. */
   hides?: number;
   /** Mown: its blades end where they were cut, with no tip. */
@@ -23,9 +23,9 @@ export interface BladeKind {
 }
 
 export const BLADE_KINDS: Record<string, BladeKind> = {
-  meadow: { tall: [0.3, 0.68], colour: [66, 112, 42], dry: [158, 152, 78], drier: 0.14, turn: 'grass', gives: 1, trod: { flat: 0.95, wide: 2.6 }, hides: 0.35 },
+  meadow: { tall: [0.3, 0.68], colour: [66, 112, 42], dry: [158, 152, 78], drier: 0.14, turn: 'grass', gives: 1, trod: { flat: 0.95, wide: 1.6, dark: 0.2 }, hides: 0.35 },
   meadowCut: { tall: [0.05, 0.11], colour: [104, 122, 56], dry: [168, 158, 92], drier: 0.4, turn: 'grass', gives: 0.15, blunt: true },
-  gold: { tall: [0.34, 0.78], colour: [168, 140, 70], dry: [214, 190, 116], drier: 0.4, turn: 'brush', gives: 1, trod: { flat: 0.95, wide: 2.6 }, hides: 0.35 },
+  gold: { tall: [0.34, 0.78], colour: [168, 140, 70], dry: [214, 190, 116], drier: 0.4, turn: 'brush', gives: 1, trod: { flat: 0.95, wide: 1.6, dark: 0.2 }, hides: 0.35 },
   goldCut: { tall: [0.05, 0.11], colour: [176, 152, 88], dry: [212, 190, 124], drier: 0.5, turn: 'brush', gives: 0.15, blunt: true },
 };
 export const BLADE_IDS = Object.keys(BLADE_KINDS);

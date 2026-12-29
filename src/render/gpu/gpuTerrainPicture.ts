@@ -61,7 +61,8 @@ vec3 landPicture(int code){
     int row = surfTurn(uCell == 1.0 ? whose(t) : code); if (row > 0) c.rgb *= mix(vec3(1.0), yrTurn(row, surfLand).rgb, c.a);
   }
   surfKind(code);
-  return c.rgb * (1.0 + grassWave(vPos.xy) * surfWaveOf(code) * c.a * (1.0 - trackAt(gPos).y)); // trodden blades lie still
+  vec3 tr = trackAt(gPos);
+  return c.rgb * (1.0 + grassWave(vPos.xy) * surfWaveOf(code) * c.a * (1.0 - max(tr.y, tr.z))); // trodden blades lie still
 }
 ${LAND_PATCHES}vec3 terrainPicture(vec3 base, float d){
   // The triangle's own cell (gCell, unless the relief moved the spot), so a steep face over a cell edge never takes its neighbour's picture.
