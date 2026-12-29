@@ -1,11 +1,11 @@
 import type { Entity, SimContext, SimSystem } from '../../types';
 import { TICK_RATE } from '../../types';
-import { hash3, nightFalls, overcastAt, rainAt, skyOver } from '../../content';
+import { hash3, isNight, nightFalls, overcastAt, rainAt, skyOver } from '../../content';
 import { bolt } from '../bolt';
 import { settleSnow } from './snowfall';
 
 /**
- * Sun and moon, the wind, lightning, and auroras on clear nights. There is no weather state: the wind carries the air
+ * Sun and moon, the wind, lightning, auroras on clear nights and falling stars. There is no weather state: the wind carries the air
  * mass and its clouds (content/skyWeather), wet air grows storm cells, and rain falls wherever one is thick enough
  * (`rainAt`), so a storm is seen rolling in from far off and the ground stays wet where it passed (`soakAt`). Lightning
  * strikes out of rain cores anywhere within sight of a player, so far storms flicker on the horizon.
@@ -24,6 +24,8 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
   if (nightFalls(day, before, w)) {
     const p = Object.values(state.players).map((id) => state.entities.get(id)).find((e): e is Entity => !!e);
     w.aurora = (!p || overcastAt(ctx.content.sky, w, p.pos.x, p.pos.y) < 0.6) && rng.chance(0.5) ? rng.range(0.4, 1) : 0;
+    const F = ctx.content.sky.nightSky.falling;
+    w.shower = hash3(w.day, 5, 78, state.seed) < F.odds ? F.times : 1;
   }
 
   if (--w.nextShift <= 0) {
@@ -67,6 +69,17 @@ export const weatherSystem: SimSystem = (ctx: SimContext) => {
       const r = rainAt(ctx.content.sky, w, x, y);
       if (r > L.core && h(4) < L.odds * r) ctx.emit({ type: 'thunder', x, y });
     }
+  }
+  // Falling stars, one sky for everyone: a shower's all fly out from the night's one point, the rest any way they like.
+  const F = ctx.content.sky.nightSky.falling;
+  if (h(10) < (w.shower ?? 1) / (F.every * TICK_RATE) && isNight(day, w)) {
+    const az = h(11) * Math.PI * 2;
+    const el = 0.25 + h(12) * 0.95;
+    const from = { az: hash3(w.day, 6, 78, state.seed) * Math.PI * 2, el: 0.9 };
+    // The compass bearing back to that point, turned about.
+    const out = Math.PI + Math.atan2(Math.sin(from.az - az) * Math.cos(from.el), Math.cos(el) * Math.sin(from.el) - Math.sin(el) * Math.cos(from.el) * Math.cos(from.az - az));
+    const way = (w.shower ?? 1) > 1 ? out : Math.PI + (h(13) - 0.5) * 4;
+    ctx.emit({ type: 'fallingStar', az, el, way, bright: h(14) ** 2 });
   }
   // Close bolts land: whatever stands where one comes down is burnt and jolted through the effects queue.
   const S = L.land;

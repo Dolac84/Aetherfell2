@@ -19,6 +19,7 @@ export * from './art';
 export * from './cheats';
 export * from './palettes';
 export * from './sky';
+export * from './nightSky';
 export * from './year';
 export * from './vfx';
 export * from './viewmodel';

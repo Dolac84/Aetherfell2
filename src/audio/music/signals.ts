@@ -138,6 +138,7 @@ export const EVENT_IMPULSES: ImpulseTable = {
   runeLearned: (ev, me) => (ev.player === me ? { wonder: 0.7 } : null),
   skillUp: (ev, me) => (ev.player === me ? { wonder: 0.25 } : null),
   thunder: () => ({ storm: 0.4 }),
+  fallingStar: (ev) => ({ wonder: 0.5 * ev.bright }),
   // The rest of what happens to you and around you colours the vibe that follows (`vibesData.ts`).
   realmChanged: () => ({ wonder: 0.6 }),
   border: (ev, me) => (ev.player === me ? { wonder: 0.6, vista: 0.4 } : null),

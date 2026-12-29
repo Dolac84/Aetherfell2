@@ -178,6 +178,9 @@ function openEnv(state: SimState, flash: number, x: number, y: number, sight: nu
   const amb = 0.2 + day * 0.27 * (1 + overcast * CONTENT.sky.overcastFill);
   const fl = flash * FLASH_LIGHT.ambient;
   // Only the haze of clear air: mist, cloud and rain thin the sight where they really are, drawn as volumes by the cloud march.
+  const aurora = w.aurora * clamp01(-sunEl * 4) * (1 - cloud);
+  const A = CONTENT.sky.nightSky.aurora;
+  const glow = (i: 0 | 1 | 2): number => (A.low[i] / 255) * A.light * aurora;
   const fogDist = 3400 * sight * (1 - night * 0.45);
   const fog = horizon;
   return {
@@ -187,14 +190,14 @@ function openEnv(state: SimState, flash: number, x: number, y: number, sight: nu
     sunR,
     sunG,
     sunB,
-    ambR: amb * (0.85 + night * 0.05) + fl,
-    ambG: amb * (0.9 + night * 0.08) + fl,
-    ambB: amb * (1.05 + night * 0.5) + fl,
+    ambR: amb * (0.85 + night * 0.05) + fl + glow(0),
+    ambG: amb * (0.9 + night * 0.08) + fl + glow(1),
+    ambB: amb * (1.05 + night * 0.5) + fl + glow(2),
     zenith,
     horizon,
     fog,
     fogDist,
-    cloudLit,
+    cloudLit: [cloudLit[0] + glow(0) * 1.5, cloudLit[1] + glow(1) * 1.5, cloudLit[2] + glow(2) * 1.5],
     day,
     dusk,
     night,
@@ -203,7 +206,7 @@ function openEnv(state: SimState, flash: number, x: number, y: number, sight: nu
     sunDir: arcDir(sunEl, sunAz),
     moonDir: arcDir(-sunEl, sunAz + Math.PI),
     stars: clamp01(-sunEl * 5) * (1 - cloud),
-    aurora: w.aurora * clamp01(-sunEl * 4) * (1 - cloud),
+    aurora,
     cloud,
     rain,
     snow: 0,

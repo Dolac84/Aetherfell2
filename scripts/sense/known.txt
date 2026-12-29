@@ -1,4 +1,5 @@
 # What the art and sound judge finds today (npm run judge learn rewrites it). ~ = looked at and right as it is; the rest are worth fixing.
+~ fallingStar: draws no particles
 ~ border: draws no particles
 ~ discovered: draws no particles
 ~ notice: draws no particles

@@ -77,6 +77,7 @@ export const BARK_RULES: BarkRules = {
     'before.winter': 0.012,
     rain: 0.25,
     thunder: 0.3,
+    fallingStar: 0.8,
     maimed: 0.9,
     sawMaimed: 0.7,
     gearBroke: 0.4,

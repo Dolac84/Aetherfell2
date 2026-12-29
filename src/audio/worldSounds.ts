@@ -379,6 +379,15 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       for (let i = Math.floor(rnd(1, 4)); i > 0; i--) e.burst(roll, t + delay + rnd(0.4, 2.5), jit(1.2, 0.3), rnd(0.08, 0.18) * far, 'lowpass', rnd(90, 180), { attack: 0.2, to: 50 });
       break;
     }
+    case 'fallingStar': {
+      // Only a fireball is heard: a thin hiss as it burns, and long after a soft double boom from very high up.
+      if (ev.bright < CONTENT.sky.nightSky.falling.fireball || CONTENT.realms[state.realm]?.sky === false) break;
+      const out = panned(e, 0, 11);
+      e.burst(out, t, jit(1.4, 0.2), 0.02, 'highpass', jit(3800, 0.2), { attack: 0.3, to: 6500 });
+      const late = t + rnd(4, 7);
+      for (const [at, loud] of [[0, 0.16], [0.22, 0.12]] as const) e.burst(out, late + at, jit(1.8, 0.2), loud, 'lowpass', jit(110, 0.2), { attack: 0.02, to: 45 });
+      break;
+    }
     default:
       return false;
   }

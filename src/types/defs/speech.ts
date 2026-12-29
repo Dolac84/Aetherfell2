@@ -31,7 +31,7 @@ export interface SpeechDef {
 
 /**
  * Bark lines of one kind of speaker, by moment. A moment is an event word ('hurt', 'kill', 'fire', 'rain', 'loot',
- * 'greet', 'hired', 'dismissed', 'allyDied', 'deathNear', 'thunder', 'magic', 'throw', 'lowHealth', 'idle', 'idleNight', 'season.<season>', 'before.<the next season>'),
+ * 'greet', 'hired', 'dismissed', 'allyDied', 'deathNear', 'thunder', 'fallingStar', 'magic', 'throw', 'lowHealth', 'idle', 'idleNight', 'season.<season>', 'before.<the next season>'),
  * 'do.<behaviour>' when the brain picks that behaviour (do.flee, do.hunt, do.follow...), 'go.<place word>' when a
  * routine sends them somewhere (go.home, go.square, go.tavern, go.work for any other) or 'status.<id>' when a status
  * takes hold. A moment may have variants: `<moment>.friend` / `.foe` by how the speaker feels about {who}, else

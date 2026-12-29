@@ -136,6 +136,12 @@ export function applyCheat(ctx: SimContext, e: Entity, def: CheatDef, value: Che
       tell(`it is now day ${w.day}, ${seasonName(w)}.`);
       break;
     }
+    case 'setNightSky': {
+      state.weather.aurora = value === 'aurora' ? 1 : 0;
+      state.weather.shower = value === 'shower' ? content.sky.nightSky.falling.times : 1;
+      tell(`tonight: ${String(value)}.`);
+      break;
+    }
     case 'setWeather': {
       const w = state.weather;
       const sky = value === 'storm' ? { wet: 1, wind: 9 } : value === 'rain' ? { wet: 0.8, wind: 4 } : value === 'clear' ? { wet: 0.1, wind: 2 } : value === 'natural' ? { wet: -1, wind: 4 } : null;

@@ -19,6 +19,7 @@ const FOLK: BarkSet = {
   magic: ['Witchcraft!', 'What was that light?', 'Keep that sorcery away from me!', 'Was that a spell?', 'My hair is standing on end.', 'Gods preserve us, magic!'],
   broke: ['Who broke that?', 'Hey! That was worth something!', 'Now look at the mess.', 'Clumsy oaf!', 'Somebody will pay for that.'],
   thunder: ['That was close.', 'The gods are angry tonight.', 'Thunder... storm is coming in.', 'Hear that? Stay off the hills.', 'I hate storms.'],
+  fallingStar: ['Look! A star fell!', 'Did you see that? Right across the sky!', 'Quick, make a wish.', 'Somebody great has died tonight, mark me.', 'Gran said each one is a soul going home.'],
   rain: ['Rain again.', 'Here it comes.', 'Good for the fields, I suppose.', 'Time to get indoors.', 'My boots are soaked.', 'Of course it is raining.', 'The roof will leak again.'],
   throw: ['Here, catch this!', 'Mind your head!', 'Catch!', 'Take that!', 'Heads up!', 'Here!'],
   locked: ['Barred shut.', 'Locked. Of course.', 'Who locked this?', 'It will not open.', 'Hmph. Stuck.'],

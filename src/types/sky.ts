@@ -1,5 +1,6 @@
 import type { SimEvent } from './events';
 import type { Effect } from './effects';
+import type { NightSkyDef } from './nightSky';
 /** RGB, 0..255. */
 export type Rgb = readonly [number, number, number];
 
@@ -54,7 +55,7 @@ export interface CloudLayerDef {
   seed: number;
 }
 
-/** The sky as data: cloud layers, sky colours by time of day, sun, moon, stars and aurora. */
+/** The sky as data: cloud layers, sky colours by time of day, sun, moon and the night's lights. */
 export interface SkyDef {
   layers: readonly CloudLayerDef[];
   colours: {
@@ -70,9 +71,8 @@ export interface SkyDef {
   sun: { size: number; glow: Rgb; disc: Rgb; twilight: { warm: number; cool: readonly [number, number, number] }; low: { below: number; warm: number; dim: number } };
   /** `halo`: glow added round the moon at full night, fading over six moon radii. */
   moon: { size: number; colour: Rgb; halo: Rgb };
-  /** Share of sky points that hold a star (0.0035 ≈ a clear country night). */
-  stars: { density: number };
-  aurora: { colour: Rgb; edge: Rgb };
+  /** Stars, the galactic belt, nebulae, aurora and falling stars (content/nightSky.ts). */
+  nightSky: NightSkyDef;
   /** Beyond this distance clouds fade out (metres). */
   cloudRange: number;
   /** How much clearer the air is up at cloud height than the ground haze: clouds fade into the horizon over `haze` × the fog distance. */

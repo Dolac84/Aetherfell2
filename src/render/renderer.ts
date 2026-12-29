@@ -6,6 +6,7 @@ import { computeEnv, LightMap, lerp, poseBetween } from './lighting';
 import { MossRings } from './gpu/gpuMoss';
 import { realmEase } from './env';
 import { FlashLight } from './flashLight';
+import { FallingStars } from './fallingStars';
 import type { Env } from './lighting';
 import { Viewport } from './viewport';
 import { LEVEL_CELL, TerrainLod } from './raycaster/terrainLod';
@@ -116,6 +117,7 @@ export class Renderer {
   private readonly runeSheet: RuneSheet;
   private readonly bagSheet: BagSheet;
   private readonly flashLight = new FlashLight();
+  private readonly fallingStars = new FallingStars();
   private hurt = 0;
   private readonly feel = new ScreenFeel();
   private readonly jolt = new CameraJolt();
@@ -198,6 +200,7 @@ export class Renderer {
       this.gpu?.strike(e.x, e.y, this.time);
       if (cam) this.flashLight.strike(e.x, e.y, this.time, cam.x, cam.y);
     }
+    if (e.type === 'fallingStar') this.fallingStars.add(e, this.time);
     const by = e.type === 'thrown' ? state.entities.get(e.entity)?.thrownBy : null;
     if (by != null) this.sprites.thrown(by);
     const spell = e.type === 'spellCast' ? spellFor(CONTENT, e.spell) : null;
@@ -276,7 +279,7 @@ export class Renderer {
     const reach = LEVEL_CELL.indexOf(this.options.viewDistance as (typeof LEVEL_CELL)[number]);
     this.lod.reach = reach < 0 ? LEVEL_CELL.indexOf(256) : reach;
     const lit = realmEase.step(state.realm, computeEnv(state, this.flashLight.level(this.time), cx, cy, (LEVEL_CELL[this.lod.reach] ?? 128) / 128, cz), performance.now() / 1000, this.options.fx.eyes ? CONTENT.eyes.crossing : undefined);
-    const env = this.flashLight.light(lit, this.time, { x: cx, y: cy, z: cz }, tiles);
+    const env = this.fallingStars.light(this.flashLight.light(lit, this.time, { x: cx, y: cy, z: cz }, tiles), this.time);
     // Under a roof no rain falls on you (the streaks and splashes stop). Under rock it still splashes where a skylight lets it in.
     env.snow = snowShare(airChill(tiles.heat(cx, cy), env.night));
     if (!env.open) env.splash = env.rain;
@@ -349,7 +352,7 @@ export class Renderer {
     const feel = this.feel.step(f.dt, state, tiles, env, me ?? undefined);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.fov,
-      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, tick: state.tick, place: placer(p), load: loadOf(state, me, alphaOf), bag: f.bag ?? null, runes: f.runes || f.pages || f.bookMap || pour ? { view: f.runes ?? null, pages: f.pages ?? null, map: !!f.bookMap, pour, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
+      env, weather: state.weather, fallingStars: this.fallingStars.list, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, tick: state.tick, place: placer(p), load: loadOf(state, me, alphaOf), bag: f.bag ?? null, runes: f.runes || f.pages || f.bookMap || pour ? { view: f.runes ?? null, pages: f.pages ?? null, map: !!f.bookMap, pour, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
       mapPage: () => pagePlace(this.viewModel.runeLayout?.open ?? null, camBasis(cam.yaw, cam.pitch, this.fov, 1, cam.roll)),
       heldMap: () => this.bookMap.step(f.dt, state, me ?? undefined, mx, my, tiles.ground(mx, my), f.yaw, this.viewModel.runeLayout?.map ?? null),
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, asleep: !!me?.player?.rest, feel, levels: this.options.colourLevels, fx: this.options.fx },

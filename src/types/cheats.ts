@@ -117,6 +117,8 @@ export type CheatAction =
   | { type: 'setSeason' }
   /** Weather by name: clear / rain / storm (the choice argument). */
   | { type: 'setWeather' }
+  /** What tonight's sky holds: aurora / shower / quiet (the choice argument). */
+  | { type: 'setNightSky' }
   /** `count` of them (default 1), spread in a ring. */
   | { type: 'spawn'; distance: number; count?: number }
   /** Builds the chosen building this far ahead, its door facing you. */

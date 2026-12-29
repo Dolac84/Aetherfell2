@@ -8,6 +8,9 @@ import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { shapeByte } from '../src/types';
 import { Simulation, createState } from '../src/sim';
+import { computeEnv } from '../src/render/env';
+import { FallingStars } from '../src/render/fallingStars';
+import type { SimEvent } from '../src/types';
 
 const SKY = CONTENT.sky;
 /** The natural air (no pin) at day `day`, carried `dx` metres east by the wind. */
@@ -175,6 +178,43 @@ const spots = (f: (x: number, y: number) => void): void => {
   const carried = fog.at(w, 150, 0, 12.5);
   const left = fog.at(w, 0, 0, 12.5);
   check('the wind rolls the fog away and it thins slowly', carried > before * 0.3 && left < carried * 0.5, `${carried.toFixed(3)} 150 m downwind, ${left.toFixed(3)} left over the water`);
+}
+// The night sky: stars fall after dark only, a shower's all fly out from one point, and what burns overhead lights the land.
+{
+  const sim = new Simulation(createState(4321));
+  sim.enqueue({ type: 'join', playerId: 'local', name: 'Watcher' });
+  sim.step();
+  const w = sim.state.weather;
+  w.hold = 0;
+  w.shower = SKY.nightSky.falling.times;
+  type Fall = Extract<SimEvent, { type: 'fallingStar' }>;
+  const watch = (time: number, steps: number): Fall[] => {
+    const seen: Fall[] = [];
+    for (let i = 0; i < steps; i++) { w.time = time; for (const e of sim.step()) if (e.type === 'fallingStar') seen.push(e); }
+    return seen;
+  };
+  const day = watch(0.5, 400);
+  const night = watch(0.02, 1600);
+  const due = (1600 / 20 / SKY.nightSky.falling.every) * SKY.nightSky.falling.times;
+  check('stars fall by night at the shower\'s pace, never by day', day.length === 0 && night.length > due * 0.5 && night.length < due * 1.6, `${night.length} by night (${due.toFixed(0)} due), ${day.length} by day`);
+  const sky = new FallingStars();
+  for (const e of night) sky.add(e, 0);
+  // Two paths flown backwards meet at the shower's point; every other path runs through it too (its circle holds it).
+  const cross = (a: readonly number[], b: readonly number[]): number[] => [0, 1, 2].map((i) => (a[(i + 1) % 3] ?? 0) * (b[(i + 2) % 3] ?? 0) - (a[(i + 2) % 3] ?? 0) * (b[(i + 1) % 3] ?? 0));
+  const rings = sky.list.map((s) => cross(s.from, s.way));
+  const pt = cross(rings[0] ?? [], rings[1] ?? []);
+  const size = Math.hypot(...pt);
+  const miss = Math.max(...rings.map((r) => Math.abs(r.reduce((n, v, i) => n + v * (pt[i] ?? 0), 0)) / size));
+  check('a shower streaks out of one point of the sky', rings.length > 3 && miss < 0.01 && sky.list.every((s) => s.from[2] > 0.2), `off by ${miss.toFixed(4)}`);
+  w.aurora = 0;
+  const dark = computeEnv(sim.state, 0);
+  w.aurora = 1;
+  const lit = computeEnv(sim.state, 0);
+  check('an aurora tints the land under it', lit.ambG > dark.ambG * 1.1 && lit.ambG - dark.ambG > lit.ambR - dark.ambR, `${dark.ambG.toFixed(3)} -> ${lit.ambG.toFixed(3)}`);
+  const one = new FallingStars();
+  one.add({ type: 'fallingStar', az: 1, el: 0.8, way: 3, bright: 1 }, 10);
+  const flash = one.light(dark, 11.2);
+  check('a fireball lights the land and goes out', flash.ambG > dark.ambG * 1.3 && one.light(dark, 13).ambG === dark.ambG, `${dark.ambG.toFixed(3)} -> ${flash.ambG.toFixed(3)}`);
 }
 console.log(failures() === 0 ? 'weather checks passed' : `${failures()} weather checks FAILED`);
 if (failures() > 0) throw new Error('weather checks failed');

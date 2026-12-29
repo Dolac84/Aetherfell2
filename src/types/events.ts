@@ -120,6 +120,8 @@ export type SimEvent =
   /** A shower has just reached this spot (a player stands there): the rain cloud the wind carried arrived. */
   | { type: 'rain'; x: number; y: number }
   | { type: 'thunder'; x: number; y: number }
+  /** A star falls across everyone's sky: where it starts (compass angle and height, radians), which way it flies (0 = up, turning toward growing `az`), how bright (0..1). */
+  | { type: 'fallingStar'; az: number; el: number; way: number; bright: number }
   | { type: 'skillUp'; player: number; skill: SkillId; level: number }
   | { type: 'notice'; player: number; text: string; moment?: Moment }
   | { type: 'playerJoined'; playerId: string; name: string }

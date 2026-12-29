@@ -123,6 +123,14 @@ export const CHEATS: readonly CheatDef[] = [
     arg: { kind: 'choice', options: [{ value: 'natural', label: 'Natural' }, { value: 'clear', label: 'Clear' }, { value: 'rain', label: 'Rain' }, { value: 'storm', label: 'Storm' }] },
     action: { type: 'setWeather' },
   },
+  {
+    id: 'nightSky',
+    group: 'World',
+    name: "Set tonight's sky",
+    help: 'What shows among the stars until the next nightfall (after dark, under open sky).',
+    arg: { kind: 'choice', options: [{ value: 'aurora', label: 'Aurora' }, { value: 'shower', label: 'Falling stars' }, { value: 'quiet', label: 'Quiet' }] },
+    action: { type: 'setNightSky' },
+  },
   { id: 'build', group: 'World', name: 'Build a building', help: 'Raises the chosen building a few steps ahead of you, door facing you. Trees in its way come down.', arg: { kind: 'structure' }, action: { type: 'build', distance: 8 } },
   {
     id: 'callGroup',

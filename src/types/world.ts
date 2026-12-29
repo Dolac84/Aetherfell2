@@ -107,6 +107,8 @@ export interface WeatherState {
   hold?: number;
   /** 0..1 strength of tonight's aurora. */
   aurora: number;
+  /** Falling stars tonight, times the usual (absent = 1): a shower on some nights. */
+  shower?: number;
   /** Ticks until the wind turns. */
   nextShift: number;
   /** How far the wind has carried the clouds so far (metres): everyone sees the same sky. */

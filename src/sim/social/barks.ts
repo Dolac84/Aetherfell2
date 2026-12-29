@@ -1,7 +1,7 @@
 // Barks: talkers blurt out a line when their brain changes plan or something happens to or near them (lines are data)
 import type { AiData, Content, Entity, SimContext, SimSystem } from '../../types';
 import { countryOf } from '../world/countries';
-import { feelingOf, fillText, lineSeconds, hauntNow, isCreature, isDark, isFollower, pressing, seasonOf, thingDef } from '../../content';
+import { feelingOf, fillText, lineSeconds, hauntNow, overcastAt, isCreature, isDark, isFollower, pressing, seasonOf, thingDef } from '../../content';
 import { rankGreeting } from '../guilds';
 import { alarmOf, sensesOf } from '../sight';
 import { sees } from '../witness';
@@ -70,6 +70,11 @@ export const barkSystem: SimSystem = (ctx: SimContext) => {
         break;
       case 'thunder':
         for (const p of travellers) around(p.pos.x, p.pos.y, () => 'thunder');
+        break;
+      case 'fallingStar':
+        // Only one bright enough to see from the corner of an eye, and only who has clear sky over them.
+        if (ev.bright < content.sky.nightSky.falling.fireball) break;
+        for (const p of travellers) if (overcastAt(content.sky, state.weather, p.pos.x, p.pos.y) < 0.5) around(p.pos.x, p.pos.y, (e) => (state.volume.openSky(e.pos.x, e.pos.y, e.z + 1.8) ? 'fallingStar' : null));
         break;
       case 'rain':
         if (content.realms[state.realm]?.sky !== false) around(ev.x, ev.y, (e) => (state.volume.openSky(e.pos.x, e.pos.y, e.z + 1.8) ? 'rain' : null));

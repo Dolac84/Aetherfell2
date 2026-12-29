@@ -1,10 +1,11 @@
 import type { SkyDef } from '../types';
+import { NIGHT_SKY } from './nightSky';
 
 /**
  * The sky and the air. Each layer is a sheet of cloud at its own height and shape size, carried by the wind like all the air (clouds up high,
  * mist down low), and covers more or less of the sky as wet or dry air (`mass`) drifts over. Storm cells are the only clouds rain falls
  * from, so you can watch a shower coming and walk out from under it: weather is just the clouds the wind carries over you. A new kind of cloud or mist is a new entry here.
- * Sky colours, sun, moon, stars and aurora are here too. The land sits mostly 0..150 m with peaks to about 600 m, so the
+ * Sky colours, sun and moon are here too (stars, aurora and the like: nightSky.ts). The land sits mostly 0..150 m with peaks to about 600 m, so the
  * low layers hang just over the hills and wrap the peaks; `wet` makes a layer gather over damp land.
  */
 export const SKY: SkyDef = {
@@ -30,8 +31,7 @@ export const SKY: SkyDef = {
   overcastFill: 0.5,
   sun: { size: 0.045, glow: [120, 80, 30], disc: [255, 240, 200], twilight: { warm: 0.7, cool: [0.3, 0.2, 0] }, low: { below: 0.7, warm: 0.4, dim: 0.15 } },
   moon: { size: 0.03, colour: [210, 214, 226], halo: [36, 39, 48] },
-  stars: { density: 0.0035 },
-  aurora: { colour: [40, 190, 120], edge: [0, 0, 60] },
+  nightSky: NIGHT_SKY,
   cloudRange: 40000,
   haze: 13,
   // Wet and dry air ~18 km across, carried by the wind and slowly changing shape: weather rolls in and out over an hour or so.

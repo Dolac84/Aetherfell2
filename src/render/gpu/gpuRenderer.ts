@@ -42,6 +42,7 @@ import { WindSway } from './gpuSway';
 import { GpuPost } from './gpuPost';
 import type { PostParams } from './gpuPost';
 import { GpuSky } from './gpuSky';
+import type { FallingStar } from '../fallingStars';
 import { GpuSheets } from './gpuSheets';
 import { makeSurfaceAtlas } from './gpuSurfaces';
 import { GpuStructures } from './gpuStructures';
@@ -74,6 +75,7 @@ const GROW = 1.5;
 const STILL = { x: 0, y: 0 } as const;
 
 export interface GpuFrame {
+  fallingStars: readonly FallingStar[];
   eye: { x: number; y: number; z: number };
   yaw: number;
   pitch: number;
@@ -335,8 +337,9 @@ export class GpuRenderer {
     const fog = this.surfaceFog.grown(f.time) > 0;
     if (fog) this.surfaceFog.pass.step(f.time, f.realm, f.env, f.weather, f.eye, this.solid, this.clouds, f.fogStirs, f.tiles);
     if (this.waterField.grown(f.time) > 0) this.waterField.pass.step(f.time, f.realm, f.eye, f.tiles, f.ripples.waders, f.ripples.drops, f.ripples.field);
+    this.sky.paint();
     this.post.begin(w, h);
-    this.sky.draw(cam, f.eye, f.env, f.time);
+    this.sky.draw(cam, f.eye, f.env, f.time, f.fallingStars);
     this.post.surfaces(true);
     this.sway.update(f.env.open ? f.weather.wind : STILL, f.time);
     // Walls near the eye first, then the land, then what lies farther: little is painted that something nearer hides.
