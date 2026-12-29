@@ -20,7 +20,7 @@ export type TalkGroupId = keyof typeof HEADINGS;
 
 /** A new kind of answer will not compile until it has its group here. */
 const GROUP_OF: Record<Action, TalkGroupId> = {
-  score: 'matters', scene: 'matters', captive: 'matters', handOver: 'matters', thank: 'matters', payFine: 'matters', payFor: 'matters', pointOut: 'matters',
+  score: 'matters', scene: 'matters', captive: 'matters', handOver: 'matters', thank: 'matters', payFine: 'matters', leave: 'matters', filched: 'matters', payFor: 'matters', pointOut: 'matters',
   accept: 'matters', decline: 'matters', cover: 'matters', letThrough: 'matters', keepsake: 'matters',
   turnIn: 'work', quest: 'work', fund: 'work', join: 'work',
   where: 'talk', about: 'talk', rumour: 'talk', self: 'talk', need: 'talk', me: 'talk',

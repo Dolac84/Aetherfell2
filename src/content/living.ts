@@ -228,6 +228,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'avoid', within: 0.8, distance: 16, trust: 0.1, untilProvoked: true },
       { do: 'lure', within: 12, chance: 0.3 },
       { do: 'arrest', near: 2.4 },
+      { do: 'filch', within: 13, reach: 1.3, chance: 0.3, least: 15, share: 0.4, most: 80, patience: 40, rest: 500, again: 240, away: 60 },
       { do: 'tend' },
       { do: 'defend' },
       { do: 'cast', keep: 6, draw: 7, cooldown: [16, 38] },

@@ -31,7 +31,7 @@ export function wantOf(w: PlaceWants, id: ItemId): number {
 export function rackWants(c: Content, f: Entity, ways?: CountryFolk): Map<ItemId, number> {
   const want = new Map<ItemId, number>();
   const role = f.npc ? c.roles[f.npc.role] : undefined;
-  for (const s of rackOf(c, f.npc?.role, ways)) want.set(s.id, (want.get(s.id) ?? 0) + s.count);
+  for (const s of rackOf(c, f.npc?.role, ways, f.npc?.ward)) want.set(s.id, (want.get(s.id) ?? 0) + s.count);
   for (const id of role?.tools ?? []) if (itemDef(c, id)?.burns) want.set(id, (want.get(id) ?? 0) + 1);
   const mk = role?.trade?.make;
   for (const id of mk?.recipes ?? []) {

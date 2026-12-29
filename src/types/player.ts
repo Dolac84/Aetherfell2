@@ -65,7 +65,7 @@ export interface Sheet {
 export interface DialogueOption {
   label: string;
   /** What the option does — resolved by the social system. */
-  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'scene' | 'cover' | 'passage' | 'keepsake' | 'thank';
+  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'leave' | 'filched' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'scene' | 'cover' | 'passage' | 'keepsake' | 'thank';
   /** Which place (a landmark key) or person (an entity id) a 'place'/'person'/'opinion' topic asks about. */
   arg?: string;
 }
@@ -103,6 +103,12 @@ export interface PlayerData {
   /** The far country they stand in (content/countries.ts; none on plain land), and those they have been to. */
   land?: string;
   lands?: string[];
+  /** The district of the city they walk (sim/wards.ts): whether they have no business there, whose signs they have read this visit, and whether they shed blood in a sanctuary. */
+  ward?: { place: number; name: string; told: string[]; barred?: true; broke?: true };
+  /** Until this tick no hand goes for their purse again (sim/ai/filching.ts). */
+  eyed?: number;
+  /** A guard's leave to walk private ground, for the day it was given. */
+  leave?: { place: number; ward: string; day: number };
   /** The land's discovered places as they were on going below it: what a travel scroll read down there can name. */
   places?: KnownPlace[];
   peerId: string;

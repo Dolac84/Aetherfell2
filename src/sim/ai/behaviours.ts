@@ -22,6 +22,7 @@ import { breaksOff } from './nerve';
 import { demand } from './demanding';
 import { draining } from '../odds';
 import { arrest } from './watch';
+import { filch } from './filching';
 import { lapse, tend } from './tending';
 import { play } from './playing';
 import { chores } from './chores';
@@ -282,6 +283,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
   arrest,
   demand,
   tend,
+  filch,
   chores,
   mend,
   yield: giveUp,

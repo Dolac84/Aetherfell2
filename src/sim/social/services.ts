@@ -1,7 +1,7 @@
 // Paid work asked for in talk (role `trade`): a smith's mending, a crafter's lessons, goods made to order, their workplace rented, a healer's tending
 import type { DialogueOption, Entity, RecipeDef, SimContext, TradeDef } from '../../types';
 import { bagOf, countItem, removeItem } from '../../types';
-import { aName, craftName, fillText, fireIn, fits, isNight, learnRecipe, itemDef, meanGrade, mended, shortOf, takeInputs, takeName, thingDef, workplaceIn } from '../../content';
+import { aName, craftName, fillText, fireIn, fits, isNight, learnRecipe, itemDef, meanGrade, mended, shortOf, takeInputs, takeName, thingDef, wardOf, workplaceIn } from '../../content';
 import { spareIn, storeNear } from '../stores';
 import { askFor, tradeView } from './trade';
 import { perkOf } from '../guilds';
@@ -16,9 +16,9 @@ const benchOf = (ctx: SimContext, npc: Entity): Entity | undefined =>
 type Work = Parameters<typeof perkOf>[3];
 
 /** What their work costs this traveller: their asking price, less for one of their own guild (down to nothing). */
-const feeFor = (ctx: SimContext, npc: Entity, pl: Entity, kind: Work, value: number): number => {
+export const feeFor = (ctx: SimContext, npc: Entity, pl: Entity, kind: Work, value: number): number => {
   const off = perkOf(ctx, npc, pl, kind);
-  return off >= 1 ? 0 : Math.max(1, Math.round(askFor(ctx, npc, pl, value) * (1 - off)));
+  return off >= 1 ? 0 : Math.max(1, Math.round(askFor(ctx, npc, pl, value) * (1 - off) * (wardOf(ctx.content, npc)?.work ?? 1)));
 };
 /** A label with its price; for nothing where they ask none. */
 const priced = (label: string, price: number, words: Record<string, string> = {}): string =>

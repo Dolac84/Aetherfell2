@@ -2,7 +2,7 @@
 import { countriesRound } from './world/countries';
 import type { Entity, Location, PlaceEvent, Quest, QuestDef, SimContext } from '../types';
 import { standingOf } from '../types';
-import { fillText, itemDef, kindCount, pluralName, thingDef } from '../content';
+import { fillText, itemDef, kindCount, pluralName, thingDef, wardOf } from '../content';
 import { groupAt } from './groupClock';
 import { bookAt, landRealm } from './homes';
 import { herdLeft, isHerd } from './herds';
@@ -92,7 +92,9 @@ export function makeQuest(ctx: SimContext, place: number, key: string, giver: En
   // Pay by the job: so much a head (by how hard the foe is to bring down) or a portion, more the better they know you.
   const hard = def.goal === 'cull' ? (thingDef(content, n.target)?.health?.hp ?? 100) / 100 : 1;
   const liked = 1 + content.rules.places.quests.liked * bestStanding(ctx, place);
-  const pay = Math.round((def.reward + (def.each ?? 0) * n.needed * hard) * liked);
+  // The rich pay in silver, the poor in what they think of you (DistrictWays.thanks).
+  const lean = 1 + content.rules.places.quests.wealth * ((wardOf(content, giver)?.wealth ?? 0.5) - 0.5);
+  const pay = Math.round((def.reward + (def.each ?? 0) * n.needed * hard) * liked * lean);
   // A place with stores pays out of its purse; folk with none (the dwellers below) pay as they promise.
   const reward = storesOf(state, content, place).length ? takeFrom(state, content, place, content.rules.currency, pay) : pay;
   if (reward <= 0) return undefined;

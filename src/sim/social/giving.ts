@@ -1,7 +1,7 @@
 // Giving someone what they can use, out of your hand into theirs: they eat it, wear it, hold it, and think of you for it (rules.gifts); and folk who like you do the same for you
 import type { DialogueOption, Entity, GiftDef, ItemId, SimContext, SimState } from '../../types';
 import { TICK_RATE, addItem, bagOf, countItem, removeItem } from '../../types';
-import { fillText, isYoung, itemDef, sway, thingDef } from '../../content';
+import { fillText, isYoung, itemDef, sway, thingDef, wardOf } from '../../content';
 import { bookHere } from '../homes';
 import { kinOf } from '../kin';
 import { act } from '../acting';
@@ -55,7 +55,7 @@ function warm(ctx: SimContext, e: Entity, pl: Entity, by: number): void {
   const { day } = ctx.state.weather;
   const had = e.ai.given?.day === day ? e.ai.given : (e.ai.given = { day, by: {} });
   const got = had.by[pl.id] ?? 0;
-  const more = Math.min(by, Math.max(0, ctx.content.rules.gifts.day - got));
+  const more = Math.min(by * (wardOf(ctx.content, e)?.thanks ?? 1), Math.max(0, ctx.content.rules.gifts.day - got));
   had.by[pl.id] = got + more;
   sway(ctx.state.factions, ctx.content.rules.people.remember, e, pl, more);
 }

@@ -79,8 +79,8 @@ export interface NpcData {
   /** A child still growing: the tick it was born (its size follows). */
   born?: number;
   stock: ItemStack[];
-  /** How well off the part of a city they live in is (0 poor .. 1 rich). */
-  quarter?: number;
+  /** The district of a city they live in (content/districts.ts). */
+  ward?: string;
   /** Until this tick they leave the doors they keep open (someone asked them to let them through). */
   letThrough?: number;
 }

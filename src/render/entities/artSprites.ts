@@ -90,15 +90,27 @@ interface Dressed {
 
 const dresses = new Map<string, DressDef | undefined>();
 
-/** What someone of the land wears: their trade's dress, in the colours of the country they were born to. */
+/** Which of their district's ways of dressing are theirs (a uniform is the same anywhere, a child's things are a child's). */
+function wardFeatures(e: Entity): string[] | undefined {
+  const n = e.npc;
+  const ward = CONTENT.districts[n?.ward ?? ''];
+  if (!n || !ward?.colors || CONTENT.roles[n.role]?.arms || n.role === 'child') return undefined;
+  return Object.keys(ward.features ?? {}).filter((f, i) => rhash(n.seat ?? e.id, i + 1, 217) < ward.features![f]!);
+}
+
+/** One of these wears the same as another with the same key. */
+const folkKey = (e: Entity): string => (e.npc ? `${e.npc.role}|${e.npc.country ?? ''}|${wardFeatures(e)?.concat(e.npc.ward ?? '').join() ?? ''}` : '');
+
+/** What someone of the land wears: their trade's dress, in the colours of the country they were born to and of the district they live in. */
 export function folkDress(e: Entity): DressDef | undefined {
   const n = e.npc;
   if (!n) return undefined;
   const role = CONTENT.roles[n.role]?.dress;
   const own = CONTENT.countries[n.country ?? '']?.folk.dress;
-  if (!own) return role;
-  const key = `${n.role}|${n.country}`;
-  if (!dresses.has(key)) dresses.set(key, { ...role, colors: { ...role?.colors, ...own } });
+  const has = wardFeatures(e);
+  if (!own && !has) return role;
+  const key = folkKey(e);
+  if (!dresses.has(key)) dresses.set(key, { ...role, colors: { ...role?.colors, ...own, ...(has && CONTENT.districts[n.ward ?? '']?.colors) }, ...(has ? { features: [...new Set([...(role?.features ?? []), ...has])] } : {}) });
   return dresses.get(key);
 }
 
@@ -209,7 +221,7 @@ export class ArtSprites {
         def: outfit?.def ?? bare,
         outfitId: outfit?.id,
         dress: storied(lookDress(look, outfit?.hides.length ? { ...role, without: [...(role?.without ?? []), ...outfit.hides] } : role), story),
-        lookKey: (look ? `${look.tall},${look.wide},${Object.values(look.colors).join('')}` : e.npc ? `${e.npc.role}${e.npc.country ?? ''}` : '') + story.key,
+        lookKey: (look ? `${look.tall},${look.wide},${Object.values(look.colors).join('')}` : folkKey(e)) + story.key,
       };
       this.dressedNow.set(e.id, dn);
     }

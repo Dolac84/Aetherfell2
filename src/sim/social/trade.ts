@@ -1,7 +1,7 @@
 // The trade box: what a person asks for their goods and gives for yours (regard, favoured goods, needs), and whether a deal is struck
 import type { Entity, ItemId, ItemStack, SimContext, TradeView } from '../../types';
 import { addItem, bagOf, countItem, countKind, removeItem, unbound } from '../../types';
-import { itemDef, sway } from '../../content';
+import { itemDef, sway, wardOf } from '../../content';
 import { regard } from './answers';
 import { asksFor } from '../looks';
 import { giveThanks } from '../rescue';
@@ -13,11 +13,15 @@ function warmth(ctx: SimContext, npc: Entity, pl: Entity): number {
   return Math.max(-1, Math.min(1, regard(ctx, npc, pl)));
 }
 
+/** What the part of a city they trade in lays on every price, both ways (none elsewhere). */
+const leanOf = (ctx: SimContext, npc: Entity): number => wardOf(ctx.content, npc)?.asks ?? 0;
+
 /** What they ask for something worth `value`; a pressing want of coin makes them cheaper. */
 export function askFor(ctx: SimContext, npc: Entity, pl: Entity, value: number): number {
   const S = ctx.content.talk.trade.sell;
   const want = npc.actor?.sheet.needs?.coin ?? 0;
-  return Math.max(1, Math.round(value * (Math.max(1, 1 + S.ask + asksFor(ctx, pl) - S.regard * warmth(ctx, npc, pl) - S.need * want))));
+  const lean = leanOf(ctx, npc);
+  return Math.max(1, Math.round(value * (Math.max(1 + Math.max(0, lean), 1 + S.ask + lean + asksFor(ctx, pl) - S.regard * warmth(ctx, npc, pl) - S.need * want))));
 }
 
 /** How much one of this would ease their most pressing need it sates (0..1). */
@@ -32,7 +36,7 @@ function ask(ctx: SimContext, npc: Entity, pl: Entity, id: ItemId): number {
   return id === ctx.content.rules.currency ? 1 : askFor(ctx, npc, pl, (itemDef(ctx.content, id)?.value ?? 0) * dearAt(ctx.state, ctx.content, npc, id));
 }
 
-function bid(ctx: SimContext, npc: Entity, pl: Entity, id: ItemId): number {
+export function bid(ctx: SimContext, npc: Entity, pl: Entity, id: ItemId): number {
   if (id === ctx.content.rules.currency) return 1;
   const def = itemDef(ctx.content, id);
   if (!def) return 0;
@@ -41,7 +45,7 @@ function bid(ctx: SimContext, npc: Entity, pl: Entity, id: ItemId): number {
   const liked = favours.includes(def.category) || favours.includes(unbound(id));
   const share = B.pay + B.regard * warmth(ctx, npc, pl) + (liked ? B.favoured : 0) + B.need * easing(ctx, npc, id);
   // Scarce at their place: they ask more for it and give more for yours (town stores, sim/stores.ts), all you carry of it counted as theirs already.
-  return Math.max(0, Math.round(def.value * (Math.min(B.most, share)) * dearAt(ctx.state, ctx.content, npc, id, countKind(bagOf(pl), id))));
+  return Math.max(0, Math.round(def.value * Math.min(B.most, share) * (1 + leanOf(ctx, npc)) * dearAt(ctx.state, ctx.content, npc, id, countKind(bagOf(pl), id))));
 }
 
 /** All they would part with: the rack first, then their bag (their coin too). */

@@ -103,6 +103,10 @@ export type SimEvent =
   | { type: 'journal'; text: string; moment?: Moment }
   /** A traveller came well into a far country, or back out onto plain land (null). */
   | { type: 'border'; player: number; land: string | null; x: number; y: number }
+  /** A traveller came into a district of a city, or is no longer let walk it (`barred`). */
+  /** `entity` had silver out of `player`'s purse behind their back. */
+  | { type: 'filched'; entity: number; player: number; x: number; y: number; z: number }
+  | { type: 'ward'; player: number; name: string; barred: boolean; x: number; y: number }
   | { type: 'containerOpened'; entity: number; x: number; y: number }
   /** A player opened a store (a ship's hold): their screen shows it beside the bag. */
   | { type: 'storeOpened'; player: number; entity: number }

@@ -1,7 +1,7 @@
 // How well made the wares on a seller's rack are, from how well off their part of the place is: a poor town's smith hangs up crude iron, a rich one's fine steel
 import type { Content, Entity, ItemId, ItemStack, Rng, SimState } from '../types';
 import { addItem, bareKind, countItem, removeItem, unbound } from '../types';
-import { graded, gradeOf, itemDef, mended, parseGear, rollRank } from '../content';
+import { graded, gradeOf, itemDef, mended, parseGear, rollRank, wardOf } from '../content';
 import { fortuneOf, storeNear } from './stores';
 
 /** Quality steps wealth is worth to whoever makes and stocks (0 where a place is as well off as most). */
@@ -14,7 +14,7 @@ export function wealthStep(c: Content, wealth: number): number {
 export function wealthRound(state: SimState, c: Content, e: Entity): number {
   if (!e.npc) return 1;
   const s = storeNear(state, c, e.npc.locationId, e.npc.home.x, e.npc.home.y);
-  return s?.founded ? countItem(s.stored ?? [], c.rules.currency) / s.founded : fortuneOf(state, c, e.npc.locationId, e.npc.quarter);
+  return s?.founded ? countItem(s.stored ?? [], c.rules.currency) / s.founded : fortuneOf(state, c, e.npc.locationId, wardOf(c, e)?.wealth);
 }
 
 const graders = new WeakMap<Content, Set<ItemId>>();

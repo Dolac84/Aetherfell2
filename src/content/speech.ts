@@ -54,6 +54,10 @@ export const BARK_RULES: BarkRules = {
     greet: 0.3,
     greetNight: 0.35,
     idle: 0.012,
+    ward: 0.014,
+    'ward.barred': 1,
+    filched: 1,
+    into: 0.9,
     idleNight: 0.012,
     'season.spring': 0.012,
     'season.summer': 0.012,
@@ -87,5 +91,5 @@ export const BARK_RULES: BarkRules = {
     weather: 0.15,
   },
   again: 90,
-  airtime: { secs: 6, lines: 3, within: 14, calm: ['idle', 'asleep', 'do.sleep', 'season.', 'before.', 'greet', 'go.', 'do.routine', 'do.wander', 'do.seek', 'do.sate', 'do.errand', 'loot', 'weather', 'rain', 'sawPickup', 'sawGlide', 'sawDrawn', 'look.'] },
+  airtime: { secs: 6, lines: 3, within: 14, calm: ['idle', 'asleep', 'do.sleep', 'season.', 'before.', 'ward.', 'into.', 'greet', 'go.', 'do.routine', 'do.wander', 'do.seek', 'do.sate', 'do.errand', 'loot', 'weather', 'rain', 'sawPickup', 'sawGlide', 'sawDrawn', 'look.'] },
 };

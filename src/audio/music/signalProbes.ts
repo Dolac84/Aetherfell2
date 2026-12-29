@@ -1,7 +1,7 @@
 import { CONTENT, overcastAt, rainAt, sunHeight } from '../../content';
 import { flamesNear } from '../flames';
 import { type SignalName, type SignalProbe, isSignal } from './signals';
-import { selfProbe, townProbe, worldProbe } from './signalProbesYou';
+import { selfProbe, townProbe, wardProbe, worldProbe } from './signalProbesYou';
 import { TILES } from '../../content/tiles';
 import { groundTile } from '../../content/matterStates';
 import { unpackKey, unpackSpot } from '../../types';
@@ -228,6 +228,7 @@ export const PROBES: readonly { name: string; probe: SignalProbe }[] = [
   { name: 'player', probe: playerProbe },
   { name: 'self', probe: selfProbe },
   { name: 'town', probe: townProbe },
+  { name: 'ward', probe: wardProbe },
   { name: 'world', probe: worldProbe },
   { name: 'feelings', probe: feelingsProbe },
 ];

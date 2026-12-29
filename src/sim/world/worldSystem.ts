@@ -1,4 +1,5 @@
 import { crossBorders } from './borders';
+import { crossWards } from '../wards';
 import { CONTENT } from '../../content';
 import { countryOf } from './countries';
 import { type Entity, type Location, type SimState, type PlannedStructure, type SimContext, type Vec2, packKey, unpackKey } from '../../types';
@@ -85,6 +86,7 @@ export function createWorldSystem(terrain: Terrain, tiles: WorldTiles): (ctx: Si
       .filter((e): e is Entity => !!e);
 
     crossBorders(ctx, players);
+    crossWards(ctx, players, (loc) => (waits(loc) ? null : siteOf(loc)));
     // Each realm keeps its own places (they travel with it): start the bookkeeping over when the party changes realm.
     if (state.realm !== realmSeen) {
       realmSeen = state.realm;

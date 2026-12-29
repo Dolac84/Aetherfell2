@@ -213,7 +213,7 @@ export class Ambience {
 
   /** Plays a one-shot when it belongs here and now, and its time has come. */
   private maybe(id: string, snd: AmbientSound, sky: boolean, day: boolean, now: number, openness: number, me: Entity): void {
-    if ((snd.where === 'sky') !== sky || (snd.where === 'sky' && openness < 0.4) || (snd.time === 'day' && !day) || (snd.time === 'night' && day)) return;
+    if ((snd.where === 'sky') !== sky || (snd.where === 'sky' && openness < 0.4) || (snd.time === 'day' && !day) || (snd.time === 'night' && day) || (snd.wards && !snd.wards.includes(me.player?.ward?.name ?? ''))) return;
     let strength = 1.5;
     for (const [k, need] of Object.entries(snd.needs ?? {}) as [AmbientNeed, number][]) {
       const have = this.around[k];

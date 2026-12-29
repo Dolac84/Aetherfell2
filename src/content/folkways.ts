@@ -1,5 +1,5 @@
 // How the people of a place live: what its far country (content/countries.ts) lays over their trade's own goods, work and prices
-import type { Content, CountryFolk, Entity, ItemId, ItemStack, Location, SimState } from '../types';
+import type { Content, CountryFolk, DistrictWays, Entity, ItemId, ItemStack, Location, SimState } from '../types';
 import { unbound, ungraded } from '../types';
 import { itemDef } from './itemDefs';
 
@@ -13,12 +13,16 @@ export function waysBy(c: Content, st: Pick<SimState, 'locations'>, e: Entity): 
   return e.npc && !e.npc.realm ? waysOf(c, st.locations[e.npc.locationId]) : undefined;
 }
 
-/** What a seller of this trade keeps on the rack here: the trade's own, and the country's goods. */
-export function rackOf(c: Content, role: string | undefined, ways: CountryFolk | undefined): readonly ItemStack[] {
+/** What a seller of this trade keeps on the rack here: the trade's own, the country's goods and their district's. */
+export function rackOf(c: Content, role: string | undefined, ways: CountryFolk | undefined, ward?: string): readonly ItemStack[] {
   const own = c.roles[role ?? '']?.stock ?? [];
   const extra = ways?.wares[role ?? ''];
-  return extra ? [...own, ...extra] : own;
+  const local = c.districts[ward ?? '']?.wares?.[role ?? ''];
+  return extra || local ? [...own, ...(extra ?? []), ...(local ?? [])] : own;
 }
+
+/** How the district of a city they live in lives (none outside one). */
+export const wardOf = (c: Content, e: Entity): DistrictWays | undefined => (e.npc?.ward === undefined ? undefined : c.districts[e.npc.ward]);
 
 /** Whether a thing is another country's own goods: no store here opens with any, it has to be carried in. */
 export function fromAfar(c: Content, ways: CountryFolk | undefined, id: ItemId): boolean {

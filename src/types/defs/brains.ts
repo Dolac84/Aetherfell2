@@ -154,6 +154,8 @@ export type BehaviourDef =
   | { do: 'kindle'; within: number; chance: number }
   /** The watch: goes to the traveller its place is owed by (`ai.arrest`), stands before them within `near` metres and tells them; time up unpaid, it hates them (and hunts them). */
   | { do: 'arrest'; near: number }
+  /** Lifts silver off a traveller from behind: how far off one is noticed and from how near it is done, the odds a look settles on it, the least worth it, the share taken and the most, and in seconds: patience, a rest after, how long the same traveller is let be, and how soon it is clean away. */
+  | { do: 'filch'; within: number; reach: number; chance: number; least: number; share: number; most: number; patience: number; rest: number; again: number; away: number }
   /** Sees to trouble in its own place (`ai.tend`: a fire, a noise, a body, a burnt spot): sim/ai/tending.ts. */
   | { do: 'tend' }
   /** Work by hand with real things (sim/ai/chores.ts): reap ripe crops near the haunt with the tool for them, carry what the job yields to the store, fetch what the rack lacks from it. */

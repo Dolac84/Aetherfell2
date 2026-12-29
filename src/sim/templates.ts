@@ -2,7 +2,7 @@
 import type { BodyLook, Content, Entity, Making, MakingRules, PersonMind, Rng, Sheet, SkillId, SpawnInit, ThingId } from '../types';
 import { addItem } from '../types';
 import { newPlayer } from './simState';
-import { itemDef, raiseSkill, rollLoot, rollOutfit, thingDef, parseGear } from '../content';
+import { itemDef, raiseSkill, rollLoot, rollOutfit, thingDef, parseGear, wardOf } from '../content';
 
 /** Builds an entity from its definition. Only instance data lives on the entity. */
 export function makeEntity(content: Content, id: number, def: ThingId, x: number, y: number, init: SpawnInit = {}): Entity {
@@ -48,13 +48,15 @@ export function makeEntity(content: Content, id: number, def: ThingId, x: number
 export function dress(content: Content, e: Entity, rng: Rng): void {
   const d = content.things[e.def];
   let withs: string[] = [];
+  // City folk go about in what their part of town can afford (a uniform is the same anywhere), with the purse to match.
+  const ward = content.roles[e.npc?.role ?? '']?.arms ? undefined : wardOf(content, e);
   if (d?.outfit && !e.worn && !e.actor?.weapon) {
-    const got = rollOutfit(content.gear, rng, d.outfit, d.wears ?? []);
+    const got = rollOutfit(content.gear, rng, ward?.wears ?? d.outfit, d.wears ?? []);
     if (got.worn) e.worn = got.worn;
     if (got.held && e.actor) e.actor.weapon = got.held;
     withs = got.with;
   }
-  if (d?.carries && e.actor && e.actor.inventory.length === 0) for (const s of rollLoot(content, d.carries, rng, e.deep)) addItem(e.actor.inventory, s.id, s.count);
+  if (d?.carries && e.actor && e.actor.inventory.length === 0) for (const s of rollLoot(content, d.carries, rng, e.deep)) addItem(e.actor.inventory, s.id, s.id === content.rules.currency ? Math.max(1, Math.round(s.count * (ward?.purse ?? 1))) : s.count);
   for (const l of withs) if (e.actor) for (const s of rollLoot(content, l, rng, e.deep)) addItem(e.actor.inventory, s.id, s.count);
   // A person's likes stray a little from their kind's, so no two act quite alike.
   if (d?.mind && e.ai && !e.ai.likes) {

@@ -37,6 +37,15 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       }
       break;
     }
+    case 'ward': {
+      // Onto ground that is closed to you: a watchman's spear butt, twice, on the stones ahead.
+      if (ev.player !== localId || !ev.barred) break;
+      for (const at of [0, 0.34]) {
+        strike(e, e.sfx, t + at, 'wood', { strength: 0.45, mass: 3, weapon: 'blunt' });
+        strike(e, e.sfx, t + at + 0.004, 'stone', { strength: 0.3, mass: 3, weapon: 'blunt' });
+      }
+      break;
+    }
     case 'stoked': {
       // A log knocked down on the others, then the flames taking hold of it.
       const out = a.at(ev.x, ev.y, 22, ev.z);
@@ -229,6 +238,14 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       // Stems and petals set down in the grass.
       const out = a.at(ev.x, ev.y, 14, ev.z);
       if (out) for (const [at, loud] of [[0, 0.09], [0.16, 0.05]] as const) rustle(e, out, t + at, loud, 0.18);
+      break;
+    }
+    case 'filched': {
+      // Cloth brushed aside and a chink of silver: close at your own hip, or somebody else's across the street.
+      const out = ev.player === localId ? e.sfx : a.at(ev.x, ev.y, 9, ev.z);
+      if (!out) break;
+      rustle(e, out, t, 0.05, 0.2);
+      coins(e, out, t + 0.16, 2);
       break;
     }
     case 'dealt': {

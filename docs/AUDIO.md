@@ -158,6 +158,7 @@
   8 nearest singly, hooves beyond them as one drum; wheels roll and creak, climbers strain the rope, swimmers stroke.
 - `flames.ts` counts standing fires and held torches for `surroundings.ts` (what is round you, twice a second) and the
   music's `warmth`. Ambient rows take `needs` and `below` (0.5 `cold` is freezing). Snow hushes the far (`gameAudio.carry`).
+- A city district is heard by its own ambient rows (`wards` on a row, `ambientSounds.ts`) and scored by its `air` (content/districts.ts).
 - `selfSounds.ts`: healing, waking, need noises, the wind of a fall. `handSounds.ts`: your own bag, paper and goods, for
   you alone (`UiCallbacks.hands`). A turn in the story carries `moment` on `journal`/`notice` and gets a cue
   (`reactions.ts MOMENTS`); other news is a pen on paper.

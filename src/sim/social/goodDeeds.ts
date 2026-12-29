@@ -2,7 +2,7 @@
 // The mirror of the law (law.ts): one row a deed in `rules.good`, its record in content/places.ts, its words in `talk.good`.
 import type { Entity, SimContext, SimState } from '../../types';
 import { GROUND_Z } from '../../types';
-import { sway, thingDef } from '../../content';
+import { sway, thingDef, wardOf } from '../../content';
 import { mournersTo } from '../gathering';
 import { graveOf, layGrave } from '../graves';
 import { foodIn, isFood, storesOf } from '../stores';
@@ -104,7 +104,7 @@ export function well(ctx: SimContext, doer: Entity, did: string, at: { x: number
   remember(ctx, w, deed(ctx, did, doer, whom ?? w));
   for (const o of ctx.query.near(doer.pos.x, doer.pos.y, row.near)) {
     if (!o.npc || o.dead || o.faction !== folk || !o.ai || !thingDef(content, o.def).talk) continue;
-    sway(state.factions, content.rules.people.remember, o, doer, row.warms);
+    sway(state.factions, content.rules.people.remember, o, doer, row.warms * (wardOf(content, o)?.thanks ?? 1));
     o.angle = Math.atan2(doer.pos.y - o.pos.y, doer.pos.x - o.pos.x);
     act(state, o, row.stance, row.secs);
   }

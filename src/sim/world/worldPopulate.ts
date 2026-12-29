@@ -1,4 +1,5 @@
 import { stackFor } from '../hearthwood';
+import { keepToWard, tradesOf, wardAt } from './wardFolk';
 import { addItem, GROUND_Z, packKey, type Entity, type HouseGeometry, type Location, type NpcData, type PassageRef, type StructureDef, type Placement, type PlannedStructure, type SimContext, type SpawnInit, type StructureReport } from '../../types';
 import type { House, SiteLayout } from './sites';
 import { cropRipe, fillText, hash3, rackOf, thingDef, waysOf } from '../../content';
@@ -277,6 +278,21 @@ export function* populate(ctx: SimContext, loc: Location, site: SiteLayout, here
     one();
     yield;
   }
+  // What each district of a city keeps by its doors.
+  for (const h of below || !site.districtAt ? [] : site.houses) {
+    if (!here(h.geometry.home.x, h.geometry.home.y)) continue;
+    if (!mine()) {
+      if (stop) return done();
+      continue;
+    }
+    let r = hash3(h.geometry.out.x, h.geometry.out.y, 91, ctx.state.seed);
+    const thing = ctx.content.districts[wardAt(site, h) ?? '']?.yard?.find((y: { share: number }) => (r -= y.share) < 0)?.thing;
+    const at = thing && openBy(ctx, h.geometry, 1.2);
+    if (!thing || !at) continue;
+    place(ctx, thing, at.x, at.y, { site: loc.id });
+    one();
+    yield;
+  }
   return done();
 }
 
@@ -299,7 +315,8 @@ function seatsOf(ctx: SimContext, site: SiteLayout, below: boolean): Seat[] {
     return out;
   }
   const roles = ctx.content.sites[site.kind]?.villagers ?? [];
-  if (roles.length > 0) for (const [idx, h] of site.houses.entries()) out.push({ role: roles[idx % roles.length] ?? 'farmer', h });
+  const settled = roles.length && site.districtAt ? tradesOf(ctx, site, roles) : undefined;
+  if (roles.length > 0) for (const [idx, h] of site.houses.entries()) out.push({ role: settled?.[idx] ?? roles[idx % roles.length] ?? 'farmer', h });
   for (const h of site.workplaces) {
     const staff = ctx.content.structures[h.building]?.staff;
     if (!staff) continue;
@@ -461,9 +478,20 @@ function settle(ctx: SimContext, loc: Location, site: SiteLayout, st: Seat, idx:
     const spot = hauntSpot(ctx, site, w, home, portOfSite(ctx.state.seed, site)?.spans, role);
     if (spot) haunts[w] = spot;
   }
-  const stock = rackOf(ctx.content, role, waysOf(ctx.content, loc)).map((s) => ({ ...s }));
-  const quarter = site.districtAt?.(Math.floor(home.x), Math.floor(home.y))?.wealth;
+  const ward = split ? undefined : wardAt(site, h);
+  const lives = ctx.content.districts[ward ?? ''];
+  if (lives) keepToWard(ctx, site, h, idx, haunts, !!job?.arms && !!lives.keep);
+  // Whoever keeps private ground walks it instead of the gates, at night too.
+  if (job?.arms && lives?.keep) {
+    const out = { x: h.geometry.out.x + 0.5, y: h.geometry.out.y + 0.5 };
+    const beat = haunts.square ?? out;
+    if (haunts.cityGate) haunts.cityGate = idx % 2 ? out : beat;
+    if (haunts.edge) haunts.edge = beat;
+  }
+  const light = role !== 'child' && !job?.arms && hash3(loc.id, idx, 94, ctx.state.seed) < (lives?.thieves ?? 0);
+  const stock = rackOf(ctx.content, role, waysOf(ctx.content, loc), ward).map((s) => ({ ...s }));
   // They start the day at home and walk out to wherever their routine sends them.
-  const v = place(ctx, job?.body ?? 'villager', home.x, home.y, { site: loc.id, npc: { name, role, home, haunts, door, locationId: loc.id, ...(loc.country ? { country: loc.country } : {}), ...(ctx.content.realms[ctx.state.realm]?.ground === 'surface' ? {} : { realm: ctx.state.realm }), questId: null, stock: dressed(ctx.content, stock, fortuneOf(ctx.state, ctx.content, loc.id, quarter), makeRng({ rng: (ctx.state.seed ^ Math.imul(loc.id + 1, 0x7ac5) ^ Math.imul(idx + 1, 0x2c1b3c6d)) | 0 })), seat: idx, ...(quarter === undefined ? {} : { quarter }), ...(born === undefined ? {} : { born }) } });
+  const v = place(ctx, job?.body ?? 'villager', home.x, home.y, { site: loc.id, npc: { name, role, home, haunts, door, locationId: loc.id, ...(loc.country ? { country: loc.country } : {}), ...(ctx.content.realms[ctx.state.realm]?.ground === 'surface' ? {} : { realm: ctx.state.realm }), questId: null, stock: dressed(ctx.content, stock, fortuneOf(ctx.state, ctx.content, loc.id, lives?.wealth), makeRng({ rng: (ctx.state.seed ^ Math.imul(loc.id + 1, 0x7ac5) ^ Math.imul(idx + 1, 0x2c1b3c6d)) | 0 })), seat: idx, ...(ward === undefined ? {} : { ward }), ...(born === undefined ? {} : { born }) } });
+  if (light && v.ai?.likes) v.ai.likes.filch = 5.1;
   for (const t of job?.tools ?? []) if (v.actor) addItem(v.actor.inventory, t, 1);
 }

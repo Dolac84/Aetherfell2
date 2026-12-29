@@ -48,10 +48,11 @@ export function forWho<T>(c: Content, m: Readonly<Record<string, T>> | undefined
 /** How a look lifts or lowers `e`'s regard for `o`; those fond of them mind less, and only worry. */
 export function lookFeel(c: Content, e: Entity, o: Entity): number {
   const fond = (e.ai?.feels?.[o.id] ?? 0) > c.barkRules.friend;
+  const mind = c.districts[e.npc?.ward ?? '']?.mind ?? 1;
   let n = 0;
   for (const k of looksOf(c, o)) {
     const f = forWho(c, c.seen.rows[k]?.feel, e) ?? 0;
-    n += f < 0 && fond ? f * c.seen.liked : f;
+    n += f < 0 ? f * (fond ? c.seen.liked : 1) * mind : f;
   }
   return n;
 }

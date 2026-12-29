@@ -323,6 +323,14 @@
   (`senses.ts catchUp`). Check: `aftermathSmoke.ts`.
   Walls and doors broken by blows are mended too (`tileBroken.gone`; not what a traveller laid), with what fell off them if the store has none. What raiders carry off is kept in `PlaceBook.missing`: dropped nearby it is carried back by hand (`gather`), put back in the store by you (`returned`) it earns standing. A hired hand's death is a `handLost` note at home, and their kin's feelings.
 
+## City districts
+
+- One row a district in `content/districts.ts` (`WardLife`, laid with its build and wealth from `sitesWards.ts` as `DistrictWays`): who settles there, dress, purses, prices, how they judge looks, what stands by their doors, its sound and score (`air`). An NPC's `npc.ward` is the district of their home; `sim/wards.ts` answers for people and places (`wardWays`, `passOf`, `sheltered`).
+- Folk (`sim/world/wardFolk.ts`): the site's trades are dealt to houses by the district's `folk` weights (`tradesOf`, the city's totals stay the same), and most spend the day at corners of their own district (`keepToWard`) unless a square is near.
+- Crossing in (`crossWards`, once a second, `player.ward`): the sign is told once a visit. Private ground (`keep`, always or at night) lists what would let you by (`passes`); else a resident or guard sends a guard, who orders you out, fines you on the slate, then arrests (`social/law.ts` `turnOut`, `buyLeave`: leave for the day can be bought). `sanctuary` holds off arrest until you shed blood in it; `hush` folk tell the watch nothing of a small wrong.
+- Purse thieves (`thieves`, behaviour `filch` in `sim/ai/filching.ts`, `social/purses.ts`): from behind, unseen, with no guard near, never from someone the place likes. Facing them foils it, a companion warns you, a blow makes them drop it and run; caught, talk decides: take it back or leave it with them.
+- Checks: `wardSmoke`.
+
 ## Fires at night, graves, giving
 - **Edge of the light** (`sim/ai/firelight.ts`, data `hunt.shy` on a brain): shy hunters circle a flame's light at night, eyes shining (`eyes` on the thing), and come in when it goes out, one of them is bold, or winter hunger beats nerve. A torch in hand holds them only a few seconds. Fires burn down through `feeds.as` (campfire, lowCampfire, deadCampfire; `sim/hearthwood.ts`); rain or a soaking puts them out.
 - **The watch** (`sim/ai/nightWatch.ts`, `rules.camp`): while a traveller sleeps, their hands sit up by turns, feed the fire and shake them awake. A sleeper alone only starts up with a foe within `rules.rest.wake`. `sim/nightFires.ts`: raiders with a clear line come to a traveller's fire.

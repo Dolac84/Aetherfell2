@@ -5,6 +5,7 @@ import { forWho, isYoung, looksOf } from '../../content';
 import { act } from '../acting';
 import { foundOut } from '../looks';
 import { sees } from '../witness';
+import { turnOut } from './law';
 import { dice, lineFor, speak, utter } from './barks';
 
 /** Asked once a second of a talker with a traveller near and nothing else on; true when it took their mind. */
@@ -16,6 +17,7 @@ export function noticed(ctx: SimContext, e: Entity, p: Entity): boolean {
   if (!ai || !b || !sees(ctx, e, p.pos.x, p.pos.y, p.z + 1.2)) return false;
   const own = p.guise !== undefined && p.guise === e.faction;
   if (own && (ai.feels?.[p.id] ?? 0) >= 0 && unmasked(ctx, e, p)) return true;
+  if (p.player?.ward?.barred && turnOut(ctx, e, p) && !content.rules.law.watch.includes(e.npc?.role ?? '')) return speak(ctx, e, 'ward.barred', p);
   const shows = looksOf(content, p);
   const met = b.looks?.[p.id];
   const anew = !met || state.tick - met.at > S.again * TICK_RATE;
@@ -52,6 +54,6 @@ function orderOff(ctx: SimContext, e: Entity, p: Entity): void {
   const L = ctx.content.rules.law;
   if (!e.ai || !e.npc || !p.guise || !L.watch.includes(e.npc.role) || e.ai.arrest || (e.ai.feels?.[p.id] ?? 0) < -0.5) return;
   if ((ctx.state.factions[e.faction]?.[p.guise] ?? 0) >= 0) return;
-  e.ai.arrest = { who: p.id, fine: ctx.content.seen.guise.fine, until: ctx.state.tick + Math.round(L.wait * TICK_RATE), colours: true };
+  e.ai.arrest = { who: p.id, fine: ctx.content.seen.guise.fine, until: ctx.state.tick + Math.round(L.wait * TICK_RATE), order: 'colours' };
   e.ai.think = 0;
 }

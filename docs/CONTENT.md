@@ -41,7 +41,7 @@ The rule: a new kind goes in the table of its *type*. These lines show where com
 - What stuff yields when broken: `yield` on a material or tile (loot table + tool kind + skill); raw goods/tools: `itemsGathered.ts` (`tool`, `tags`).
   Recipe: a `recipes.ts` row (inputs by item or tag, makes an item or a thing, tool, heat, seconds). Made things: `thingsMade.ts` (`hitch` carts, `store` crates). The making window groups it by `craftGroups.ts` (traits only; add a heading = one row).
 - Rune: `runes` entry (+ stone item `rune:<id>`, loot). Condition: `statuses`. Material behaviour: `materials`.
-- Tile/building material: `tiles` entry (+ `surfaces`; town building looks live in `surfacesBuild.ts`); code uses `tileCode('id')`. A district's look: its `materials`/`tiles` in `sitesWards.ts`. Landscape: `biomes` (order matters).
+- Tile/building material: `tiles` entry (+ `surfaces`; town building looks live in `surfacesBuild.ts`); code uses `tileCode('id')`. A district's look: its `materials`/`tiles` in `sitesWards.ts`; its folk, dress, prices, private ground and thieves: its row in `districts.ts` (RPG.md, City districts); what is said there: `barksWards.ts`. Landscape: `biomes` (order matters).
 - Tree/rock/plant: an `art` entry (`forms`/`smallForms`) + a `tiles` entry whose sprite names it. Prop or creature: an `art` entry (`props`/`looks`) named by the thing's `sprite`; give it a `gait` if it walks.
 - Travelling group (traders, raiders, troupes...): a `groups.ts` row (way, member, homes, needs, journeys) and any new `journeys.ts` rows; ships and camps come from its way.
 - Job/quest: a `quests.ts` row (goal, givers, `on` events or a standing need, words); no code. Guild: a `guilds.ts` row.

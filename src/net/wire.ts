@@ -22,7 +22,7 @@ const SKIP = new Set(['seen', 'prev', 'prevZ', 'age']);
  * flies with): only its own host's brain reads them, and some change every tick, so a friend is never sent them.
  * What a friend's game does read (`mode`, `target`, `doing`, `likes`, `feels`, `news`, …) still goes.
  */
-const BRAIN_NOTES = new Set(['think', 'stuck', 'held', 'balk', 'path', 'aim', 'flock', 'startled', 'heard', 'aware', 'trail', 'perch', 'side', 'shut', 'yaw', 'speaks', 'asked']);
+const BRAIN_NOTES = new Set(['think', 'stuck', 'held', 'balk', 'path', 'aim', 'flock', 'startled', 'heard', 'aware', 'trail', 'perch', 'side', 'shut', 'yaw', 'speaks', 'asked', 'filch']);
 /** A hand's working notes on the way across its deck (sim/ai/deckWay.ts): only the host's brain reads them. */
 const CREW_NOTES = new Set(['via', 'gain']);
 // A rising kit's cells to come: friends see them as they are laid in the 3D layer.

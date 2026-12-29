@@ -52,6 +52,8 @@ export const GEAR: GearTables = {
     wool: { name: 'wool', family: 'cloth', material: 'cloth', tint: 0x8d8068, power: 0.7, weight: 1, durability: 0.8, value: 0.9, resist: { cold: 0.7, fire: 1.2, blunt: 0.88 }, rarity: 4, plate: 0, worked: { item: 'cloth', at: 'loom', level: 2 }, surface: 'cloth' },
     // What raiders dye their cloth: only ever taken off one of them.
     crimson: { name: 'crimson', family: 'cloth', material: 'cloth', tint: 0x9a1f1c, power: 0.7, weight: 0.9, durability: 0.8, value: 0.7, resist: { fire: 1.2, blunt: 0.9 }, rarity: 0.02, plate: 0, mends: { item: 'cloth', at: 'loom' }, surface: 'cloth', side: 'cabal' },
+    // What the rich have made for them: no warmer than wool and no use against a blade, but nobody mistakes who is wearing it.
+    velvet: { name: 'velvet', family: 'cloth', material: 'cloth', tint: 0x4a2466, power: 0.5, weight: 0.8, durability: 0.7, value: 9, resist: { cold: 0.85, fire: 1.3, blunt: 0.92 }, rarity: 0.05, plate: 0, mends: { item: 'cloth', at: 'loom' }, surface: 'cloth' },
     leather: { name: 'leather', family: 'hide', material: 'fur', tint: 0x8a5a32, power: 1, weight: 1, durability: 1.2, value: 1.2, resist: { cut: 0.85, blunt: 0.95 }, rarity: 4, plate: 0.15, worked: { item: 'leather', at: 'tannery' }, surface: 'leather' },
     // The mountains' white pelts, sewn hair out: soft against a blade and heavy when wet, but the one thing that keeps a winter pass out.
     whiteFur: { name: 'white-fur', family: 'hide', material: 'fur', tint: 0xe8ecf0, power: 0.8, weight: 1.3, durability: 1, value: 3, resist: { cold: 0.35, fire: 1.3, cut: 0.92 }, rarity: 0.4, plate: 0, worked: { item: 'whitePelt', at: 'loom', level: 2 }, surface: 'fur' },

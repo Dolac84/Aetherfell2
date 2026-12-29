@@ -118,6 +118,14 @@ export const barkSystem: SimSystem = (ctx: SimContext) => {
         if (p) around(p.pos.x, p.pos.y, (e) => (!isFollower(content, e) ? null : land === null ? 'leave' : e.npc?.country === land ? 'enter.home' : `enter.${land}`));
         break;
       }
+      case 'filched':
+        around(ev.x, ev.y, (e) => (isFollower(content, e) ? 'filched' : null), state.entities.get(ev.player));
+        break;
+      case 'ward': {
+        const p = state.entities.get(ev.player);
+        if (p) around(p.pos.x, p.pos.y, (e) => (isFollower(content, e) ? `into.${ev.name}` : null), p);
+        break;
+      }
       case 'weatherShift':
         for (const p of travellers) around(p.pos.x, p.pos.y, () => 'weather');
         break;
@@ -203,6 +211,9 @@ function idleMoment(ctx: SimContext, e: Entity, night: boolean): string {
   // In a far country, the country itself is what is always on people's minds.
   const land = landOf(ctx, e);
   if (land && dice(ctx.state.tick, e.id, 61) < 0.6 && linesFor(ctx.content, e, `land.${land}`)) return `land.${land}`;
+  // In a city, the part of it they live in is what they talk of.
+  const ward = e.npc?.ward;
+  if (ward && !night && dice(ctx.state.tick, e.id, 63) < 0.6 && linesFor(ctx.content, e, `ward.${ward}`)) return `ward.${ward}`;
   if (!land && ctx.content.realms[ctx.state.realm]?.sky !== false && dice(ctx.state.tick, e.id, 61) < 0.45) {
     const now = seasonOf(w).id;
     const soon = seasonOf({ day: w.day + 1.5, time: w.time }).id;
@@ -320,7 +331,7 @@ export function speak(ctx: SimContext, e: Entity, moment: string, who?: Entity, 
   if (R.airtime.calm.some((c) => moment.startsWith(c)) && (e.ai.chat || crowded(ctx, e))) return false;
   const b = barkOf(ctx, e.ai, e);
   if (state.tick - b.at < R.quiet / ctx.dt) return false;
-  if (dice(state.tick, e.id, moment.length + moment.charCodeAt(0)) >= (R.odds[moment] ?? R.chance)) return false;
+  if (dice(state.tick, e.id, moment.length + moment.charCodeAt(0)) >= (R.odds[moment] ?? R.odds[moment.split('.')[0] ?? ''] ?? R.chance)) return false;
   if (R.airtime.calm.some((c) => moment.startsWith(c)) && moment !== 'greet' && beside(ctx, e)) return false;
   const text = lineFor(ctx, e, moment, who, vars);
   if (text === null) return false;

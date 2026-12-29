@@ -138,6 +138,7 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   { on: 'tune', burst: 'tuneMote', z: 1.15, hand: 0.35 },
   { on: 'laid', burst: 'petals', z: 0.25 },
   { on: 'dealt', burst: 'coinGlint', z: 1, where: { coin: true } },
+  { on: 'filched', burst: 'coinGlint', z: 0.9 },
   // Somebody plants their feet to speak: the dust goes out from round them.
   { on: 'scene', burst: 'sceneGust', z: 0.08, spread: 0.7, tall: 0.1 },
   { on: 'growl', burst: 'hotBreath', z: 0.7, hand: 0.6 },

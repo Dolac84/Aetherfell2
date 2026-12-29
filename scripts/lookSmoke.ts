@@ -177,10 +177,10 @@ for (const up of [false, true]) {
         for (const e of step(w, n, each)) if (e.type === 'say' && e.speaker === guard.id) heard.push(e.text);
       };
       for (let k = 0; k < 20 && !guard.ai?.arrest?.said; k++) hear(20, beside);
-      check('a guard has raider red off whoever wears it', !!guard.ai?.arrest?.colours && heard.some((t) => CONTENT.talk.law.strip.includes(t)), heard.join(' | '));
+      check('a guard has raider red off whoever wears it', guard.ai?.arrest?.order === 'colours' && heard.some((t) => CONTENT.talk.law.orders.colours.tell.includes(t)), heard.join(' | '));
       me.worn = { torso: COAT };
       hear(60, beside);
-      check('taken off, that is the end of it', !guard.ai?.arrest && !book()?.wanted && heard.some((t) => CONTENT.talk.law.stripped.includes(t)), heard.join(' | '));
+      check('taken off, that is the end of it', !guard.ai?.arrest && !book()?.wanted && heard.some((t) => CONTENT.talk.law.orders.colours.done.includes(t)), heard.join(' | '));
 
       if (guard.ai) delete guard.ai.faces;
       sim.state.queues.places.push({ place, what: 'thieved', by: me.player.name, fine: 40, look: lookWords(CONTENT, me) });

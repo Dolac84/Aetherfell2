@@ -211,6 +211,14 @@ export function validateContent(c: Content): string[] {
     }
   }
   if (share <= 0) out.push('sites: no kind of place has a chance above 0');
+  for (const d of Object.values(c.districts)) {
+    const w = `district '${d.name}'`;
+    for (const r of [...Object.keys(d.folk ?? {}), ...Object.keys(d.wares ?? {})]) need(r in c.roles, w, `role '${r}'`);
+    for (const y of d.yard ?? []) need(y.thing in c.things, w, `thing '${y.thing}'`);
+    for (const s of Object.values(d.wares ?? {}).flat()) need(!!itemDef(c, s.id), w, `item '${s.id}'`);
+    for (const o of d.wears ?? []) for (const m of o.roll.materials ?? []) need(m in c.gear.materials, w, `material '${m}'`);
+    if (d.keep && !(d.keep.passes.length > 1 && d.keep.passes.every((k) => c.talk.law.passes[k]))) out.push(`${w}: private ground needs two ways in at least, each with its words`);
+  }
   for (const [id, r] of Object.entries(c.roles)) {
     const w = `role '${id}'`;
     for (const s of [...r.stock, ...(r.yields ?? [])]) need(!!itemDef(c, s.id), w, `item '${s.id}'`);

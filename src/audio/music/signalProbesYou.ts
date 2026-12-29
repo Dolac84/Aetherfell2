@@ -2,7 +2,7 @@
 import { CONTENT } from '../../content';
 import { summerness, yearIn } from '../../content/yearClock';
 import { standingOf } from '../../types';
-import type { SignalProbe } from './signals';
+import { isSignal, type SignalProbe } from './signals';
 
 const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
 
@@ -63,6 +63,15 @@ export const townProbe: SignalProbe = ({ state, me }, o) => {
     o.grief = Math.max(o.grief, near * clamp01(loss - 0.15));
     for (const g of book.plots ?? []) o.grief = Math.max(o.grief, 0.6 * clamp01(1 - Math.hypot(g.x - me.pos.x, g.y - me.pos.y) / YOU.grave));
   }
+};
+
+/** The part of a city you stand in, each with its own air (content/districts.ts), and being where you have no business. */
+export const wardProbe: SignalProbe = ({ me }, o) => {
+  const w = me.player?.ward;
+  const air = CONTENT.districts[w?.name ?? '']?.air;
+  if (!w || !air) return;
+  for (const [k, v] of Object.entries(air)) if (isSignal(k)) o[k] = Math.max(o[k], v);
+  if (w.barred) [o.unwelcome, o.threat] = [Math.max(o.unwelcome, 0.6), Math.max(o.threat, 0.35)];
 };
 
 /** The time of year, a great creature after you, and a heart's reach. */

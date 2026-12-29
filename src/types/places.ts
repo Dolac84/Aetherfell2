@@ -126,6 +126,8 @@ export interface PlaceNote {
   /** A row of content/places.ts. */
   what: string;
   by?: string;
+  /** What it does to `by`'s standing, times this. */
+  much?: number;
   /** A death: the seat it emptied. */
   seat?: number;
   /** Whose it was, and the kin they leave (left out: worked out from the seat). */
@@ -220,9 +222,9 @@ export interface PlaceRules {
   /**
    * Quests: offered for an event at most `fresh` days old; one nobody took is dropped `stale` days after; `reach` m counts as
    * finding a spot; at most `open` at once a place; each of its folk puts a standing job every `every` days, sooner and
-   * paid up to `liked` more the better the party stands there.
+   * paid up to `liked` more the better the party stands there, and by `wealth` more or less by how well off the asker's district is.
    */
-  quests: { fresh: number; stale: number; reach: number; open: number; every: number; liked: number };
+  quests: { fresh: number; stale: number; reach: number; open: number; every: number; liked: number; wealth: number };
 }
 
 /** How a place's store is kept and how it moves prices (rules.places.goods). */
@@ -271,6 +273,8 @@ export interface CrimeDef {
   record: string;
   fine?: number;
   worth?: number;
+  /** Small enough for those who will not talk to the watch to have seen nothing (DistrictWays.hush). */
+  petty?: true;
   /** Nobody saw it: noted as this row (a body found), and the doer is told nobody saw. */
   unseen?: string;
   /** Seen, it goes in the journal (talk.law.seen). */
@@ -311,6 +315,8 @@ export interface LawRules {
   /** A deed (news) and the row of content/places.ts a place that hears of it gets; a place's row and the deed it is (what a caravan carries off). */
   heard: Record<string, string>;
   deeds: Record<string, string>;
+  /** Private ground (DistrictWays.keep): the standing that counts as known there and as trusted, the silver a guard takes for a day's leave, and the seconds one gives a stranger to be gone. */
+  grounds: { known: number; trusted: number; leave: number; wait: number };
   /** Roles that keep the law (the watch). */
   watch: readonly string[];
 }

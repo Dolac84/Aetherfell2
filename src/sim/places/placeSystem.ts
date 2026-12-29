@@ -64,7 +64,7 @@ function apply(ctx: SimContext, n: PlaceNote): void {
   // A deed heard of (news, a caravan's word) counts once at a place.
   if (n.of !== undefined && def.wanted === undefined && b.log.some((e) => e.what === n.what && e.of === n.of && e.by === n.by)) return;
   if (def.safety) b.safety = clamp(b.safety + def.safety, 0, 1);
-  if (def.standing && n.by !== undefined) stand(ctx, b, n.by, def.standing);
+  if (def.standing && n.by !== undefined) stand(ctx, b, n.by, def.standing * (n.much ?? 1));
   const kin = n.kin ?? (def.told ? bereftOf(b, n.seat) : undefined);
   if (n.seat !== undefined) {
     if (def.mourned && n.by !== undefined) blame(ctx, b, loc, n.seat, n.by, def.mourned);

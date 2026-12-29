@@ -44,6 +44,8 @@ export type { HeartDef } from './defs/hearts';
 export type { CountryDef, CountryFolk } from './defs/countries';
 export type { MassDef, MassPart, MassPoint, MassSpot, RoundPoint, Copies } from './defs/mass';
 export type { SiteLayoutDef, CompassSide, DistrictDef, DistrictRiver, Landmark, GroundDef, CityLayout, WardDef, NameStyle, SiteDef, StreetStyle, VillageStyle } from './defs/sites';
+import type { DistrictWays } from './defs/districts';
+export type { DistrictWays, WardLife, WardPass } from './defs/districts';
 export type { QuestDef, QuestGoal, GuildDef } from './defs/quests';
 export type { TradeDef, RoleDef, FactionDef, DayPart, Routine, GiftDef, TalkDef } from './defs/social';
 export type { VoiceSpan, VoiceDef, SpeechDef, BarkSet, BarkRules } from './defs/speech';
@@ -101,6 +103,8 @@ export interface Content {
   /** Raids: bands that waylay the roads or fall on a place (content/raids.ts). */
   raids: readonly RaidDef[];
   sites: Readonly<Record<SiteId, SiteDef>>;
+  /** How each district of a city lives, by its name (content/districts.ts). */
+  districts: Readonly<Record<string, DistrictWays>>;
   /** Recipes for buildings in the 3D layer, by id (content/structures.ts). */
   structures: Readonly<Record<string, StructureDef>>;
   /** What can be made from what (content/recipes.ts). */

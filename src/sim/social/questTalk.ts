@@ -1,7 +1,7 @@
 // Quests in talk: which jobs a person has put to the party, taking one on and handing it in (pay, guild rank, the goods to the store)
 import type { DialogueOption, Entity, Quest, QuestDef, SimContext } from '../../types';
 import { addItem, bagOf } from '../../types';
-import { fillText, kindCount, sway, takeKind } from '../../content';
+import { fillText, kindCount, sway, takeKind, wardOf } from '../../content';
 import { wayTo, questGoal } from '../quests';
 import { addPoints, guildOfRole, rankOf } from '../guilds';
 import { direction, distanceWords } from './topics';
@@ -85,7 +85,8 @@ export function turnInQuest(ctx: SimContext, npc: Entity, pl: Entity, arg: strin
   for (const o of by) if (each > 0) addItem(bagOf(o), coin, each);
   addItem(bagOf(pl), coin, q.reward - each * by.length);
   // A townsman's thanks are his own and his town's (its record, below), and spread by word of mouth: not every town's at once.
-  sway(state.factions, ctx.content.rules.people.remember, npc, pl, 0.3);
+  const thanks = wardOf(ctx.content, npc)?.thanks ?? 1;
+  sway(state.factions, ctx.content.rules.people.remember, npc, pl, 0.3 * thanks);
   const fv = npc.npc ? undefined : state.factions[npc.faction];
   if (fv) fv[pl.faction] = Math.min(1, (fv[pl.faction] ?? 0) + 0.3);
   state.journal.push({ tick: state.tick, day: state.weather.day, text: `Quest complete: ${q.title}. Earned ${q.reward} silver.` });
@@ -95,7 +96,7 @@ export function turnInQuest(ctx: SimContext, npc: Entity, pl: Entity, arg: strin
   const gid = guildOfRole(ctx, npc.npc?.role);
   const g = gid ? ctx.content.guilds[gid] : undefined;
   if (gid && g) addPoints(ctx, pl, gid, (g.per * q.reward) / 10);
-  if (npc.npc) noteHome(ctx, npc, { what: 'helped', by: pl.player?.name ?? 'A traveller' });
+  if (npc.npc) noteHome(ctx, npc, { what: 'helped', by: pl.player?.name ?? 'A traveller', ...(thanks === 1 ? {} : { much: thanks }) });
   // All the kin of the one it was about remember it, not only whoever asked.
   const regard = rowOf(ctx, q)?.kin?.regard;
   if (q.kin && regard) for (const o of state.entities.values()) if (o.npc && !o.dead && o.npc.locationId === npc.npc?.locationId && q.kin.seats.includes(o.npc.seat ?? -1)) sway(state.factions, ctx.content.rules.people.remember, o, pl, regard);

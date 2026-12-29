@@ -24,7 +24,8 @@ import { pickPlace } from '../wayfaring';
 import { rankGreeting } from '../guilds';
 import { giveThanks, thanksOwed } from '../rescue';
 import { captive, captiveChoice, feedCaptive, captiveView, handOver, handOverOptions } from './captiveTalk';
-import { forFriend, lawOptions, oweWords, payFine, shunned } from './law';
+import { caughtWith, purseOptions, settlePurse } from './purses';
+import { buyLeave, forFriend, lawOptions, oweWords, payFine, shunned } from './law';
 import { KEEPERS, dayPart, feelingOf, fillText, isNight, isYoung, keptDoorNear, rainAt, skyOver, looksOf, thingDef } from '../../content';
 
 /**
@@ -162,6 +163,7 @@ function folkMood(ctx: SimContext, npc: Entity, pl: Entity): number {
 
 function greeting(ctx: SimContext, npc: Entity, pl: Entity): string {
   const n = npc.npc;
+  if (caughtWith(npc, pl)) return ctx.content.talk.filch.caught;
   const rain = skyOver(ctx.content, ctx.state.realm) && rainAt(ctx.content.sky, ctx.state.weather, npc.pos.x, npc.pos.y, npc.z) > 0.3;
   const hour = GREETINGS[dayPart(ctx.content.rules.day, ctx.state.weather)];
   const flavour = rain ? ' Foul weather for the road.' : '';
@@ -185,6 +187,7 @@ function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[]
   if (!npc.npc) return [...(pl ? [...passageOptions(ctx, npc, pl), ...tuneOptions(ctx, npc, pl)] : []), { label: ask.farewell, action: 'farewell' }];
   const opts: DialogueOption[] = [{ label: ask.where, action: 'where' }, { label: ask.about, action: 'about' }];
   const owed = pl ? thanksOwed(ctx, npc, pl) : 0;
+  if (pl) opts.unshift(...purseOptions(ctx, npc, pl));
   if (owed) opts.unshift({ label: fillText(ctx.content.talk.saved.ask, { fee: owed }), action: 'thank' });
   if (pl && canGive(ctx, npc, pl)) opts.push({ label: ctx.content.talk.gifts.ask, action: 'gifts' });
   if (isYoung(npc)) return [...opts, { label: ask.farewell, action: 'farewell' }];
@@ -320,6 +323,12 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       return captiveChoice(ctx, npc, pl, opt.arg);
     case 'handOver':
       text = handOver(ctx, npc, pl);
+      break;
+    case 'filched':
+      text = settlePurse(ctx, npc, pl, opt.arg === 'keep');
+      break;
+    case 'leave':
+      text = buyLeave(ctx, npc, pl);
       break;
     case 'payFine':
       text = payFine(ctx, npc, pl);

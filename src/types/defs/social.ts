@@ -1,3 +1,4 @@
+import type { WardPass } from './districts';
 import type { Bereft } from '../families';
 import type { DressDef } from '../art';
 import type { FactionId, ItemId, MaterialId, ThingId } from './ids';
@@ -170,6 +171,8 @@ export interface TalkDef {
    */
   /** Folk seeing to trouble in their place (sim/ai/tending.ts): said once on getting there; {name} the dead. */
   /** Owed thanks by a traveller they got up: what the traveller can say ({fee}), said to it, and said when they have not got it. */
+  /** A hand in your purse (sim/ai/filching.ts): what you notice, a companion's warning, what the thief says found out or hurt, and what you can say to one you have run down. */
+  filch: { lighter: string; warn: string[]; foiled: string[]; dropped: string[]; caught: string; take: string; took: string; keep: string; kept: string };
   saved: { ask: string; paid: string; broke: string; owe: string };
   after: { /** To a traveller who puts wood on their stack or their fire. */ wood: readonly string[]; /** To a traveller struck down ({name}): kneeling by them, once they are up, and to one woken in town, found on the road. */ rescue: Readonly<Record<'lift' | 'up' | 'found', readonly string[]>>; /** Raiders at the stores; getting indoors from a raid; the watch taking a prisoner, and tying them up. */ stores: readonly string[]; shelter: readonly string[]; seize: readonly string[]; held: readonly string[]; douse: readonly string[]; ring: readonly string[]; look: readonly string[]; body: readonly string[]; bury: readonly string[]; mend: readonly string[]; /** To whoever brings back stolen goods, and what a place asked about a raid says is still missing ({taken}). */ thanks: readonly string[]; missing: string; sow: readonly string[]; perform: readonly string[]; cheer: readonly string[]; /** Said by a grave, and to a traveller who comes to stand there; and round a pair just wed. */ mourn: readonly string[]; came: Readonly<Record<'mourn' | 'wedding', readonly string[]>>; wedding: readonly string[] };
   /** Prisoners (sim/social/captiveTalk.ts): what they say, by how they are held, and what a traveller may say to them. */
@@ -178,7 +181,7 @@ export interface TalkDef {
   order: { again: string; back: string };
   /** What is called out to a traveller who did a place good (`rules.good`). */
   good: Readonly<Record<string, readonly string[]>>;
-  law: { cry: Readonly<Record<string, readonly string[]>>; /** What is cried, and how the asker is turned away, where there is no watch to call. */ lone: Readonly<Record<string, readonly string[]>>; shunLone: readonly string[]; stop: readonly string[]; pay: string; /** Owning up to a guard who does not know them. */ own: string; /** Said when the asker fits the look of whoever did it. */ like: string; /** A foe's colours: told to take them off, and once they have. */ strip: readonly string[]; stripped: readonly string[]; payFor: string; point: string; known: string; paidFor: string; pointed: string; paid: string; broke: string; owe: string; shun: readonly string[]; seen: string; unseen: string; fight: readonly string[] };
+  law: { cry: Readonly<Record<string, readonly string[]>>; /** What is cried, and how the asker is turned away, where there is no watch to call. */ lone: Readonly<Record<string, readonly string[]>>; shunLone: readonly string[]; stop: readonly string[]; pay: string; /** Owning up to a guard who does not know them. */ own: string; /** Said when the asker fits the look of whoever did it. */ like: string; /** What a guard orders of a traveller: told, and once it is done (`blows`: defied, they come to them at once; else it goes on the slate). */ orders: Readonly<Record<'colours' | 'grounds', { tell: readonly string[]; done: readonly string[]; blows?: true }>>; /** Private ground: told on being shut out of it ({ways}), what each pass is called and what is said when it lets them by. */ barred: string; passes: Readonly<Record<WardPass | 'leave', { need: string; let: string }>>; /** Silver for a day's leave of it, and given. */ leave: string; left: string; /** A sanctuary's peace broken; one who will not have seen anything. */ peace: string; blind: readonly string[]; payFor: string; point: string; known: string; paidFor: string; pointed: string; paid: string; broke: string; owe: string; shun: readonly string[]; seen: string; unseen: string; fight: readonly string[] };
   trade: TradeRules;
 }
 
