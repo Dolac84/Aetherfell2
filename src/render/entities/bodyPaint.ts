@@ -29,6 +29,9 @@ export const SCENE_BAKED = { fill: 0.68, face: 0.2 };
  */
 export const LOW_VIEW = { lean: 0.22, area: 0.4, rise: 0.4, bands: [0, 0.22, 0.45, 0.7], stick: 0.04 } as const;
 
+/** How far down a slab in the picture is seen from at lean band `band`. */
+export const lowLean = (band: number): number => Math.max(LOW_VIEW.lean, LOW_VIEW.bands[band] ?? 0);
+
 /** The lean band for an eye looking down on a thing at `elev` radians, keeping band `cur` near the line between two. */
 export function viewBand(elev: number, cur: number): number {
   const b = LOW_VIEW.bands;

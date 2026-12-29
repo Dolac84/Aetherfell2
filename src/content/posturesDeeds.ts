@@ -54,7 +54,7 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     },
     tilt: [-56, -60, -56, -60],
     at: 0.4,
-    rise: [0.42, 0.45, 0.42, 0.45],
+    rise: [0.17],
     beat: { at: 0.4, sound: { hit: 'cloth', strength: 0.2, mass: 30 } },
   }),
   // Down on one knee by somebody, both arms under theirs, then heaving them up.

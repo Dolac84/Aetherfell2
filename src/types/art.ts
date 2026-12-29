@@ -245,10 +245,11 @@ export interface PostureDef {
   pace: number;
   roles: Readonly<Record<string, readonly Turn[]>>;
   stride?: number;
-  /** The whole body tipped forward (degrees) about `at` of its height, and raised (metres), per key like the roles. */
+  /** The whole body tipped forward (degrees) about `at` of its height, and raised (metres), per key like the roles. Lowered, it comes down no further than onto the ground, unless its feet hang (`hangs`: on a mount). */
   tilt?: readonly number[];
   at?: number;
   rise?: readonly number[];
+  hangs?: boolean;
   /** The stroke of its cycle, heard and seen. A row with one keeps time from when the act (or sleep) began, so all three agree. */
   beat?: BeatDef;
 }

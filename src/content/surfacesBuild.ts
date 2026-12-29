@@ -213,7 +213,7 @@ export const BUILD_SURFACES: Record<string, SurfaceDef> = {
   mud: {
     relief: { rough: 2.6, fleck: 1.6, stones: 0.25, roots: 1 }, ground: GROUND.mire,
     holds: 0.6,
-    print: { dent: 0.8, dark: 0.35 },
+    print: { dent: 0.9, dark: 0.6 },
     soak: 0.4,
     base: [88, 70, 50],
     spin: true,

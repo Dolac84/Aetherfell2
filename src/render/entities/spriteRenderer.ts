@@ -332,6 +332,18 @@ export class SpriteRenderer {
       if (st.light) glow = 0.4;
       else if (st.tint) tint = st.tint;
     }
+    // Asleep in a bed: laid on the bed's own picture, as that is painted (looked down on by its `lean`), just before it.
+    const bed = state.entities.get((e.player?.rest ?? e.ai?.asleep)?.bed ?? -1);
+    if (bed) {
+      const a = alphaOf(bed);
+      const [bx, by, bz] = [lerp(bed.prev.x, bed.pos.x, a), lerp(bed.prev.y, bed.pos.y, a), lerp(bed.prevZ, bed.z, a)];
+      const lean = this.art.leanOn(bed.id);
+      const [deep, right] = [(x - bx) * p.FX + (y - by) * p.FY, (x - bx) * p.RX + (y - by) * p.RY];
+      const off = deep * 0.05 - 0.05;
+      x = bx + p.RX * right + p.FX * off;
+      y = by + p.RY * right + p.FY * off;
+      z = bz + (z - bz) * Math.cos(lean) + deep * Math.sin(lean);
+    }
     const b = this.add(x, y, z - sink, s, p, facing, glow, flash, scale, tint, fade, colours);
     this.remember(e, x, y, z - sink, s, scale, facing, colours, time);
     if (b && !def.actor && !e.item) {

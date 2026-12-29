@@ -15,13 +15,16 @@ vec2 trackAt(vec2 p){
   if (r > R) return vec2(0.0);
   return textureLod(uTrack, d * ${f(TRACKS.res / S)} + uTrackW.zw, 0.0).rg * (1.0 - smoothstep(R * 0.8, R, r));
 }
-// Darkens the print's floor and bends the normal down its walls (n: the ground's normal before).
-vec3 trackDent(vec2 p, inout vec3 col, vec3 n){
-  vec2 t = trackAt(p);
-  if (t.x + t.y < 0.004) return n;
+// Bends the normal down a print's walls (n: the ground's normal before); shade: how dark its floor or pale its rim is.
+vec3 trackDent(vec2 p, vec3 n, out float shade){
+  vec2 t = trackAt(p); shade = 1.0;
   const float e = ${f(0.6 / TRACKS.res)};
-  vec2 g = vec2(trackAt(p + vec2(e, 0.0)).x - trackAt(p - vec2(e, 0.0)).x, trackAt(p + vec2(0.0, e)).x - trackAt(p - vec2(0.0, e)).x) / (2.0 * e);
-  col *= 1.0 - t.y * ${f(TRACKS.dark)};
+  vec4 r = vec4(trackAt(p + vec2(e, 0.0)).x, trackAt(p - vec2(e, 0.0)).x, trackAt(p + vec2(0.0, e)).x, trackAt(p - vec2(0.0, e)).x);
+  if (t.x + t.y + r.x + r.y + r.z + r.w < 0.004) return n;
+  vec2 g = (r.xz - r.yw) / (2.0 * e);
+  // Held most of its life, gone at the end: a trail stays plain to see while it lasts.
+  float old = 1.0 - (1.0 - t.y) * (1.0 - t.y);
+  shade = (1.0 - old * ${f(TRACKS.dark)}) * (1.0 + ${f(TRACKS.rim)} * max(0.0, dot(r, vec4(0.25)) - t.x));
   return normalize(n + vec3(g * ${f(TRACKS.depth)}, 0.0));
 }`;
 

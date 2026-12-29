@@ -295,7 +295,7 @@ export interface ThingDef {
   /** Can be used when you press interact in front of it (an altar to kneel at): the effects land on the user, then it rests for `cooldown` ticks. */
   use?: { effects: Effect[]; text: string; cooldown: number };
   /** Slept in when you press interact on it (sim/rest.ts): `hourly` lands on the sleeper each game hour, `text` as they lie down. */
-  sleep?: { hourly: Effect[]; text: string; /** How many can lie in it. */ holds: number };
+  sleep?: { hourly: Effect[]; text: string; /** How many can lie in it. */ holds: number; /** Where a sleeper's middle lies (m): over its foot, and from its middle towards its foot end. */ lie: { up: number; along: number } };
   /** Effects when it hits something hard; shattering destroys it. */
   onImpact?: Burst & { minSpeed: number; shatter: boolean };
   /** Effects and loot when it breaks or dies. */

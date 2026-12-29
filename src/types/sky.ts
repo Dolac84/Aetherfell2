@@ -216,8 +216,9 @@ export interface SurfaceFogDef {
   /** How fast heaps slump outward (m2/s at full fog; thicker slumps faster). */
   slump: number;
   /** Fog lies in banks and gaps: their size (m), how much they differ (0..1), what share of the wind carries them and
-   * how fast they reshape (pattern units/s), so the fog never settles into one even sheet round you. */
-  banks: { size: number; depth: number; drift: number; morph: number };
+   * how fast they reshape (pattern units/s), so the fog never settles into one even sheet round you. `part`: how hard thick
+   * fog draws together and thin fog clears (/s), which keeps both however long the air stirs them; `share` of the ground round any spot ends up thick. */
+  banks: { size: number; depth: number; drift: number; morph: number; part: number; share: number };
   /** Height full fog seems to have, for light on its heaps and hollows (m); how much lamps light it up. */
   relief: number;
   glow: number;
@@ -241,8 +242,9 @@ export interface SurfaceFogDef {
   /** How fast fog slides down the ground's slope (m/s on a 1:1 slope), on its own, as heavy fog does. */
   downhill: number;
   eddies: number;
-  /** The swirl pattern the air carries (dye): its size (m), how much it thins and thickens the fog (0..1), how fast it returns (/s). */
-  dye: { size: number; depth: number; relax: number };
+  /** The swirl pattern the air carries (dye): its size (m), how much it thins and thickens the fog (0..1), how fast it returns (/s),
+   * how fast streaks finer than a cell blur away (/s), and how hard it keeps its thick and thin apart (as the banks' `part`). */
+  dye: { size: number; depth: number; relax: number; blur: number; part: number };
   /** Amount from open water close by, from damp land, from the low fog level (x its density); x(1 - day x `day`). */
   from: { water: number; damp: number; live: number; day: number };
   stirs: readonly FogStirDef[];

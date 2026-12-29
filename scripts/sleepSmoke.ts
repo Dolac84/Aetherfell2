@@ -1,6 +1,7 @@
 // SLEEPING FOLK: people go to bed at night and sleep in it, see nothing while they do, are woken by noise, blows and talk, and a hired hand lies down when you do (ground and 3D floor)
 import { CUBE, STONE, check, failures, flatten, run, world } from './matterKit';
 import { spawner } from './smokeKit';
+import { CONTENT } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { sees } from '../src/sim/witness';
 import { sleepersIn } from '../src/sim/rest';
@@ -49,6 +50,8 @@ for (const raised of [false, true]) {
   const other = sleepersIn(ctx, bed)[1] ?? two;
   run(sim, 4);
   check(`they lie on the bed, not beside or under it${where}`, Math.hypot(abed.pos.x - bed.pos.x, abed.pos.y - bed.pos.y) < 0.7 && abed.z > bed.z + 0.2, `${(abed.z - bed.z).toFixed(2)}`);
+  const lie = CONTENT.things['bed']?.sleep?.lie;
+  check(`on the mattress, not over it, head to its head end${where}`, !!lie && Math.abs(abed.z - bed.z - lie.up) < 0.01 && [abed, other].every((e) => Math.cos(e.angle - bed.angle) > 0.999), `${(abed.z - bed.z).toFixed(2)}, turned ${(abed.angle - bed.angle).toFixed(2)}`);
   check(`asleep they see no theft${where}`, !sees(ctx, abed, me.pos.x, me.pos.y, me.z + 1));
   check(`they sleep on in quiet${where}`, steps(200, () => !down(abed)) === null);
 

@@ -189,14 +189,16 @@ void main(){
   }
   vec3 moss = vec3(0.0);
   if (uTexOn > 0.5 && vA <= 0.99) {
+    float trod = 1.0;
     // Footprints in snow, sand and mud: the foot has pressed the bumps flat, but not a stone or a root.
-    if (gStand <= 0.0) { n = normalize(mix(n, lay, min(1.0, 1.4 * trackAt(gPos).x))); n = trackDent(gPos, base, n); }
+    if (gStand <= 0.0) { n = normalize(mix(n, lay, min(1.0, 1.4 * trackAt(gPos).x))); n = trackDent(gPos, n, trod); }
     // Standing water fills the hollows first: what it covers is level, what stands out of it stays dry.
     float pool = stateRipple(gCell, uRainWet), brim = mix(-0.03, 0.025, pool), under = smoothstep(0.35, 0.8, pool) * smoothstep(brim + 0.004, brim - 0.004, gUp);
     n = normalize(mix(n, lay, under));
     uint mc = texelFetch(uCode, gCell, 0).r;
     if (mc != 255u) moss = mossOn(int(mc), false, vPos, d, base); // glowing moss underground
     float dry = surfShine; base = blendStates(base, sc, gPos * 16.0, uRainWet, lie, 0.7 + 0.3 * sin(uTime * 20.0 + vPos.x * 3.0), glow);
+    base *= mix(trod, 1.0, under); // over what the weather laid on it too: prints show in fallen snow
     if (gStand > 0.0 && pool > 0.35) surfShine = mix(surfShine, dry, 0.7 * (1.0 - under) * smoothstep(0.35, 0.8, pool));
     if (wash.z > 0.0) {
       base *= mix(vec3(1.0), vec3(0.56, 0.54, 0.55), wash.z);

@@ -1,14 +1,14 @@
 // The one sprite assembler: builds any art recipe (creature, tree, prop), poses it and paints it from 8 sides, on demand
 import type { ArtDef, ArtId, DressDef } from '../../types';
 import type { JobPool } from '../../jobs/jobPool';
-import { LOW_VIEW, lowViewLean } from './bodyPaint';
+import { LOW_VIEW, lowLean, lowViewLean } from './bodyPaint';
 import { type PaintArgs, type Room, flowsInAir, paintArt, roomFor } from './paintJob';
 import type { CardPic, CardSource } from './paintFinish';
 import { artColours, buildArt, type Built } from './artGrow';
 import type { Sprite } from './sprites';
 import { rhash } from '../color';
 import { type Manner, mannerOf } from '../../content/manners';
-import { poseFrames, poseSolids, type Pose } from './posing';
+import { liesFlat, poseFrames, poseSolids, type Pose } from './posing';
 
 export { MOVE_FRAMES, poseFrames, poseSolids, solidBox, type Pose } from './posing';
 
@@ -175,7 +175,7 @@ export class ArtBank {
     const k = this.fine ? BODY_STEPS : 1;
     const d = n === 1 ? 0 : ((((Math.round(dir * k) / k) % n) + n) % n);
     const a = this.flows ? air : 0;
-    const lean = this.banded ? Math.max(this.lean, LOW_VIEW.bands[Math.min(band, this.bands - 1)] ?? 0) : this.lean;
+    const lean = this.banded ? Math.max(this.lean, LOW_VIEW.bands[Math.min(band, this.bands - 1)] ?? 0) : liesFlat(pose) ? lowLean(band) : this.lean;
     const key = `${pose}|${a}|${f}|${d}|${lean}|${tk}`;
     const hit = this.pics.get(key);
     this.stoodIn = false;

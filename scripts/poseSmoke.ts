@@ -1,7 +1,7 @@
 // Body states as data: gliding, climbing, swimming, jumping and casting (left hand) show on any body that does them, player or not, on ground and on a 3D cell; cloth and hair move in the air
 import { CONTENT } from '../src/content';
 import { ArtSprites } from '../src/render/entities/artSprites';
-import { artPaintBudget } from '../src/render/entities/assembler';
+import { artPaintBudget, assemble, poseSolids, solidBox } from '../src/render/entities/assembler';
 import { bodyCues } from '../src/render/entities/bodyCues';
 import { shapeByte, type ArtDef, type Entity, type ReadonlyTiles, type SpellId } from '../src/types';
 import { shapeId } from '../src/content/shapes';
@@ -95,4 +95,13 @@ for (const onCell of [false, true]) {
   run(sim, 4);
   const falling = bodyCues(me, dry, 1).has('airborne');
   check(`standing ${onCell ? 'on a 3D floor' : 'on the ground'} is not a jump, dropping from above is`, !standing && falling, `${standing} ${falling}`);
+}
+
+// Whoever kneels, sits, crouches or sleeps is down on the ground, whatever their size: none hover, none sink in.
+for (const who of ['villager', 'child']) {
+  const id = CONTENT.things[who]?.sprite as string;
+  const asm = assemble(id, CONTENT.art[id] as ArtDef, 0);
+  const off = Object.entries(CONTENT.postures).filter(([, p]) => p.drive === 'time' && !p.over && !p.hangs && (p.rise?.[0] ?? 0) <= -0.3 && !p.when.includes('swimming'))
+    .map(([pose]) => [pose, solidBox(poseSolids(asm, pose, 0)).min[1]] as const).filter(([, low]) => Math.abs(low) > 0.03);
+  check(`a ${who} who is down rests on the ground`, off.length === 0, off.map(([pose, low]) => `${pose} ${low.toFixed(2)}`).join(', '));
 }

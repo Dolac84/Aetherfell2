@@ -16,7 +16,7 @@ export const REALMS: Record<RealmId, RealmDef> = {
     ambient: 1,
     fog: [0, 0, 0],
     fogDist: 2600,
-    surfaceFog: 0.22,
+    surfaceFog: 0.28,
     gather: 8,
   },
   /**

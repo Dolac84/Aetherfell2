@@ -71,7 +71,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   sand: {
     relief: { rough: 1.2, stones: 0.1, roots: 0.45 }, ground: GROUND.dunes,
-    print: { dent: 0.7, dark: 0.2 },
+    print: { dent: 0.9, dark: 0.6 },
     soak: 0.7,
     base: [196, 178, 128],
     spin: true,
@@ -80,7 +80,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   trail: {
     relief: { rough: 2, stones: 0.5, roots: 1 }, ground: GROUND.dirt,
     holds: 0.55,
-    print: { dent: 0.5, dark: 0.4, wet: true },
+    print: { dent: 0.7, dark: 0.65, wet: true },
     soak: 0.65,
     base: [112, 98, 64],
     spin: true,
@@ -102,7 +102,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   road: {
     relief: { rough: 1.6, stones: 0.32, roots: 0.7 }, ground: GROUND.highway,
     holds: 0.45,
-    print: { dent: 0.5, dark: 0.4, wet: true },
+    print: { dent: 0.7, dark: 0.65, wet: true },
     soak: 0.4,
     base: [124, 104, 74],
     layers: [
@@ -190,7 +190,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   },
   snow: {
     relief: { rough: 1.6, stones: 0.12, roots: 0.4 }, ground: GROUND.drifts,
-    print: { dent: 1, dark: 0.12 },
+    print: { dent: 1, dark: 0.45 },
     soak: 0.6,
     base: [222, 228, 238],
     spin: true,
@@ -295,7 +295,7 @@ export const SURFACES: Record<string, SurfaceDef> = {
   peat: {
     relief: { rough: 3, stones: 0.1, roots: 1 }, ground: GROUND.bog,
     holds: 0.75,
-    print: { dent: 0.7, dark: 0.35, wet: true },
+    print: { dent: 0.8, dark: 0.6, wet: true },
     soak: 0.85,
     base: [74, 56, 38],
     spin: true,

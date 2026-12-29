@@ -9,7 +9,7 @@ import { fogAtGlsl } from './gpuCloudsShader';
 import type { GpuLight } from './gpuLight';
 import type { Ripples } from './gpuWater';
 import type { GpuSolid } from './gpuSolid';
-import { ADV_FS, CURL_FS, DENS_FS, DIV_FS, FOG_N, FOG_VS, GRAD_FS, PACK_FS, SHEET_STEP, SIDES_FS, SOLVE_FS, VEL_FS, WALLS_FS } from './gpuSurfaceFogShader';
+import { ADV_FS, CURL_FS, DENS_FS, DIV_FS, FOG_N, FOG_VS, GRAD_FS, MEAN_FS, MEAN_N, PACK_FS, SHEET_STEP, SIDES_FS, SOLVE_FS, VEL_FS, WALLS_FS } from './gpuSurfaceFogShader';
 import { SHEET_FS, SHEET_VS } from './gpuSurfaceFogSheet';
 import { compile, loc, makeTexture } from './glUtil';
 
@@ -42,6 +42,7 @@ export class GpuSurfaceFog {
   private readonly sides: Tex;
   private readonly aux: Tex;
   private readonly fwd: Tex;
+  private readonly mean: Tex;
   private readonly amountTex: Tex;
   /** Water depth over the ground per metre of the field, so the sheet floats on water. */
   private readonly depthTex: Tex;
@@ -51,7 +52,7 @@ export class GpuSurfaceFog {
   private readonly vao: WebGLVertexArrayObject;
   private readonly sheet: WebGLVertexArrayObject;
   private readonly sheetCount: number;
-  private readonly progs: Record<'walls' | 'curl' | 'vel' | 'div' | 'pack' | 'sides' | 'solve' | 'grad' | 'adv' | 'dens' | 'draw', WebGLProgram>;
+  private readonly progs: Record<'walls' | 'curl' | 'vel' | 'div' | 'pack' | 'sides' | 'solve' | 'grad' | 'adv' | 'mean' | 'dens' | 'draw', WebGLProgram>;
   private readonly water = waterNear(SPAN);
   private readonly stirsLocal = new Float32Array(MAX_STIRS * 8);
   private ox = NaN;
@@ -84,6 +85,7 @@ export class GpuSurfaceFog {
     this.sides = makeTexture(gl, gl.RGBA8, four, four, gl.RGBA, gl.UNSIGNED_BYTE);
     this.aux = mk(gl.RG16F, gl.RG, true);
     this.fwd = mk(gl.RG16F, gl.RG, true);
+    this.mean = mk(gl.RG16F, gl.RG, true, MEAN_N);
     this.amountTex = mk(gl.R8, gl.RED, true, AN);
     this.depthTex = mk(gl.R16F, gl.RED, true, SPAN + 1);
     this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
@@ -99,6 +101,7 @@ export class GpuSurfaceFog {
       solve: compile(gl, FOG_VS, SOLVE_FS),
       grad: compile(gl, FOG_VS, GRAD_FS),
       adv: compile(gl, FOG_VS, ADV_FS),
+      mean: compile(gl, FOG_VS, MEAN_FS),
       dens: compile(gl, FOG_VS, DENS_FS),
       draw: compile(gl, SHEET_VS, SHEET_FS),
     };
@@ -256,7 +259,10 @@ export class GpuSurfaceFog {
     gl.viewport(0, 0, FOG_N, FOG_N);
     run('grad', this.vel[0], [['uVel', this.vel[1]], ['uP', this.pr[0]], ['uWalls', this.walls]]);
     run('adv', this.fwd, [['uDen', this.den[0]], ['uVel', this.vel[0]], ['uWalls', this.walls]], stir);
-    run('dens', this.den[1], [['uDen', this.den[0]], ['uVel', this.vel[0]], ['uWalls', this.walls], ['uFwd', this.fwd], ['uSrc', this.aux]], (p) => {
+    gl.viewport(0, 0, MEAN_N, MEAN_N);
+    run('mean', this.mean, [['uDen', this.fwd]]);
+    gl.viewport(0, 0, FOG_N, FOG_N);
+    run('dens', this.den[1], [['uDen', this.den[0]], ['uVel', this.vel[0]], ['uWalls', this.walls], ['uFwd', this.fwd], ['uSrc', this.aux], ['uMean', this.mean]], (p) => {
       stir(p);
       gl.uniform1f(loc(gl, p, 'uGather'), F.gather);
       gl.uniform1f(loc(gl, p, 'uThin'), F.thin);

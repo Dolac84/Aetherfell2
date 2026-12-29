@@ -183,15 +183,18 @@ export const physicsSystem: SimSystem = (ctx: SimContext) => {
   separateBodies(ctx);
 };
 
-/** Someone in a bed lies on top of it. */
+/** Someone in a bed lies on top of it, head to its head end; two lie side by side. */
 function abed(ctx: SimContext, e: Entity): void {
   const l = lyingOf(e);
   const bed = ctx.state.entities.get(l?.bed ?? -1);
-  if (!l || !bed || bed.dead) return;
-  const side = l.over ? 0.22 : -0.22;
-  e.pos.x = bed.pos.x - Math.sin(bed.angle) * side;
-  e.pos.y = bed.pos.y + Math.cos(bed.angle) * side;
-  e.z = bed.z + bodyOf(ctx.content, ctx.state.tick, bed).height;
+  const sl = bed && thingDef(ctx.content, bed.def).sleep;
+  if (!l || !bed || bed.dead || !sl) return;
+  const side = sl.holds < 2 ? 0 : l.over ? 0.22 : -0.22;
+  const [cos, sin] = [Math.cos(bed.angle), Math.sin(bed.angle)];
+  e.pos.x = bed.pos.x + cos * sl.lie.along - sin * side;
+  e.pos.y = bed.pos.y + sin * sl.lie.along + cos * side;
+  e.z = bed.z + sl.lie.up;
+  e.angle = bed.angle;
   e.vel.x = e.vel.y = e.vz = 0;
   if (e.actor) e.actor.onGround = true;
 }

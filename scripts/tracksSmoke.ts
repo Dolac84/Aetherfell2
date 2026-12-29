@@ -58,6 +58,7 @@ check('prints left far behind are wiped, not shown again on new ground', far.dat
 
 lay('sand', 0);
 check('sand takes prints', prints(walk(new Tracks())) > 0);
+check('  ... plain to see: each ground that takes prints darkens by a quarter or more under them', Object.values(SURFACES).every((d) => !d.print || d.print.dark * TRACKS.dark >= 0.25));
 lay('grass', 0);
 const trod = new Tracks();
 const trodden = prints(walk(trod));

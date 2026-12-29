@@ -25,7 +25,6 @@ export function layDown(ctx: SimContext, e: Entity, bed: number | null): Lying {
   e.vel.x = 0;
   e.vel.y = 0;
   const b = bed !== null ? ctx.state.entities.get(bed) : undefined;
-  if (b && e.ai) e.angle = b.angle;
   return { bed, since: ctx.state.tick, hour: ctx.state.tick + hourTicks(ctx), ...(b ? { off: turnedTo(e.pos.x - b.pos.x, e.pos.y - b.pos.y, e.z - b.z, -b.angle), ...(sleepersIn(ctx, b).some((o) => !lyingOf(o)?.over) ? { over: true as const } : {}) } : {}) };
 }
 

@@ -6,6 +6,7 @@
  *   click[:secs]         left button (rclick: right)       wait:<secs>         let the world run
  *   point:<x>,<y>       move the freed pointer there (0..1 across and down the page); `down:click` first drags
  *   shot[:label]         one picture                       film:<count>,<secs> that many pictures, spread over the seconds
+ *   sleep                everyone near lies down, two in the nearest bed (cheat:stopAi first, or they get up again)
  * A `down:`/`up:` before a key or `click` holds it through later steps. Env SEED (4242), SIZE (640x360), SETTINGS (json), PORT.
  */
 import { execSync, spawn } from 'node:child_process';
@@ -78,6 +79,13 @@ try {
       if (hold !== 'down:') await (code ? p.keyboard.up(code) : p.mouse.up({ button }));
     } else if (kind === 'point') await p.mouse.move(nums[0] * width, nums[1] * height, { steps: 4 });
     else if (kind === 'wait') await run(nums[0]);
+    else if (kind === 'sleep') await p.evaluate(() => {
+      const s = window.noGrave.sim().state;
+      const me = s.entities.get(Object.values(s.players)[0]);
+      const near = [...s.entities.values()].filter((e) => e !== me && Math.hypot(e.pos.x - me.pos.x, e.pos.y - me.pos.y) < 9);
+      const bed = near.find((e) => e.def === 'bed' || e.def === 'hammock');
+      near.filter((e) => e.ai).forEach((e, i) => { e.ai.asleep = { bed: bed && i < 2 ? bed.id : null, since: s.tick, hour: s.tick + 1e6, ...(i === 1 ? { over: true } : {}) }; });
+    });
     else if (kind === 'shot') await shoot(arg || String(shots.length + 1));
     else if (kind === 'film') for (let i = 0; i < nums[0]; i++) { if (i) await run((nums[1] ?? 1) / (nums[0] - 1)); await shoot(String(shots.length + 1)); }
     else { console.log(`unknown step "${step}"`); quit(2); }

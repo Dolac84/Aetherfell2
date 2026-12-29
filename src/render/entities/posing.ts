@@ -38,6 +38,9 @@ function baseFrames(base: string): number {
 /** Frames of the legs under a move (its pictures are legs frame × MOVE_FRAMES + move frame). */
 export const movingLegFrames = (def: ArtDef, legs: string): number => (def.gait ? legKeys(legs) : 1);
 /** Frames in a pose: only things with a gait move. A laid-over state multiplies them (base frame × its frames + its frame). */
+/** A body stretched out on its back: looked down on like furniture, not seen level like one on its feet. */
+export const liesFlat = (pose: string): boolean => (CONTENT.postures[pose]?.tilt?.[0] ?? 0) < -80;
+
 export function poseFrames(def: ArtDef, pose: Pose): number {
   if (!def.gait) return 1;
   const [base, over] = splitPose(pose);
@@ -200,11 +203,17 @@ export function poseSolids(asm: Pick<Assembled, 'solids' | 'joints' | 'def' | 'm
     const c = apply(x.a, s.c[0], s.c[1], s.c[2]);
     out.push({ ...s, c: [c[0] + x.b[0], c[1] + x.b[1], c[2] + x.b[2]], a: mul(x.a, s.a) });
   }
-  if (base === 'down') {
-    // Rest on the ground.
-    let low = Infinity;
-    for (const s of out) low = Math.min(low, s.c[1] + extentMin(s, 1));
-    if (Number.isFinite(low)) for (const s of out) s.c[1] -= low;
+  const rise = post?.rise ? numAt(post.rise, pu, loop) : 0;
+  if (base === 'down' || rise) {
+    // Down on the ground: kneeling, sitting or lying, whatever the size of the body, it neither hovers nor sinks in.
+    let low = 0;
+    if (rise <= 0 && !post?.hangs) {
+      low = Infinity;
+      for (const s of out) low = Math.min(low, s.c[1] + extentMin(s, 1));
+      if (!Number.isFinite(low)) low = 0;
+    }
+    const by = base === 'down' ? -low : post?.hangs || rise > 0 ? rise : Math.max(rise, Math.min(0, -low));
+    for (const s of out) s.c[1] += by;
   }
   return out;
 }

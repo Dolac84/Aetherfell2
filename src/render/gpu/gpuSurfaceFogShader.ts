@@ -37,7 +37,7 @@ uniform sampler2D uDepth;
 float wetAt(vec2 p){ return texture(uDepth, (p - uFog0 + 0.5) / ${f1(F.span + 1)}).r; }
 float topAt(vec2 p){ return groundAt(p) + wetAt(p); }`;
 
-/** Per cell: r = wall (1), g = how much fog lies here (the CPU's amount + the low fog level, broken into banks and gaps). */
+/** Per cell: r = wall (1), else the bank pattern here (0 gap .. 0.4 bank), g = how much fog lies here (the CPU's amount + the low fog level, broken into banks and gaps). */
 export const WALLS_FS = (fogAt: string): string => `${HEAD}
 ${SOLID}
 uniform sampler3D uFogTex; uniform vec4 uFW; uniform float uFCell; uniform vec2 uFDrift;
@@ -54,7 +54,7 @@ void main(){
   float a = clamp(texture(uAmount, gl_FragCoord.xy / N).r + live, 0.0, 1.0) * (1.0 - ${f1(F.banks.depth)} + ${f1(2 * F.banks.depth)} * bank);
   // Slope of the top surface (water counts), or fog pours into river and lake beds and heaps there.
   vec2 sl = vec2(topAt(p + vec2(0.5, 0.0)) - topAt(p - vec2(0.5, 0.0)), topAt(p + vec2(0.0, 0.5)) - topAt(p - vec2(0.0, 0.5)));
-  o = vec4(wall ? 1.0 : 0.0, a, clamp(sl, -1.0, 1.0) * 0.5 + 0.5);
+  o = vec4(wall ? 1.0 : 0.4 * bank, a, clamp(sl, -1.0, 1.0) * 0.5 + 0.5);
 }`;
 
 const READ = `
@@ -71,8 +71,13 @@ float openTo(vec2 c, vec2 s){ vec2 d = s - c; float n = min(ceil(length(d) * CEL
 
 // The swirl pattern (dye) the air carries: it winds into spirals round eddies and slowly returns to this world-fixed pattern.
 const DYE = `
+const float SHARE = ${f1(F.banks.share)};
 uniform vec2 uOrg;
-float dyeAt(vec2 c){ vec2 q = (uOrg + c * CELL) / ${f1(F.dye.size)}; return smoothstep(0.2, 0.8, vnoise(q) * 0.6 + vnoise(q * 1.9 + 4.1) * 0.4); }`;
+float dyeAt(vec2 c){ vec2 q = (uOrg + c * CELL) / ${f1(F.dye.size)}; return smoothstep(0.2, 0.8, vnoise(q) * 0.6 + vnoise(q * 1.9 + 4.1) * 0.4); }
+// Fog draws together where it is thicker than round about and clears where it is thinner (x: 0 thin .. 1 thick), so stirring
+// folds thick and thin into each other but never blends them to one grey. The more of the ground round here is thick already
+// (most), the harder it is to be: neither ever takes over. here: what the land asks for (0..1) tips which spots.
+float part(float x, float here, float most){ x = clamp(x, -0.2, 1.5); return x * (1.0 - x) * (x - 0.5 + 0.35 * (here - 0.5) - 2.0 * (most - SHARE)); }`;
 
 // Per stir: a = x, y, reach, heat clear; b = push x, push y, outward push, own pattern. The outward push is a source in the
 // pressure solve, so the air itself blows out and carries the fog (heaped where it slows); lump() makes each one uneven.
@@ -199,13 +204,22 @@ void main(){
   o = vec4(inField(b) ? texture(uDen, b / N).rg : vec2(w.g, dyeAt(c)), 0.0, 1.0);
 }`;
 
+/** Texels across the coarse map of how much fog lies round each spot, each over the 8 m round it. */
+export const MEAN_N = 16;
+export const MEAN_FS = `${HEAD}
+uniform sampler2D uDen;
+void main(){ vec2 at = gl_FragCoord.xy / ${f1(MEAN_N)}, r = vec2(0.0); float n = 0.0;
+  for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) { vec2 q = at + (vec2(i, j) - 7.5) * ${f1(8 / 16 / F.span)};
+    if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { r += texture(uDen, q).rg; n += 1.0; } }
+  o = vec4(r / max(n, 1.0), 0.0, 1.0); }`;
+
 // Shoved fog piles up where the shove slows and leaves a hollow where it starts (the -d div term);
 // piles slump outward (d^2 spreading, like a heavy layer) and the hollow refills from round it.
 export const DENS_FS = `${HEAD}
 ${READ}
 ${STIRS}
 ${DYE}
-uniform sampler2D uDen, uFwd, uSrc; uniform float uDt, uGather, uThin;
+uniform sampler2D uDen, uFwd, uSrc, uMean; uniform float uDt, uGather, uThin;
 float fw(ivec2 c, float own){ if (c.x < 0 || c.y < 0 || c.x >= int(N) || c.y >= int(N) || texelFetch(uWalls, c, 0).r > 0.5) return own; return texelFetch(uFwd, c, 0).r; }
 vec2 old(vec2 c){ return texelFetch(uDen, clamp(ivec2(c), ivec2(0), ivec2(int(N) - 1)), 0).rg; }
 void main(){
@@ -227,11 +241,18 @@ void main(){
   // Spirals wound finer than a cell would only alias into hatching: blur the dye a little.
   vec4 dn = vec4(texelFetch(uFwd, clamp(ci + ivec2(1, 0), ivec2(0), ivec2(int(N) - 1)), 0).g, texelFetch(uFwd, clamp(ci - ivec2(1, 0), ivec2(0), ivec2(int(N) - 1)), 0).g,
     texelFetch(uFwd, clamp(ci + ivec2(0, 1), ivec2(0), ivec2(int(N) - 1)), 0).g, texelFetch(uFwd, clamp(ci - ivec2(0, 1), ivec2(0), ivec2(int(N) - 1)), 0).g);
-  float dye = mix(d2.y, dot(dn, vec4(0.25)), min(1.0, uDt * 1.0));
+  float dye = mix(d2.y, dot(dn, vec4(0.25)), min(1.0, uDt * ${f1(F.dye.blur)}));
   dye += (dyeAt(c) - dye) * (1.0 - exp(-uDt * ${f1(F.dye.relax)}));
   vec4 nb = vec4(fw(ci + ivec2(1, 0), fh), fw(ci - ivec2(1, 0), fh), fw(ci + ivec2(0, 1), fh), fw(ci - ivec2(0, 1), fh));
   // Explicit spreading: capped where one step would overshoot (fine cells and thick heaps), or it rings into checkers.
   d += min(${f1(F.slump / 2)} * uDt / (CELL * CELL), 0.1 / max(fh, 0.05)) * (dot(nb, nb) - 4.0 * fh * fh);
+  float bank = w.r * 2.5, mean = w.g / (${f1(1 - F.banks.depth)} + ${f1(2 * F.banks.depth)} * bank), low = mean * ${f1(1 - F.banks.depth)}, range = mean * ${f1(2 * F.banks.depth)};
+  if (range > 0.002) {
+    // Each leans on the other: thick fog and its bright swirls end up in the same places, so what is thick is plain to see.
+    float x = clamp((d - low) / range, 0.0, 1.0); vec2 most = texture(uMean, c / N).rg; most.r = clamp((most.r - low) / range, 0.0, 1.0);
+    d += range * part((d - low) / range, mix(bank, dye, 0.6), most.r) * ${f1(F.banks.part)} * uDt;
+    dye += part(dye, mix(dyeAt(c), x, 0.6), most.g) * ${f1(F.dye.part)} * uDt;
+  }
   d += (w.g - d) * (1.0 - exp(-uDt * (d < w.g ? uGather : uThin)));
   vec2 pm = c * CELL; float k = min(1.0, uDt * 10.0);
   for (int i = 0; i < ${MAX_STIRS}; i++){

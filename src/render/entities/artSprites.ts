@@ -4,9 +4,9 @@ import type { ArtDef, ArtId, BodyLook, DressDef, Entity, SpellDef, SwingDir } fr
 import { CONTENT, isFloored, looseTime, motionOf, thingDef } from '../../content';
 import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
-import { viewBand } from './bodyPaint';
+import { lowLean, viewBand } from './bodyPaint';
 import { ArtBank, BODY_STEPS, MOVE_FRAMES, artVariants, NOT_YET, assemble, poseFrames, variantSeed, type Pose } from './assembler';
-import { movingLegFrames } from './posing';
+import { liesFlat, movingLegFrames } from './posing';
 import { airFor, bodyCues, postureFor, postureFrame, type CueWorld } from './bodyCues';
 import { artColours, artFeatures } from './artGrow';
 import { dressed, outfitted } from './gearArt';
@@ -202,6 +202,11 @@ export class ArtSprites {
     return { sprite: bank.sprite('idle', 0, 0), colours };
   }
 
+  /** How far a still thing is looked down on in its picture just now (radians). */
+  leanOn(id: number): number {
+    return lowLean(this.tracked.get(id)?.band ?? 0);
+  }
+
   /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). */
   pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld): { sprite: Sprite; scale: number; colours: Uint32Array } {
     let tr = this.tracked.get(e.id);
@@ -276,7 +281,10 @@ export class ArtSprites {
     const speed = Math.hypot(e.vel.x, e.vel.y);
     const td = thingDef(CONTENT, e.def);
     let turned: ReturnType<typeof turnBody>[1] | undefined;
-    if (def.gait && e.actor) {
+    // Lying down it faces the way it lies, all of it: no feet to stay planted.
+    const lying = e.player?.rest ?? e.ai?.asleep;
+    if (lying) tr.turn = undefined;
+    if (def.gait && e.actor && !lying) {
       const foe = e.ai?.target != null ? world?.things?.get(e.ai.target) : undefined;
       [tr.turn, turned] = turnBody(tr.turn, e, motionOf(CONTENT, td), dt, foe?.pos);
     }
@@ -313,7 +321,7 @@ export class ArtSprites {
     const seed = rhash(e.id, 5, 55);
     const state = cues ? postureFor(bank.asm, cues, false) : undefined;
     const ps = state ? CONTENT.postures[state] : undefined;
-    if (e.player?.rest || (def.gait && isFloored(CONTENT, e))) pose = 'down';
+    if (def.gait && isFloored(CONTENT, e)) pose = 'down';
     else if (act) {
       [pose, frame] = act;
       // A blow plays on the arms, chest and head over legs that go on walking, sidestepping or standing guard.
@@ -361,7 +369,9 @@ export class ArtSprites {
       dir = tr.dir;
     }
     // How steeply the eye looks down on a still thing (to its middle) picks how far down it is painted from.
-    if (bank.banded && !('dir' in p)) tr.band = viewBand(Math.atan2(p.cam.z - e.z - bank.top * 0.5, Math.hypot(e.pos.x - p.cam.x, e.pos.y - p.cam.y)), tr.band);
+    if ((bank.banded || liesFlat(pose)) && !('dir' in p)) tr.band = viewBand(Math.atan2(p.cam.z - e.z - (bank.banded ? bank.top * 0.5 : 0), Math.hypot(e.pos.x - p.cam.x, e.pos.y - p.cam.y)), tr.band);
+    // In a bed it is looked down on just as the bed is.
+    if (lying?.bed != null) tr.band = this.tracked.get(lying.bed)?.band ?? tr.band;
 
     const th = this.throws.get(e.id);
     if (th !== undefined && Number.isNaN(th)) this.throws.set(e.id, time);

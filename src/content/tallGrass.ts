@@ -33,7 +33,8 @@ export const BLADE_IDS = Object.keys(BLADE_KINDS);
 /**
  * Every blade stands on a texel of the ground of its own and is that texel wide: `count` of the 256 a square metre has, in
  * `tufts` tufts, as thick as that out to `full` m. From there ever fewer (distance to the power of `-fall`), and the last
- * sink away over the last `rim` m before `range`, so the grass runs out into the land with no edge to see.
+ * thin out over the last `rim` m before `range`, so the grass runs out into the land with no edge to see. Each one is always at its full
+ * height: over the last `fade` share of the ones that stand there it dissolves in, coloured as the ground, then takes its own colour.
  */
 export const BLADES = {
   texels: 16,
@@ -43,6 +44,7 @@ export const BLADES = {
   fall: 1.5,
   range: 96,
   rim: 40,
+  fade: 0.45,
   /** Bends a blade has within so many m of the eye; past these it is one straight piece. */
   bends: [{ to: 3.5, bends: 3 }, { to: 10, bends: 2 }] as const,
   /** Air moving this fast (m/s, the surface fog's field) lays a blade half over; the most it bends (radians); its shiver (share of that, Hz). */
