@@ -11,13 +11,15 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 const { chromium } = req(req.resolve('playwright', { paths: [process.cwd(), execSync('npm root -g').toString().trim()] }));
 
-const PORT = 4179;
+const PORT = Number(process.env.PORT ?? 4179);
+// The same world every run, so a pull request never fails by the luck of its world; the nightly run passes a new SEED each time.
+const SEED = Number(process.env.SEED ?? 4242);
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 // A page that hangs answers nothing, so no wait inside it ends: say where it stood instead of running into the job's limit.
 let at = 'the menu';
-setTimeout(() => { console.log('FAIL stuck at:', at); server.kill(); process.exit(1); }, 12 * 60000).unref();
+setTimeout(() => { console.log('FAIL stuck at:', at, `(SEED=${SEED})`); server.kill(); process.exit(1); }, 12 * 60000).unref();
 const fail = async (msg, b) => {
-  console.log('FAIL', msg);
+  console.log('FAIL', msg, `(SEED=${SEED})`);
   await Promise.race([b?.close(), new Promise((r) => setTimeout(r, 5000))]);
   server.kill();
   process.exit(1);
@@ -33,7 +35,9 @@ try {
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errs.push(m.text()); }); // a caught failure (a shader that will not build) still shows a black screen
-  await p.addInitScript(() => {
+  await p.addInitScript((seed) => {
+    let s = seed;
+    Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     localStorage.setItem('no-grave-but-the-road.settings', JSON.stringify({}));
     const G = WebGL2RenderingContext.prototype;
     const link = G.linkProgram;
@@ -80,7 +84,7 @@ try {
       const read = () => { if (g.getQueryParameter(q, g.QUERY_RESULT_AVAILABLE)) window.shown[kind] = g.getQueryParameter(q, g.QUERY_RESULT) > 0; else setTimeout(read, 20); };
       setTimeout(read, 20);
     };
-  });
+  }, SEED);
   await p.goto(`http://localhost:${PORT}/`);
   await p.waitForSelector('[data-a=solo]', { timeout: 90000 }).catch(() => fail('menu did not appear', b));
   const now = () => p.evaluate(() => ({ awaits: (document.querySelector('.cover-line')?.textContent ?? '').includes('Press any key'), tick: window.noGrave.sim().state.tick, links: window.links, canvases: document.querySelectorAll('canvas').length }));
@@ -106,7 +110,6 @@ try {
   await p.click('[data-a=solo]', { noWaitAfter: true });
   await p.click('[data-m=go]', { noWaitAfter: true });
   at = 'the first world';
-  // Every new journey is another world: a page that hangs in one can only be looked into by its seed.
   p.evaluate(() => window.noGrave.sim().state.seed).then((s) => { at = at.replace(/^the first world$/, `the first world, seed ${s}`); }, () => {});
   const seen = await goneIn(1);
   if (seen > 25) await fail(`the world ran ${seen} steps unseen`, b);

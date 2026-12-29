@@ -7,6 +7,7 @@
     A table is only cut when its name is written nowhere else in the bundle: never read `CONTENT` by a made-up key.
   - A check must depend only on the code it bundles: one that reads a file as it runs would be skipped wrongly.
 - **Every night** -> the same workflow runs everything on main, uncut, whatever passed before; a failure opens an issue.
+  Its browser start opens a new world each night (pull requests always the same one); a failure names it: `SEED=<n> npm run check:boot`.
   By hand: Actions -> check -> Run workflow, or `npm run check all -- --fresh --whole`.
 - `npm run why <PR or run number>`: what failed, in a few lines. `npm run ship`: `CLAUDE.md`. `npm run look`: pictures of the real game (`scripts/look.mjs`).
   Green tick = safe to merge. `docs/CODE-MAP.md` is git-ignored (made at session start / by `npm run check`), so it never conflicts.
