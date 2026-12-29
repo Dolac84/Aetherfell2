@@ -20,7 +20,7 @@ export const MINI_MOTES = 32;
 export const MINI_LAND = `uniform sampler2D uH; uniform sampler2D uCol;
 uniform ivec2 uTex0; uniform int uM; uniform ivec2 uCell0; uniform vec2 uF;
 uniform float uS, uR, uRef, uVk, uUp, uDown, uTier, uTrees, uHouses;
-uniform float uFront, uBand, uOver, uStill; uniform vec2 uLate;
+uniform float uFront, uBand, uOver, uStill; uniform vec2 uLate; uniform int uClod;
 uniform vec4 uIsl; uniform vec2 uAt; uniform float uWk;`;
 
 /** After MINI_LAND and YEAR_SHADER. `uStill`: a column not yet begun is still told of. */
@@ -30,13 +30,17 @@ float hash(ivec2 c){ uint h = uint(c.x) * 1664525u ^ uint(c.y) * 22695477u; h ^=
 // Rise with an overshoot (back-out): 0 at q 0, 1 at q 1.
 float grow(float q){ float t = q - 1.0; return 1.0 + (uOver + 1.0) * t * t * t + uOver * t * t; }
 // How far out the growing edge must be to reach a column: later in the arms of a spiral, and each a little its own.
-float lateAt(vec2 mc, float r){ float d = length(mc); return d + uLate.x * (0.45 * r + 0.55 * fract(atan(mc.y, mc.x) / 6.2832 * uLate.y + d * 0.45)); }
+float lateAt(vec2 mc, float r){ float d = min(length(mc), uR); return d + uLate.x * (0.45 * r + 0.55 * fract(atan(mc.y, mc.x) / 6.2832 * uLate.y + d * 0.45)); }
+// The clod a block belongs to (a square of blocks 2^uClod wide, fixed to the world), its middle, and when it is due: all of it at once.
+ivec2 clodOf(ivec2 c){ return (c + uCell0) >> uClod; }
+vec2 clodMid(ivec2 g){ return (vec2((g << uClod) - uCell0) + 0.5 * float(1 << uClod) - uF) * uS; }
+float lateOf(ivec2 c, vec2 mc){ ivec2 g = clodOf(c); return lateAt(uClod > 0 ? clodMid(g) : mc, hash(g)); }
 // One block's column (from its rocky foot to its top, in blocks over the base) and its look; none when not standing yet.
 Cell cellAt(ivec2 c){
   Cell k;
   vec2 mc = (vec2(c) + 0.5 - uF) * uS;
   k.d = length(mc);
-  k.q = clamp((uFront - lateAt(mc, hash(c + uCell0))) / uBand, 0.0, 1.0);
+  k.q = clamp((uFront - lateOf(c, mc)) / uBand, 0.0, 1.0);
   k.top = -1e9; k.bot = 0.0; k.col = vec4(0.0); k.h = vec3(0.0); k.r = hash(c + uCell0);
   if (k.d > uR || (k.q <= 0.0 && uStill < 0.5)) return k;
   ivec2 t = clamp(uTex0 + c * uM, ivec2(0), textureSize(uH, 0) - 1);
@@ -55,7 +59,8 @@ Cell cellAt(ivec2 c){
   float under = uIsl.y + uIsl.x * sqrt(max(0.0, 1.0 - e * e)) * (1.0 - uIsl.z * 0.5 + uIsl.z * k.r);
   float bot = floor(-under / uS / uTier) * uTier;
   float full = max(land / uS, bot + uTier);
-  float top = bot + (full - bot) * grow(k.q);
+  // Land that comes in clods is whole as it lands.
+  float top = uClod > 0 ? full : bot + (full - bot) * grow(k.q);
   k.top = max(bot + uTier, floor(top / uTier + 0.5) * uTier);
   k.bot = bot;
   return k;
@@ -76,7 +81,8 @@ export const MINI_FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform mat4 uVP0; uniform vec3 uC; uniform vec3 uLo; uniform vec3 uHi; uniform vec2 uLand;
 ${MINI_LAND}
-uniform float uShown, uDrawn, uTime, uFloor; uniform int uSteps;
+uniform float uShown, uDrawn, uTime, uFloor; uniform vec2 uLean; uniform int uSteps;
+uniform sampler2D uScene; uniform vec3 uSceneZ;
 uniform vec3 uL; uniform vec3 uSun; uniform float uDay;
 uniform float uGlow, uShade, uSides, uPatch, uLeaves, uSat, uSoilDepth;
 uniform vec3 uSoil; uniform vec2 uWater;
@@ -121,6 +127,13 @@ void main(){
   // Only the box's far faces draw (the near ones would do the same work twice).
   if (t1 <= max(t0, 0.0) || abs(length(vRel) - t1) > 0.01 + 0.01 * t1) discard;
   t0 = max(t0, 0.0);
+  // Whatever of the world stands nearer hides it.
+  if (uSceneZ.x > 0.5) {
+    float dep = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0).r * 2.0 - 1.0;
+    float zv = 2.0 * uSceneZ.y * uSceneZ.z / (uSceneZ.z + uSceneZ.y - dep * (uSceneZ.z - uSceneZ.y));
+    t1 = min(t1, zv / max(1e-4, (uVP0 * vec4(dir, 0.0)).w));
+    if (t1 <= t0) discard;
+  }
   // March only where the land can be: inside its round edge (and a block more) and between its lowest and highest blocks.
   float rc = uR + uS;
   float A = dot(ds.xy, ds.xy), B = dot(ro.xy, ds.xy), C = dot(ro.xy, ro.xy) - rc * rc, D = B * B - A * C;
@@ -205,9 +218,11 @@ void main(){
   float tGlow = t1;
   float fade = smoothstep(0.0, 0.3, uDrawn);
   // Runes on the ground beneath: two rings and a band of glyphs, turning slowly, drawn round as it opens.
-  if (dir.z < -1e-4) {
-    float tf = (uFloor - ro.z) / dir.z;
-    if (tf > 0.0 && tf < tEnd) {
+  float down = dir.z - dot(uLean, dir.xy);
+  if (down < -1e-4) {
+    float tf = (uFloor + dot(uLean, ro.xy) - ro.z) / down;
+    // Lying on ground that is never quite even: a little of it over them does not hide them.
+    if (tf > 0.0 && tf < tEnd + (tHit < 0.0 ? 0.08 / max(0.15, -down) : 0.0)) {
       vec2 pf = ro.xy + dir.xy * tf;
       float r = length(pf);
       float ang = atan(pf.y, pf.x) / 6.2832 + 0.5;
@@ -330,6 +345,6 @@ void main(){
   float ga = clamp(max(glow.r, max(glow.g, glow.b)) * 0.25, 0.0, 0.6);
   if (a <= 0.0 && ga < 0.002) discard;
   o = vec4(col + glow, max(a, ga));
-  vec4 cp = uVP0 * vec4(dir * (a > 0.0 ? tEnd : tGlow), 1.0);
+  vec4 cp = uVP0 * vec4(dir * min(tEnd, a > 0.0 && tHit >= 0.0 ? tEnd : tGlow), 1.0);
   gl_FragDepth = clamp((cp.z / cp.w) * 0.5 + 0.5, 0.0, 1.0);
 }`;

@@ -254,7 +254,7 @@ const blow = (made: Made, tile: string, item?: string): { left: string; ev: SimE
     return [(x - eye.x) / n, (y - eye.y) / n, (z - eye.z) / n];
   };
   const k = d.radius / d.reach;
-  if (f && beam) map.aim(f, eye, look(f.x + (beam.x - f.x) * k, f.y + (beam.y - f.y) * k, f.base + 0.3));
+  if (f && beam) map.aim(f, eye, look(f.at.x + (beam.x - f.x) * k, f.at.y + (beam.y - f.y) * k, f.base + 0.3));
   const picked = map.aimed;
   if (f) map.aim(f, eye, [0, 0, 1]);
   check('home past the map’s rim stands on the rim toward it, and only a look at it picks it', picked === n * 2 && map.aimed === null && !!beam && Math.abs(Math.hypot(beam.x - me.pos.x, beam.y - me.pos.y) - d.reach * 0.96) < 2 && beam.x < me.pos.x, `${beam?.name}`);

@@ -6,6 +6,7 @@
  *   click[:secs]         left button (rclick: right)       wait:<secs>         let the world run
  *   point:<x>,<y>       move the freed pointer there (0..1 across and down the page); `down:click` first drags
  *   shot[:label]         one picture                       film:<count>,<secs> that many pictures, spread over the seconds
+ *   js:<code>            run in the page (window.noGrave: sim(), view(), input), e.g. to hold a moment still for its picture
  *   sleep                everyone near lies down, two in the nearest bed (cheat:stopAi first, or they get up again)
  * A `down:`/`up:` before a key or `click` holds it through later steps. Env SEED (4242), SIZE (640x360), SETTINGS (json), PORT.
  */
@@ -62,7 +63,7 @@ try {
   await run(1);
   for (const step of steps) {
     at = step;
-    let [, hold, kind, arg = ''] = /^(down:|up:)?(\w+)(?::(.*))?$/.exec(step) ?? [];
+    let [, hold, kind, arg = ''] = /^(down:|up:)?(\w+)(?::([^]*))?$/.exec(step) ?? [];
     const nums = arg.split(',').map(Number);
     if (kind === 'cheat') {
       const [id, ...v] = arg.split('=');
@@ -77,7 +78,8 @@ try {
       if (hold !== 'up:') await (code ? p.keyboard.down(code) : p.mouse.down({ button }));
       if (!hold) await run(secs);
       if (hold !== 'down:') await (code ? p.keyboard.up(code) : p.mouse.up({ button }));
-    } else if (kind === 'point') await p.mouse.move(nums[0] * width, nums[1] * height, { steps: 4 });
+    } else if (kind === 'js') await p.evaluate(arg);
+    else if (kind === 'point') await p.mouse.move(nums[0] * width, nums[1] * height, { steps: 4 });
     else if (kind === 'wait') await run(nums[0]);
     else if (kind === 'sleep') await p.evaluate(() => {
       const s = window.noGrave.sim().state;

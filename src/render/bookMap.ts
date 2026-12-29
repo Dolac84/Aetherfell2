@@ -73,6 +73,8 @@ export interface PagePlace {
   along: V3;
   out: V3;
   right: V3;
+  /** There is a book to stand before or behind. */
+  book: boolean;
 }
 
 /** The pages as they are held (`OpenPages`), set into the world the camera sees; with no book out they are down by your side. */
@@ -86,8 +88,9 @@ export function pagePlace(p: OpenPages | null, cam: CamBasis): PagePlace {
     across: mix(o.w * span, 0, 0),
     along: mix(0, o.h * span * Math.sin(o.tilt), o.h * span * Math.cos(o.tilt)),
     // Up off the page and away from you, never into your face.
-    out: mix(0.04, 0.42, 0.62),
+    out: mix(0.04, 0.62, 0.45),
     right,
+    book: !!p,
   };
 }
 

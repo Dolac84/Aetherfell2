@@ -1,10 +1,12 @@
-// The map's miniature, headless: it opens and closes over its data's times, rises to knee height, stays where it was opened, and marks places and friends.
-import { CONTENT } from '../src/content';
+// The map's miniature, headless: it opens and closes over its data's times, forms on the ground before you and fits between walls, shows the halls below, stays where it was opened, and marks places and friends.
+import { BOOK_MAP, CONTENT } from '../src/content';
 import { MiniMap, miniBase, miniEase, miniFront, miniSpan } from '../src/render/miniMap';
 import { RUNE_SHOW } from '../src/content/runeShow';
 import { pagePlace } from '../src/render/bookMap';
 import { camBasis } from '../src/render/gpu/glUtil';
-import type { Location } from '../src/types';
+import { fitted, mapIn, screened, standBefore } from '../src/render/mapStand';
+import { LatticeSampler, latticeSpot } from '../src/sim/world/underworld';
+import type { Location, ReadonlyTiles } from '../src/types';
 import { check, failures, world } from './smokeKit';
 
 const d = CONTENT.miniMap;
@@ -30,7 +32,7 @@ check('halfway open, the land has only grown part of the way out', !!half && hal
 const full = play(d.open.seconds);
 check('all of it standing, the hand is free again', !mini.streaming && !!mini.pour?.built);
 check('fully open, all the land stands', !!full && full.shown === 1 && full.front === miniFront(1, d));
-check('fully open, the base sits at knee height', !!full && Math.abs(full.base - (me.z + d.height)) < 1e-6, full ? `${(full.base - me.z).toFixed(2)} m over your feet` : '');
+check('fully open, the base sits over the ground it stands on', !!full && Math.abs(full.base - (me.z + d.height)) < 1e-6, full ? `${(full.base - me.z).toFixed(2)} m over your feet` : '');
 check('while opening, the base starts at your feet', Math.abs(miniBase(me.z, 0, d) - (me.z + d.height * (1 - d.open.lift))) < 1e-6);
 {
   // A crowd of made-up places round you, some found, a few past the rim, and a friend far off.
@@ -118,14 +120,14 @@ check('closed again, nothing is drawn', play(d.close.seconds) === null);
   check('opening, the whole land lands, never much of it at once', Math.abs(out.sum - 1) < 1e-6 && Math.max(...out.rates) < mean * 2.2, `peak ${(Math.max(...out.rates) / mean).toFixed(2)} of the mean`);
   check('the book is out for it, once', out.gaps === 1 && out.on > lead && out.on < miniSpan(d), `${out.on.toFixed(2)} s`);
   mini.open = false;
-  const back = go(1.6);
+  const back = go(d.close.wait + d.close.seconds + 0.4);
   const covers = back.on + RUNE_SHOW.shut.gather + RUNE_SHOW.shut.slam;
   const home = d.close.wait + (d.close.seconds * (miniSpan(d) - d.stream.delay)) / miniSpan(d);
   check('closing, all of it goes back, and the covers meet as the last block is in', Math.abs(back.sum + 1) < 1e-6 && back.gaps === 1 && covers >= home - 0.02 && covers < home + 0.12, `covers ${covers.toFixed(2)} s, last block ${home.toFixed(2)} s`);
   mini.open = true;
   go(lead + 0.4);
   mini.open = false;
-  const turned = go(1.6);
+  const turned = go(d.close.wait + d.close.seconds + 0.4);
   check('closed half built, what was out turns back', turned.sum < 0 && turned.gaps === 1 && mini.pour === null);
   mini.open = true;
   go(1);
@@ -145,6 +147,53 @@ check('closed again, nothing is drawn', play(d.close.seconds) === null);
     const seen = [dot(g.at, cam.right) / dot(g.at, cam.fwd) / cam.tanY / 2, -dot(g.at, cam.up) / dot(g.at, cam.fwd) / cam.tanY / 2];
     check(`looking ${pitch}: the stream springs from the pages, away from you`, Math.abs((seen[0] ?? 9) - o.x) < 1e-6 && Math.abs((seen[1] ?? 9) - o.y) < 1e-6 && dot(g.out, cam.fwd) > 0.3 && dot(g.along, cam.up) > 0);
   }
+}
+{
+  // It forms on the ground before you, never round you, leans with a slope, and shrinks between walls.
+  type Ground = Pick<ReadonlyTiles, 'ground' | 'waterLevel' | 'info' | 'blocked'>;
+  const wall = sim.tiles.info(x, y);
+  const land = (h: (x: number, y: number) => number, shut: (x: number, y: number) => boolean): Ground => ({ ground: h, waterLevel: () => -99, blocked: shut, info: () => ({ ...wall, sprite: null, height: 3 }) });
+  const open = land(() => 5, () => false);
+  const none = { floorBelow: () => -Infinity, solidBetween: () => false };
+  const s = standBefore(open, none, d, 0, 0, 5, 0.7);
+  check('on open ground it stands whole, before you, you outside its rim', s.size === 1 && s.lift < 1e-6 && Math.abs(s.floor - 5) < 1e-6 && Math.abs(Math.atan2(s.y, s.x) - 0.7) < 1e-6 && Math.hypot(s.x, s.y) >= d.radius + d.before.gap - 1e-6);
+  const hill = standBefore(land((px) => 5 + px * 0.2, () => false), none, d, 0, 0, 5, 0);
+  check('on a slope its runes lie along the ground and its land clears it', Math.abs(hill.lean[0] - 0.2) < 0.05 && Math.abs(hill.lean[1]) < 1e-6 && hill.lift > 0, `${hill.lean[0].toFixed(2)}`);
+  const hall = standBefore(land(() => 5, (_, py) => Math.abs(py) > 1.5), none, d, 0, 0, 5, 0);
+  check('in a narrow passage it is made to fit', hall.size < 1 && hall.size * d.radius <= 1.5 && hall.x > hall.size * d.radius, `${(hall.size * d.radius).toFixed(2)} m`);
+  const room = standBefore(open, { ...none, solidBetween: (px) => px > 3 }, d, 0, 0, 5, 0);
+  check('before a wall of cells it stands on your side of it', room.x + room.size * d.radius <= 3.01, `rim at ${(room.x + room.size * d.radius).toFixed(2)} m`);
+  const small = fitted(d, 0.5);
+  check('made smaller it shows the same land in the same time', small.radius === d.radius / 2 && small.reach === d.reach && miniSpan(small) === miniSpan(d));
+  check('names are not read through a wall', screened(open, { ...none, solidBetween: (px) => px > 1 && px < 1.5 }, { x: 0, y: 0, z: 7 }, [3, 0, -0.5]) && !screened(open, none, { x: 0, y: 0, z: 7 }, [3, 0, -0.5]));
+}
+{
+  // Under the ground both show the halls: fine enough for a corridor, floor told apart from rock.
+  const under = Object.keys(CONTENT.realms).find((k) => CONTENT.realms[k]?.ground === 'lattice') ?? '';
+  const seed = sim.state.seed;
+  const far = new LatticeSampler(seed);
+  for (const [name, def] of [['full', d], ['small', BOOK_MAP]] as const) {
+    const b = mapIn(def, under);
+    let [floor, rock, wrong] = [0, 0, 0];
+    for (let j = -b.reach; j < b.reach; j += b.block * 4) {
+      for (let i = -b.reach; i < b.reach; i += b.block * 4) {
+        const [wx, wy] = [Math.floor(x) + i, Math.floor(y) + j];
+        const at = far.sample(wx, wy, b.block);
+        const solid = latticeSpot(seed, wx, wy) === 'rock';
+        if (solid) rock++;
+        else floor++;
+        if (solid ? at.built === null : at.built === null && at.floor === undefined) wrong++;
+      }
+    }
+    check(`below, the ${name} map shows halls and rock`, mapIn(def, sim.state.realm) === def && b.block <= 2 && b.relief.houses < 0 && floor > 20 && rock > 20 && wrong === 0, `${floor} open, ${rock} rock`);
+  }
+}
+{
+  // Slow enough to follow: few clods on their way at once, each a good while in the air, home no faster than twice that.
+  const across = (2 * d.reach) / d.block / d.stream.clod;
+  const clods = (Math.PI / 4) * across * across;
+  const air = (clods * d.stream.fly) / d.open.seconds;
+  check('its clods can be told apart as they fly', air < 40 && d.stream.fly >= 0.8 && miniSpan(d) / d.close.seconds < 2.2, `${air.toFixed(0)} in the air of ${clods.toFixed(0)}`);
 }
 console.log(failures() === 0 ? 'miniMapSmoke: all passed' : `miniMapSmoke: ${failures()} failed`);
 if (failures() > 0) (globalThis as unknown as { process: { exit: (n: number) => void } }).process.exit(1);

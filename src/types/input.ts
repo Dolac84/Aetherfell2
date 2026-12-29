@@ -152,6 +152,9 @@ export interface MapPour {
   y: number;
   z: number;
   front: number;
+  /** How far out its rim and the ring of runes under it are (m). */
+  radius: number;
+  ring: number;
   /** Going back into the book; and whether the book is wanted out. */
   back: boolean;
   on: boolean;

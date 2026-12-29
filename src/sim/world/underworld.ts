@@ -151,7 +151,8 @@ export class LatticeSampler implements WorldSampler {
     // (doing so for the huge coarse blocks used to stall the renderer for a long while after the descent).
     if (detail > NEAR_DETAIL) return { ground: floor, biome: 'meadow', heat: 0.5, trees: 0, road: 0, built: tileCode('caveRock') };
     const u = underAt(this.seed, Math.floor(x), Math.floor(y));
-    const s: WorldSample = { ground: u.spot === 'rock' ? floor : u.bed, biome: 'meadow', heat: 0.5, trees: 0, road: 0, built: u.spot === 'rock' ? tileCode('caveRock') : null };
+    const tile = latticeTileOf(this.seed, Math.floor(x), Math.floor(y), u);
+    const s: WorldSample = { ground: u.spot === 'rock' ? floor : u.bed, biome: 'meadow', heat: 0.5, trees: 0, road: 0, built: TILES[tile]?.solid ? tile : null, floor: tile, paved: 1 };
     if (!Number.isNaN(u.level)) s.water = u.level;
     return s;
   }

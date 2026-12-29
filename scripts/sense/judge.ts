@@ -74,7 +74,7 @@ const words = process.argv.slice(2);
 const learn = words[0] === 'learn';
 const whole = learn || !words.length;
 /** Heard and nothing else: the world where you stand, your runebook held open. */
-const HEARD: Record<string, number> = { world: 6, recentSpells: 3.4, bookMap: 3.4, fullMap: 4.6 };
+const HEARD: Record<string, number> = { world: 6, recentSpells: 3.4, bookMap: 3.4, fullMap: 10 };
 const things = Object.keys(CONTENT.things);
 const bodies = things.filter(isBody);
 const props = things.filter((id) => !isBody(id) && CONTENT.art[thingDef(CONTENT, id).sprite ?? '']);

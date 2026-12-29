@@ -251,7 +251,7 @@ export class GpuRenderer {
     this.hullWater = later(() => new GpuHullWater(gl));
     this.runeCircle = later(() => new GpuRuneCircle(gl));
     this.speedLines = later(() => new GpuSpeedLines(gl));
-    this.miniMap = later(() => new GpuMiniMap(gl, this.terrain, this.year));
+    this.miniMap = later(() => new GpuMiniMap(gl, this.terrain, this.year, lod));
     this.miniMap.pass.setClouds(this.clouds.map);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
   }
@@ -379,7 +379,7 @@ export class GpuRenderer {
     const air = CONTENT.realms[f.realm]?.air ?? this.biomeAir;
     this.air.draw(vp, f.eye, air, f.time, 0.35 + 0.65 * f.env.day, f.env.open ? f.weather.wind : STILL);
     if (this.speedLines.grown(f.time) > 0) this.speedLines.pass.draw(vp, f.eye, f.time, 0.35 + 0.65 * f.env.day);
-    if (this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(vp0, f.eye, f.env, f.miniMap, f.time);
+    if (this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(vp0, f.eye, f.env, f.miniMap, f.time, undefined, { target: this.post.sceneTarget, w, h, near: NEAR, far: FAR });
     this.motes.drawShine(vp, cam, f.env, h, f.motes);
     this.fx.drawRain(f.env, w, h, f.windSide, f.time);
     // Before the hand: a torch held up close is not what you look at.
@@ -387,12 +387,11 @@ export class GpuRenderer {
     const eyes = open > 0 && this.eyes ? { state: this.eyes.pass.look(this.post.colourTexture, w, h, f.time, f.env.flash > 0, f.post.asleep ?? false), k: open } : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.sceneTarget);
     gl.viewport(0, 0, w, h);
-    const hand = this.overlay.begin(w, h);
-    if (f.paintHand) {
-      f.paintHand(hand);
-      this.overlay.draw();
-    }
-    if (f.miniMap && f.mapPage && this.miniMap.grown(f.time) > 0) this.miniMap.pass.stream(vp0, f.eye, f.env, f.miniMap, f.mapPage(), f.time);
+    f.paintHand?.(this.overlay.begin(w, h));
+    const page = f.miniMap && this.miniMap.grown(f.time) > 0 ? f.mapPage?.() : undefined;
+    if (page) this.miniMap.pass.stream(vp0, f.eye, f.env, f.miniMap, page, f.time);
+    if (f.paintHand) this.overlay.draw();
+    if (page?.book) this.miniMap.pass.stream(vp0, f.eye, f.env, f.miniMap, page, f.time, true);
     const held = f.heldMap?.() ?? null;
     this.heldLabels.length = 0;
     if (held && this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(viewProj(ORIGIN, held.view, NEAR, FAR), held.eye, f.env, held.frame, f.time, this.heldLabels);

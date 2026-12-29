@@ -1,17 +1,18 @@
-// The map (M): a knee-high miniature of the land round you, a clod of the world conjured up over a ring of runes.
+// The map (M): a miniature of the land round you, a clod of the world built on the ground before you over a ring of runes.
 import type { MiniMapDef } from '../types';
 
 /** Read by render/miniMap.ts and render/gpu/gpuMiniMap.ts. Its marks take the map colours of content/hud.ts. */
 export const MINI_MAP: MiniMapDef = {
   radius: 2.4,
-  height: 0.55,
+  height: 0.46,
+  before: { gap: 0.55, least: 0.4 },
   reach: 1600,
   block: 32,
   relief: { land: 3, trees: 3, houses: 5 },
   up: 0.5,
   down: 0.2,
   tier: 0.5,
-  overWorld: true,
+  overWorld: false,
   steps: 200,
   leave: 14,
   look: {
@@ -34,9 +35,10 @@ export const MINI_MAP: MiniMapDef = {
   runes: { radius: 1.07, width: 0.035, glyphs: 48, spin: 90, glow: 2.2 },
   motes: { count: 28, size: 0.012, height: 1.0, rise: 0.12, spin: 40, glow: 2.5 },
   marks: { beam: 0.016, beamHeight: 0.5, beamGlow: 1.1, orb: 0.028, pulse: 1.6, you: 0.07, places: 32, names: 10 },
-  open: { seconds: 1.55, band: 0.5, glow: 1.1, overshoot: 0.3, lift: 1 },
-  close: { seconds: 1, wait: 0.17 },
-  stream: { delay: 0.2, fly: 0.55, spread: 0.7, arms: 3, over: 0.7, twist: 0.16, turns: 1.2, tumble: 9 },
+  open: { seconds: 4.6, band: 0.5, glow: 0.3, overshoot: 0.3, lift: 1 },
+  close: { seconds: 3, wait: 0.17 },
+  below: { reach: 128, block: 2, relief: { land: 3, trees: 0, houses: -0.2 }, soil: [58, 52, 62], glow: 1.5 },
+  stream: { delay: 0.25, fly: 0.95, spread: 0.7, arms: 3, clod: 8, over: 0.35, twist: 0.12, turns: 0.5, tumble: 3 },
   sky: { from: 150, to: 3600, gap: 0.08, depth: 0.32, slices: 3, opacity: 0.8, shadow: 1, flash: 1.5 },
   rain: { veil: 0.7, fall: 0.9, colour: [168, 184, 206], wet: 0.3 },
   lights: { colour: [255, 184, 108], glow: 1.4, share: 0.4 },

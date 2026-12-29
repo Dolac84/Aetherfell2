@@ -66,7 +66,7 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
     };
   } else if (name === 'fullMap') {
     const map = new MiniMap();
-    const shut = secs - 1.6;
+    const shut = secs - 3.6;
     let up = false;
     fire = () => undefined;
     held = (at) => {

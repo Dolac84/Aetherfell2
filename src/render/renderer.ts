@@ -18,6 +18,7 @@ import { camBasis } from './gpu/glUtil';
 import { MapMotes } from './vfx/mapMotes';
 import { BookMap, pagePlace } from './bookMap';
 import { MiniMap, type MiniLabel } from './miniMap';
+import { screened, standBefore } from './mapStand';
 import type { Camera, Projection } from './raycaster/camera';
 import { SpriteRenderer } from './entities/spriteRenderer';
 import { ViewModel, type ViewFrame } from './entities/viewModel';
@@ -339,7 +340,8 @@ export class Renderer {
     this.tracks.step(this.wakes.bodies, tiles, state.volume, cx, cy, f.dt, () => this.sea.wash(tiles, cx, cy));
     const mx = me ? lerp(me.prev.x, me.pos.x, f.selfAlpha ?? f.alpha) : cx;
     const my = me ? lerp(me.prev.y, me.pos.y, f.selfAlpha ?? f.alpha) : cy;
-    const miniMap = this.miniMap.step(f.dt, state, me, mx, my, me ? lerp(me.prevZ, me.z, f.selfAlpha ?? f.alpha) : cz, tiles.ground(mx, my));
+    const feet = me ? lerp(me.prevZ, me.z, f.selfAlpha ?? f.alpha) : cz;
+    const miniMap = this.miniMap.step(f.dt, state, me, mx, my, feet, tiles.ground(mx, my), (d) => standBefore(tiles, state.volume, d, mx, my, feet, f.yaw));
     this.mapMotes.step(this.particles, this.miniMap.pour, f.dt);
     // The hand that casts has no book in it, and without one the blocks go by themselves.
     const pour = this.miniMap.streaming && me?.actor && !me.actor.sheet.channel && hasTool(CONTENT, me, 'runebook') ? { flow: this.miniMap.flow, back: !this.miniMap.open } : null;
@@ -352,6 +354,7 @@ export class Renderer {
       heldMap: () => this.bookMap.step(f.dt, state, me ?? undefined, mx, my, tiles.ground(mx, my), f.yaw, this.viewModel.runeLayout?.map ?? null),
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, asleep: !!me?.player?.rest, feel, levels: this.options.colourLevels, fx: this.options.fx },
     });
+    for (const l of this.gpu.mapLabels) if (screened(tiles, state.volume, cam, l.at)) l.alpha = 0;
     const drawn = me ? this.viewModel.runeLayout : null;
     if (drawn?.map && this.gpu) drawn.map.labels = this.gpu.heldLabels;
     this.runeSheet.draw(drawn, f.dt);

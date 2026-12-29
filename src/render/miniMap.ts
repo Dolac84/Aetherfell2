@@ -1,9 +1,10 @@
-// The map's miniature as each frame draws it: how far it has opened, the spot it stands on (where you opened it), its marks.
+// The map's miniature as each frame draws it: how far it has opened, the spot it stands on (before you, where you opened it), its marks.
 import type { Entity, MapPour, MiniMapDef, SimState } from '../types';
 import { CONTENT } from '../content';
 import { RUNE_SHOW } from '../content/runeShow';
 import { heartDef, heartsAt, reachOf } from '../sim/hearts';
 import { HOME } from '../sim/recall';
+import { fitted, flatStand, mapIn, type MapStand } from './mapStand';
 
 /** A place found (0) or not yet found (1), a friend (2), a beam to go by (4); 3 is the arrow you are (gpuMiniMapShader). */
 export type MiniKind = 0 | 1 | 2 | 4;
@@ -26,6 +27,8 @@ export interface MiniLabel {
   y: number;
   kind: MiniKind;
   alpha: number;
+  /** Where it hangs, from the eye (m). */
+  at: readonly [number, number, number];
 }
 
 export interface MiniMapFrame {
@@ -34,10 +37,13 @@ export interface MiniMapFrame {
   front: number;
   /** 0 closed .. 1 fully open, eased. */
   shown: number;
-  /** Where it stands (world: where you opened it), the height of its base and of the ground it stands on, the land's height
-   * there (the model's level), and which way you face. */
+  /** The world spot in its middle (where you opened it). */
   x: number;
   y: number;
+  /** Where it stands, how the ground leans there (rise a metre along x and y), the height of its base and of the ground
+   * under its middle, the land's height where you opened it (the model's level), and which way you face. */
+  at: { x: number; y: number };
+  lean: readonly [number, number];
   base: number;
   feet: number;
   ground: number;
@@ -47,6 +53,10 @@ export interface MiniMapFrame {
   /** Seconds through the opening, for the blocks on their way (null: none are, it is only carried); 1 while they go back into the book. */
   clock: number | null;
   back: number;
+  /** The land is halls dug out of rock. */
+  below: boolean;
+  /** Its names may be read (the book is out of the way), 0..1. */
+  names: number;
   /** The realm has a sky (clouds, rain and their shadows hang over the model). */
   sky: boolean;
   marks: readonly MiniMark[];
@@ -71,11 +81,11 @@ export function miniBase(feet: number, shown: number, d: MiniMapDef): number {
   return feet + d.height * (1 - d.open.lift * (1 - shown));
 }
 
-/** Where it was opened: it stays there while you walk round it. */
+/** Where it was opened and where it stands: it stays there while you walk round it. */
 interface Anchor {
   x: number;
   y: number;
-  feet: number;
+  stand: MapStand;
   ground: number;
   realm: string;
 }
@@ -83,6 +93,8 @@ interface Anchor {
 /** How far off the line of sight (radians) a beam is still the one you look at, and the light of one: out of reach, in reach, looked at. */
 const AIM = 0.09;
 const BEAM = { dead: 0.25, live: 1.2, aimed: 2.4 };
+
+const below = (realm: string): boolean => (CONTENT.realms[realm]?.ground ?? 'surface') !== 'surface';
 
 export class MiniMap {
   /** The beam you are looking at (`MiniMark.go`), or null. */
@@ -102,15 +114,18 @@ export class MiniMap {
   private anchor: Anchor | null = null;
   private readonly marks: MiniMark[] = [];
   private readonly out: MiniMapFrame;
+  /** `whole` as it is here: under the ground, or made smaller to fit. */
+  private def: MiniMapDef;
 
-  constructor(private readonly def: MiniMapDef = CONTENT.miniMap) {
-    this.out = { def, front: 0, shown: 0, x: 0, y: 0, base: 0, feet: 0, ground: 0, angle: 0, ring: 0, clock: null, back: 0, sky: true, marks: this.marks };
+  constructor(private readonly whole: MiniMapDef = CONTENT.miniMap) {
+    const def = (this.def = whole);
+    this.out = { def, front: 0, shown: 0, x: 0, y: 0, at: { x: 0, y: 0 }, lean: [0, 0], base: 0, feet: 0, ground: 0, angle: 0, ring: 0, clock: null, back: 0, below: false, names: 1, sky: true, marks: this.marks };
   }
 
   /** Moves the opening on by `dt` seconds; null while wholly closed (nothing to draw). You stand at x, y on `feet` over
-   * land of height `groundHere`; those are taken as its spot when it opens. */
-  step(dt: number, state: SimState, me: Entity | undefined, x: number, y: number, feet: number, groundHere: number): MiniMapFrame | null {
-    const d = this.def;
+   * land of height `groundHere`; as it opens, `stand` finds it a place before you. */
+  step(dt: number, state: SimState, me: Entity | undefined, x: number, y: number, feet: number, groundHere: number, stand: (d: MiniMapDef) => MapStand = (d) => flatStand(d, x, y, feet, me?.angle ?? 0)): MiniMapFrame | null {
+    let d = this.def;
     if (!me) this.open = false;
     const a = this.anchor;
     const away = !!a && (Math.hypot(x - a.x, y - a.y) > d.leave || a.realm !== state.realm);
@@ -128,7 +143,11 @@ export class MiniMap {
     this.wasOpen = this.open;
     // Another realm has nothing of it left to gather.
     if (a && a.realm !== state.realm) this.clock = 0;
-    if (this.open && !this.anchor) this.anchor = { x, y, feet, ground: groundHere, realm: state.realm };
+    if (this.open && !this.anchor) {
+      const here = mapIn(this.whole, state.realm);
+      this.anchor = { x, y, stand: stand(here), ground: groundHere, realm: state.realm };
+      d = this.def = fitted(here, this.anchor.stand.size);
+    }
     const span = miniSpan(d);
     this.wait = Math.max(0, this.wait - dt);
     const was = this.clock;
@@ -147,8 +166,15 @@ export class MiniMap {
     o.front = miniFront(shown, d);
     o.x = at.x;
     o.y = at.y;
-    o.base = miniBase(at.feet, shown, d);
-    o.feet = at.feet;
+    const s = at.stand;
+    o.def = d;
+    o.at.x = s.x;
+    o.at.y = s.y;
+    o.lean = s.lean;
+    o.base = miniBase(s.floor, shown, d) + s.lift * shown;
+    o.feet = s.floor;
+    o.below = below(state.realm);
+    o.names = Math.max(0, Math.min(1, (this.clock - span + 0.25) / 0.25));
     o.ground = at.ground;
     o.angle = me.angle;
     o.ring = Math.min(1, this.clock / (d.stream.delay + d.stream.fly));
@@ -182,14 +208,14 @@ export class MiniMap {
   get pour(): MapPour | null {
     const o = this.out;
     if (this.clock <= 0) return null;
-    return { x: o.x, y: o.y, z: o.base, front: Math.min(this.def.radius, o.front), back: !this.open, on: this.streaming, clock: this.clock, rate: this.rate, flow: this.flow, built: this.clock >= miniSpan(this.def) };
+    return { x: o.at.x, y: o.at.y, z: o.base, front: Math.min(this.def.radius, o.front), radius: this.def.radius, ring: this.def.radius * this.def.runes.radius, back: !this.open, on: this.streaming, clock: this.clock, rate: this.rate, flow: this.flow, built: this.clock >= miniSpan(this.def) };
   }
 
   /** Carried with you: the land round x, y, whose level there is `ground`, standing `shown` of the way over what it lies on. */
   held(state: SimState, me: Entity, x: number, y: number, ground: number, shown: number, angle: number): MiniMapFrame {
-    const d = this.def;
+    const d = (this.def = mapIn(this.whole, state.realm));
     const k = Math.min(1, shown);
-    Object.assign(this.out, { shown: k, ring: k, front: miniFront(k, d), x, y, base: d.height * shown, feet: 0, ground, angle, sky: CONTENT.realms[state.realm]?.sky ?? true });
+    Object.assign(this.out, { def: d, at: { x, y }, below: below(state.realm), shown: k, ring: k, front: miniFront(k, d), x, y, base: d.height * shown, feet: 0, ground, angle, sky: CONTENT.realms[state.realm]?.sky ?? true });
     this.collect(state, me, x, y, d);
     return this.out;
   }
@@ -198,14 +224,14 @@ export class MiniMap {
   aim(f: MiniMapFrame | null, eye: { x: number; y: number; z: number }, fwd: readonly [number, number, number]): void {
     this.aimed = null;
     if (!f) return;
-    const d = this.def;
+    const d = f.def;
     let best: MiniMark | undefined;
     let off = AIM;
     for (const m of f.marks) {
       if (m.go === undefined) continue;
       const k = d.radius / d.reach;
-      const x = f.x + (m.x - f.x) * k - eye.x;
-      const y = f.y + (m.y - f.y) * k - eye.y;
+      const x = f.at.x + (m.x - f.x) * k - eye.x;
+      const y = f.at.y + (m.y - f.y) * k - eye.y;
       for (let i = 0; i <= 8; i++) {
         const z = f.base + (d.marks.beamHeight + d.marks.orb * 3) * f.shown * (i / 8) - eye.z;
         const a = Math.acos(Math.max(-1, Math.min(1, (x * fwd[0] + y * fwd[1] + z * fwd[2]) / Math.max(0.01, Math.hypot(x, y, z)))));

@@ -81,9 +81,11 @@ type Rgb = readonly [number, number, number];
 
 /** The map (M): a knee-high miniature of the land round you, how it looks and how it opens and closes (content/miniMap.ts). */
 export interface MiniMapDef {
-  /** Metres from its middle to its rim as it stands, and its base over the ground where you opened it (knee height). */
+  /** Metres from its middle to its rim as it stands, and its base over the ground it lies on. */
   radius: number;
   height: number;
+  /** It forms on the ground before you: its near rim `gap` m from your feet, the whole of it made smaller (down to the share `least`) where walls leave it no room. */
+  before: { gap: number; least: number };
   /** World metres from its middle to the rim, and world metres one block of land stands for (a power of two: the far land's cells). */
   reach: number;
   block: number;
@@ -94,7 +96,7 @@ export interface MiniMapDef {
   down: number;
   /** Heights rise in steps of this share of a block (1: whole cubes). */
   tier: number;
-  /** Drawn over everything near (true), or hidden behind what stands nearer (false). */
+  /** Drawn over the picture (true: the small one lying on its page), or standing in the world, hidden behind what is nearer (false). */
   overWorld: boolean;
   /** Most blocks one ray crosses (cost cap on the graphics card). */
   steps: number;
@@ -139,10 +141,13 @@ export interface MiniMapDef {
   open: { seconds: number; band: number; glow: number; overshoot: number; lift: number };
   /** Closing: seconds, the same way back; it first waits `wait` s for the book to be out and open. */
   close: { seconds: number; wait: number };
-  /** Its blocks stream out of the open runebook: the first leaves `delay` s into the opening, each `fly` s on its way. The edge
+  /** Under the ground (realms dug out of the rock): how much it shows and how finely, halls standing up out of the dark rock
+   * (`relief.houses` under 0 sinks what is solid), its sides' colour and its own light. */
+  below: Pick<MiniMapDef, 'reach' | 'block' | 'relief'> & { soil: Rgb; glow: number };
+  /** Its blocks stream out of the open runebook in clods `clod` blocks wide (a power of two), each a whole piece of the land: the first leaves `delay` s into the opening, each `fly` s on its way. The edge
    * reaches some `spread` m later than others, in a spiral of `arms`. On the way they come down from `over` m above their place,
    * the stream `twist` m thick turning `turns` times, each tumbling up to `tumble` rad. */
-  stream: { delay: number; fly: number; spread: number; arms: number; over: number; twist: number; turns: number; tumble: number };
+  stream: { delay: number; fly: number; spread: number; arms: number; clod: number; over: number; twist: number; turns: number; tumble: number };
   /** The real sky over the land it shows, read from the same cloud maps as the world's: cloud layers whose world heights
    * lie between `from` and `to` (m) float in a slab `gap` m over its highest land and `depth` m deep, each cut in `slices`
    * (at most 4), at most `opacity` thick; `shadow` how much their shadows darken the land; `flash` how bright lightning lights them. */

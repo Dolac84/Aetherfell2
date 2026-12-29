@@ -9,12 +9,14 @@ export const BOOK_MAP: MiniMapDef = {
   block: 16,
   relief: { land: 2.2, trees: 1.8, houses: 2.4 },
   up: 0.75,
+  overWorld: true,
+  below: { ...MINI_MAP.below, reach: 64, block: 1, relief: { land: 1.5, trees: 0, houses: -0.1 } },
   steps: 150,
   runes: { ...MINI_MAP.runes, radius: 1.12, width: 0.05, glyphs: 32, spin: 60 },
   motes: { ...MINI_MAP.motes, size: 0.022, height: 1.4, rise: 0.25, spin: 24 },
   marks: { ...MINI_MAP.marks, beam: 0.035, beamHeight: 0.8, orb: 0.06, you: 0.17, names: 4 },
   open: { ...MINI_MAP.open, band: 0.8, glow: 0.6 },
-  stream: { ...MINI_MAP.stream, spread: 0 },
+  stream: { ...MINI_MAP.stream, spread: 0, clod: 1 },
   sky: { ...MINI_MAP.sky, opacity: 0.3, shadow: 0.55, gap: 0.12, depth: 0.25 },
 };
 

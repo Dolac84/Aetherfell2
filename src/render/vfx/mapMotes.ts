@@ -26,7 +26,7 @@ export class MapMotes {
     };
     this.due += Math.abs(p.rate) * dt * PUFFS.all;
     for (; this.due >= 1; this.due--) puff(Math.random() < PUFFS.sparks ? 'mapSpark' : 'mapGrit', p.front * (0.75 + 0.25 * Math.random()), p.back ? 1.1 : 0.5);
-    if (p.built && !this.built) for (let i = 0; i < PUFFS.rim; i++) puff('mapSpark', D.radius * D.runes.radius, 0.7);
+    if (p.built && !this.built) for (let i = 0; i < PUFFS.rim; i++) puff('mapSpark', p.ring, 0.7);
     this.built = p.built;
   }
 }

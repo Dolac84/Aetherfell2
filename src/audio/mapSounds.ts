@@ -95,7 +95,7 @@ export class PourSounds {
     this.on = p.on;
     this.back = p.back;
     // Blocks landing, lower as the ring they fall on widens; lifting off they click free, higher and higher.
-    const out = Math.min(1, p.front / D.radius);
+    const out = Math.min(1, p.front / p.radius);
     this.land = Math.min(GRAINS.most, this.land + Math.abs(p.rate) * dt * GRAINS.land);
     for (; this.land >= 1; this.land--) {
       const at = t + rnd(0, 0.03);

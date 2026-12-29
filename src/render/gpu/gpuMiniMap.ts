@@ -3,6 +3,9 @@ import type { GpuYear } from './gpuYear';
 import { CONTENT } from '../../content';
 import type { Env } from '../lighting';
 import type { PagePlace } from '../bookMap';
+import type { TerrainLod } from '../raycaster/terrainLod';
+import { GpuMapLand } from './gpuMapLand';
+import { DepthCopy } from './gpuOccluder';
 import { miniFront, miniSpan, type MiniLabel, type MiniMapFrame } from '../miniMap';
 import type { MiniMapDef } from '../../types';
 import { STREAM_FS, STREAM_VS } from './gpuMapStreamShader';
@@ -30,6 +33,18 @@ function levelFor(block: number, reach: number): number {
   return L;
 }
 
+/** Clear of the cloud maps' and the year's units. */
+const SCENE_UNIT = 8;
+
+/** The plane of the open pages, facing you: a point is on your side of it where dot(xyz, p) > w. */
+export function pagePlane(g: PagePlace): [number, number, number, number] {
+  const [a, b] = [g.across, g.along];
+  const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] as const;
+  const w = n[0] * g.at[0] + n[1] * g.at[1] + n[2] * g.at[2];
+  const s = (w > 0 ? -1 : 1) / Math.max(1e-9, Math.hypot(...n));
+  return [n[0] * s, n[1] * s, n[2] * s, w * s];
+}
+
 export class GpuMiniMap {
   private readonly prog: WebGLProgram;
   private readonly flying: WebGLProgram;
@@ -39,8 +54,12 @@ export class GpuMiniMap {
   /** Names over the marks, worked out with this frame's view. */
   readonly labels: MiniLabel[] = [];
   private clouds: GpuSkyMap | null = null;
+  /** The halls under the ground, laid out once for each size of block. */
+  private readonly dug = new Map<number, GpuMapLand>();
+  private readonly scene: DepthCopy;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly terrain: GpuTerrain, private readonly year: GpuYear) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly terrain: GpuTerrain, private readonly year: GpuYear, private readonly lod: TerrainLod) {
+    this.scene = new DepthCopy(gl);
     this.prog = compile(gl, MINI_VS, MINI_FS);
     this.flying = compile(gl, STREAM_VS, STREAM_FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
@@ -51,10 +70,20 @@ export class GpuMiniMap {
     this.clouds = c;
   }
 
-  draw(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, time: number, labels = this.labels): void {
+  /** The far terrain's own level, or under the ground the halls themselves. */
+  private source(f: MiniMapFrame): TerrainLevel | null {
+    const d = f.def;
+    if (!f.below) return this.terrain.heights(levelFor(d.block, d.reach));
+    let l = this.dug.get(d.block);
+    if (!l) this.dug.set(d.block, (l = new GpuMapLand(this.gl, this.lod, d.block, d.reach)));
+    return l.at(f.x, f.y);
+  }
+
+  /** `world`: the scene it stands in, which hides what of it lies behind. */
+  draw(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, time: number, labels = this.labels, world: { target: WebGLFramebuffer; w: number; h: number; near: number; far: number } | null = null): void {
     labels.length = 0;
     const d = f?.def ?? CONTENT.miniMap;
-    const lv = f ? this.terrain.heights(levelFor(d.block, d.reach)) : null;
+    const lv = f ? this.source(f) : null;
     if (!f || !lv) return;
     const gl = this.gl;
     const p = this.prog;
@@ -66,12 +95,13 @@ export class GpuMiniMap {
     const landHi = d.up + 0.35;
     const floor = f.feet - f.base;
     const half = d.radius * Math.max(1.12, d.runes.radius + 0.05);
-    const lo = Math.min(landLo, floor) - 0.02;
+    const lo = Math.min(landLo, floor - Math.hypot(...f.lean) * half) - 0.02;
     const skyLo = d.up + d.sky.gap;
     const hi = Math.max(landHi, d.marks.beamHeight + d.marks.orb * 3, d.motes.height, skyLo + d.sky.depth) + 0.05;
-    const cx = f.x - eye.x;
-    const cy = f.y - eye.y;
+    const cx = f.at.x - eye.x;
+    const cy = f.at.y - eye.y;
     const cz = f.base - eye.z;
+    const depth = world && !d.overWorld ? this.scene.copy(world.target, world.w, world.h) : null;
     gl.useProgram(p);
     gl.bindVertexArray(this.vao);
     gl.uniformMatrix4fv(loc(gl, p, 'uVP0'), false, vp0);
@@ -80,6 +110,11 @@ export class GpuMiniMap {
     gl.uniform3f(loc(gl, p, 'uHi'), half, half, hi);
     gl.uniform2f(loc(gl, p, 'uLand'), landLo, landHi);
     gl.uniform1f(loc(gl, p, 'uFloor'), floor);
+    gl.uniform2f(loc(gl, p, 'uLean'), f.lean[0], f.lean[1]);
+    gl.uniform3f(loc(gl, p, 'uSceneZ'), depth ? 1 : 0, world?.near ?? 1, world?.far ?? 2);
+    gl.uniform1i(loc(gl, p, 'uScene'), SCENE_UNIT);
+    gl.activeTexture(gl.TEXTURE0 + SCENE_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, depth);
     this.land(p, f, lv, env);
     gl.uniform1f(loc(gl, p, 'uStill'), 0);
     gl.uniform1f(loc(gl, p, 'uOpenGlow'), d.open.glow);
@@ -89,12 +124,9 @@ export class GpuMiniMap {
     gl.uniform1i(loc(gl, p, 'uSteps'), d.steps);
     gl.uniform1f(loc(gl, p, 'uPatch'), L.patch);
     gl.uniform1f(loc(gl, p, 'uLeaves'), L.leaves);
-    gl.uniform1f(loc(gl, p, 'uSoilDepth'), L.soilDepth);
-    gl.uniform3f(loc(gl, p, 'uSoil'), L.soil[0] / 255, L.soil[1] / 255, L.soil[2] / 255);
     gl.uniform2f(loc(gl, p, 'uWater'), L.water.glint, L.water.speed);
     const night = 1 - (env.open ? env.day : 0);
     gl.uniform3f(loc(gl, p, 'uEdge'), L.edgeGlow * (0.6 + 0.4 * night), L.edgeWidth, L.underGlow);
-    gl.uniform3f(loc(gl, p, 'uRock'), isl.rock[0] / 255, isl.rock[1] / 255, isl.rock[2] / 255);
     const ru = d.runes;
     gl.uniform4f(loc(gl, p, 'uRune'), d.radius * ru.radius, ru.width, ru.glyphs, ru.spin);
     gl.uniform2f(loc(gl, p, 'uRuneLook'), ru.glow * (0.6 + 0.4 * night), 0);
@@ -122,7 +154,8 @@ export class GpuMiniMap {
     // The land is solid; the runes, sparks and pillars add their light over what lies behind (premultiplied).
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (d.overWorld) gl.depthFunc(gl.ALWAYS);
+    // (What of the world is nearer the shader cuts off itself.)
+    gl.depthFunc(gl.ALWAYS);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
     gl.depthFunc(gl.LESS);
     gl.disable(gl.BLEND);
@@ -182,14 +215,18 @@ export class GpuMiniMap {
     gl.uniform3f(loc(gl, p, 'uArc'), L.arcane[0] / 255, L.arcane[1] / 255, L.arcane[2] / 255);
     gl.uniform4f(loc(gl, p, 'uIsl'), isl.depth, isl.rim, isl.rough, 0);
     gl.uniform1f(loc(gl, p, 'uOver'), d.open.overshoot);
+    gl.uniform1i(loc(gl, p, 'uClod'), Math.round(Math.log2(d.stream.clod)));
+    gl.uniform3f(loc(gl, p, 'uSoil'), L.soil[0] / 255, L.soil[1] / 255, L.soil[2] / 255);
+    gl.uniform1f(loc(gl, p, 'uSoilDepth'), L.soilDepth);
+    gl.uniform3f(loc(gl, p, 'uRock'), isl.rock[0] / 255, isl.rock[1] / 255, isl.rock[2] / 255);
     gl.uniform2f(loc(gl, p, 'uAt'), f.x, f.y);
     gl.uniform1f(loc(gl, p, 'uWk'), d.reach / d.radius);
   }
 
-  /** The blocks on their way between the open book's pages and the model, over everything near, sorted among themselves. */
-  stream(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, page: PagePlace, time: number): void {
+  /** The clods on their way between the open book's pages and the model. Drawn behind the hands first, then over them with `front`: only what is on your side of the open pages. */
+  stream(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, page: PagePlace, time: number, front = false): void {
     const d = f?.def;
-    const lv = d ? this.terrain.heights(levelFor(d.block, d.reach)) : null;
+    const lv = f ? this.source(f) : null;
     if (!f || !d || !lv || f.clock === null || f.clock >= miniSpan(d)) return;
     const gl = this.gl;
     const p = this.flying;
@@ -198,10 +235,11 @@ export class GpuMiniMap {
     gl.useProgram(p);
     gl.bindVertexArray(this.vao);
     gl.uniformMatrix4fv(loc(gl, p, 'uVP0'), false, vp0);
-    gl.uniform3f(loc(gl, p, 'uC'), f.x - eye.x, f.y - eye.y, f.base - eye.z);
+    gl.uniform3f(loc(gl, p, 'uC'), f.at.x - eye.x, f.at.y - eye.y, f.base - eye.z);
     this.land(p, f, lv, env);
     gl.uniform1f(loc(gl, p, 'uStill'), 1);
     gl.uniform1i(loc(gl, p, 'uHalf'), half);
+    gl.uniform1f(loc(gl, p, 'uPatch'), d.look.patch);
     gl.uniform1f(loc(gl, p, 'uClock'), f.clock);
     gl.uniform1f(loc(gl, p, 'uBack'), f.back);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
@@ -215,12 +253,12 @@ export class GpuMiniMap {
     gl.uniform3fv(loc(gl, p, 'uRight'), page.right);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
-    gl.depthFunc(gl.LESS);
+    gl.uniform4fv(loc(gl, p, 'uPlane'), front ? pagePlane(page) : [0, 0, 0, -1]);
+    // The second time they meet their own depth.
+    gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
-    // The nearest sliver of the depth range is theirs alone.
-    gl.depthRange(0, 0.5);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, (2 * half + 1) ** 2);
-    gl.depthRange(0, 1);
+    gl.depthFunc(gl.LESS);
   }
 
   /** The real sky over it (units 2 and 3: the cloud maps), rain, lightning and lit windows. */
@@ -270,6 +308,7 @@ export class GpuMiniMap {
   /** Each named mark's name, just over its beam's top, placed by this frame's view. */
   private label(vp0: Float32Array, f: MiniMapFrame, cx: number, cy: number, cz: number, k: number, labels: MiniLabel[]): void {
     const d = f.def;
+    if (f.names <= 0) return;
     for (const mk of f.marks) {
       if (!mk.name) continue;
       const mx = (mk.x - f.x) * k;
@@ -284,7 +323,7 @@ export class GpuMiniMap {
       const sx = ((vp0[0] ?? 0) * x + (vp0[4] ?? 0) * y + (vp0[8] ?? 0) * z + (vp0[12] ?? 0)) / w;
       const sy = ((vp0[1] ?? 0) * x + (vp0[5] ?? 0) * y + (vp0[9] ?? 0) * z + (vp0[13] ?? 0)) / w;
       if (Math.abs(sx) > 1.1 || Math.abs(sy) > 1.1) continue;
-      labels.push({ text: mk.name, x: sx * 0.5 + 0.5, y: 0.5 - sy * 0.5, kind: mk.kind, alpha: (rise - 0.5) * 2 * Math.min(1, f.shown * 2) });
+      labels.push({ text: mk.name, x: sx * 0.5 + 0.5, y: 0.5 - sy * 0.5, kind: mk.kind, alpha: (rise - 0.5) * 2 * Math.min(1, f.shown * 2) * f.names, at: [x, y, z] });
     }
   }
 }
