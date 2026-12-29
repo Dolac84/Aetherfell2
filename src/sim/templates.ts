@@ -135,6 +135,6 @@ function cleanLook(mk: MakingRules, l: BodyLook): BodyLook {
     tall: near(mk.tall, Number(l.tall) || 1),
     wide: near(mk.wide, Number(l.wide) || 1),
     colors,
-    features: mk.features.filter((f) => Array.isArray(l.features) && l.features.includes(f)),
+    features: [...mk.features, ...Object.entries(mk.styles).flatMap(([g, ways]) => ways.map((w) => `${g}.${w}`))].filter((f) => Array.isArray(l.features) && l.features.includes(f)),
   };
 }

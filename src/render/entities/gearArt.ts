@@ -3,6 +3,8 @@ import type { ArtDef, ArtId, ArtPart, Entity, ItemDef, Span, Surface, Vec3 } fro
 import { HAND_SLOT } from '../../types';
 import { CONTENT, bloodOn, itemDef, thingDef } from '../../content';
 import { pack } from '../color';
+import { shows } from './artGrow';
+import { onCurve } from './bodyCurve';
 import { itemRecipe } from './itemArt';
 import { cardReach } from './itemCard';
 import { limbed } from './limbArt';
@@ -48,19 +50,21 @@ function shell(p: ArtPart, fit: { grow: Vec3; shift: Vec3 }, color: string, surf
   const at: Vec3 = [p.at[0] + fit.shift[0] * (s[0] ?? 0), p.at[1] + fit.shift[1] * (s[1] ?? 0), p.at[2] + fit.shift[2] * (s[2] ?? 0)];
   const size: Vec3 = [(s[0] ?? 0) * fit.grow[0], (s[1] ?? 0) * fit.grow[1], (s[2] ?? 0) * fit.grow[2]];
   const parent = p.id ?? p.parent;
-  return { shape: p.shape, at, size, color, surface, tilt: p.tilt, yaw: p.yaw, roll: p.roll, mirror: p.mirror, feature: p.feature, ...(parent ? { parent } : {}), ...(p.stain ? { stain: p.stain } : {}), ...(p.wear ? { wear: p.wear } : {}) };
+  return { shape: p.shape, at, size, ...(p.curve ? { curve: p.curve } : {}), color, surface, tilt: p.tilt, yaw: p.yaw, roll: p.roll, mirror: p.mirror, feature: p.feature, ...(parent ? { parent } : {}), ...(p.stain ? { stain: p.stain } : {}), ...(p.wear ? { wear: p.wear } : {}) };
 }
 
 /** Detail part `q` of a worn piece (content/itemWornArt.ts, in the shell's own units) laid on shell `s`. */
 function onShell(s: ArtPart, q: ArtPart, colour: (slot: string) => string, surface: Surface): ArtPart | null {
   if (!s.at || !q.at) return null;
   const S = [mid(s.size[0]), mid(s.size[1]), mid(s.size[2])] as const;
-  const at: Vec3 = [s.at[0] + q.at[0] * S[0], s.at[1] + q.at[1] * S[1], s.at[2] + q.at[2] * S[2]];
-  const size: Vec3 = [mid(q.size[0]) * S[0], mid(q.size[1]) * S[1], mid(q.size[2]) * S[2]];
+  const own: Vec3 = [mid(q.size[0]), mid(q.size[1]), mid(q.size[2])];
+  const f = s.curve ? onCurve(s.curve, q, q.at, own) : { shape: q.shape, at: q.at, size: own };
+  const at: Vec3 = [s.at[0] + f.at[0] * S[0], s.at[1] + f.at[1] * S[1], s.at[2] + f.at[2] * S[2]];
+  const size: Vec3 = [f.size[0] * S[0], f.size[1] * S[1], f.size[2] * S[2]];
   const color = q.color.startsWith('#') ? q.color : colour(q.color);
   const surf: Surface = q.color === 'trim' ? 'metal' : q.color === 'rune' ? 'glow' : q.color.startsWith('#') ? 'smooth' : surface;
   const { tilt, yaw, roll, mirror, parent, wear, stain } = s;
-  return { shape: q.shape, at, size, color, surface: surf, tilt, yaw, roll, mirror, ...(parent ? { parent } : {}), ...(wear ? { wear } : {}), ...(stain ? { stain } : {}) };
+  return { ...f, at, size, color, surface: surf, tilt, yaw, roll, mirror, ...(parent ? { parent } : {}), ...(wear ? { wear } : {}), ...(stain ? { stain } : {}) };
 }
 
 /** The held item at hand part `h`: one flat card of its bag picture, gripped there, pointing forward and up. */
@@ -101,7 +105,7 @@ export function wornLook(id: string): WornLook | null {
     w = {
       colour: (slot) => colours[slots.indexOf(slot) + 1] ?? 0xff808080,
       surface: dress.surfaces?.shell ?? 'cloth',
-      details: (CONTENT.art[`worn.${piece}`]?.parts ?? []).filter((q) => !q.feature || (q.feature.startsWith('!') ? !has.has(q.feature.slice(1)) : has.has(q.feature))),
+      details: (CONTENT.art[`worn.${piece}`]?.parts ?? []).filter((q) => shows(q.feature, has)),
       ...(grow ? { grow } : {}),
     };
   }
@@ -195,7 +199,7 @@ export function dressed(id: ArtId, def: ArtDef, wornBy: Readonly<Record<string, 
       const s = shell(p, fitted, color, surface);
       if (!s) continue;
       extra.push(s);
-      for (const q of details) {
+      if (!p.plain) for (const q of details) {
         const on = onShell(s, q, colour, surface);
         if (on) extra.push(on);
       }

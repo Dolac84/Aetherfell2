@@ -140,7 +140,7 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
     const mx = s.c[0] + (s.a[1] ?? 0) * half;
     const my = s.c[1] + (s.a[4] ?? 0) * half;
     const mz = s.c[2] + (s.a[7] ?? 0) * half;
-    const br = s.shape === 'cone' ? Math.hypot(Math.max(s.size[0], s.size[2]), half) : Math.hypot(s.size[0], s.size[1], s.size[2]);
+    const br = s.shape === 'cone' ? Math.hypot(Math.max(s.size[0], s.size[2]), half) : Math.hypot(s.size[0] * (s.curve?.most ?? 1), s.size[1], s.size[2] * (s.curve?.most ?? 1));
     return {
       s,
       bx: mx * R[0] + my * R[1] + mz * R[2],
@@ -213,7 +213,7 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
         o[0] = p.o0[0] + p.ox[0] * sx + p.oy[0] * sy;
         o[1] = p.o0[1] + p.ox[1] * sx + p.oy[1] * sy;
         o[2] = p.o0[2] + p.ox[2] * sx + p.oy[2] * sy;
-        const t = intersect(p.s.shape, o, p.d, n);
+        const t = intersect(p.s.shape, o, p.d, n, p.s.curve);
         // Two parts flush with each other: the later one covers, or rounding would mix their pixels.
         if (t < 0 || t >= best + FLUSH) continue;
         // Foliage: the edges that turn away from the viewer are full of gaps you see through.
@@ -308,7 +308,7 @@ export function paintSolids(solids: readonly Solid[], ppm: number, psi: number, 
     F4.owner[at] = 0;
   }
   if (living) unspeck(px, w, h);
-  outline(px, depth, w, h, code);
+  outline(px, depth, w, h, code, living);
   // Card pixels (held items) are flat: they keep no facing where they cover a solid.
   const under = facing && flat.length && cards ? depth.slice() : null;
   if (flat.length && cards) stampCards(flat, cards, { px, depth, code, wear, wearCode, w, h, base, ppm, R, F });

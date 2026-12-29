@@ -156,7 +156,8 @@ export function poseSolids(asm: Pick<Assembled, 'solids' | 'joints' | 'def' | 'm
     if (p.flow && airSpeed > 0) {
       const most = p.flow.most;
       const lean = (k: number): number => Math.max(-most, Math.min(most, k));
-      swing += lean(-af * p.flow.drag) + p.flow.flutter * airSpeed * Math.sin((pu + 0.25 + jt.phase) * Math.PI * 2);
+      const blown = lean(-af * p.flow.drag) + p.flow.flutter * airSpeed * Math.sin((pu + 0.25 + jt.phase) * Math.PI * 2);
+      swing += Math.max(-(p.flow.fore ?? Infinity), blown);
       flap += lean(-as * p.flow.drag);
     }
     const tw = twist && p.act ? (twist[p.act] ?? 0) : 0;
@@ -215,7 +216,7 @@ export function extent(s: Solid, k: number): [number, number] {
   const r2 = s.a[k * 3 + 2] ?? 0;
   if (s.shape === 'ball') return [0, Math.hypot(r0 * s.size[0], r1 * s.size[1], r2 * s.size[2])];
   if (s.shape === 'box') return [0, Math.abs(r0 * s.size[0]) + Math.abs(r1 * s.size[1]) + Math.abs(r2 * s.size[2])];
-  if (s.shape === 'drum') return [0, Math.abs(r1 * s.size[1]) + Math.hypot(r0 * s.size[0], r2 * s.size[2])];
+  if (s.shape === 'drum') return [0, Math.abs(r1 * s.size[1]) + Math.hypot(r0 * s.size[0], r2 * s.size[2]) * (s.curve?.most ?? 1)];
   // Cone: a box from its base to its tip.
   return [r1 * s.size[1] * 0.5, Math.abs(r0 * s.size[0]) + Math.abs(r1 * s.size[1] * 0.5) + Math.abs(r2 * s.size[2])];
 }

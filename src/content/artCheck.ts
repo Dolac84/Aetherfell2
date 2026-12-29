@@ -13,7 +13,7 @@ export function artProblems(art: Readonly<Record<ArtId, ArtDef>>, extraFeatures:
   }
   for (const [id, d] of Object.entries(art)) {
     const w = `art '${id}'`;
-    const features = new Set([...extraFeatures, ...Object.keys(d.features ?? {})]);
+    const features = new Set([...extraFeatures, ...Object.keys(d.features ?? {}), ...Object.entries(d.styles ?? {}).flatMap(([g, ways]) => Object.keys(ways).map((k) => `${g}.${k}`))]);
     for (const [slot, list] of Object.entries(d.colors)) {
       if (!list.length) out.push(`${w}: colour slot '${slot}' has no choices`);
       for (const c of list) {
@@ -36,8 +36,8 @@ export function artProblems(art: Readonly<Record<ArtId, ArtDef>>, extraFeatures:
       if (!hex.test(p.color) && !(p.color in d.colors)) out.push(`${w}: unknown colour slot '${p.color}'`);
       if (p.act && moves && !roles.has(p.act)) out.push(`${w}: role '${p.act}' is in no body move or state (content/moves.ts, postures.ts)`);
       if (p.act && !p.at) out.push(`${w}: a part with a move role needs a fixed spot (at)`);
-      const f = p.feature?.replace(/^!/, '');
-      if (f && !features.has(f)) out.push(`${w}: unknown feature '${f}'`);
+      for (const f of [p.feature ?? []].flat().map((x) => x.replace(/^!/, ''))) if (!features.has(f)) out.push(`${w}: unknown feature '${f}'`);
+      if (p.curve && (p.shape !== 'drum' || p.curve.some((r) => r < 0))) out.push(`${w}: only a drum has a curve, of radii from 0`);
     }
     if (d.gait && !(d.gait.stride > 0)) out.push(`${w}: gait stride must be above 0`);
   }

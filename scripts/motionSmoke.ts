@@ -196,5 +196,16 @@ for (const raised of [false, true]) {
   check('over walking legs the arms swing the blow, not the walk', at('walk*overhead', 6 + 0, arm) !== at('walk*overhead', 6 + 2, arm) && swing('walk*overhead', 8) === swing('overhead', 2) && at('walk*overhead', 6 + 2, arm) !== at('walk', 2, arm));
 }
 
+// A cape hangs behind: whatever way the wind comes, standing or walking, its hem never blows out through the front of the body.
+{
+  const asm = assemble('villager', CONTENT.art['villager'] as ArtDef, 0, { features: ['cape'] });
+  const cape = asm.joints.findIndex((j) => j.part.feature === 'cape' && j.part.flow);
+  let far = -Infinity;
+  for (const pose of ['idle', 'walk'] as const) for (let air = 0; air <= 8; air++) for (let f = 0; f < poseFrames(asm.def, pose); f++) {
+    for (const q of poseSolids(asm, pose, f, air)) if (q.joint === cape) far = Math.max(far, q.c[0] - (q.a[1] ?? 0) * q.size[1]);
+  }
+  check('a cape is never blown through the body', cape >= 0 && far < 0.08, `its hem ${far.toFixed(2)} m to the front`);
+}
+
 if (failures()) throw new Error(`${failures()} motion check(s) failed`);
 console.log('all motion checks passed');

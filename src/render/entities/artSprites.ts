@@ -119,7 +119,7 @@ export function lookDress(look: BodyLook | undefined, dress: DressDef | undefine
   if (!look) return dress;
   const colors: Record<string, readonly string[]> = { ...dress?.colors };
   for (const [slot, c] of Object.entries(look.colors)) colors[slot] = [c];
-  const off = CONTENT.making.features.filter((f) => !look.features.includes(f));
+  const off = [...CONTENT.making.features, ...Object.keys(CONTENT.making.styles)].filter((f) => !look.features.includes(f));
   return { ...dress, colors, features: [...(dress?.features ?? []), ...look.features], without: [...(dress?.without ?? []), ...off], stretch: [look.wide, look.tall, look.wide] };
 }
 
@@ -221,7 +221,7 @@ export class ArtSprites {
         def: outfit?.def ?? bare,
         outfitId: outfit?.id,
         dress: storied(lookDress(look, outfit?.hides.length ? { ...role, without: [...(role?.without ?? []), ...outfit.hides] } : role), story),
-        lookKey: (look ? `${look.tall},${look.wide},${Object.values(look.colors).join('')}` : folkKey(e)) + story.key,
+        lookKey: (look ? `${look.tall},${look.wide},${Object.values(look.colors).join('')},${look.features.join()}` : folkKey(e)) + story.key,
       };
       this.dressedNow.set(e.id, dn);
     }

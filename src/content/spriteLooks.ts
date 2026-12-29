@@ -21,7 +21,9 @@ const settled = { low: 0.4, up: 0.45, hollow: 0.35 };
 
 export const SPRITE_LOOKS: Readonly<Record<Surface, SpriteLook>> = {
   smooth: { grain: [g('grain', 0.12, 0.12, 0.6, 0.18), g('grain', 0.05, 0.05, 0.3, 0.14)], patches: [], pull: [0, 0], grime: [DUST], gather: splashed, shine: 0.15 },
-  skin: { grain: [g('grain', 0.12, 0.12, 0.4, 0.1), g('grain', 0.05, 0.05, 0.15, 0.07)], patches: [patch([196, 104, 82]), patch([112, 74, 56]), patch([222, 178, 146])], pull: [0.1, 0.32], grime: [MUD], gather: splashed, shine: 0.1 },
+  skin: { grain: [g('grain', 0.12, 0.12, 0.3, 0.06), g('grain', 0.05, 0.05, 0.1, 0.04)], patches: [patch([196, 104, 82]), patch([112, 74, 56]), patch([222, 178, 146])], pull: [0.05, 0.18], grime: [MUD], gather: splashed, shine: 0.1 },
+  /** A head of it is a handful of pixels: long soft strands, no speckle. */
+  hair: { grain: [g('strand', 0.07, 0.5, 0.9, 0.42, true), g('grain', 0.16, 0.16, 0.4, 0.1)], patches: [patch([64, 48, 36]), patch([176, 146, 104])], pull: [0.08, 0.3], grime: [], gather: settled, shine: 0.12 },
   fur: { grain: [g('strand', 0.07, 0.22, 1.3, 0.4, true), g('grain', 0.2, 0.2, 0.7, 0.2), g('strand', 0.045, 0.09, 0.6, 0.3, true)], patches: [patch([64, 48, 36]), patch([176, 146, 104]), patch([120, 78, 46]), patch([188, 180, 166])], pull: [0.3, 0.7], grime: [MUD], gather: splashed, shine: 0 },
   hide: { grain: [g('grain', 0.16, 0.16, 0.8, 0.24), g('strand', 0.05, 0.12, 0.5, 0.2, true), g('crack', 0.3, 0.3, 0.8, 0.22)], patches: [patch([70, 50, 38]), patch([160, 128, 96]), patch([112, 80, 60])], pull: [0.25, 0.6], grime: [MUD], gather: splashed, shine: 0.05 },
   feather: { grain: [g('cells', 0.1, 0.13, 1.1, 0.26, true), g('strand', 0.04, 0.1, 0.3, 0.2, true)], patches: [patch([58, 54, 56]), patch([172, 160, 140]), patch([104, 82, 62])], pull: [0.25, 0.6], grime: [DUST], gather: splashed, shine: 0.05 },

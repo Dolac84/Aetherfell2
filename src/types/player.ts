@@ -219,4 +219,6 @@ export interface MakingRules {
   colors: Readonly<Record<string, readonly string[]>>;
   /** Features that can be switched on or off. */
   features: readonly string[];
+  /** Styles to choose from, by group (hair, beard): kept in the look's features as `<group>.<style>`. A group the body need not have can also be none. */
+  styles: Readonly<Record<string, readonly string[]>>;
 }

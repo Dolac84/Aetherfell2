@@ -5,6 +5,9 @@ import { CUBE, STONE, check, failures, flatten, run, world } from './matterKit';
 import { tileCode } from '../src/content/tiles';
 import { hit, sheetOf, spawner } from './smokeKit';
 import { previewTraveller } from '../src/sim';
+import { artFeatures } from '../src/render/entities/artGrow';
+import { lookDress } from '../src/render/entities/artSprites';
+import { variantSeed } from '../src/render/entities/assembler';
 
 const body = (t: ThingDef | undefined): string => JSON.stringify([t?.body, t?.health, t?.actor?.speed, t?.wears]);
 const kinds = Object.values(CONTENT.things).filter((t) => t.mind && !t.cherished);
@@ -84,7 +87,7 @@ for (const raised of [false, true]) {
   // A traveller's making: picked skills start ahead, the chosen weapon, poorly made armour of the class, the look kept.
   const mk = CONTENT.making;
   const armour = Object.keys(mk.armours)[1] ?? '';
-  const look = { shape: 3, tall: mk.tall[0] ?? 1, wide: 9, colors: { skin: mk.colors.skin?.[1] ?? '', hair: '#ff00ff' }, features: ['beard', 'wings'] };
+  const look = { shape: 3, tall: mk.tall[0] ?? 1, wide: 9, colors: { skin: mk.colors.skin?.[1] ?? '', hair: '#ff00ff' }, features: ['beard.full', 'beard.wings', 'hair.long', 'wings'] };
   const e = previewTraveller(CONTENT, { skills: ['blade', 'athletics', 'charisma'], weapon: mk.weapons[1] ?? '', armour, look });
   const plain = previewTraveller(CONTENT, { skills: [], weapon: 'nope', armour: 'nope', look });
   const ids = [...mk.weapons, ...mk.wornToo, ...Object.values(mk.armours).flatMap((a) => a.worn)];
@@ -106,7 +109,11 @@ for (const raised of [false, true]) {
   check('making: every origin\'s kit exists', Object.values(mk.origins).every((o) => o.kit.every((k) => itemDef(CONTENT, k.id))));
   check('making: unknown choices fall back to the plain kit', plain.actor?.weapon === CONTENT.rules.start.wield && !plain.actor?.inventory.some((s) => s.id === 'nope'), plain.actor?.weapon ?? '');
   const l = e.player?.look;
-  check('making: the look is kept, but only to what is offered', l?.shape === 3 && l.wide === mk.wide[mk.wide.length - 1] && l.colors.skin === mk.colors.skin?.[1] && !l.colors.hair && l.features.join() === 'beard', JSON.stringify(l));
+  check('making: the look is kept, but only to what is offered', l?.shape === 3 && l.wide === mk.wide[mk.wide.length - 1] && l.colors.skin === mk.colors.skin?.[1] && !l.colors.hair && l.features.join() === 'hair.long,beard.full', JSON.stringify(l));
+  const def = CONTENT.art.player!;
+  const bodies = [0, 1, 2, 3, 4, 5].map((v) => artFeatures(def, variantSeed('player', v), lookDress(l, undefined)));
+  const bare = [0, 1, 2, 3, 4, 5].map((v) => artFeatures(def, variantSeed('player', v), lookDress({ ...l!, features: ['hair.bun'] }, undefined)));
+  check('making: whatever the body, the hair and beard picked are the ones worn, and no beard is none', bodies.every((f) => f.includes('hair.long') && f.includes('beard.full')) && bare.every((f) => f.includes('hair.bun') && !f.some((x) => x.startsWith('beard') || x.startsWith('hat'))), JSON.stringify([bodies[0], bare[0]]));
 }
 
 if (failures()) throw new Error(`${failures()} people check(s) failed`);

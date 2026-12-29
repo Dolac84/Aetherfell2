@@ -2,10 +2,12 @@
 // regions survive painting, and each individual wears its own colours over a shared shape.
 // Prints PASS/FAIL per check.
 import { CONTENT, dirAngle, validateContent } from '../src/content';
-import { ArtBank, artPaintBudget, assemble } from '../src/render/entities/assembler';
-import { artColours } from '../src/render/entities/artGrow';
+import { ArtBank, artPaintBudget, artVariants, assemble, variantSeed } from '../src/render/entities/assembler';
+import { artColours, artFeatures } from '../src/render/entities/artGrow';
+import { curveOf, hitCurve, radiusAt } from '../src/render/entities/bodyCurve';
 import { swatch } from '../src/render/palette';
-import { outfitted } from '../src/render/entities/gearArt';
+import { dressed, outfitted } from '../src/render/entities/gearArt';
+import { outline } from '../src/render/entities/paintFinish';
 import { itemCard } from '../src/render/entities/itemCard';
 import type { ArtDef, ArtPart, Entity, SwingDir } from '../src/types';
 import { SpriteRenderer } from '../src/render/entities/spriteRenderer';
@@ -303,6 +305,54 @@ for (const onCell of [false, true]) {
   let top = 0;
   for (let n = 0; n < c.count; n++) top = Math.max(top, Math.hypot(c.vel[n * 3] ?? 0, c.vel[n * 3 + 1] ?? 0, c.vel[n * 3 + 2] ?? 0));
   check(`a thrown thing's crumbs never fly faster than it hit${at}`, c.count > 0 && top <= 9 * CRUMBLE.shatter.energy + 1e-3, `fastest ${top.toFixed(2)} of 9 m/s`);
+}
+
+// Turned drums: a ray from the side meets one exactly where its radius says, and only between its ends.
+{
+  const n = [0, 0, 0];
+  let off = 0;
+  for (const c of [[1, 1, 1], [0.62, 1, 0.8], [1, 0.76, 0.56], [0.15, 0.85, 1]] as const) {
+    for (let y = -0.95; y < 1; y += 0.1) off = Math.max(off, Math.abs(3 - hitCurve(curveOf(c), -3, y, 0, 1, 0, 0, n) - radiusAt(c, y)));
+    if (hitCurve(curveOf(c), -3, 1.05, 0, 1, 0, 0, n) >= 0) off = 9;
+  }
+  check('a turned limb is as wide as its curve says, all the way up', off < 1e-6, `off by ${off}`);
+}
+
+// Styles: everyone has one way of wearing their hair, only the bearded a beard, and the few shapes drawn differ among themselves.
+{
+  const of = (v: number, features: string[] = [], id = 'villager'): string[] => artFeatures(CONTENT.art[id]!, variantSeed(id, v), { features });
+  const in_ = (fs: string[], group: string): string[] => fs.filter((f) => f.startsWith(`${group}.`));
+  const shapes = (id: string): string[][] => Array.from({ length: artVariants(CONTENT.art[id]!) }, (_, v) => of(v, [], id));
+  const all = shapes('villager');
+  const people = ['villager', 'child', 'hexer', 'raider', 'player'];
+  const right = (f: string[]): boolean => in_(f, 'hair').length === 1 && ['beard', 'hat'].every((g) => in_(f, g).length === (f.includes(g) ? 1 : 0));
+  const wrong = people.filter((id) => !shapes(id).every(right));
+  check('everyone wears one hair style, a beard style only with a beard and a hat style only with a hat', !wrong.length, wrong.join());
+  check('no child has a beard or a bald head', shapes('child').every((f) => !in_(f, 'beard').length && !f.includes('hair.bald')));
+  const styles = new Set(all.flatMap((f) => in_(f, 'hair')));
+  check('villagers wear their hair in many ways', styles.size >= 5, [...styles].join(', '));
+  check('a style asked for is the one worn', in_(of(0, ['hair.bun']), 'hair').join() === 'hair.bun');
+}
+
+// A person's outline: a thick part's outer corners fall dark with the rest of the rim, never bright specks.
+{
+  const [w, h, grey] = [12, 12, 0xff808080];
+  const px = new Uint32Array(w * h);
+  const shape = (o: number): boolean => { const [i, j] = [o % w, Math.floor(o / w)]; return j > 1 && j < 10 && i > (j < 4 ? 3 : 1) && i < (j < 4 ? 8 : 10); };
+  for (let o = 0; o < w * h; o++) if (shape(o)) px[o] = grey;
+  outline(px, new Float32Array(w * h).fill(1), w, h, undefined, true);
+  check('no corner of a body is lit brighter than its middle', px.every((c) => c === 0 || (c & 255) <= 128));
+}
+
+// Armour: the slope of the shoulders is covered, but bands and plates lie on the chest alone.
+{
+  const def = CONTENT.art['villager']!;
+  const over = (parts: readonly ArtPart[]): number => {
+    const d = { ...def, parts: [...parts] };
+    return dressed(`shoulders-${parts.length}`, d, { torso: 'gear:cuirass:iron:common' }, null, null).def.parts.length - d.parts.length;
+  };
+  const slope = def.parts.filter((p) => p.plain);
+  check('armour over the shoulders is one plain plate', slope.length === 1 && over(def.parts) - over(def.parts.filter((p) => !p.plain)) === 1);
 }
 
 if (failed) throw new Error(`${failed} art check(s) failed`);

@@ -1,5 +1,6 @@
 // Where a ray meets a body part: each solid's unit space, and the hit distance on a ball, box, drum or cone
 import type { PartShape } from '../../types';
+import { type Curve, hitCurve } from './bodyCurve';
 import type { Solid } from './artGrow';
 
 export interface Prepared {
@@ -24,8 +25,8 @@ export function toUnit(s: Solid, x: number, y: number, z: number): [number, numb
   return [ux, uy, uz];
 }
 
-/** Ray hit distance against a unit shape, or -1. Writes the unit-space normal into n. */
-export function intersect(shape: PartShape, o: [number, number, number], d: [number, number, number], n: number[]): number {
+/** Ray hit distance against a unit shape (a drum with its own `curve`), or -1. Writes the unit-space normal into n. */
+export function intersect(shape: PartShape, o: [number, number, number], d: [number, number, number], n: number[], curve?: Curve): number {
   const [ox, oy, oz] = o;
   const [dx, dy, dz] = d;
   if (shape === 'ball') {
@@ -70,6 +71,7 @@ export function intersect(shape: PartShape, o: [number, number, number], d: [num
     n[axis] = dk > 0 ? -1 : 1;
     return t0;
   }
+  if (curve) return hitCurve(curve, ox, oy, oz, dx, dy, dz, n);
   if (shape === 'drum') {
     // Upright cylinder: radius 1 across forward/side, from y = -1 to 1, with flat ends.
     let best = -1;
@@ -152,7 +154,7 @@ export function blockers(solids: readonly Solid[], L: readonly [number, number, 
   return solids.map((s) => {
     const half = s.shape === 'cone' ? s.size[1] * 0.5 : 0;
     const m: [number, number, number] = [s.c[0] + (s.a[1] ?? 0) * half, s.c[1] + (s.a[4] ?? 0) * half, s.c[2] + (s.a[7] ?? 0) * half];
-    const r = s.shape === 'cone' ? Math.hypot(Math.max(s.size[0], s.size[2]), half) : Math.hypot(s.size[0], s.size[1], s.size[2]);
+    const r = s.shape === 'cone' ? Math.hypot(Math.max(s.size[0], s.size[2]), half) : Math.hypot(s.size[0] * (s.curve?.most ?? 1), s.size[1], s.size[2] * (s.curve?.most ?? 1));
     return { s, m, r2: r * r, ld: toUnit(s, L[0], L[1], L[2]) };
   });
 }
@@ -173,7 +175,7 @@ export function lightAt(bs: readonly Blocker[], self: number, p: readonly [numbe
     const along = vx * L[0] + vy * L[1] + vz * L[2];
     if (along * along > b.r2 && along < 0) continue;
     if (vx * vx + vy * vy + vz * vz - along * along > b.r2) continue;
-    const t = intersect(b.s.shape, toUnit(b.s, p[0] - b.s.c[0], p[1] - b.s.c[1], p[2] - b.s.c[2]), b.ld, n);
+    const t = intersect(b.s.shape, toUnit(b.s, p[0] - b.s.c[0], p[1] - b.s.c[1], p[2] - b.s.c[2]), b.ld, n, b.s.curve);
     if (t <= 0) continue;
     if (b.s.surface !== 'leaves') return 0;
     if (dapple < 0.5) light = Math.min(light, 0.45);

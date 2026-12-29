@@ -33,7 +33,7 @@ export type PartShape = 'ball' | 'box' | 'cone' | 'drum';
  * Surface texture and shine. 'glow' ignores shading (eyes, embers). 'leaves' has ragged, see-through
  * edges (foliage, needles, reeds); the rest solid. What each looks like close up: content/spriteLooks.ts.
  */
-export type Surface = 'smooth' | 'skin' | 'fur' | 'hide' | 'feather' | 'cloth' | 'leather' | 'scales' | 'shell' | 'bone' | 'metal' | 'glass' | 'clay' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
+export type Surface = 'smooth' | 'skin' | 'hair' | 'fur' | 'hide' | 'feather' | 'cloth' | 'leather' | 'scales' | 'shell' | 'bone' | 'metal' | 'glass' | 'clay' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
 
 export interface ArtPart {
   shape: PartShape;
@@ -44,11 +44,16 @@ export interface ArtPart {
   size: readonly [Span, Span, Span];
   /** The colour region it belongs to ('coat', 'bark'), filled from the def's `colors`, or a fixed '#rrggbb'. */
   color: string;
+  /**
+   * A drum's radius at its foot, middle and top, as shares of `size`, in one smooth curve (a cylinder without it): a calf, a
+   * waist, a bell of a skirt, a beard. Whatever is worn over it takes the same curve.
+   */
+  curve?: Vec3;
   surface?: Surface;
   /** Wounds: this share (0..1) of its surface is smeared in packed colour `color` (blood on a hurt limb, set when drawn). */
   stain?: { share: number; color: number };
-  /** Only on individuals with this feature ('beard'); '!hat' = only on those without. */
-  feature?: string;
+  /** Only on individuals with this feature ('beard'); '!hat' = only on those without. A list: only when all of it holds. */
+  feature?: string | readonly string[];
   /** Each copy is lighter or darker by up to this share (0.1 = ±10%). */
   shade?: number;
   /**
@@ -57,6 +62,8 @@ export interface ArtPart {
    * held item is drawn at the 'hand' part. Any creature with these marks shows its gear.
    */
   wear?: string;
+  /** Covered by what is worn on its region, but without the piece's own bands, plates and trims: those lie on its other parts. */
+  plain?: boolean;
   /**
    * Drawn as this item's flat picture (its bag picture, always facing the viewer) instead of a solid:
    * gripped at this spot and pointing along the part's up axis, so it swings with its joint.
@@ -105,8 +112,9 @@ export interface ArtPart {
   /**
    * Cloth or hair the air moves (the wind and the body's own motion through it, render/entities/bodyCues.ts): it leans
    * `drag` degrees downwind per m/s of air past it (at most `most`) and flutters `flutter` degrees per m/s round each cycle.
+   * `fore`: how far (degrees) it can blow forward, where it hangs behind the body and the body stops it (default `most`).
    */
-  flow?: { drag: number; flutter: number; most: number };
+  flow?: { drag: number; flutter: number; most: number; fore?: number };
 
   // --- Growth (parts without `at`) ---
   /** How many copies grow (default 1). */
@@ -165,6 +173,11 @@ export interface ArtDef {
   turns?: Readonly<Record<string, string>>;
   /** Optional features and the chance (0..1) an individual has one. */
   features?: Readonly<Record<string, number>>;
+  /**
+   * Styles, one of each group per individual, by weight, as the feature `<group>.<style>` (hair.long). A group named as a feature
+   * is only picked by those who have it (beard.full by the bearded); any style a dress names is kept instead.
+   */
+  styles?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   parts: readonly ArtPart[];
   /** How many different shapes are built (default 6). Each placed thing is one of them, in its own colours. */
   variants?: number;

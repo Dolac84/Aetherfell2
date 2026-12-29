@@ -1,6 +1,8 @@
 // Creatures and people as art data: a body plan (content/bodyPlans.ts) with its own proportions, colours, build and extras
 import type { ArtDef, ArtId, Vec3 } from '../types';
-import { antlers, fourLegs, type FourLegs, headOf, hopper, twoLegs, young } from './bodyPlans';
+import { BEARD_STYLES, HAIR_STYLES, HAT_STYLES } from './hairStyles';
+import { figure, young } from './figure';
+import { antlers, fourLegs, type FourLegs, headOf, hopper } from './bodyPlans';
 
 /**
  * How creatures look. Each look is a handful of solid parts placed in metres ([forward, up, side]
@@ -120,11 +122,11 @@ export const LOOKS: Record<ArtId, ArtDef> = {
   },
   villager: {
     ppm: 21,
-    parts: twoLegs(1.72),
+    parts: figure(1.72),
     colors: {
       skin: SKIN,
       hair: HAIR,
-      eye: ['#1a1410'],
+      eye: ['#46301f'],
       tunic: ['@cloth.plain'],
       sleeve: ['#6a5a44', '#5a6e3c', '#8c7850', '@cloth.undyed', '@cloth.plain'],
       legs: ['@cloth.dark', '@cloth.dark', '@cloth.undyed'],
@@ -136,7 +138,8 @@ export const LOOKS: Record<ArtId, ArtDef> = {
       ...STORY_SLOTS,
     },
     // A few wear a cloak against the weather.
-    features: { beard: 0.3, hat: 0.2, robe: 0.1, cape: 0.08, ...STORY_FEATURES },
+    features: { beard: 0.3, hat: 0.2, robe: 0.1, cape: 0.08, ...STORY_FEATURES, crown: 1 },
+    styles: { hair: HAIR_STYLES, beard: BEARD_STYLES, hat: HAT_STYLES },
     gait: { stride: 1.3, bounce: 0.025, sway: 4 },
     attack: { lean: 10, lunge: 0.1 },
     build: { tall: [0.92, 1.06], wide: [0.86, 1.2] },
@@ -145,11 +148,11 @@ export const LOOKS: Record<ArtId, ArtDef> = {
   /** Children: the same people, small (needs.ts grownBy sizes them), in proportions of their own. */
   child: {
     ppm: 21,
-    parts: young(twoLegs(1.72), 1.72),
+    parts: young(figure(1.72), 1.72),
     colors: {
       skin: SKIN,
       hair: HAIR,
-      eye: ['#1a1410'],
+      eye: ['#46301f'],
       tunic: ['@cloth.plain'],
       sleeve: ['#6a5a44', '#5a6e3c', '#8c7850', '@cloth.undyed', '@cloth.plain'],
       legs: ['@cloth.dark', '@cloth.dark', '@cloth.undyed'],
@@ -160,7 +163,8 @@ export const LOOKS: Record<ArtId, ArtDef> = {
       cape: ['#6a3030', '#4a4a3a', '#3e4a5e', '#5a4a3a'],
       ...STORY_SLOTS,
     },
-    features: { hat: 0.12, robe: 0.14, cape: 0.05, ...STORY_FEATURES },
+    features: { beard: 0, hat: 0.12, robe: 0.14, cape: 0.05, ...STORY_FEATURES, crown: 1 },
+    styles: { hair: { ...HAIR_STYLES, bald: 0 }, beard: BEARD_STYLES, hat: HAT_STYLES },
     gait: { stride: 1.3, bounce: 0.025, sway: 4 },
     attack: { lean: 10, lunge: 0.1 },
     build: { tall: [0.92, 1.06], wide: [0.86, 1.2] },
@@ -169,7 +173,7 @@ export const LOOKS: Record<ArtId, ArtDef> = {
   /** A hedge-mage: robed, usually hooded and dark. */
   hexer: {
     ppm: 21,
-    parts: twoLegs(1.74),
+    parts: figure(1.74),
     colors: {
       skin: SKIN,
       hair: ['#d8d0c0', '#6e6a66', '#1e1a18'],
@@ -184,7 +188,8 @@ export const LOOKS: Record<ArtId, ArtDef> = {
       cape: ['#4a2a5a', '#2a3a5a'],
       ...STORY_SLOTS,
     },
-    features: { robe: 1, hat: 0.8, beard: 0.45, cape: 0.5, ...STORY_FEATURES },
+    features: { robe: 1, hat: 0.8, beard: 0.45, cape: 0.5, ...STORY_FEATURES, crown: 1 },
+    styles: { hair: HAIR_STYLES, beard: BEARD_STYLES, hat: { pointed: 1, brimmed: 0 } },
     gait: { stride: 1.3, bounce: 0.02, sway: 3 },
     attack: { lean: 8, lunge: 0.06 },
     build: { tall: [0.95, 1.06], wide: [0.84, 1.04] },
@@ -193,11 +198,11 @@ export const LOOKS: Record<ArtId, ArtDef> = {
   /** A cutthroat: patched leathers, a rag cape, rough hair. */
   raider: {
     ppm: 21,
-    parts: twoLegs(1.78),
+    parts: figure(1.78),
     colors: {
       skin: SKIN,
       hair: HAIR,
-      eye: ['#1a1410'],
+      eye: ['#46301f'],
       tunic: ['@rag', '@leather'],
       sleeve: ['@leather'],
       legs: ['@cloth.dark'],
@@ -208,7 +213,8 @@ export const LOOKS: Record<ArtId, ArtDef> = {
       cape: ['#5a2a24', '#3a3a30'],
       ...STORY_SLOTS,
     },
-    features: { beard: 0.6, cape: 0.35, hat: 0.25, ...STORY_FEATURES },
+    features: { beard: 0.6, cape: 0.35, hat: 0.25, ...STORY_FEATURES, crown: 1 },
+    styles: { hair: HAIR_STYLES, beard: BEARD_STYLES, hat: HAT_STYLES },
     gait: { stride: 1.5, bounce: 0.03, sway: 4 },
     attack: { lean: 14, lunge: 0.14 },
     build: { tall: [0.95, 1.08], wide: [0.95, 1.25] },
@@ -216,11 +222,11 @@ export const LOOKS: Record<ArtId, ArtDef> = {
   },
   player: {
     ppm: 21,
-    parts: twoLegs(1.75),
+    parts: figure(1.75),
     colors: {
       skin: SKIN,
       hair: HAIR,
-      eye: ['#1a1410'],
+      eye: ['#46301f'],
       // Each friend gets their own colour.
       tunic: ['#3c5aa0', '#a08c32', '#783c8c', '#328c78'],
       sleeve: ['#5a4632'],
@@ -232,7 +238,8 @@ export const LOOKS: Record<ArtId, ArtDef> = {
       cape: ['#962828', '#28508c', '#2e6e3a', '#6e2e6e'],
       ...STORY_SLOTS,
     },
-    features: { cape: 1, beard: 0.25, ...STORY_FEATURES },
+    features: { cape: 1, beard: 0.25, hat: 0, ...STORY_FEATURES, crown: 1 },
+    styles: { hair: HAIR_STYLES, beard: BEARD_STYLES, hat: HAT_STYLES },
     gait: { stride: 1.5, bounce: 0.03, sway: 4 },
     attack: { lean: 10, lunge: 0.12 },
     build: { tall: [0.97, 1.03], wide: [0.94, 1.08] },

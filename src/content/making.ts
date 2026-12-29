@@ -1,5 +1,6 @@
 // What a new traveller may choose before setting out: skills to start ahead in, a weapon, an armour class (all crude) and how they look
 import type { MakingRules } from '../types';
+import { BEARD_STYLES, HAIR_STYLES } from './hairStyles';
 import { LOOKS } from './looks';
 import { PALETTES } from './palettes';
 
@@ -33,5 +34,6 @@ export const MAKING: MakingRules = {
     legs: [...own('legs'), '#3a2e24', '#5a5048', '#2a3440'],
     cape: own('cape'),
   },
-  features: ['beard', 'hat', 'cape'],
+  features: ['hat', 'cape'],
+  styles: { hair: Object.keys(HAIR_STYLES), beard: Object.keys(BEARD_STYLES) },
 };

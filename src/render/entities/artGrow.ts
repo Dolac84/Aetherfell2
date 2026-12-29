@@ -4,6 +4,7 @@ import { pack } from '../color';
 import { SLOT_SURFACE } from '../../content/spriteLooks';
 import { regionColours } from '../palette';
 import { inkRow } from '../spriteInk';
+import { type Curve, curveOf } from './bodyCurve';
 import { IDENT, type M3, mul, rollM, tiltM, yawM } from './bodyMath';
 
 /**
@@ -20,6 +21,8 @@ export interface Solid {
   /** Columns are the part's own axes in the thing's space. */
   a: M3;
   size: Vec3;
+  /** A drum's radius up its length (bodyHit.ts `curveOf`); a plain cylinder without it. */
+  curve?: Curve;
   /** Packed colour (the region's colour for the first individual, so the picture reads on its own). */
   color: number;
   /** Colour region (1..), or 0 for a fixed colour. */
@@ -112,20 +115,37 @@ export function artColours(def: ArtDef, seed: number, dress?: DressDef): Uint32A
   return inkRow(regionColours(slots, (slot) => dress?.colors?.[slot] ?? def.colors[slot], seed), of, seed);
 }
 
-/** Features of individual `seed` (its own chances, then what its dress adds or takes away), sorted. */
-function featuresOf(def: ArtDef, rnd: () => number, dress?: DressDef): Set<string> {
+/** Whether a part shows on whoever has the features in `has`. */
+export function shows(feature: ArtPart['feature'], has: ReadonlySet<string>): boolean {
+  if (!feature) return true;
+  if (typeof feature !== 'string') return feature.every((f) => shows(f, has));
+  return feature.startsWith('!') ? !has.has(feature.slice(1)) : has.has(feature);
+}
+
+/** The golden step: its multiples fall evenly over 0..1 however many are taken. */
+const SPREAD = 0.61803398875;
+
+/** Features of individual `seed` (its own chances, what its dress adds or takes away, then one style of each group), sorted. */
+function featuresOf(def: ArtDef, seed: number, rnd: () => number, dress?: DressDef): Set<string> {
   // The stream once picked colours first; keep its place so every shape grows as before.
   for (let i = 0; i < Object.keys(def.colors).length; i++) rnd();
   const has = new Set<string>();
   for (const [f, chance] of Object.entries(def.features ?? {})) if (rnd() < chance) has.add(f);
   for (const f of dress?.features ?? []) has.add(f);
   for (const f of dress?.without ?? []) has.delete(f);
+  Object.entries(def.styles ?? {}).forEach(([group, ways], i) => {
+    const names = Object.keys(ways);
+    if ((group in (def.features ?? {}) && !has.has(group)) || names.some((w) => has.has(`${group}.${w}`))) return;
+    // Spread evenly over the shapes rather than rolled, so the few a recipe builds wear as many styles as they can.
+    let left = ((seed * SPREAD * (i + 1)) % 1) * Object.values(ways).reduce((sum, w) => sum + w, 0);
+    has.add(`${group}.${names.find((w) => (left -= ways[w] ?? 0) < 0) ?? names[0]}`);
+  });
   return has;
 }
 
 /** The features individual `seed` has, without building it (to share pictures). */
 export function artFeatures(def: ArtDef, seed: number, dress?: DressDef): string[] {
-  return [...featuresOf(def, stream(seed + 17), dress)].sort();
+  return [...featuresOf(def, seed, stream(seed + 17), dress)].sort();
 }
 
 /** One placed link of a part: where its foot is, which way it points, how tall, which joint it moves with. */
@@ -142,8 +162,8 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
   const pick = (s: Span | undefined, dflt = 0): number => (s === undefined ? dflt : typeof s === 'number' ? s : s[0] + (s[1] - s[0]) * rnd());
   const colours = artColours(def, seed);
   const regionOf = new Map(Object.keys(def.colors).map((s, i) => [s, i + 1]));
-  const has = featuresOf(def, rnd, dress);
-  const wanted = (p: ArtPart): boolean => !p.feature || (p.feature.startsWith('!') ? !has.has(p.feature.slice(1)) : has.has(p.feature));
+  const has = featuresOf(def, seed, rnd, dress);
+  const wanted = (p: ArtPart): boolean => shows(p.feature, has);
   /** A part's colour: a fixed one, or its region's with its own lighter or darker tone. */
   const colorOf = (c: string, shade: number): { color: number; region: number; tone: number } => {
     const region = c.startsWith('#') ? 0 : (regionOf.get(c) ?? 0);
@@ -193,7 +213,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
       const c: [number, number, number] = [at[0], at[1], at[2] * side];
       const size = sizeOf(p);
       const lc = colorOf(p.color, p.shade ?? 0);
-      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.card ? { card: p.card } : {}), ...(p.stain ? { stain: p.stain } : {}), ...(p.wear ? { wear: p.wear } : {}) });
+      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.curve ? { curve: curveOf(p.curve) } : {}), ...(p.card ? { card: p.card } : {}), ...(p.stain ? { stain: p.stain } : {}), ...(p.wear ? { wear: p.wear } : {}) });
       const link = linkOf(p.shape, c, a, size, joint);
       for (const child of p.children ?? []) grow(child, [link], depth + 1);
     }
@@ -256,7 +276,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
         const up = col(a, 1);
         const c: [number, number, number] = p.shape === 'cone' ? [foot[0], foot[1], foot[2]] : [foot[0] + up[0] * size[1], foot[1] + up[1] * size[1], foot[2] + up[2] * size[1]];
         const lc = k === 0 || !p.shade ? color : colorOf(p.color, p.shade);
-        solids.push({ shape: p.shape, c, a, size: [size[0], size[1], size[2]], color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.wear ? { wear: p.wear } : {}) });
+        solids.push({ shape: p.shape, c, a, size: [size[0], size[1], size[2]], color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.curve ? { curve: curveOf(p.curve) } : {}), ...(p.wear ? { wear: p.wear } : {}) });
         placed.push({ foot: [foot[0], foot[1], foot[2]], a, h, joint });
         if (p.chain && k < links - 1) {
           foot = [foot[0] + up[0] * h * step, foot[1] + up[1] * h * step, foot[2] + up[2] * h * step];

@@ -124,11 +124,11 @@ export function unspeck(px: Uint32Array, w: number, h: number): void {
   for (const p of pieces) if (p.length < most && p.length <= Math.max(4, most * 0.035)) for (const o of p) px[o] = 0;
 }
 
-/** How much a thin part's side toward the light brightens (the darker it is, the more), and what is left of its far side. */
-const THIN = { lit: 0.6, far: 0.68 } as const;
+/** How much a thin part's side toward the light brightens (the darker it is, the more; a body's limbs less, or hands and pale hose turn to specks), and what is left of its far side. */
+const THIN = { lit: 0.6, limb: 0.3, far: 0.68 } as const;
 
 /** Darkens the silhouette edge and places where a near part overlaps a far one, for readability (only on parts with a middle). */
-export function outline(px: Uint32Array, depth: Float32Array, w: number, h: number, code?: Uint32Array): void {
+export function outline(px: Uint32Array, depth: Float32Array, w: number, h: number, code?: Uint32Array, living = false): void {
   const dark = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -160,11 +160,13 @@ export function outline(px: Uint32Array, depth: Float32Array, w: number, h: numb
   };
   // A part too thin to keep a lit middle (1-2 px: legs, poles, wicks) takes no rim, or it turns black.
   const inner = (q: number): boolean => px[q] !== 0 && dark[q] === 0;
+  // The outer corner of a body's thick part (a shoulder) has its middle at a slant: rimmed like the rest, not lit as a thin part's side.
+  const corner = (o: number, i: number): boolean => [-w, w].some((dj) => o + dj >= 0 && o + dj < w * h && ((i > 0 && inner(o + dj - 1)) || (i < w - 1 && inner(o + dj + 1))));
   for (let o = 0; o < w * h; o++) {
     const e = dark[o] ?? 0;
     if (!e) continue;
     const i = o % w;
-    if (!((i > 0 && inner(o - 1)) || (i < w - 1 && inner(o + 1)) || (o >= w && inner(o - w)) || (o + w < w * h && inner(o + w)))) {
+    if (!((i > 0 && inner(o - 1)) || (i < w - 1 && inner(o + 1)) || (o >= w && inner(o - w)) || (o + w < w * h && inner(o + w)) || (living && corner(o, i)))) {
       // Instead the side toward the light catches it and the far one falls dark, so it stands out from ground of its own colour.
       if (e === 1) {
         const [left, right, up, down] = [i > 0 && px[o - 1] !== 0, i < w - 1 && px[o + 1] !== 0, o >= w && px[o - w] !== 0, o + w < w * h && px[o + w] !== 0];
@@ -178,6 +180,6 @@ export function outline(px: Uint32Array, depth: Float32Array, w: number, h: numb
   for (let o = 0; o < w * h; o++) {
     if (!lit[o]) continue;
     const bright = Math.max((px[o] ?? 0) & 255, ((px[o] ?? 0) >>> 8) & 255) / 255;
-    tone(o, lit[o] === 2 ? THIN.far : 1 + THIN.lit * (lit[o] === 3 ? 0.5 : 1) * (1 - bright));
+    tone(o, lit[o] === 2 ? THIN.far : 1 + (living ? THIN.limb : THIN.lit) * (lit[o] === 3 ? 0.5 : 1) * (1 - bright));
   }
 }

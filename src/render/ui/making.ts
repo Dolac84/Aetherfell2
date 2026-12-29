@@ -17,6 +17,9 @@ const MK = CONTENT.making;
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const wrap = (i: number, n: number): number => ((i % n) + n) % n;
 
+/** The styles of a group as the look keeps them, first none ('') where the body need not have one. */
+const stylesOf = (group: string, ways: readonly string[]): string[] => [...(group in (CONTENT.art.player?.features ?? {}) ? [''] : []), ...ways.map((w) => `${group}.${w}`)];
+
 /** The traveller first offered: the first of every choice, a look picked from the name so friends start apart. */
 function firstMaking(name: string): Making {
   let h = 7;
@@ -28,7 +31,7 @@ function firstMaking(name: string): Making {
     skills: [],
     weapon: MK.weapons[0] ?? '',
     armour: Object.keys(MK.armours)[0] ?? '',
-    look: { shape: h % 6, tall: 1, wide: 1, colors, features: MK.features.filter((f) => f === 'cape') },
+    look: { shape: h % 6, tall: 1, wide: 1, colors, features: ['cape', ...Object.entries(MK.styles).flatMap(([g, ways]) => stylesOf(g, ways)[0] && `${g}.${ways[h % ways.length]}` || [])] },
   };
 }
 
@@ -68,6 +71,16 @@ export function buildMaking(panel: HTMLElement, name: string, preview: (m: Makin
   };
   for (const [slot, list] of Object.entries(MK.colors)) {
     cyclers[`c:${slot}`] = [cap(slot), () => `<span class="make-swatch" style="background:${esc(m.look.colors[slot] ?? '')}"></span>`, (d) => (m.look.colors[slot] = list[wrap(list.indexOf(m.look.colors[slot] ?? '') + d, list.length)] ?? '')];
+  }
+
+  // Hair and beard, each a style by name.
+  for (const [group, ways] of Object.entries(MK.styles)) {
+    const all = stylesOf(group, ways);
+    const now = (): number => Math.max(0, all.findIndex((f) => m.look.features.includes(f)));
+    cyclers[`s:${group}`] = [cap(group), () => cap(all[now()]?.split('.')[1] ?? 'none'), (d) => {
+      const next = all[wrap(now() + d, all.length)];
+      m.look.features = [...m.look.features.filter((f) => !all.includes(f)), ...(next ? [next] : [])];
+    }];
   }
 
   /** The click note on a chosen weapon: its name and what it is, as the bag tells it. */
