@@ -1,36 +1,131 @@
 name: check
 on:
   pull_request:
+  # everything, whatever passed before: what a skipped check could have hidden shows up here and opens an issue
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
 concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: read
+env:
+  PLAYWRIGHT: 1.63.0
 jobs:
-  sim:
+  # which checks this change can affect, and how they are shared out (scripts/plan.mjs)
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      boot: ${{ steps.plan.outputs.boot }}
+      judge: ${{ steps.plan.outputs.judge }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: node scripts/check.mjs all
-      # the merge-time page build must still run, or play.html silently stops updating
-      - run: node scripts/buildPlay.mjs
+      - id: plan
+        run: node scripts/plan.mjs ${{ github.event_name != 'pull_request' && '--fresh' || '' }}
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # tsc, and the merge-time page build, which must still run or play.html silently stops updating
+      - run: npm run build
+  sim:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    name: sim ${{ matrix.shard.n }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node scripts/check.mjs ${{ matrix.shard.names }} --no-tsc --fresh ${{ github.event_name != 'pull_request' && '--whole' || '' }} --record=passed/sim${{ matrix.shard.n }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "passed-sim${{ matrix.shard.n }}", path: passed, retention-days: 1, if-no-files-found: ignore }
   # boots the built game in a browser: a shader that will not build (black screen) fails the PR
   boot:
+    needs: plan
+    if: needs.plan.outputs.boot != ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ env.PLAYWRIGHT }}" }
       - run: npm ci
-      - run: npm i -g playwright && playwright install --with-deps --no-shell chromium
+      - run: npm i -g playwright@$PLAYWRIGHT && playwright install --no-shell chromium
       - run: npm run check:boot
-      # art and sound measured from their pixels and samples: anything new that fails, fails the PR
+      - run: mkdir passed && echo "${{ needs.plan.outputs.boot }}" > passed/boot.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: passed-boot, path: passed, retention-days: 1 }
+  # art and sound measured from their pixels and samples: anything new that fails, fails the PR
+  judge:
+    needs: plan
+    if: needs.plan.outputs.judge != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ env.PLAYWRIGHT }}" }
+      - run: npm ci
+      - run: npm i -g playwright@$PLAYWRIGHT && playwright install --no-shell chromium
       - run: npm run judge
-  # the one required check: a skipped or failed job above must not count as passing
+      - run: mkdir passed && echo "${{ needs.plan.outputs.judge }}" > passed/judge.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: passed-judge, path: passed, retention-days: 1 }
+  # the one required check: only the plan may leave a job out, so a failed or cancelled one never counts as passing
   check:
     if: always()
-    needs: [sim, boot]
+    needs: [plan, types, sim, boot, judge]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.sim.result }}" = success && test "${{ needs.boot.result }}" = success
+      - env:
+          RESULTS: ${{ needs.plan.result }} ${{ needs.types.result }} ${{ needs.sim.result }} ${{ needs.boot.result }} ${{ needs.judge.result }}
+        run: echo "$RESULTS"; test "${{ needs.plan.result }}${{ needs.types.result }}" = successsuccess && ! echo "$RESULTS" | grep -qE 'failure|cancelled'
+  # what passed is put on the `checks` branch, where the next plan and every `npm run check` read it
+  share:
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, sim, boot, judge]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { pattern: passed-*, path: got }
+      - run: |
+          mkdir -p got ../out && node scripts/plan.mjs share got ../out/passed.txt && cd ../out
+          git init -q -b checks && git add passed.txt
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "checks that passed"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" checks
+  nightly:
+    if: always() && github.event_name == 'schedule' && needs.check.result == 'failure'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          test -n "$(gh issue list --search 'The nightly full check failed in:title' --state open --json number -q '.[].number')" ||
+          gh issue create --title "The nightly full check failed" --body "Every check was run on main and something failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

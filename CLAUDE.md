@@ -40,13 +40,17 @@ adding features. A few things done extremely well beat many half-done ones; what
 4. One purpose per file, first line a `//` comment saying its purpose (CODE-MAP copies it). ~300 lines is a
    reading-efficiency guideline, not a hard limit: split a big file only when that cuts what future work has to read.
 5. Keep this file and `docs/ARCHITECTURE.md` short. Changed an area -> update its doc in a few lines.
-6. Check with `npm run check <area>` (tsc + that area's checks, failures only; also refreshes CODE-MAP). Full run is CI's.
+6. Check with `npm run check <area>` (tsc + that area's checks, failures only; also refreshes CODE-MAP). It skips checks whose code
+   already passed here or on GitHub, so run it as often as it helps. Full run is CI's.
 7. Several threads share this folder: stay in your area. Two threads at most; one task per thread.
 8. Open a PR; CI runs the full check, boots the built game in a browser (a shader that won't build fails it) and builds `play.html` on merge (`docs/PIPELINE.md`). Never rebuild or commit `play.html`.
 9. Finish with a short plain-language report (what you can now do in the game), not jargon.
 10. A new feature that exposes a design flaw: fix the shared system properly, don't patch around it.
 
-## Cheap habits (cache reads are the biggest cost: every tool call re-reads the whole thread)
+## Cheap habits (measured: half the cost is history loaded again after an hour's pause, a third re-reading it every call)
+- Never wait inside a thread or come back to an old one for a small thing: a fresh thread costs less than waking a long one.
+- Look at the game with `npm run look <sheet.png> <steps>` (cheats, keys, turns, pictures on one sheet; steps at the top of
+  `scripts/look.mjs`), never a browser script of your own. If it lacks a step, add the step there.
 - Fewest turns: put independent calls in one message, chain shell steps with `&&`, plan all edits then make them together.
 - Short output: `grep -n`, `sed -n 'a,bp'`, `| tail -20`. Never print whole files, logs or diffs. Don't re-read to verify.
 - One ask per thread; an unrelated ask is a new thread (a long thread re-reads all its history every turn).
@@ -78,8 +82,8 @@ never `Math.random()`/clock in sim. `SimState` is plain data. All art/audio gene
 One script also works: `npm run check gearSmoke`. Changed art, animation, an effect or a sound: `npm run judge <name>` (`docs/PIPELINE.md`) measures it; never judge it by eye. Packages install themselves on the first check.
 
 ## Ship it (same every thread, no exploring)
-1. `npm run check <area>` green -> `git add -A && git commit -m "<what changed>" && git push -u origin <branch>`.
-2. Create the PR with GitHub MCP or `gh api` REST (base `main`; body = the two attribution lines + 2-4 plain lines), assign `SogMuncher`
-   (skip the review request: PRs count as Sock's, GitHub refuses it), enable auto-merge (SQUASH), post the final report and end. Never watch CI; if creating the PR auto-subscribed you, call `unsubscribe_pr_activity` at once; the coordinator reports the merge.
+1. `npm run check <area>` green -> write the PR text to a file (the two attribution lines + 2-4 plain lines) ->
+   `TRAILER="<commit closing lines>" npm run ship "<what changed>" <file>`: takes in main, commits, pushes, opens or updates the PR, assigns, auto-merges.
+2. Post the final report and end. A PR that did not merge: `npm run why <number>` says why in a few lines. Never watch CI; if creating the PR auto-subscribed you, call `unsubscribe_pr_activity` at once; the coordinator reports the merge.
 
 Sock: plain experience-first language, no jargon. Sock has no Node.js and plays the single-file `play.html`.

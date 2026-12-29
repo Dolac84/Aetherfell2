@@ -1,5 +1,14 @@
 # Pipeline (CI does the heavy checks)
-- **Pull request** -> `check` workflow runs two jobs side by side: `sim` (`scripts/check.mjs all`: tsc + every `*Smoke.ts`, one per CPU core, all failures listed) and `boot` (below). The required `check` job passes only when both do.
+- **Pull request** -> `check` workflow. `plan` (`scripts/plan.mjs`) bundles every `*Smoke.ts` and leaves out each whose bundled code already
+  passed; the rest are shared over up to 8 machines (`sim 1..8`, evened out by how long each took last time). `types` = tsc + the
+  `play.html` build; `boot` and `judge` (below) run when what they look at changed. The required `check` job passes only when all that were planned do.
+  - Passes live on the `checks` branch (`passed.txt`: fingerprint, check, day, seconds; kept 14 days), read by `npm run check` too.
+  - Content tables a check cannot reach are cut from its bundle (`scripts/prune.mjs`), so tuning a picture's numbers does not run the village checks.
+    A table is only cut when its name is written nowhere else in the bundle: never read `CONTENT` by a made-up key.
+  - A check must depend only on the code it bundles: one that reads a file as it runs would be skipped wrongly.
+- **Every night** -> the same workflow runs everything on main, uncut, whatever passed before; a failure opens an issue.
+  By hand: Actions -> check -> Run workflow, or `npm run check all -- --fresh --whole`.
+- `npm run why <PR or run number>`: what failed, in a few lines. `npm run ship`: `CLAUDE.md`. `npm run look`: pictures of the real game (`scripts/look.mjs`).
   Green tick = safe to merge. `docs/CODE-MAP.md` is git-ignored (made at session start / by `npm run check`), so it never conflicts.
 - **Merge to main** -> `build` workflow makes `play.html` and publishes it two ways:
   - branch `build` (one commit, only `play.html`): download it from
@@ -14,7 +23,7 @@
 - Merging: on a green PR press "Enable auto-merge" (squash); it merges itself when `check` passes.
 - One-time repo settings (Sock): Settings -> Actions -> allow actions; Settings -> General -> allow auto-merge;
   Settings -> Rules -> require status check `check` on main.
-- Art and sound judge (`scripts/sense/`, in the `boot` job, about a minute, no Claude): `npm run judge` measures every body, prop, item,
+- Art and sound judge (`scripts/sense/`, its own job, about a minute, no Claude): `npm run judge` measures every body, prop, item,
   effect, event, voice, ambient sound and spell from its pixels and samples through the game's own code. It prints only failures not in `scripts/sense/known.txt`:
   blends into its ground, hardly moves, frames repeat, a piece floats free, cut off, looks/sounds like another, too small/faint/short,
   no sound, no effect, no animation, drowned by the world, clicks, bare beep, starts late, hits the limiter.

@@ -1,13 +1,15 @@
 // One runner for every check, with short output (only failures + one summary line per script).
-// Usage: node scripts/check.mjs [area|script ...] [--no-tsc] [--verbose]
+// Usage: node scripts/check.mjs [area|script ...] [--no-tsc] [--verbose] [--fresh] [--record=file]
 //   npm run check combat        tsc + the combat checks
 //   npm run check all           tsc + every scripts/*Smoke.ts (what CI runs)
 //   npm run check gearSmoke     tsc + one script
-// Runs every listed script (side by side, one per CPU core) even if one fails; exits 1 if anything failed.
-import { build } from 'esbuild';
+// A check whose code is unchanged since it last passed (here or on GitHub) is not run again; --fresh runs it anyway
+// (--whole: with the content tables it cannot reach left in, scripts/prune.mjs).
+// Runs every other listed script (side by side, one per CPU core) even if one fails; exits 1 if anything failed.
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { readdirSync } from 'node:fs';
+import { bundleChecks, loadPassed, MINE, OUTDIR, savePassed, TIMED, today } from './passed.mjs';
 
 // Area -> checks. Keep in step with the "Checks" line of each docs/<area>.md.
 const AREAS = {
@@ -22,20 +24,6 @@ const AREAS = {
   ui: [],
 };
 
-/** Smokes with checks on how many ms a step takes. */
-const TIMED = new Set(['citySmoke', 'heartSmoke', 'simSmoke', 'crowdSmoke', 'sessionSmoke', 'realmPackSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke', 'causticsSmoke']);
-/** The game's off-thread squeezing, done on the checks' own clock (scripts/fflateKit.ts says why). */
-const FFLATE_KIT = {
-  name: 'fflate-kit',
-  setup(b) {
-    b.onResolve({ filter: /^fflate$/ }, () => ({ path: `${process.cwd()}/scripts/fflateKit.ts` }));
-  },
-};
-/**
- * Every check rolls the same dice each run: the sim has its own (ctx.rng), but particles, party codes and ids use
- * Math.random, and a check that passed or failed by luck could not be run again to see why.
- */
-const SAME_DICE = 'Math.random=(()=>{let a=0x9e3779b9;return()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};})();';
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const names = args.filter((a) => !a.startsWith('--'));
@@ -75,45 +63,53 @@ async function reportTsc() {
   console.log(out.slice(0, 20).join('\n'));
 }
 
-const list = [...wanted];
-if (list.length) {
-  const outdir = 'node_modules/.cache/check';
-  await build({
-    entryPoints: list.map((s) => `scripts/${s}.ts`),
-    bundle: true, platform: 'node', format: 'esm', outdir, logLevel: 'warning',
-    plugins: [FFLATE_KIT],
-    banner: { js: SAME_DICE },
-  });
+const asked = [...wanted];
+if (asked.length) {
+  const [prints, { passed }] = await Promise.all([bundleChecks(asked, { whole: flags.has('--whole') }), loadPassed([MINE], !flags.has('--fresh'))]);
+  const list = flags.has('--fresh') ? asked : asked.filter((s) => !passed.has(prints[s]));
   const results = new Array(list.length);
+  const secs = [];
+  const record = new Map();
+  const runOne = (i) => {
+    const s = list[i];
+    const t = Date.now();
+    results[i] = run('node', [`${OUTDIR}/${s}.js`]).then((r) => {
+      secs[i] = (Date.now() - t) / 1000;
+      r.ok = r.status === 0 && !/^FAIL/m.test(r.out);
+      if (r.ok) record.set(prints[s], [prints[s], s, today(), secs[i].toFixed(1)]);
+      return r;
+    });
+    return results[i];
+  };
   // Scripts that time steps in ms run alone afterwards: beside other checks on a small CI box they measure the crowding.
   const timed = list.map((s, i) => (TIMED.has(s) ? i : -1)).filter((i) => i >= 0);
   const pool = list.map((_, i) => i).filter((i) => !TIMED.has(list[i]));
   let next = 0;
-  const worker = async () => {
-    while (next < pool.length) {
-      const i = pool[next++];
-      results[i] = run('node', [`${outdir}/${list[i]}.js`]);
-      await results[i];
-    }
-  };
+  const worker = async () => { while (next < pool.length) await runOne(pool[next++]); };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - (tsc ? 1 : 0)) }, worker));
   if (tsc) await tsc;
-  for (const i of timed) await (results[i] = run('node', [`${outdir}/${list[i]}.js`]));
+  for (const i of timed) await runOne(i);
   if (tsc) await reportTsc();
+  let lines = 0;
   for (let i = 0; i < list.length; i++) {
-    const s = list[i];
-    const { status, out } = await results[i];
-    const lines = out.split('\n');
-    const pass = lines.filter((l) => l.startsWith('PASS')).length;
-    const fails = lines.filter((l) => l.startsWith('FAIL'));
-    const ok = status === 0 && fails.length === 0;
-    if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${s} (${pass} pass, ${fails.length} fail)`);
-    if (verbose) console.log(out.trim());
-    else if (!ok) console.log(fails.length ? fails.slice(0, 15).join('\n') : tail(out, 12));
+    const { ok, out } = await results[i];
+    const fails = out.split('\n').filter((l) => l.startsWith('FAIL'));
+    lines += out.split('\n').filter((l) => l.startsWith('PASS')).length;
+    if (!ok) {
+      bad++;
+      console.log(`FAIL ${list[i]} (${fails.length} fail)`);
+      if (!verbose) console.log(fails.length ? fails.slice(0, 15).join('\n') : tail(out, 12));
+    }
+    if (verbose) console.log(`${list[i]}, ${secs[i].toFixed(1)} s\n${out.trim()}`);
   }
+  for (const [k, l] of record) passed.set(k, l);
+  savePassed(MINE, passed);
+  const file = args.find((a) => a.startsWith('--record='))?.slice(9);
+  if (file) savePassed(file, record);
+  const slow = list.map((s, i) => [s, secs[i]]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, t]) => `${s} ${t.toFixed(0)} s`).join(', ');
+  console.log(`${list.length} checks run (${lines} things tried${slow ? `; slowest ${slow}` : ''}), ${asked.length - list.length} skipped: same code already passed`);
 }
-if (tsc && !list.length) await reportTsc();
+if (tsc && !asked.length) await reportTsc();
 
 console.log(bad ? `${bad} check(s) failed` : 'all green');
 process.exit(bad ? 1 : 0);
