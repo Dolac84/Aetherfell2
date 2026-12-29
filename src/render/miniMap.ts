@@ -1,6 +1,7 @@
 // The map's miniature as each frame draws it: how far it has opened, the spot it stands on (where you opened it), its marks.
-import type { Entity, MiniMapDef, SimState } from '../types';
+import type { Entity, MapPour, MiniMapDef, SimState } from '../types';
 import { CONTENT } from '../content';
+import { RUNE_SHOW } from '../content/runeShow';
 import { heartDef, heartsAt, reachOf } from '../sim/hearts';
 import { HOME } from '../sim/recall';
 
@@ -41,20 +42,28 @@ export interface MiniMapFrame {
   feet: number;
   ground: number;
   angle: number;
+  /** How far the ring of runes is drawn round, 0..1: it is there before the first block lands. */
+  ring: number;
+  /** Seconds through the opening, for the blocks on their way (null: none are, it is only carried); 1 while they go back into the book. */
+  clock: number | null;
+  back: number;
   /** The realm has a sky (clouds, rain and their shadows hang over the model). */
   sky: boolean;
   marks: readonly MiniMark[];
 }
 
-/** Opening slows into place; closing speeds up as it sinks. */
+/** Quick over the few blocks in the middle, then slower out, so about as many land in one moment as in the next. */
+export const MINI_EASE = 0.68;
 export function miniEase(phase: number): number {
-  const p = Math.max(0, Math.min(1, phase));
-  return 1 - (1 - p) ** 3;
+  return Math.max(0, Math.min(1, phase)) ** MINI_EASE;
 }
 
-/** How far out the land stands at an eased share shown. */
+/** Seconds from the key to the last block standing. */
+export const miniSpan = (d: MiniMapDef): number => d.stream.delay + d.stream.fly + d.open.seconds;
+
+/** How far out the growing edge is at an eased share shown (it goes past the rim: some blocks stand later than others). */
 export function miniFront(shown: number, d: MiniMapDef): number {
-  return shown * (d.radius + d.open.band);
+  return shown * (d.radius + d.open.band + d.stream.spread);
 }
 
 /** The base's height at a share shown, over the ground it stands on: it climbs from the floor to knee height as it opens. */
@@ -82,14 +91,20 @@ export class MiniMap {
   open = false;
   /** Set when it folded away by itself (you walked off or changed realm): the map key's state should follow. */
   folded = false;
-  private phase = 0;
+  /** Seconds through the opening: on while it opens, back while it closes. */
+  private clock = 0;
+  private wait = 0;
+  private turned = 0;
+  /** The land landing (+) or leaving (-), in shares of the whole a second, and 0..1 how thick the stream at the book is. */
+  rate = 0;
+  flow = 0;
   private wasOpen = false;
   private anchor: Anchor | null = null;
   private readonly marks: MiniMark[] = [];
   private readonly out: MiniMapFrame;
 
   constructor(private readonly def: MiniMapDef = CONTENT.miniMap) {
-    this.out = { def, front: 0, shown: 0, x: 0, y: 0, base: 0, feet: 0, ground: 0, angle: 0, sky: true, marks: this.marks };
+    this.out = { def, front: 0, shown: 0, x: 0, y: 0, base: 0, feet: 0, ground: 0, angle: 0, ring: 0, clock: null, back: 0, sky: true, marks: this.marks };
   }
 
   /** Moves the opening on by `dt` seconds; null while wholly closed (nothing to draw). You stand at x, y on `feet` over
@@ -105,19 +120,28 @@ export class MiniMap {
         this.folded = true;
       } else {
         // Opened again somewhere else before the last one had sunk: it starts afresh here.
-        this.phase = 0;
+        this.clock = 0;
         this.anchor = null;
       }
     }
+    if (!this.open && this.wasOpen) this.wait = d.close.wait;
     this.wasOpen = this.open;
+    // Another realm has nothing of it left to gather.
+    if (a && a.realm !== state.realm) this.clock = 0;
     if (this.open && !this.anchor) this.anchor = { x, y, feet, ground: groundHere, realm: state.realm };
-    this.phase = Math.max(0, Math.min(1, this.phase + (this.open ? dt / d.open.seconds : -dt / d.close.seconds)));
+    const span = miniSpan(d);
+    this.wait = Math.max(0, this.wait - dt);
+    const was = this.clock;
+    this.clock = Math.max(0, Math.min(span, was + (this.open ? dt : this.wait > 0 ? 0 : (-dt * span) / d.close.seconds)));
+    this.turned = Math.max(0, Math.min(1, this.turned + (this.open ? -dt : dt) / 0.12));
+    this.rate = dt > 0 ? (this.stood(this.clock) - this.stood(was)) / dt : 0;
+    this.flow = Math.min(1, Math.abs(this.stood(this.clock + d.stream.fly) - this.stood(was + d.stream.fly)) / Math.max(1e-4, dt));
     const at = this.anchor;
-    if (this.phase <= 0 || !me || !at) {
+    if (this.clock <= 0 || !me || !at) {
       this.anchor = null;
       return null;
     }
-    const shown = miniEase(this.phase);
+    const shown = this.shownAt(this.clock);
     const o = this.out;
     o.shown = shown;
     o.front = miniFront(shown, d);
@@ -127,17 +151,45 @@ export class MiniMap {
     o.feet = at.feet;
     o.ground = at.ground;
     o.angle = me.angle;
+    o.ring = Math.min(1, this.clock / (d.stream.delay + d.stream.fly));
+    o.clock = this.clock;
+    o.back = this.turned;
     const realm = CONTENT.realms[state.realm];
     o.sky = !realm || realm.sky;
     this.collect(state, me, at.x, at.y, d);
     return o;
   }
 
+  private shownAt(clock: number): number {
+    const s = this.def.stream;
+    if (clock >= miniSpan(this.def)) return 1;
+    return miniEase((clock - s.delay - s.fly) / this.def.open.seconds);
+  }
+
+  /** The share of the land standing. */
+  private stood(clock: number): number {
+    return Math.min(1, (miniFront(this.shownAt(clock), this.def) / this.def.radius) ** 2);
+  }
+
+  /** The book is wanted out: blocks are on their way from it, or are to be gathered. It begins to shut early enough for the covers to meet on the last of them. */
+  get streaming(): boolean {
+    const d = this.def;
+    const span = miniSpan(d);
+    return this.open ? this.clock < span - 0.25 : this.clock > d.stream.delay + (RUNE_SHOW.shut.gather * span) / d.close.seconds;
+  }
+
+  /** What is to be heard and seen of it as it builds: the land's middle on the ground, how far out the edge is (m), its blocks' comings and goings. */
+  get pour(): MapPour | null {
+    const o = this.out;
+    if (this.clock <= 0) return null;
+    return { x: o.x, y: o.y, z: o.base, front: Math.min(this.def.radius, o.front), back: !this.open, on: this.streaming, clock: this.clock, rate: this.rate, flow: this.flow, built: this.clock >= miniSpan(this.def) };
+  }
+
   /** Carried with you: the land round x, y, whose level there is `ground`, standing `shown` of the way over what it lies on. */
   held(state: SimState, me: Entity, x: number, y: number, ground: number, shown: number, angle: number): MiniMapFrame {
     const d = this.def;
     const k = Math.min(1, shown);
-    Object.assign(this.out, { shown: k, front: miniFront(k, d), x, y, base: d.height * shown, feet: 0, ground, angle, sky: CONTENT.realms[state.realm]?.sky ?? true });
+    Object.assign(this.out, { shown: k, ring: k, front: miniFront(k, d), x, y, base: d.height * shown, feet: 0, ground, angle, sky: CONTENT.realms[state.realm]?.sky ?? true });
     this.collect(state, me, x, y, d);
     return this.out;
   }

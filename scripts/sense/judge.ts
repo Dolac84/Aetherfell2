@@ -58,7 +58,7 @@ const words = process.argv.slice(2);
 const learn = words[0] === 'learn';
 const whole = learn || !words.length;
 /** Heard and nothing else: the world where you stand, your runebook held open. */
-const HEARD: Record<string, number> = { world: 6, recentSpells: 3.4, bookMap: 3.4 };
+const HEARD: Record<string, number> = { world: 6, recentSpells: 3.4, bookMap: 3.4, fullMap: 4.6 };
 const things = Object.keys(CONTENT.things);
 const bodies = things.filter(isBody);
 const props = things.filter((id) => !isBody(id) && CONTENT.art[thingDef(CONTENT, id).sprite ?? '']);
@@ -136,7 +136,7 @@ for (const a of picked) {
 }
 if (whole) {
   for (const name of Object.keys(AMBIENT_SOUNDS)) event(name, {});
-  for (const name of ['recentSpells', 'bookMap']) event(name, {});
+  for (const name of ['recentSpells', 'bookMap', 'fullMap']) event(name, {});
   for (const m of Object.keys(CONTENT.materials)) event('strike', { material: m }, `strike ${m}`);
   for (const m of surfaces) event('footstep', { surface: m, who: 'villager' }, `footstep ${m}`);
   // A need (hunger, cold) is heard in the body's own noises while it lasts, not as it comes.

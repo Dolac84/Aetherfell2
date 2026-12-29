@@ -1,5 +1,5 @@
 // GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
-import type { Entity, ItemId, ReadonlyTiles, SimEvent, SimState, SpellPagesView, TileInfo, VoicedBeat, WeaponStats } from '../types';
+import type { Entity, ItemId, MapPour, ReadonlyTiles, SimEvent, SimState, SpellPagesView, TileInfo, VoicedBeat, WeaponStats } from '../types';
 import { CONTENT, soundShare, thingDef, weaponStats } from '../content';
 import { AudioEngine } from './engine';
 import { handled } from './handSounds';
@@ -28,7 +28,7 @@ import { SurfSounds } from './surfSounds';
 import { HeartSounds } from './heartSounds';
 import { CastSounds } from './castSounds';
 import { MagicSounds } from './magicSounds';
-import { MapSounds } from './mapSounds';
+import { MapSounds, PourSounds } from './mapSounds';
 import { PageSounds } from './pageSounds';
 import { AirSounds } from './airSounds';
 import { PoseSounds } from './poseSounds';
@@ -84,6 +84,7 @@ export class GameAudio {
   private magic = new MagicSounds();
   private pages = new PageSounds();
   private bookMap = new MapSounds();
+  private pour = new PourSounds();
   private casts = new CastSounds();
   private air = new AirSounds();
   private poses = new PoseSounds();
@@ -346,6 +347,11 @@ export class GameAudio {
   /** The runebook held open on the spells you cast lately (null: it is not). */
   readPages(v: SpellPagesView | null): void {
     this.pages.follow(this, v);
+  }
+
+  /** The full map on its way out of your runebook or back into it (null: it is not up). */
+  pourMap(p: MapPour | null, dt: number): void {
+    this.pour.follow(this, p, dt);
   }
 
   /** The small map over your open runebook, and where you look with it. */

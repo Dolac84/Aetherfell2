@@ -164,7 +164,7 @@
 
 - `magicSounds.ts`: a spell at work (flying, lingering, waiting, on a body or blade, gathering) breathes in its elements' `ELEMENT_RUNS` (`sfx/spellRuns.ts`).
   `airSounds.ts`: anything thrown or loosed is heard going by. `at(..., on)` keeps a sound on a moving body.
-- `pageSounds.ts`, `mapSounds.ts`: the runebook held open on recent spells or the small map, followed each frame from the view and heard by you alone (`npm run judge recentSpells spell=fire+nova`, `bookMap`).
+- `pageSounds.ts`, `mapSounds.ts`: the runebook held open on recent spells or the small map, followed each frame from the view and heard by you alone (`npm run judge recentSpells spell=fire+nova`, `bookMap`, `fullMap`).
 - `castSounds.ts`: casting heard, from the event `chant` (not `charge`). Each rune on its beat (`castBeats`): its stuff worked in (`sfx/runeStrikes.ts`: rows per element, form and augment dial, never notes)
   and its word spoken in the caster's voice (`sfx/chant.ts`) bent by the runes' `manner.voice`; the form's word is shouted as it goes. A fizzle cuts it off. Drawing a rune says it once.
 - `poseSounds.ts`: a body changing what it does (guard, crouch, bed, saddle, load, cart, kneeling), a scroll being read, `clink` for worn metal per step.

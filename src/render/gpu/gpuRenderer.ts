@@ -18,7 +18,7 @@ import { GpuRuneCircle } from './gpuRuneCircle';
 import type { GroundCircle } from '../vfx/runeCircles';
 import { GpuSpeedLines } from './gpuSpeedLines';
 import { GpuMiniMap } from './gpuMiniMap';
-import type { HeldMap } from '../bookMap';
+import type { HeldMap, PagePlace } from '../bookMap';
 import type { MiniLabel, MiniMapFrame } from '../miniMap';
 import { GpuClouds } from './gpuClouds';
 import { GpuGodRays, sunOnScreen } from './gpuGodRays';
@@ -117,6 +117,8 @@ export interface GpuFrame {
   miniMap: MiniMapFrame | null;
   /** The small one over your open runebook, asked for once the book under it is painted. */
   heldMap?: () => HeldMap | null;
+  /** Where the open book's pages are, for the blocks that stream between them and the map; asked for likewise. */
+  mapPage?: () => PagePlace;
   /** Air bent by heat and blasts (post pass). */
   airWarps?: WarpData;
   runeCircles?: readonly GroundCircle[];
@@ -390,6 +392,7 @@ export class GpuRenderer {
       f.paintHand(hand);
       this.overlay.draw();
     }
+    if (f.miniMap && f.mapPage && this.miniMap.grown(f.time) > 0) this.miniMap.pass.stream(vp0, f.eye, f.env, f.miniMap, f.mapPage(), f.time);
     const held = f.heldMap?.() ?? null;
     this.heldLabels.length = 0;
     if (held && this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(viewProj(ORIGIN, held.view, NEAR, FAR), held.eye, f.env, held.frame, f.time, this.heldLabels);

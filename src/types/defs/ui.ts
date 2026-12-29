@@ -137,8 +137,12 @@ export interface MiniMapDef {
   /** Opening: seconds, the width of the growing edge (metres), how bright fresh land flares as it is conjured, the rise's
    * overshoot, and how much of the knee height it climbs up from the ground. */
   open: { seconds: number; band: number; glow: number; overshoot: number; lift: number };
-  /** Closing: seconds (it sinks back to the ground from the rim inwards). */
-  close: { seconds: number };
+  /** Closing: seconds, the same way back; it first waits `wait` s for the book to be out and open. */
+  close: { seconds: number; wait: number };
+  /** Its blocks stream out of the open runebook: the first leaves `delay` s into the opening, each `fly` s on its way. The edge
+   * reaches some `spread` m later than others, in a spiral of `arms`. On the way they come down from `over` m above their place,
+   * the stream `twist` m thick turning `turns` times, each tumbling up to `tumble` rad. */
+  stream: { delay: number; fly: number; spread: number; arms: number; over: number; twist: number; turns: number; tumble: number };
   /** The real sky over the land it shows, read from the same cloud maps as the world's: cloud layers whose world heights
    * lie between `from` and `to` (m) float in a slab `gap` m over its highest land and `depth` m deep, each cut in `slices`
    * (at most 4), at most `opacity` thick; `shadow` how much their shadows darken the land; `flash` how bright lightning lights them. */

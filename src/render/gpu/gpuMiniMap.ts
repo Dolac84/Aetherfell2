@@ -2,12 +2,17 @@
 import type { GpuYear } from './gpuYear';
 import { CONTENT } from '../../content';
 import type { Env } from '../lighting';
-import type { MiniLabel, MiniMapFrame } from '../miniMap';
+import type { PagePlace } from '../bookMap';
+import { miniFront, miniSpan, type MiniLabel, type MiniMapFrame } from '../miniMap';
+import type { MiniMapDef } from '../../types';
+import { STREAM_FS, STREAM_VS } from './gpuMapStreamShader';
 import { LEVEL_CELL } from '../raycaster/terrainLod';
 import { compile, loc } from './glUtil';
 import { GPU_TERRAIN, type GpuTerrain } from './gpuTerrain';
 import type { GpuSkyMap } from './gpuSkyMap';
 import { MINI_FS, MINI_MARKS, MINI_MOTES, MINI_VS } from './gpuMiniMapShader';
+
+type TerrainLevel = NonNullable<ReturnType<GpuTerrain['heights']>>;
 
 /** '#rrggbb' or '#rrggbbaa' as 0..1 colour (the alpha dims it). */
 function rgbOf(hex: string): [number, number, number] {
@@ -27,6 +32,7 @@ function levelFor(block: number, reach: number): number {
 
 export class GpuMiniMap {
   private readonly prog: WebGLProgram;
+  private readonly flying: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
   private readonly marks = new Float32Array(MINI_MARKS * 4);
   private readonly motes = new Float32Array(MINI_MOTES * 4);
@@ -36,6 +42,7 @@ export class GpuMiniMap {
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly terrain: GpuTerrain, private readonly year: GpuYear) {
     this.prog = compile(gl, MINI_VS, MINI_FS);
+    this.flying = compile(gl, STREAM_VS, STREAM_FS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
   }
 
@@ -51,12 +58,8 @@ export class GpuMiniMap {
     if (!f || !lv) return;
     const gl = this.gl;
     const p = this.prog;
-    const vox = Math.max(d.block, lv.cs);
-    const m = Math.max(1, Math.round(vox / lv.cs));
-    const s = (d.radius * vox) / d.reach;
     const k = d.radius / d.reach;
-    const cx0 = Math.floor(f.x / vox);
-    const cy0 = Math.floor(f.y / vox);
+    const s = this.block(d, lv);
     const L = d.look;
     const isl = d.island;
     const landLo = -(isl.rim + isl.depth * (1 + isl.rough * 0.5)) - d.tier * s * 2;
@@ -77,51 +80,20 @@ export class GpuMiniMap {
     gl.uniform3f(loc(gl, p, 'uHi'), half, half, hi);
     gl.uniform2f(loc(gl, p, 'uLand'), landLo, landHi);
     gl.uniform1f(loc(gl, p, 'uFloor'), floor);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, lv.tex);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, lv.col);
-    this.year.bind(p);
-    gl.uniform1i(loc(gl, p, 'uH'), 0);
-    gl.uniform1i(loc(gl, p, 'uCol'), 1);
-    gl.uniform2i(loc(gl, p, 'uTex0'), cx0 * m + (m >> 1) - Math.round(lv.ox / lv.cs), cy0 * m + (m >> 1) - Math.round(lv.oy / lv.cs));
-    gl.uniform1i(loc(gl, p, 'uM'), m);
-    gl.uniform2i(loc(gl, p, 'uCell0'), cx0, cy0);
-    gl.uniform2f(loc(gl, p, 'uF'), f.x / vox - cx0, f.y / vox - cy0);
-    gl.uniform1f(loc(gl, p, 'uS'), s);
-    gl.uniform1f(loc(gl, p, 'uR'), d.radius);
-    gl.uniform1f(loc(gl, p, 'uRef'), f.ground);
-    gl.uniform1f(loc(gl, p, 'uVk'), k * d.relief.land);
-    gl.uniform1f(loc(gl, p, 'uUp'), d.up);
-    gl.uniform1f(loc(gl, p, 'uDown'), d.down);
-    gl.uniform1f(loc(gl, p, 'uTier'), d.tier);
-    gl.uniform1f(loc(gl, p, 'uTrees'), d.relief.trees / d.relief.land);
-    gl.uniform1f(loc(gl, p, 'uHouses'), d.relief.houses / d.relief.land);
-    gl.uniform1f(loc(gl, p, 'uFront'), f.front);
-    gl.uniform1f(loc(gl, p, 'uBand'), d.open.band);
+    this.land(p, f, lv, env);
+    gl.uniform1f(loc(gl, p, 'uStill'), 0);
     gl.uniform1f(loc(gl, p, 'uOpenGlow'), d.open.glow);
-    gl.uniform1f(loc(gl, p, 'uOver'), d.open.overshoot);
     gl.uniform1f(loc(gl, p, 'uShown'), f.shown);
+    gl.uniform1f(loc(gl, p, 'uDrawn'), f.ring);
     gl.uniform1f(loc(gl, p, 'uTime'), time);
     gl.uniform1i(loc(gl, p, 'uSteps'), d.steps);
-    const lz = env.lz > 0.05 ? 1 : 0;
-    const ll = Math.hypot(env.lx * lz, env.ly * lz, lz ? env.lz : 1);
-    gl.uniform3f(loc(gl, p, 'uL'), (env.lx * lz) / ll, (env.ly * lz) / ll, (lz ? env.lz : 1) / ll);
-    gl.uniform3f(loc(gl, p, 'uSun'), env.sunR, env.sunG, env.sunB);
-    gl.uniform1f(loc(gl, p, 'uDay'), env.open ? env.day : 0);
-    gl.uniform1f(loc(gl, p, 'uGlow'), L.glow + L.nightGlow * (1 - (env.open ? env.day : 0)));
-    gl.uniform1f(loc(gl, p, 'uShade'), L.sunShade);
-    gl.uniform1f(loc(gl, p, 'uSides'), L.sides);
     gl.uniform1f(loc(gl, p, 'uPatch'), L.patch);
     gl.uniform1f(loc(gl, p, 'uLeaves'), L.leaves);
-    gl.uniform1f(loc(gl, p, 'uSat'), L.saturation);
     gl.uniform1f(loc(gl, p, 'uSoilDepth'), L.soilDepth);
     gl.uniform3f(loc(gl, p, 'uSoil'), L.soil[0] / 255, L.soil[1] / 255, L.soil[2] / 255);
     gl.uniform2f(loc(gl, p, 'uWater'), L.water.glint, L.water.speed);
     const night = 1 - (env.open ? env.day : 0);
-    gl.uniform3f(loc(gl, p, 'uArc'), L.arcane[0] / 255, L.arcane[1] / 255, L.arcane[2] / 255);
     gl.uniform3f(loc(gl, p, 'uEdge'), L.edgeGlow * (0.6 + 0.4 * night), L.edgeWidth, L.underGlow);
-    gl.uniform4f(loc(gl, p, 'uIsl'), isl.depth, isl.rim, isl.rough, 0);
     gl.uniform3f(loc(gl, p, 'uRock'), isl.rock[0] / 255, isl.rock[1] / 255, isl.rock[2] / 255);
     const ru = d.runes;
     gl.uniform4f(loc(gl, p, 'uRune'), d.radius * ru.radius, ru.width, ru.glyphs, ru.spin);
@@ -157,6 +129,100 @@ export class GpuMiniMap {
     this.label(vp0, f, cx, cy, cz, k, labels);
   }
 
+  /** How wide one block of the land stands in the model (m). */
+  private block(d: MiniMapDef, lv: TerrainLevel): number {
+    return (d.radius * Math.max(d.block, lv.cs)) / d.reach;
+  }
+
+  /** The land itself and the light on it, the same for the standing model and for its blocks on their way. */
+  private land(p: WebGLProgram, f: MiniMapFrame, lv: TerrainLevel, env: Env): void {
+    const gl = this.gl;
+    const d = f.def;
+    const L = d.look;
+    const isl = d.island;
+    const vox = Math.max(d.block, lv.cs);
+    const m = Math.max(1, Math.round(vox / lv.cs));
+    const s = (d.radius * vox) / d.reach;
+    const k = d.radius / d.reach;
+    const cx0 = Math.floor(f.x / vox);
+    const cy0 = Math.floor(f.y / vox);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, lv.tex);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, lv.col);
+    this.year.bind(p);
+    gl.uniform1i(loc(gl, p, 'uH'), 0);
+    gl.uniform1i(loc(gl, p, 'uCol'), 1);
+    gl.uniform2i(loc(gl, p, 'uTex0'), cx0 * m + (m >> 1) - Math.round(lv.ox / lv.cs), cy0 * m + (m >> 1) - Math.round(lv.oy / lv.cs));
+    gl.uniform1i(loc(gl, p, 'uM'), m);
+    gl.uniform2i(loc(gl, p, 'uCell0'), cx0, cy0);
+    gl.uniform2f(loc(gl, p, 'uF'), f.x / vox - cx0, f.y / vox - cy0);
+    gl.uniform1f(loc(gl, p, 'uS'), s);
+    gl.uniform1f(loc(gl, p, 'uR'), d.radius);
+    gl.uniform1f(loc(gl, p, 'uRef'), f.ground);
+    gl.uniform1f(loc(gl, p, 'uVk'), k * d.relief.land);
+    gl.uniform1f(loc(gl, p, 'uUp'), d.up);
+    gl.uniform1f(loc(gl, p, 'uDown'), d.down);
+    gl.uniform1f(loc(gl, p, 'uTier'), d.tier);
+    gl.uniform1f(loc(gl, p, 'uTrees'), d.relief.trees / d.relief.land);
+    gl.uniform1f(loc(gl, p, 'uHouses'), d.relief.houses / d.relief.land);
+    gl.uniform1f(loc(gl, p, 'uFront'), f.front);
+    gl.uniform1f(loc(gl, p, 'uBand'), d.open.band);
+    // Carried in the book it only grows from its middle.
+    gl.uniform2f(loc(gl, p, 'uLate'), d.stream.spread, d.stream.arms);
+    const lz = env.lz > 0.05 ? 1 : 0;
+    const ll = Math.hypot(env.lx * lz, env.ly * lz, lz ? env.lz : 1);
+    gl.uniform3f(loc(gl, p, 'uL'), (env.lx * lz) / ll, (env.ly * lz) / ll, (lz ? env.lz : 1) / ll);
+    gl.uniform3f(loc(gl, p, 'uSun'), env.sunR, env.sunG, env.sunB);
+    gl.uniform1f(loc(gl, p, 'uDay'), env.open ? env.day : 0);
+    gl.uniform1f(loc(gl, p, 'uGlow'), L.glow + L.nightGlow * (1 - (env.open ? env.day : 0)));
+    gl.uniform1f(loc(gl, p, 'uShade'), L.sunShade);
+    gl.uniform1f(loc(gl, p, 'uSides'), L.sides);
+    gl.uniform1f(loc(gl, p, 'uSat'), L.saturation);
+    gl.uniform3f(loc(gl, p, 'uArc'), L.arcane[0] / 255, L.arcane[1] / 255, L.arcane[2] / 255);
+    gl.uniform4f(loc(gl, p, 'uIsl'), isl.depth, isl.rim, isl.rough, 0);
+    gl.uniform1f(loc(gl, p, 'uOver'), d.open.overshoot);
+    gl.uniform2f(loc(gl, p, 'uAt'), f.x, f.y);
+    gl.uniform1f(loc(gl, p, 'uWk'), d.reach / d.radius);
+  }
+
+  /** The blocks on their way between the open book's pages and the model, over everything near, sorted among themselves. */
+  stream(vp0: Float32Array, eye: { x: number; y: number; z: number }, env: Env, f: MiniMapFrame | null, page: PagePlace, time: number): void {
+    const d = f?.def;
+    const lv = d ? this.terrain.heights(levelFor(d.block, d.reach)) : null;
+    if (!f || !d || !lv || f.clock === null || f.clock >= miniSpan(d)) return;
+    const gl = this.gl;
+    const p = this.flying;
+    const S = d.stream;
+    const half = Math.ceil(d.radius / this.block(d, lv)) + 1;
+    gl.useProgram(p);
+    gl.bindVertexArray(this.vao);
+    gl.uniformMatrix4fv(loc(gl, p, 'uVP0'), false, vp0);
+    gl.uniform3f(loc(gl, p, 'uC'), f.x - eye.x, f.y - eye.y, f.base - eye.z);
+    this.land(p, f, lv, env);
+    gl.uniform1f(loc(gl, p, 'uStill'), 1);
+    gl.uniform1i(loc(gl, p, 'uHalf'), half);
+    gl.uniform1f(loc(gl, p, 'uClock'), f.clock);
+    gl.uniform1f(loc(gl, p, 'uBack'), f.back);
+    gl.uniform1f(loc(gl, p, 'uTime'), time);
+    gl.uniform3f(loc(gl, p, 'uStream'), S.delay, S.fly, d.open.seconds);
+    gl.uniform1f(loc(gl, p, 'uSpan'), miniFront(1, d));
+    gl.uniform4f(loc(gl, p, 'uFly'), S.over, S.twist, S.turns, S.tumble);
+    gl.uniform3fv(loc(gl, p, 'uPage'), page.at);
+    gl.uniform3fv(loc(gl, p, 'uPageR'), page.across);
+    gl.uniform3fv(loc(gl, p, 'uPageU'), page.along);
+    gl.uniform3fv(loc(gl, p, 'uOut'), page.out);
+    gl.uniform3fv(loc(gl, p, 'uRight'), page.right);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
+    gl.disable(gl.BLEND);
+    // The nearest sliver of the depth range is theirs alone.
+    gl.depthRange(0, 0.5);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, (2 * half + 1) ** 2);
+    gl.depthRange(0, 1);
+  }
+
   /** The real sky over it (units 2 and 3: the cloud maps), rain, lightning and lit windows. */
   private sky(f: MiniMapFrame, env: Env, skyLo: number, night: number): void {
     const gl = this.gl;
@@ -172,8 +238,6 @@ export class GpuMiniMap {
     const R = d.rain;
     const W = d.lights;
     const on = this.clouds && f.sky ? 1 : 0;
-    gl.uniform2f(loc(gl, p, 'uAt'), f.x, f.y);
-    gl.uniform1f(loc(gl, p, 'uWk'), d.reach / d.radius);
     gl.uniform4f(loc(gl, p, 'uSky'), S.from, S.to, skyLo, S.depth);
     gl.uniform4f(loc(gl, p, 'uSkyLook'), on * S.opacity, on * S.shadow, 0, 0);
     gl.uniform1i(loc(gl, p, 'uSlices'), Math.max(1, Math.min(4, Math.round(S.slices))));

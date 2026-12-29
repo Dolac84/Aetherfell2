@@ -248,6 +248,8 @@ function handleUi(actions: UiAction[]): void {
     } else if (a === 'escape' && performance.now() - unlockedAt < 400) {
       // This Escape already freed the mouse and opened the settings (see below).
     } else {
+      // The map comes out of the runebook: with none there is nothing to open.
+      if (a === 'map' && !ui.mapOpen && !input.runebook()) continue;
       ui.toggle(a);
     }
   }
@@ -324,6 +326,8 @@ function frame(now: number): void {
     if (ui.mapOpen) ui.toggle('map');
   }
   audio.readPages(running ? input.pagesView() : null);
+  input.pouring = running && renderer.miniMap.streaming;
+  audio.pourMap(running ? renderer.miniMap.pour : null, dt);
   audio.readMap(running && input.bookMap, input.mouse.yaw, input.mouse.pitch);
   audio.update(sim.state, sim.tiles, sim.matter, running ? meEntity : null, dt);
   const st = renderer.stats;

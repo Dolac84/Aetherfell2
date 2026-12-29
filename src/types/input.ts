@@ -145,6 +145,23 @@ export interface RingSpot {
   y: number;
 }
 
+/** The full map on its way out of the book or back (render/miniMap.ts `pour`), to be heard and seen. */
+export interface MapPour {
+  /** The land's middle where it stands, and how far out its growing edge is (m). */
+  x: number;
+  y: number;
+  z: number;
+  front: number;
+  /** Going back into the book; and whether the book is wanted out. */
+  back: boolean;
+  on: boolean;
+  clock: number;
+  /** Shares of the land landing (+) or lifting off (-) a second, how thick it streams past the pages (0..1), and all of it standing. */
+  rate: number;
+  flow: number;
+  built: boolean;
+}
+
 /** What the view shows of the runebook held open on the spells you cast lately (input/spellPages.ts turns it, render/entities/viewPages.ts shows it). Places are screen heights from the middle of the view, y down. */
 export interface SpellPagesView {
   /** The latest first. */

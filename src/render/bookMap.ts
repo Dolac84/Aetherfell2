@@ -21,6 +21,16 @@ export interface Lens {
   aspect: number;
 }
 
+/** The open pages as they are held: their middle and half their size in screen heights, how far off they are (m), their angle to the line of sight. */
+export interface OpenPages {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  tilt: number;
+}
+
 export interface HeldMap {
   frame: MiniMapFrame;
   view: CamBasis;
@@ -53,6 +63,31 @@ export function mapView(p: MapPose, yaw: number, lens: Lens): { view: CamBasis; 
       const z = Math.max(0.1, dot(q, fwd)) * span;
       return { x: dot(q, right) / z, y: -dot(q, up) / z };
     },
+  };
+}
+
+/** The open pages in the world, from the eye: their middle, half their width and height, the way out of them, and the view's right. */
+export interface PagePlace {
+  at: V3;
+  across: V3;
+  along: V3;
+  out: V3;
+  right: V3;
+}
+
+/** The pages as they are held (`OpenPages`), set into the world the camera sees; with no book out they are down by your side. */
+export function pagePlace(p: OpenPages | null, cam: CamBasis): PagePlace {
+  const o = p ?? { x: -0.25, y: 0.75, z: 0.5, w: 0.01, h: 0.01, tilt: 1 };
+  const span = 2 * cam.tanY * o.z;
+  const { fwd, right, up } = cam;
+  const mix = (r: number, u: number, f: number): V3 => [0, 1, 2].map((i) => (right[i] as number) * r + (up[i] as number) * u + (fwd[i] as number) * f) as unknown as V3;
+  return {
+    at: mix(o.x * span, -o.y * span, o.z),
+    across: mix(o.w * span, 0, 0),
+    along: mix(0, o.h * span * Math.sin(o.tilt), o.h * span * Math.cos(o.tilt)),
+    // Up off the page and away from you, never into your face.
+    out: mix(0.04, 0.42, 0.62),
+    right,
   };
 }
 

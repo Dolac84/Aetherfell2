@@ -1,6 +1,7 @@
 // The art and sound judge, in the browser page it opens: plays one ask through the game's own GameAudio into a buffer, on a clock moved by hand
 import { CONTENT, thingDef } from '../../src/content';
 import { GameAudio } from '../../src/audio/gameAudio';
+import { MiniMap } from '../../src/render/miniMap';
 import { AMBIENT_SOUNDS } from '../../src/audio/ambientSounds';
 import { playPart } from '../../src/audio/sfx/part';
 import { type Ask, eventOf, flatWorld, stage } from './stage';
@@ -62,6 +63,20 @@ async function play(ask: Ask, events: readonly string[], secs: number, take: num
       const up = at >= 0 && at < open;
       if (name === 'recentSpells') return a.readPages(up ? { rows, known: CONTENT.runeOrder, pen: { x: 0, y: 0 }, over: null, shown: 0, since: at, picked: false } : null);
       a.readMap(up, Math.max(0, at - 1) * 1.6, 0);
+    };
+  } else if (name === 'fullMap') {
+    const map = new MiniMap();
+    const shut = secs - 1.6;
+    let up = false;
+    fire = () => undefined;
+    held = (at) => {
+      if (at < 0) return;
+      map.open = at < shut;
+      map.step(TICK, sim.state, me, me.pos.x, me.pos.y, me.z, me.z);
+      const p = map.pour;
+      if (!!p?.on !== up) a.onEvent(eventOf(up ? 'bookShut' : 'bookRaised', st, {}), sim.state, me.id);
+      up = !!p?.on;
+      a.pourMap(p, TICK);
     };
   } else if (live) fire = () => undefined;
   else throw new Error(`'${name}' makes no sound: an event, 'voice who= what=', 'music style=', 'world', or one of ${Object.keys(AMBIENT_SOUNDS).join(', ')}`);

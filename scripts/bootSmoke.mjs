@@ -106,6 +106,8 @@ try {
   await p.click('[data-a=solo]', { noWaitAfter: true });
   await p.click('[data-m=go]', { noWaitAfter: true });
   at = 'the first world';
+  // Every new journey is another world: a page that hangs in one can only be looked into by its seed.
+  p.evaluate(() => window.noGrave.sim().state.seed).then((s) => { at = at.replace(/^the first world$/, `the first world, seed ${s}`); }, () => {});
   const seen = await goneIn(1);
   if (seen > 25) await fail(`the world ran ${seen} steps unseen`, b);
   await frames(3); // shaders are checked on the first drawn frames; more frames only cost minutes on CI's software GPU

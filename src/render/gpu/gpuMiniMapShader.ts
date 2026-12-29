@@ -16,70 +16,29 @@ import { SKY_READ } from './gpuSkyMapShader';
 export const MINI_MARKS = 40;
 export const MINI_MOTES = 32;
 
-export const MINI_VS = `#version 300 es
-uniform mat4 uVP0; uniform vec3 uC; uniform vec3 uLo; uniform vec3 uHi;
-out vec3 vRel;
-const int IDX[36] = int[36](0,2,6, 0,6,4, 1,5,7, 1,7,3, 0,4,5, 0,5,1, 2,3,7, 2,7,6, 0,1,3, 0,3,2, 4,6,7, 4,7,5);
-void main(){
-  int c = IDX[gl_VertexID];
-  vec3 k = vec3(float(c & 1), float((c >> 1) & 1), float((c >> 2) & 1));
-  vRel = uC + mix(uLo, uHi, k);
-  gl_Position = uVP0 * vec4(vRel, 1.0);
-}`;
-
-export const MINI_FS = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-uniform mat4 uVP0; uniform vec3 uC; uniform vec3 uLo; uniform vec3 uHi; uniform vec2 uLand;
-uniform sampler2D uH; uniform sampler2D uCol;
+/** What tells a block of the land from another, for every shader that draws them. */
+export const MINI_LAND = `uniform sampler2D uH; uniform sampler2D uCol;
 uniform ivec2 uTex0; uniform int uM; uniform ivec2 uCell0; uniform vec2 uF;
 uniform float uS, uR, uRef, uVk, uUp, uDown, uTier, uTrees, uHouses;
-uniform float uFront, uBand, uOver, uShown, uTime, uFloor; uniform int uSteps;
-uniform vec3 uL; uniform vec3 uSun; uniform float uDay;
-uniform float uGlow, uShade, uSides, uPatch, uLeaves, uSat, uSoilDepth;
-uniform vec3 uSoil; uniform vec2 uWater;
-uniform vec3 uArc; uniform vec3 uEdge; uniform float uOpenGlow;
-uniform vec4 uIsl; uniform vec3 uRock;
-uniform vec4 uRune; uniform vec2 uRuneLook;
-uniform vec4 uMote[${MINI_MOTES}]; uniform int uMotes; uniform vec2 uMoteLook;
-uniform vec4 uMark[${MINI_MARKS}]; uniform vec3 uMarkCol[5]; uniform int uMarks;
-uniform vec4 uBeam; uniform float uOrb; uniform vec4 uYou;
-uniform vec2 uAt; uniform float uWk; uniform vec4 uSky; uniform vec4 uSkyLook; uniform int uSlices;
-uniform vec4 uRain; uniform vec3 uRainCol; uniform vec4 uLamp; uniform float uLampShare; uniform float uFlash;
-${SKY_READ(CONTENT.sky.layers.length, CONTENT.sky.look.map.length)}
-in vec3 vRel; out vec4 o;
+uniform float uFront, uBand, uOver, uStill; uniform vec2 uLate;
+uniform vec4 uIsl; uniform vec2 uAt; uniform float uWk;`;
 
-${YEAR_SHADER}
-struct Cell { float top; float bot; float q; vec4 col; vec3 h; float d; float r; };
+/** After MINI_LAND and YEAR_SHADER. `uStill`: a column not yet begun is still told of. */
+export const MINI_CELL = `struct Cell { float top; float bot; float q; vec4 col; vec3 h; float d; float r; };
 
 float hash(ivec2 c){ uint h = uint(c.x) * 1664525u ^ uint(c.y) * 22695477u; h ^= h >> 13; h *= 1274126177u; h ^= h >> 16; return float(h & 65535u) / 65535.0; }
-float hash1(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
 // Rise with an overshoot (back-out): 0 at q 0, 1 at q 1.
 float grow(float q){ float t = q - 1.0; return 1.0 + (uOver + 1.0) * t * t * t + uOver * t * t; }
-float band(float x, float at, float w){ return 1.0 - smoothstep(0.0, w, abs(x - at)); }
-// World spot under a point of the model (metres from its middle), and the model height of a world height in the cloud slab.
-vec2 worldOf(vec2 mp){ return uAt + mp * uWk; }
-float slabZ(float w){ return uSky.z + (w - uSky.x) / (uSky.y - uSky.x) * uSky.w; }
-// skyWeather rainFrom: how hard the thickest rain layer over world spot w rains (0..1).
-float rainOver(vec2 w){
-  float r = 0.0;
-  for (int l = 0; l < ${CONTENT.sky.layers.length}; l++){
-    if (uLC[l].w < 0.5) continue;
-    Col c = colOf(l, mapAt(l, w - uDrift));
-    if (c.e <= 0.0 || c.wet <= 0.01) continue;
-    float from = uRain.w * (1.0 - 0.4 * c.wet);
-    r = max(r, clamp((densOf(l, c.e) - from) / (1.0 - from), 0.0, 1.0) * (0.4 + 0.6 * c.wet));
-  }
-  return r;
-}
-
+// How far out the growing edge must be to reach a column: later in the arms of a spiral, and each a little its own.
+float lateAt(vec2 mc, float r){ float d = length(mc); return d + uLate.x * (0.45 * r + 0.55 * fract(atan(mc.y, mc.x) / 6.2832 * uLate.y + d * 0.45)); }
 // One block's column (from its rocky foot to its top, in blocks over the base) and its look; none when not standing yet.
 Cell cellAt(ivec2 c){
   Cell k;
   vec2 mc = (vec2(c) + 0.5 - uF) * uS;
   k.d = length(mc);
-  k.q = clamp((uFront - k.d) / uBand, 0.0, 1.0);
+  k.q = clamp((uFront - lateAt(mc, hash(c + uCell0))) / uBand, 0.0, 1.0);
   k.top = -1e9; k.bot = 0.0; k.col = vec4(0.0); k.h = vec3(0.0); k.r = hash(c + uCell0);
-  if (k.d > uR || k.q <= 0.0) return k;
+  if (k.d > uR || (k.q <= 0.0 && uStill < 0.5)) return k;
   ivec2 t = clamp(uTex0 + c * uM, ivec2(0), textureSize(uH, 0) - 1);
   vec4 ha = texelFetch(uH, t, 0); k.h = vec3(ha.rg, abs(ha.b) < 64.0 ? ha.b : 0.0); // (64 on: gpuShore)
   k.col = texelFetch(uCol, t, 0);
@@ -100,6 +59,56 @@ Cell cellAt(ivec2 c){
   k.top = max(bot + uTier, floor(top / uTier + 0.5) * uTier);
   k.bot = bot;
   return k;
+}`;
+
+export const MINI_VS = `#version 300 es
+uniform mat4 uVP0; uniform vec3 uC; uniform vec3 uLo; uniform vec3 uHi;
+out vec3 vRel;
+const int IDX[36] = int[36](0,2,6, 0,6,4, 1,5,7, 1,7,3, 0,4,5, 0,5,1, 2,3,7, 2,7,6, 0,1,3, 0,3,2, 4,6,7, 4,7,5);
+void main(){
+  int c = IDX[gl_VertexID];
+  vec3 k = vec3(float(c & 1), float((c >> 1) & 1), float((c >> 2) & 1));
+  vRel = uC + mix(uLo, uHi, k);
+  gl_Position = uVP0 * vec4(vRel, 1.0);
+}`;
+
+export const MINI_FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform mat4 uVP0; uniform vec3 uC; uniform vec3 uLo; uniform vec3 uHi; uniform vec2 uLand;
+${MINI_LAND}
+uniform float uShown, uDrawn, uTime, uFloor; uniform int uSteps;
+uniform vec3 uL; uniform vec3 uSun; uniform float uDay;
+uniform float uGlow, uShade, uSides, uPatch, uLeaves, uSat, uSoilDepth;
+uniform vec3 uSoil; uniform vec2 uWater;
+uniform vec3 uArc; uniform vec3 uEdge; uniform float uOpenGlow;
+uniform vec3 uRock;
+uniform vec4 uRune; uniform vec2 uRuneLook;
+uniform vec4 uMote[${MINI_MOTES}]; uniform int uMotes; uniform vec2 uMoteLook;
+uniform vec4 uMark[${MINI_MARKS}]; uniform vec3 uMarkCol[5]; uniform int uMarks;
+uniform vec4 uBeam; uniform float uOrb; uniform vec4 uYou;
+uniform vec4 uSky; uniform vec4 uSkyLook; uniform int uSlices;
+uniform vec4 uRain; uniform vec3 uRainCol; uniform vec4 uLamp; uniform float uLampShare; uniform float uFlash;
+${SKY_READ(CONTENT.sky.layers.length, CONTENT.sky.look.map.length)}
+in vec3 vRel; out vec4 o;
+
+${YEAR_SHADER}
+${MINI_CELL}
+float hash1(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
+float band(float x, float at, float w){ return 1.0 - smoothstep(0.0, w, abs(x - at)); }
+// World spot under a point of the model (metres from its middle), and the model height of a world height in the cloud slab.
+vec2 worldOf(vec2 mp){ return uAt + mp * uWk; }
+float slabZ(float w){ return uSky.z + (w - uSky.x) / (uSky.y - uSky.x) * uSky.w; }
+// skyWeather rainFrom: how hard the thickest rain layer over world spot w rains (0..1).
+float rainOver(vec2 w){
+  float r = 0.0;
+  for (int l = 0; l < ${CONTENT.sky.layers.length}; l++){
+    if (uLC[l].w < 0.5) continue;
+    Col c = colOf(l, mapAt(l, w - uDrift));
+    if (c.e <= 0.0 || c.wet <= 0.01) continue;
+    float from = uRain.w * (1.0 - 0.4 * c.wet);
+    r = max(r, clamp((densOf(l, c.e) - from) / (1.0 - from), 0.0, 1.0) * (0.4 + 0.6 * c.wet));
+  }
+  return r;
 }
 
 void main(){
@@ -194,7 +203,7 @@ void main(){
   }
   vec3 glow = vec3(0.0);
   float tGlow = t1;
-  float fade = smoothstep(0.0, 0.3, uShown);
+  float fade = smoothstep(0.0, 0.3, uDrawn);
   // Runes on the ground beneath: two rings and a band of glyphs, turning slowly, drawn round as it opens.
   if (dir.z < -1e-4) {
     float tf = (uFloor - ro.z) / dir.z;
@@ -216,7 +225,7 @@ void main(){
         float s4 = step(0.7, fract(hb * 29.0)) * band(length(vec2(u - 0.5, (v - 0.5) * 0.6)), 0.28, sw);
         g += max(max(s1, s2), max(s3, s4)) * smoothstep(0.0, 0.15, v) * smoothstep(1.0, 0.85, v);
       }
-      float drawn = smoothstep(0.0, 0.02, uShown * 1.3 - fract(ang + 0.25));
+      float drawn = smoothstep(0.0, 0.02, uDrawn * 1.3 - fract(ang + 0.25));
       float k = uRuneLook.x * g * drawn * (0.8 + 0.2 * sin(uTime * 2.0 + ang * 25.0));
       glow += uArc * k;
       if (k > 0.05) tGlow = min(tGlow, tf);

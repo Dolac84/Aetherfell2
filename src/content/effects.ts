@@ -37,6 +37,8 @@ export const EFFECTS: Record<string, BurstDef> = {
   skillRise: { kind: 'magic', count: 20, speed: 0.7, colour: 0xffdc78, colourTo: 0xfff8dc, glow: true, life: 1.4, size: 0.05 },
   runeRise: { kind: 'magic', count: 24, speed: 0.8, colour: 0x78c8ff, colourTo: 0xd8a8ff, glow: true, life: 1.6, size: 0.05 },
   pageSnap: { kind: 'dust', count: 9, speed: 1.6, colour: 0xd8c49a, colourTo: 0xb8a482, life: 0.5, size: 0.05 },
+  mapGrit: { kind: 'dust', count: 6, speed: 0.5, colour: 0x9a8c74, colourTo: 0x6e7a58, life: 0.55, size: 0.03 },
+  mapSpark: { kind: 'magic', count: 6, speed: 0.6, colour: 0x78c8ff, colourTo: 0xd8a8ff, glow: true, life: 0.7, size: 0.02 },
   tuneMote: { kind: 'magic', count: 5, speed: 0.4, colour: 0xffd890, colourTo: 0xb8d8ff, glow: true, life: 1.8, size: 0.065 },
   coinGlint: { kind: 'spark', count: 4, speed: 0.9, colour: 0xf4f0e0, colourTo: 0xffe08c, glow: true, life: 0.25, size: 0.03 },
   voiceRing: { kind: 'magic', count: 14, speed: 1.6, colour: 0xfff0d0, colourTo: 0xc08a58, glow: true, life: 0.8, size: 0.05 },

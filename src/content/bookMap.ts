@@ -13,7 +13,8 @@ export const BOOK_MAP: MiniMapDef = {
   runes: { ...MINI_MAP.runes, radius: 1.12, width: 0.05, glyphs: 32, spin: 60 },
   motes: { ...MINI_MAP.motes, size: 0.022, height: 1.4, rise: 0.25, spin: 24 },
   marks: { ...MINI_MAP.marks, beam: 0.035, beamHeight: 0.8, orb: 0.06, you: 0.17, names: 4 },
-  open: { ...MINI_MAP.open, glow: 0.6 },
+  open: { ...MINI_MAP.open, band: 0.8, glow: 0.6 },
+  stream: { ...MINI_MAP.stream, spread: 0 },
   sky: { ...MINI_MAP.sky, opacity: 0.3, shadow: 0.55, gap: 0.12, depth: 0.25 },
 };
 
@@ -35,6 +36,8 @@ export const BOOK_MAP_HOLD = {
   radius: 0.235,
   /** The land climbs out of the page `after` s into the opening, for `rise` s, and is drawn back in within `fold` s. */
   open: { after: 0.1, rise: 0.55, fold: 0.14 },
+  /** How the book is held while the full map streams out of it or back in: lying open, held out low to the left, shaking with the flow (m) and pushed back by it (m). */
+  pour: { x: -0.055, y: -0.155, z: 0.5, size: 0.42, tilt: 0.72, shake: 0.0022, push: 0.035, flutter: 2.6 },
   /** The land's own level under you is followed this fast (1/s), so a step up a wall does not jolt it. */
   level: 2.5,
   /** North's letter stands this far out against the land's radius. */

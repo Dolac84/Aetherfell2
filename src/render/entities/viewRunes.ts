@@ -2,7 +2,7 @@
 import type { Entity, RuneId, SpellPagesView, ViewmodelDef } from '../../types';
 import { BOOK_MAP, BOOK_MAP_HOLD as M, CONTENT, PAGES, composeSpell, spellKey } from '../../content';
 import { RUNE_SHOW as S } from '../../content/runeShow';
-import { mapFacing, mapView, type Lens, type MapPose } from '../bookMap';
+import { mapFacing, mapView, type Lens, type MapPose, type OpenPages } from '../bookMap';
 import type { MiniLabel } from '../miniMap';
 import { camBasis } from '../gpu/glUtil';
 import { glowDisc, type Surface } from '../vfx/glow';
@@ -54,8 +54,21 @@ export interface RuneLayout {
   pages?: PagesSeen;
   /** The small map over the open pages: how it lies, where north's letter goes, how fast it turns (rad/s) and the names on it. */
   map?: MapPose & { lens: Lens; north: P2; turn: number; labels: readonly MiniLabel[] };
+  /** The open pages, while the full map streams out of them or back. */
+  open?: OpenPages & { flow: number; back: boolean };
   time: number;
   dt: number;
+}
+
+/** How the book is held under your eyes, by what it is open for. */
+interface Hold {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  tilt: number;
+  shade: number;
+  lit: number;
 }
 
 const clamp = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
@@ -92,9 +105,9 @@ export class ViewRunes {
   /** The pages last shown (kept while the book shuts on them), and the row that was on the left one. */
   private pages: SpellPagesView | null = null;
   private turned = -1;
-  /** How much of the book's place is the map's (0..1), how far it faces you, and where you looked last. */
-  private under = 0;
-  private facing = 0;
+  /** How it is held, on its way to how what it is open for wants it, and where you looked last. */
+  private hold: Hold | null = null;
+  private spread: OpenPages | null = null;
   private pose: MapPose | null = null;
   private yaw = 0;
   /** This frame's drawing in the air, or null with the book down. */
@@ -117,14 +130,10 @@ export class ViewRunes {
     const show = this.show;
     if (f.runes) this.lens = { fov: f.runes.fov, aspect: f.runes.aspect };
     const pages = f.runes?.pages ?? null;
-    const looks = camBasis(f.yaw, f.pitch, this.lens.fov, 1).fwd[2];
-    const facing = mapFacing(Math.asin(clamp(looks, 1)));
-    const fresh = !show.busy;
-    show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel, pages ? 'read' : f.runes?.map ? 'map' : null);
-    const mapped = show.phase === 'map';
-    if (fresh) this.under = Number(mapped);
-    else if (show.phase !== 'shut') this.under += (Number(mapped) - this.under) * (1 - Math.exp(-f.dt * M.tilt.rate));
-    this.facing = fresh ? facing : this.facing + (facing - this.facing) * (1 - Math.exp(-f.dt * M.tilt.rate));
+    show.step(f.runes?.view ?? null, f.dt, !!e.actor?.sheet.channel, pages ? 'read' : f.runes?.map ? 'map' : f.runes?.pour ? 'pour' : null);
+    const pour = show.phase === 'pour' ? (f.runes?.pour ?? null) : null;
+    if (pour) show.pour(pour.flow, pour.back, f.dt);
+    this.held(hands.read, f, pour?.flow ?? 0);
     if (pages) this.pages = pages;
     else if (show.phase !== 'shut') this.pages = null;
     const read = this.pages;
@@ -158,6 +167,7 @@ export class ViewRunes {
       const turn = Math.atan2(Math.sin(f.yaw - this.yaw), Math.cos(f.yaw - this.yaw)) / Math.max(f.dt, 1 / 240);
       this.layout.map = { ...p, lens, north: mapView(p, f.yaw, lens).at([0, -M.north * BOOK_MAP.radius, 0]), turn, labels: [] };
     }
+    if (pour && this.spread) this.layout.open = { ...this.spread, ...pour };
     this.yaw = f.yaw;
     if (read) {
       const core = legible(this.made.core);
@@ -165,6 +175,27 @@ export class ViewRunes {
     }
     // One hand has enough to do with the book: the runes follow the look alone.
     if (!lone) this.pen(vp, hands, focal, light, look, f.dt);
+  }
+
+  /** Under the small map it faces you as you look down and sinks, lying back, as you look up; while the full one streams it is held out low, shaking with the flow. */
+  private held(R: ViewmodelDef['hands']['read'], f: ViewFrame, flow: number): void {
+    const phase = this.show.phase;
+    if (phase === 'shut' || phase === 'down' || phase === 'open') {
+      if (phase === 'down') this.hold = null;
+      return;
+    }
+    let to: Hold = { x: R.x, y: R.y, z: R.z, size: R.size, tilt: Math.PI / 2, shade: PAGES.swing.shade, lit: 0.18 };
+    if (phase === 'map') {
+      const q = mapFacing(Math.asin(clamp(camBasis(f.yaw, f.pitch, this.lens.fov, 1).fwd[2], 1)));
+      const of = (a: number, b: number): number => a + (b - a) * q;
+      to = { x: of(M.up.x, M.down.x), y: of(M.up.y, M.down.y), z: M.z, size: M.size, tilt: of(M.tilt.up, M.tilt.down), shade: M.shade, lit: 0.05 };
+    } else if (phase === 'pour') {
+      const by = M.pour.shake * (0.25 + flow);
+      to = { ...M.pour, x: M.pour.x + Math.sin(f.time * 71) * by, y: M.pour.y + Math.sin(f.time * 57 + 1) * by, shade: 1, lit: 0.12 };
+    }
+    const h = this.hold;
+    const k = 1 - Math.exp(-f.dt * (phase === 'pour' ? 40 : M.tilt.rate));
+    this.hold = h ? { x: h.x + (to.x - h.x) * k, y: h.y + (to.y - h.y) * k, z: h.z + (to.z - h.z) * k, size: h.size + (to.size - h.size) * k, tilt: h.tilt + (to.tilt - h.tilt) * k, shade: h.shade + (to.shade - h.shade) * k, lit: h.lit + (to.lit - h.lit) * k } : to;
   }
 
   /** `m`: 1 with the book in the left hand, -1 in the right. Covers and leaves swung on the spine, and the hand that holds it. Returns the pages' middle (screen heights from the middle of the view). */
@@ -177,13 +208,7 @@ export class ViewRunes {
     const at = (a: number, b: number): number => a + (b - a) * u;
     // Held out to be drawn in, or brought under your eyes to be read.
     const r = show.reading;
-    // Under the map it faces you as you look down and sinks, lying back, as you look up.
-    const w = this.under;
-    const q = Math.max(0, Math.min(1, this.facing));
-    const of = (a: number, b: number): number => a + (b - a) * w;
-    const tilt = of(Math.PI / 2, M.tilt.up + (M.tilt.down - M.tilt.up) * q);
-    const R = hands.read;
-    const by = { ...R, x: of(R.x, M.up.x + (M.down.x - M.up.x) * q), y: of(R.y, M.up.y + (M.down.y - M.up.y) * q), z: of(R.z, M.z), size: of(R.size, M.size) };
+    const by = { ...hands.read, ...(this.hold ?? { tilt: Math.PI / 2, shade: PAGES.swing.shade, lit: 0.18 }) };
     const near = (a: number, b: number): number => a + (b - a) * r;
     const p = { x: at(def.from.x, near(def.to.x, by.x)) * m + moved.x + this.lean.x, y: at(def.from.y, near(def.to.y, by.y)) + moved.y + this.lean.y - back * 0.7, z: Math.max(0.16, at(def.from.z, near(def.to.z, by.z)) - back) };
     const sc = (focal * H) / p.z;
@@ -200,16 +225,17 @@ export class ViewRunes {
     const cy = my - s * over;
     if (cy - side > H) return middle;
     const { cover, leaf, page: clear } = bookArt();
-    const lies = Math.PI / 2 + (tilt - Math.PI / 2) * Math.max(0, Math.min(1, r));
+    const lies = Math.PI / 2 + (by.tilt - Math.PI / 2) * Math.max(0, Math.min(1, r));
     // A page lying back is seen as it truly would be: `deep` is how much farther each part of it is along the spine.
     const deep = (side / sc / p.z) * Math.cos(lies);
     const taper = by.taper * Math.max(0, r) + (deep / (1 - deep * mid)) * LEAF.head;
     const wide = 1 + (taper / LEAF.head) * mid;
     const long = Math.sin(lies);
-    this.pose = w > 0.02 && show.risen > 0 ? { ...middle, r: (M.radius * side) / H, tilt: lies, k: show.risen } : null;
-    const shade = 1 - (1 - of(PAGES.swing.shade, M.shade)) * Math.max(0, Math.min(1, r)) * Math.max(0, Math.min(1, show.open));
+    this.spread = { ...middle, z: p.z, w: (LEAF.wide * side * 0.8) / H, h: ((LEAF.head - LEAF.foot) * side * 0.4) / H, tilt: lies };
+    this.pose = show.risen > 0 ? { ...middle, r: (M.radius * side) / H, tilt: lies, k: show.risen } : null;
+    const shade = 1 - (1 - by.shade) * Math.max(0, Math.min(1, r)) * Math.max(0, Math.min(1, show.open));
     const glow = this.made.core;
-    const lit = of(0.18, 0.05) * Math.min(1, Math.max(0, show.open)) + 0.5 * show.pulse;
+    const lit = by.lit * Math.min(1, Math.max(0, show.open)) + 0.5 * show.pulse;
     // `turn` 0 lies on the right, 1 has swung over to the left; edge on (a half) it stands toward you, so it looks taller.
     const page = (art: HeldSprite, turn: number, dim: number): void => {
       const a = (0.12 + turn * 0.76) * Math.PI;

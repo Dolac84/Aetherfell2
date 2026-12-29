@@ -22,8 +22,10 @@ class Spring {
   }
 }
 
-/** `read`: held open under your eyes on the spells you cast lately; `map`: under the small map. */
-export type ShowPhase = 'down' | 'open' | 'read' | 'map' | 'shut';
+/** `read`: held open under your eyes on the spells you cast lately; `map`: under the small map; `pour`: the full map streams out of it or back in. */
+export type ShowPhase = 'down' | 'open' | 'read' | 'map' | 'pour' | 'shut';
+export type Held = 'read' | 'map' | 'pour';
+const HELD: ReadonlySet<ShowPhase> = new Set<ShowPhase>(['read', 'map', 'pour']);
 const BLANK: RuneDrawView = { yaw: 0, pitch: 0, spots: [], radius: 0.24, pen: { x: 0, y: 0 }, links: [], over: null };
 
 export class RuneShow {
@@ -72,7 +74,7 @@ export class RuneShow {
   }
 
   /** `quick`: a spell is already being cast, so the hand is wanted. `on`: open on its pages, or under the map. */
-  step(view: RuneDrawView | null, dt: number, quick: boolean, on: 'read' | 'map' | null = null): void {
+  step(view: RuneDrawView | null, dt: number, quick: boolean, on: Held | null = null): void {
     if (view) this.follow(view);
     else if (on) {
       if (this.phase !== on) this.enter(on);
@@ -80,7 +82,7 @@ export class RuneShow {
     if (this.phase === 'down') return;
     const was = this.t;
     this.t += dt;
-    const paged = this.phase === 'read' || this.phase === 'map';
+    const paged = HELD.has(this.phase);
     if (this.phase !== 'map') this.land = Math.max(0, this.land - dt / M.open.fold);
     else if (this.t > M.open.after) {
       const low = this.land < 1;
@@ -143,7 +145,7 @@ export class RuneShow {
       this.openT = this.t;
       this.sunk = this.spread;
     }
-    if (phase === 'read' || phase === 'map') this.pages = true;
+    if (HELD.has(phase)) this.pages = true;
     if (phase === 'open') this.pages = false;
     if (this.pages && !this.view) this.view = BLANK;
     if (phase === 'shut' && this.pages) {
@@ -224,10 +226,25 @@ export class RuneShow {
     return this.phase === 'map' ? Math.max(0, backOut(this.land)) : 1 - (1 - this.land) ** 3;
   }
 
+  /** Blocks hurry through the pages: they turn over and over, forward as it all goes out and back as it comes home. */
+  private riffled(i: number): number {
+    const k = (((this.fluttered + i / P.leaves.n) % 1) + 1) % 1;
+    return k * k * (3 - 2 * k);
+  }
+  private fluttered = 0;
+
+  /** The stream's push on the book this moment: `flow` 0..1. */
+  pour(flow: number, back: boolean, dt: number): void {
+    this.fluttered += (back ? -1 : 1) * M.pour.flutter * (0.35 + 0.65 * flow) * dt;
+    this.kick.v += M.pour.push * flow * S.recoil.stiff * dt;
+    if (flow > 0.05) this.pulse = Math.max(this.pulse, 0.55 * flow);
+  }
+
   /** How far over leaf `i` has turned on its way to the pages, 0..1. */
   leaf(i: number): number {
     if (!this.pages) return 0;
-    const k = clamp01((Math.max(this.readT, this.phase === 'read' || this.phase === 'map' ? this.t : 0) - i * P.leaves.step) / P.leaves.turn);
+    if (this.phase === 'pour') return this.riffled(i);
+    const k = clamp01((Math.max(this.readT, HELD.has(this.phase) ? this.t : 0) - i * P.leaves.step) / P.leaves.turn);
     return k * k * (3 - 2 * k);
   }
 }

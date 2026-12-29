@@ -17,6 +17,6 @@ export interface ViewFrame {
   wind: { readonly x: number; readonly y: number };
   /** Afloat in deep water. */
   swim?: boolean;
-  /** Your runebook raised: the ring of runes, the pen and the line drawn, the pages of spells cast lately, or the small map over it; `fov`/`aspect` place them as the world camera does. */
-  runes?: { view: RuneDrawView | null; pages?: SpellPagesView | null; map?: boolean; fov: number; aspect: number } | null;
+  /** Your runebook raised: the ring of runes, the pen and the line drawn, the pages of spells cast lately, the small map over it, or the full map streaming out of it or back (`flow` 0..1 how thick); `fov`/`aspect` place them as the world camera does. */
+  runes?: { view: RuneDrawView | null; pages?: SpellPagesView | null; map?: boolean; pour?: { flow: number; back: boolean } | null; fov: number; aspect: number } | null;
 }

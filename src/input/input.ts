@@ -57,6 +57,8 @@ export class InputSystem {
   recent: () => readonly (readonly RuneId[])[] = () => [];
   /** The runebook held open on them. */
   private readonly pages = new SpellPages();
+  /** Set by main: the full map is streaming out of the book, or back in. */
+  pouring = false;
   /** Or under the small map. */
   private readonly hold = new MapHold();
   /** A mouse button used on the book swings or guards nothing until it is let go. */
@@ -290,7 +292,7 @@ export class InputSystem {
       grab: this.latched.grab,
       cast: this.latched.cast,
       prepare: this.prepare,
-      drawing: this.book.up ? [...this.book.links] : this.pages.up || this.hold.up ? [] : null,
+      drawing: this.book.up ? [...this.book.links] : this.pages.up || this.hold.up || this.pouring ? [] : null,
       useItem: this.useItem,
       dropItem: this.dropItem,
       throwItem: this.throwItem,
