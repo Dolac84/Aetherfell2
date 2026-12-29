@@ -1,4 +1,5 @@
 // Crafts: stations taken, fed and worked, and each craft moved through air (flying.ts) or water (floating.ts) by what they say
+import { handle, holdOf } from '../handling';
 import type { CraftDef, Entity, InputSnapshot, SimContext, SimSystem, StationAxis, StationDef } from '../../types';
 import { bagOf, countItem, removeItem } from '../../types';
 import { aName, itemDef, thingDef } from '../../content';
@@ -43,6 +44,7 @@ export const craftSystem: SimSystem = (ctx: SimContext) => {
     else if (st.lets) letGo(ctx, pl, t, st.lets);
     else if (t.control.by !== null && state.entities.get(t.control.by)?.player?.station === t.id) ctx.emit({ type: 'notice', player: pl.id, text: 'Someone is already there.' });
     else {
+      handle(ctx, pl, 'grip', holdOf(pl, t, thingDef(content, t.def).body, 0.8), { thing: t.id });
       t.control.by = pl.id;
       p.station = t.id;
       ctx.emit({ type: 'station', entity: pl.id, station: t.id, act: 'take' });
@@ -126,6 +128,7 @@ function feed(ctx: SimContext, pl: Entity, t: Entity, st: StationDef): void {
   if (countItem(bagOf(pl), f.item) === 0) ctx.emit({ type: 'notice', player: pl.id, text: `It needs ${aName(name)}, and you have none.` });
   else if (t.control.v > f.max - f.amount / 2) ctx.emit({ type: 'notice', player: pl.id, text: `The ${thingDef(ctx.content, t.def).name} is full.` });
   else {
+    handle(ctx, pl, 'lay', holdOf(pl, t, thingDef(ctx.content, t.def).body, 0.7), { item: f.item, thing: t.id });
     removeItem(bagOf(pl), f.item, 1);
     t.control.v = Math.min(f.max, t.control.v + f.amount);
     ctx.emit({ type: 'station', entity: pl.id, station: t.id, act: 'feed' });

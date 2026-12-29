@@ -1,7 +1,8 @@
 // Giving someone what they can use, out of your hand into theirs: they eat it, wear it, hold it, and think of you for it (rules.gifts); and folk who like you do the same for you
+import { handle, holdOf } from '../handling';
 import type { DialogueOption, Entity, GiftDef, ItemId, SimContext, SimState } from '../../types';
 import { TICK_RATE, addItem, bagOf, countItem, removeItem } from '../../types';
-import { fillText, isYoung, itemDef, sway, thingDef, wardOf } from '../../content';
+import { bodyOf, fillText, isYoung, itemDef, sway, thingDef, wardOf } from '../../content';
 import { bookHere } from '../homes';
 import { kinOf } from '../kin';
 import { act } from '../acting';
@@ -68,6 +69,7 @@ function handOver(ctx: SimContext, from: Entity, to: Entity, id: ItemId, n: numb
   addItem(bagOf(to), id, n);
   from.angle = from.player ? from.angle : Math.atan2(to.pos.y - from.pos.y, to.pos.x - from.pos.x);
   if (!to.player) to.angle = Math.atan2(from.pos.y - to.pos.y, from.pos.x - to.pos.x);
+  handle(ctx, from, 'give', holdOf(from, to, bodyOf(ctx.content, ctx.state.tick, to), 0.6), { item: id });
   act(ctx.state, from, 'offer', 1.2);
   act(ctx.state, to, 'offer', 1.2);
   ctx.emit({ type: 'dealt', a: from.id, b: to.id, coin: id === ctx.content.rules.currency, x: to.pos.x, y: to.pos.y, z: to.z });

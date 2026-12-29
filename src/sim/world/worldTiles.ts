@@ -384,6 +384,8 @@ export class WorldTiles implements TileAccess {
     const wet = TILES[c.kind[i] ?? 0]?.level || TILES[kind].level;
     c.kind[i] = kind;
     c.fuel[i] = TILES[kind].fuel;
+    // Else the next door hung here would stand open.
+    if (TILES[kind].shape !== 'door') c.door[i] = 0;
     if (wet) this.frozen.forget(x, y);
     this.touch(c, x, y);
     // Tiles that change by themselves get their moment now (picked from the spot and the hour, so

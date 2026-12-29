@@ -1,7 +1,11 @@
 // Lifting and heaving big things (crates, pots, barrels) in both hands, and hitching a cart behind: one way for players and creatures (actor.wantLift / wantHeave).
 import { beastFor, isTowed, looses, pulledBy } from '../towed';
+import { handle, holdOf } from '../handling';
 import type { Entity, SimContext } from '../../types';
 import { handsOf, heaveSpeed, liftable, swimming, thingDef } from '../../content';
+
+/** Ticks until the arms are round a thing, and the ticks it then takes to come up: one for so many kg, between these. */
+const HOIST = { reach: 3, kg: 12, least: 3, most: 9 } as const;
 
 /** Takes thing `id` up in both hands, if it is liftable, in reach and the hands are free. */
 export function lift(ctx: SimContext, e: Entity, id: number): void {
@@ -17,7 +21,10 @@ export function lift(ctx: SimContext, e: Entity, id: number): void {
     if (e.player) ctx.emit({ type: 'notice', player: e.id, text: `The ${thingDef(ctx.content, o.def).name.toLowerCase()} takes two arms.` });
     return;
   }
+  const { body } = thingDef(ctx.content, o.def);
+  handle(ctx, e, 'heft', holdOf(e, o, { radius: 0, height: body.height }, 0.42), { thing: o.id });
   o.heldBy = e.id;
+  o.hoist = { wait: HOIST.reach, up: Math.round(Math.max(HOIST.least, Math.min(HOIST.most, body.mass / HOIST.kg))) };
   a.holding = o.id;
 }
 
@@ -28,12 +35,14 @@ export function heave(ctx: SimContext, e: Entity, aim: { yaw: number; lift: numb
   if (!a || !held) return;
   a.holding = null;
   held.heldBy = null;
+  delete held.hoist;
   if (aim.power <= 0) return;
   const v = heaveSpeed(thingDef(ctx.content, held.def).body.mass, e.actor?.sheet.stats.might ?? 5) * aim.power;
   held.thrownBy = e.id;
   held.vel.x = Math.cos(aim.yaw) * v * Math.cos(aim.lift) + e.vel.x;
   held.vel.y = Math.sin(aim.yaw) * v * Math.cos(aim.lift) + e.vel.y;
   held.vz = 2.5 + Math.sin(aim.lift) * v;
+  handle(ctx, e, 'hurl', { x: held.pos.x, y: held.pos.y, z: held.z }, { thing: held.id });
   ctx.emit({ type: 'thrown', entity: held.id, x: held.pos.x, y: held.pos.y });
 }
 
@@ -52,6 +61,7 @@ function hitch(ctx: SimContext, e: Entity, o: Entity): void {
   const beast = e.player ? beastFor(ctx.content, ctx.query.near(o.pos.x, o.pos.y, 5), e, o) : undefined;
   const puller = beast ?? (e.seat === undefined ? e : undefined);
   if (!puller?.actor || puller.actor.towing != null) return;
+  handle(ctx, e, 'grip', holdOf(e, o, thingDef(ctx.content, o.def).body, 0.6), { thing: o.id });
   puller.actor.towing = o.id;
   o.towedBy = puller.id;
   if (e.player) ctx.emit({ type: 'notice', player: e.id, text: `You hitch the ${name} behind ${beast ? `the ${thingDef(ctx.content, beast.def).name}` : 'you'} (F to let go).` });

@@ -1,6 +1,7 @@
 import { PropRocks } from './propRocks';
 import type { DrawnBody } from '../vfx/crumble';
-import type { Entity, ReadonlyTiles, SimState, ThingDef, SpellDef } from '../../types';
+import { HAND_DEEDS } from '../../content/handDeeds';
+import type { Entity, ReadonlyTiles, SimEvent, SimState, ThingDef, SpellDef } from '../../types';
 import { CONTENT, grownBy, isFloored, itemDef, mended, parseGear, thingDef } from '../../content';
 import { lerp } from '../lighting';
 import { sideFrom, type Projection } from '../raycaster/camera';
@@ -168,6 +169,19 @@ export class SpriteRenderer {
       for (const [k, o] of this.drawn) if (time - o.at > 2) this.drawn.delete(k);
     }
   }
+  /** Things a hand is on its way to, looking as they did until it is there; gone from the world or not. */
+  private readonly awaited = new Map<number, { until: number; b: DrawnBody }>();
+  await(e: Extract<SimEvent, { type: 'handled' }>, until: number): void {
+    if (HAND_DEEDS[e.how].both) return;
+    const b = e.thing !== undefined ? this.drawn.get(e.thing) : e.how === 'pluck' ? this.flora.at(Math.floor(e.x), Math.floor(e.y)) : null;
+    if (b) this.awaited.set(e.thing ?? -1 - this.awaited.size, { until, b: { ...b } });
+  }
+  private linger(p: Projection, state: SimState, time: number): void {
+    for (const [id, w] of this.awaited) {
+      if (time >= w.until) this.awaited.delete(id);
+      else if (id < 0 || !state.entities.has(id)) this.add(w.b.x, w.b.y, w.b.z, w.b.sprite, p, w.b.flip ?? false, 0, 0, w.b.scale, null, 1, w.b.colours);
+    }
+  }
   /** The thing as drawn in the last moment it was seen (null if not lately); handed over once, as it breaks. */
   takeDrawn(id: number, time: number): DrawnBody | null {
     const b = this.drawn.get(id);
@@ -222,6 +236,7 @@ export class SpriteRenderer {
       const fz = (e.freeze ?? 0) > 0 ? Math.sin(time * CONTENT.viewmodel.bite.body.hz * 2 * Math.PI) * CONTENT.viewmodel.bite.body.shake : 0;
       this.entity(e, def, x + p.RX * fz, y + p.RY * fz, z, Math.hypot(dx, dy), p, state, alphaOf, time, hitFlash, world);
     }
+    this.linger(p, state, time);
     // Sky companies far from everyone: one picture of their ship each, where their unit flies.
     this.fleets.each(state, alphaOf, p.cam.x, p.cam.y, (e, def, x, y, z, d) => this.entity(e, def, x, y, z, d, p, state, alphaOf, time, hitFlash, world, true));
     // Flora after: when a dense forest passes the GPU's billboard cap, trees drop out, never creatures or items.
@@ -305,6 +320,8 @@ export class SpriteRenderer {
       if (e.player && (isFloored(CONTENT, e) || e.player.rest)) sink = 0.6;
     }
     if (!s || s === NOT_YET) return;
+    const as = this.awaited.size && !e.actor ? this.awaited.get(e.id)?.b : undefined;
+    if (as) (s = as.sprite), (scale = as.scale), (colours = as.colours);
     const flash = hitFlash.get(e.id) ?? 0;
     // Glowing statuses (burning) make the sprite glow; the others tint it.
     let tint: { r: number; g: number; b: number } | null = null;

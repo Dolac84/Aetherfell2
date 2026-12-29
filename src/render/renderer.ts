@@ -11,6 +11,9 @@ import { Viewport } from './viewport';
 import { LEVEL_CELL, TerrainLod } from './raycaster/terrainLod';
 import { farColours } from './raycaster/lodLooks';
 import { project } from './raycaster/camera';
+import { loadOf, placer } from './handPlace';
+import { HandLag, Later } from '../handLag';
+import { still } from './entities/viewLunge';
 import { camBasis } from './gpu/glUtil';
 import { MapMotes } from './vfx/mapMotes';
 import { BookMap, pagePlace } from './bookMap';
@@ -159,19 +162,30 @@ export class Renderer {
   }
 
   onEvent(e: SimEvent, state: SimState, localId: number | null): void {
-    this.particles.onEvent(e, state, localId);
+    // What a hand brings about is seen when it gets there: the hand and the body behind it set off now, the rest waits for them.
+    const lag = this.reaches.of(e, this.time);
+    this.viewModel.onEvent(e, state, localId, lag);
+    this.jolt.onEvent(e, state, localId !== null ? state.entities.get(localId) : undefined, CONTENT.viewFeel);
     const eye = this.lastProjection?.cam;
-    if (eye) this.doors.onEvent(e, this.world, eye.x, eye.y, this.time);
+    if (eye) this.doors.onEvent(e, this.world, eye.x, eye.y, this.time + lag);
+    if (e.type === 'handled') this.sprites.await(e, this.time + lag);
+    if (lag > 0) this.late.add(this.time + lag, e);
+    else this.show(e, state, localId);
+  }
+  private readonly reaches = new HandLag();
+  private readonly late = new Later<SimEvent>();
+
+  private show(e: SimEvent, state: SimState, localId: number | null): void {
+    this.particles.onEvent(e, state, localId);
     this.moss.onEvent(e, state, this.time);
     // A splash with no downward speed is a body wading: its rings and white water come from the wake trail (vfx/wakes).
     if (e.type === 'splash' && e.vz < 0) this.ripples.add(e.x, e.y, e.force, e.r, e.vx, e.vy, this.time);
     else if (e.type === 'footstep' && e.surface !== 'water') this.ripples.add(e.x, e.y, 0, 0.2, 0, 0, this.time, true); // rings in puddles only
     this.fogStirs.onEvent(e, state, this.time);
     this.airWarps.onEvent(e, state, this.time);
-    const cam = eye;
+    const cam = this.lastProjection?.cam;
     if (cam) this.breaks.onEvent(e, state, this.sprites, this.particles.motes, cam.x, cam.y, this.time, this.world, state.volume);
     this.sprites.rocks.onEvent(e, state, this.time);
-    this.viewModel.onEvent(e, state, localId);
     if (e.type === 'thunder') {
       // A bolt anywhere in sight is drawn; only a near one lights up everything.
       this.gpu?.strike(e.x, e.y, this.time);
@@ -185,7 +199,6 @@ export class Renderer {
       this.hitFlash.set(e.target, 0.6);
       if (e.target === localId && e.damage > 0) this.hurt = Math.min(1, this.hurt + e.damage / 30);
     }
-    this.jolt.onEvent(e, state, localId !== null ? state.entities.get(localId) : undefined, CONTENT.viewFeel);
     if (e.type === 'footstep' && e.entity === localId) this.eye.footstep();
   }
 
@@ -199,6 +212,7 @@ export class Renderer {
     }
     const vp = this.viewport;
     const { state, tiles } = f;
+    for (const e of this.late.due(this.time)) this.show(e, state, f.localId);
     if (state.realm !== this.realm) {
       this.realm = state.realm;
       this.lod.forgetAll();
@@ -238,14 +252,16 @@ export class Renderer {
     const sway = me ? unsteady(CONTENT, me, state.tick + sa) : 0;
     // Drawn in on a face (sceneLook.ts): the same slope up or down looks steeper, as the look allows for.
     this.fov = (Math.atan(Math.tan((this.options.fovDegrees * Math.PI) / 360) / (f.zoom ?? 1)) * 360) / Math.PI;
+    // The body behind the hands: leaning in to a reach, tugged back by the hold (viewLunge.ts).
+    const by = this.options.shake ? this.viewModel.lunge : still();
     const cam: Camera = {
-      x: cx,
-      y: cy,
-      z: cz,
-      yaw: f.yaw + jolt.yaw + sway,
+      x: cx + Math.cos(f.yaw) * by.ahead,
+      y: cy + Math.sin(f.yaw) * by.ahead,
+      z: cz + by.up,
+      yaw: f.yaw + jolt.yaw + by.yaw + sway,
       // The look's up/down is a slope on screen (camBasis), not an angle: near level, a radian is 1 / (1.24 tan(fov/2)) of it.
-      pitch: f.pitch * (f.zoom ?? 1) + jolt.pitch / (1.24 * Math.tan((this.fov * Math.PI) / 360)),
-      roll: this.lean + jolt.roll + this.downRoll + sway * 0.8,
+      pitch: f.pitch * (f.zoom ?? 1) + (jolt.pitch + by.pitch) / (1.24 * Math.tan((this.fov * Math.PI) / 360)),
+      roll: this.lean + jolt.roll + by.roll + this.downRoll + sway * 0.8,
     };
     const p = project(cam, vp.width, vp.height, 0.5 / Math.tan((this.fov * Math.PI) / 360));
     this.lastProjection = p;
@@ -325,7 +341,7 @@ export class Renderer {
     const feel = this.feel.step(f.dt, state, tiles, env, me ?? undefined);
     this.gpu.draw({
       eye: { x: cam.x, y: cam.y, z: cam.z }, yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, fovDegrees: this.fov,
-      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, runes: f.runes || f.pages || f.bookMap || pour ? { view: f.runes ?? null, pages: f.pages ?? null, map: !!f.bookMap, pour, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
+      env, weather: state.weather, hearts: this.hearts(state, cam.x, cam.y), volume: state.volume, frames: framesBetween(state, alphaOf), doors: this.doors, lightmap: this.lightmap, light: this.options.light, tiles, burning: state.burning, billboards, motes: this.particles.motes, windSide: wind.x * p.RX + wind.y * p.RY, paintHand: me ? (s) => this.paintView(s, me, env, { yaw: f.yaw, pitch: f.pitch, bob: this.bob, bobAmp: this.bobAmp, eye: this.steadyEye, alpha: f.selfAlpha ?? f.alpha, dt: f.dt, time: this.time, wind, swim: this.afloat, tick: state.tick, place: placer(p), load: loadOf(state, me, alphaOf), runes: f.runes || f.pages || f.bookMap || pour ? { view: f.runes ?? null, pages: f.pages ?? null, map: !!f.bookMap, pour, fov: this.fov, aspect: s.width / s.height } : null }) : null, realm: state.realm, time: this.time, ripples: this.ripples, tracks: this.tracks, bodies: this.wakes.bodies, moss: this.moss, fogStirs: this.fogStirs, airWarps: this.airWarps, runeCircles: this.runeCircles.list, miniMap,
       mapPage: () => pagePlace(this.viewModel.runeLayout?.open ?? null, camBasis(cam.yaw, cam.pitch, this.fov, 1, cam.roll)),
       heldMap: () => this.bookMap.step(f.dt, state, me ?? undefined, mx, my, tiles.ground(mx, my), f.yaw, this.viewModel.runeLayout?.map ?? null),
       post: { hurt: this.hurt, underwater, downed: me?.player && me.player.downed > 0 ? 0.8 : me?.player?.rest ? 0.45 : 0, asleep: !!me?.player?.rest, feel, levels: this.options.colourLevels, fx: this.options.fx },

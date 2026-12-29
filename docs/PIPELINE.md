@@ -31,6 +31,7 @@
   - `npm run judge wolf` or `npm run judge strike material=metal footstep surface=snow` gives the numbers of just those (options: `scripts/sense/stage.ts`). Measure before and after a change.
   - `npm run judge view sword left sheet=/tmp/x` films first-person moves through the real input and sim (`viewFilm.ts`), measures picture and motion against `VIEW_MARKS` (`measureView.ts`) and draws a sheet of frames with the tip's and hand's paths; `tap` films a quick tap, `flesh`/`hard` a blow that lands, `craft` hands at work; `flips`/`new pictures` keep the hands stepping between pictures, never flickering or turning like a model.
   - `npm run judge cast [fire+nova] [sheet=/tmp/x]` films spells worked by hand (`castFilm.ts`, marks `CAST_MARKS`).
+  - `npm run judge deed [door] [weapon=item] [sheet=/tmp/x]` films a hand put to the world, meals and crafts (`deedFilm.ts`, marks `DEED_MARKS`).
   - Lines in `known.txt` are the to-do list; `~` marks one looked at and right as it is. Fixed some: `npm run judge learn` rewrites it. Never `learn` a new failure away: fix it, or add its `~` line with a reason in the PR.
   - The pass marks (`MARKS`, `SOUND_MARKS`) are proved by `judgeSmoke`: good pieces pass, spoiled copies fail.
   - Not measured: the lighting, water and cells the GPU draws, music, and crumbling bodies.

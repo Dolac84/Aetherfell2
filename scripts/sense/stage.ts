@@ -111,6 +111,7 @@ export function eventOf(type: string, st: Stage, o: Record<string, string>): Sim
     spell: 'fire', rune: 'fire', status: 'burning', skill: 'blade', level: 2, recipe: 'planks', item: 'bread', thing: who.def, text: 'Well met, traveller. The road is long.', name: 'Oldmoor', place: 0, locationId: 0, owner: 'x', craft: 0, station: 0, bell: who.id, land: null,
   };
   if (spot) (base as { z?: number }).z = undefined;
+  if (type === 'handled') base.how = 'take';
   const given = Object.fromEntries(Object.entries(o).filter(([k]) => k in base).map(([k, v]) => [k, plain(v)]));
   return { ...base, ...given } as unknown as SimEvent;
 }

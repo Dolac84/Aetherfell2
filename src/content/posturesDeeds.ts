@@ -165,6 +165,22 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     },
     beat: { at: 0.45, sound: { hit: 'cloth', strength: 0.3, mass: 4 } },
   }),
+  // A hand put out to something and drawn back with it: an item, a latch, a lever.
+  grasp: {
+    when: ['manning'],
+    unless: ['fighting', 'swimming', 'climbing', 'reeling', 'casting', 'working'],
+    stance: 'grasp',
+    over: true,
+    drive: 'time',
+    frames: 4,
+    pace: 0.6,
+    roles: {
+      off: [[-52, 0, 4], [-74, 0, 6], [-58, 0, 6], [-30, 0, 4]],
+      offFore: [[-14, 0, 0], [-4, 0, 0], [-48, 0, 6], [-70, 0, 8]],
+      torso: [[10, 6, 0], [18, 10, 0], [6, 2, 0], [0, 0, 0]],
+      head: [[4, 0, 0], [8, 0, 0], [2, 0, 0], [0, 0, 0]],
+    },
+  },
   // Food or a cup brought up to the mouth, the head tipping to it.
   eat: {
     when: ['manning'],

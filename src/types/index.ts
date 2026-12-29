@@ -22,6 +22,7 @@ export * from './sky';
 export * from './year';
 export * from './vfx';
 export * from './viewmodel';
+export * from './handDeeds';
 export * from './volume';
 export * from './craft';
 export * from './tilt';

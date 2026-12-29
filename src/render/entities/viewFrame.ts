@@ -19,4 +19,10 @@ export interface ViewFrame {
   swim?: boolean;
   /** Your runebook raised: the ring of runes, the pen and the line drawn, the pages of spells cast lately, the small map over it, or the full map streaming out of it or back (`flow` 0..1 how thick); `fov`/`aspect` place them as the world camera does. */
   runes?: { view: RuneDrawView | null; pages?: SpellPagesView | null; map?: boolean; pour?: { flow: number; back: boolean } | null; fov: number; aspect: number } | null;
+  /** The world's tick, for what keeps time with what others see and hear of you. */
+  tick?: number;
+  /** Where a place in the world is seen: right and up of the middle (screen heights) and m ahead, with the world's focal length (screen heights); null behind you. */
+  place?: (x: number, y: number, z: number) => { x: number; y: number; depth: number; focal: number } | null;
+  /** The big thing carried in both arms, where it is drawn. */
+  load?: { x: number; y: number; z: number; radius: number; height: number } | null;
 }

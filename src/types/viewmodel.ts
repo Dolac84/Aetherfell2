@@ -74,14 +74,14 @@ export interface HandShape {
   spread: number;
   thumb: number;
 }
-export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup' | 'hook' | 'point';
+export type HandShapeId = 'fist' | 'grip' | 'open' | 'rest' | 'claw' | 'cup' | 'hook' | 'point' | 'flat' | 'press' | 'pinch';
 /** A free hand's way of being held: `fingers` the way the knuckles point from the wrist, `back` the way the back of the hand faces (the right hand's, mirrored for the left), and its shape. */
 export interface HandGestureDef {
   fingers: { x: number; y: number; z: number };
   back: { x: number; y: number; z: number };
   shape: HandShapeId;
 }
-export type HandGesture = 'rest' | 'guard' | 'fizzle' | 'work' | 'reach' | 'hold' | 'draw';
+export type HandGesture = 'rest' | 'guard' | 'fizzle' | 'work' | 'reach' | 'hold' | 'draw' | 'push' | 'haul' | 'side' | 'lift' | 'pinch' | 'offer';
 /** How a hand closes round a thing held: square across the palm, or diagonally (at most `slant` rad) when it points on along the forearm; the wrist bends at most `bend` rad toward the palm or the back of the hand; closed as `shape`. */
 export interface HandGripDef {
   slant: number;
@@ -93,9 +93,6 @@ export interface BringDef {
   from: { x: number; y: number; z: number };
   to: { x: number; y: number; z: number };
   size: number;
-  time: number;
-  rise: number;
-  fall: number;
   lean: number;
   tip: number;
 }
@@ -147,8 +144,6 @@ export interface ViewmodelDef {
    * `turn` = rad/s the hand may roll round the grip; `wrist` = how fast (1/s) the forearm follows; `tremble` = m the hand shakes holding a full charge.
    */
   motion: { aim: PoseSpring; home: PoseSpring; rest: PoseSpring; hand: number; blade: number; drift: number; run: number; settle: number; tap: number; tapWind: number; draw: number; through: number; past: number; windReach: number; under: number; bare: number; homeward: number; turn: number; wrist: number; tremble: number };
-  /** The hand dips when carrying something in the other. */
-  carry: { y: number };
   /**
    * Walking, breathing and turning move the weapon: metres of travel, and how fast it catches up with the view. Below
    * `winded.from` of your stamina the breath grows up to `depth` times deeper and `rate` times quicker (on top), easing at `ease`/s.
@@ -198,14 +193,8 @@ export interface ViewmodelDef {
     grips: Readonly<Record<string, HandGripDef>> & { default: HandGripDef };
     gestures: Readonly<Record<HandGesture, HandGestureDef>>;
     hold: { y: number; z: number };
-    /**
-     * Eating or drinking (render/entities/viewEat.ts): the thing's picture, `size` m across, comes up in the other hand
-     * from `from` to `to` over `rise` of `time` s, leans `lean` rad and tips `tip` rad more toward you, and goes down over `fall`.
-     */
-    eat: BringDef;
-    take: BringDef;
     /** The runebook raised (render/entities/viewRunes.ts), thrust from `from` to `to`, `size` m a picture width, leaning `lean` rad and `tip` more when up; its timing is content/runeShow.ts. */
-    book: Omit<BringDef, 'time' | 'rise' | 'fall'>;
+    book: BringDef;
     /** Where the book is held to be read, open under your eyes: its place, size, lean, and how much the pages' far edge draws together. */
     read: { x: number; y: number; z: number; size: number; lean: number; taper: number };
     follow: number;
@@ -218,7 +207,13 @@ export interface ViewmodelDef {
    * it by `ring`; over a fire it stirs `stir` m round instead. Eases in and out at `ease`/s; `pause` s without
    * progress (stepped away) counts as stopped.
    */
-  work: { place: { x: number; y: number; z: number }; lift: number; back: number; tip: number; rise: number; ring: number; stir: number; ease: number; pause: number };
+  work: {
+    place: { x: number; y: number; z: number }; lift: number; back: number; tip: number; rise: number; ring: number; stir: number; ease: number; pause: number;
+    /** It hangs at the top until `hang` of the stroke; the blow bounces `bounce` of the lift back up; it tugs the eye down (m/s) and tips it (rad/s). */
+    hang: number; bounce: number; nod: { up: number; pitch: number };
+    /** The piece in the other hand: a picture `size` m across, leaning, given `give` m by each blow and turned `turn` rad between them; it is the made thing from `shows` of the way on. */
+    piece: { size: number; lean: number; give: number; turn: number; shows: number };
+  };
   /** Blows ring through the weapon: spring stiffness and damping, how far a blow kicks it back (metres) and twists it (radians). */
   kick: { stiff: number; damp: number; push: number; twist: number };
   /** A piece you place: the hand pushes it `push` m out and `dip` m down onto its spot, then springs back. */

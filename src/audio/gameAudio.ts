@@ -1,4 +1,6 @@
 // GameAudio class: reacts to sim events/state, owns ambience, steps, voices, spells, music hookup (C)
+import { HandLag, Later } from '../handLag';
+import { reachSounds } from './reachSounds';
 import type { Entity, ItemId, MapPour, ReadonlyTiles, SimEvent, SimState, SpellPagesView, TileInfo, VoicedBeat, WeaponStats } from '../types';
 import { CONTENT, soundShare, thingDef, weaponStats } from '../content';
 import { AudioEngine } from './engine';
@@ -362,6 +364,16 @@ export class GameAudio {
   onEvent(ev: SimEvent, state: SimState, localId: number | null): void {
     const e = this.e;
     if (!e) return;
+    // What a hand brings about is heard when it gets there.
+    const lag = this.reaches.of(ev, e.now);
+    if (ev.type === 'handled') reachSounds(this, ev, state, localId, lag);
+    else if (lag > 0) this.late.add(e.now + lag, ev);
+    else this.hear(ev, state, localId);
+  }
+  private readonly reaches = new HandLag();
+  private readonly late = new Later<SimEvent>();
+
+  private hear(ev: SimEvent, state: SimState, localId: number | null): void {
     try {
       this.music?.onEvent(ev, localId);
     } catch {
@@ -387,6 +399,7 @@ export class GameAudio {
     if (!e || !amb) return;
     this.tiles = tiles;
     this.matter = matter;
+    for (const ev of this.late.due(e.now)) this.hear(ev, state, me?.id ?? null);
     if (this.music) {
       try {
         if (state.seed !== this.musicSeed) {

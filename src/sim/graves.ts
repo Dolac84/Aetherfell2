@@ -3,6 +3,7 @@ import type { Entity, Grave, Location, PlaceBook, SimContext } from '../types';
 import { addItem, removeItem } from '../types';
 import { aName, fillText, itemDef, sway, thingDef } from '../content';
 import { act } from './acting';
+import { handle } from './handling';
 import { bookHere, booksHere } from './homes';
 import { familyName, newGiven } from './kin';
 import { makeRng } from './rng';
@@ -76,6 +77,7 @@ export function layFlowers(ctx: SimContext, e: Entity, x: number, y: number): bo
   const z = ctx.tiles.ground(at.x, at.y);
   ctx.spawn('looseItem', at.x, at.y, { z, prevZ: z, item: { id: F, count: 1 } });
   act(ctx.state, e, 'layDown', 2.4);
+  handle(ctx, e, 'lay', { x: at.x, y: at.y, z: z + 0.1 }, { item: F });
   ctx.emit({ type: 'laid', entity: e.id, x: at.x, y: at.y, z });
   const f = graveAt(ctx, x, y);
   if (f) f.g.laid = ctx.state.weather.day;
@@ -94,6 +96,7 @@ export function atGrave(ctx: SimContext, pl: Entity, x: number, y: number): void
     if (kin[0]) ctx.emit({ type: 'say', speaker: kin[0].id, text: fillText(T.thanks[ctx.rng.int(T.thanks.length)] ?? '', { name: f.g.name }) });
     return;
   }
+  handle(ctx, pl, 'touch', { x: x + 0.5, y: y + 0.5, z: ctx.tiles.ground(x + 0.5, y + 0.5) + 0.7 });
   ctx.emit({ type: 'notice', player: pl.id, text: f ? epitaph(ctx, f.g) : T.worn });
 }
 

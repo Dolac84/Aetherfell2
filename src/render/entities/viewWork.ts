@@ -1,6 +1,7 @@
 // Working a recipe, in first person: the hand rises and comes down on every stroke (in step with its sound), or stirs over a fire.
-import type { Entity, HandPose, ViewmodelDef } from '../../types';
-import { CONTENT, workMaterials } from '../../content';
+import { bagOf, TICK_RATE, type Entity, type HandPose, type ViewmodelDef } from '../../types';
+import { CONTENT, itemDef, workMaterials } from '../../content';
+import { fits } from '../../content/crafting';
 import { smooth } from './viewPose';
 
 /**
@@ -8,6 +9,12 @@ import { smooth } from './viewPose';
  * stroke sounds; work over a fire with no workplace (a hiss, not a blow) stirs in a small circle instead. The motion
  * eases in when work starts and out when it ends or pauses (you stepped away from it).
  */
+export interface WorkPiece {
+  id: string;
+  down: number;
+  lean: number;
+}
+
 export class ViewWork {
   /** How much of the motion shows (0..1). */
   mix = 0;
@@ -53,12 +60,42 @@ export class ViewWork {
       pose.roll += Math.sin(a) * def.stir * 3 * m;
       return false;
     }
-    // Up over `rise` of the stroke (easing to a stop at the top), then down, quickening, to land on the beat.
-    const lift = p < def.rise ? smooth(p / def.rise) : 1 - ((p - def.rise) / (1 - def.rise)) ** 2;
+    // Bounces off the last blow, up to a stop, hangs there gathering, then down ever faster to land on the beat.
+    const fall = Math.max(0, (p - def.hang) / (1 - def.hang));
+    const over = p > def.rise && fall < 1 ? 0.08 * Math.sin(Math.PI * Math.min(1, (p - def.rise) / Math.max(0.01, def.hang - def.rise + 0.02))) : 0;
+    const bounce = p < 0.22 && this.stroke > 0 ? def.bounce * Math.sin((Math.PI * p) / 0.22) : 0;
+    const lift = (p < def.rise ? smooth(Math.max(0, p - 0.08) / (def.rise - 0.08)) : 1 - fall ** 3) + over + bounce * (1 - smooth(p / 0.22) * 0.5);
     pose.y += lift * def.lift * m;
     pose.z -= lift * def.back * m;
     pose.pitch -= lift * def.tip * m;
     return landed;
+  }
+
+  /** What the other hand holds to be worked: the stuff, then what it is becoming; it gives under each blow and is turned between them. */
+  piece(e: Entity, def: ViewmodelDef['work']): WorkPiece | null {
+    const w = e.actor?.working;
+    const r = w && CONTENT.recipes[w.recipe];
+    if (!w || !r || this.stirring) return null;
+    const share = w.t / Math.max(1, r.seconds * TICK_RATE);
+    const made = r.makes.item;
+    if (this.recipe !== w.recipe) {
+      this.recipe = w.recipe;
+      this.stuff = r.takes.map((t) => bagOf(e).find((s) => fits(CONTENT, t, s.id))?.id ?? t.item).find((id) => id !== undefined) ?? null;
+    }
+    const id = made && share >= def.piece.shows ? made : this.stuff;
+    if (id === null) return null;
+    const hit = Math.exp(-this.phase * 9) * (this.stroke > 0 ? 1 : 0);
+    const turn = this.stroke + smooth((this.phase - 0.2) / 0.4);
+    return { id, down: hit * def.piece.give, lean: def.piece.lean + Math.sin(turn * 2.1) * def.piece.turn };
+  }
+  private recipe = '';
+  private stuff: string | null = null;
+
+  /** The tool the work is done with: out of the bag and in the hand for it, unless it is there already. */
+  tool(e: Entity): string | null {
+    const kind = this.mix > 0.02 || e.actor?.working ? CONTENT.recipes[e.actor?.working?.recipe ?? this.recipe]?.tool : undefined;
+    if (!kind || !e.actor || (e.actor.weapon && itemDef(CONTENT, e.actor.weapon)?.tool === kind)) return null;
+    return bagOf(e).find((s) => itemDef(CONTENT, s.id)?.tool === kind)?.id ?? null;
   }
 
   private stir(recipe: string, e: Entity): boolean {

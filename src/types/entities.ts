@@ -350,6 +350,8 @@ export interface Entity {
   dead: boolean;
   /** Who is carrying this entity. */
   heldBy: number | null;
+  /** Just lifted: ticks until the arms are round it, then until it is up in them (sim/physics); absent once it is. */
+  hoist?: { wait: number; up: number };
   /** Pulled behind this body (a hitched cart). */
   towedBy?: number;
   /** Who last threw it (credited for what it breaks). */

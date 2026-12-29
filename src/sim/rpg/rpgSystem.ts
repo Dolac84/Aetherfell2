@@ -15,6 +15,7 @@ import { routs } from '../routed';
 import { readWrit } from './reading';
 import { handlePiece } from './pieces';
 import { ride } from './riding';
+import { handle } from '../handling';
 
 /**
  * Progression: skills that grow by doing (blade, evocation, athletics, charisma, craft, labour), picking things up, making things,
@@ -29,6 +30,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     const it = state.entities.get(u.entity);
     const pl = state.entities.get(u.player);
     if (!it?.item || it.dead || !pl?.player) continue;
+    handle(ctx, pl, 'take', { x: it.pos.x, y: it.pos.y, z: it.z + 0.06 }, { item: it.item.id, thing: it.id });
     addItem(bagOf(pl), it.item.id, it.item.count);
     it.dead = true;
     ctx.emit({ type: 'pickup', player: pl.id, item: it.item.id, count: it.item.count });
@@ -79,6 +81,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
     handlePiece(ctx, e, p);
     if (p.input.dropItem && removeItem(bagOf(e), p.input.dropItem, 1)) {
       const z = e.z + 1;
+      handle(ctx, e, 'toss', { x: e.pos.x, y: e.pos.y, z });
       const at = outFrom(ctx, e, Math.cos(e.angle), Math.sin(e.angle), 0.8, z);
       ctx.spawn('looseItem', at.x, at.y, {
         z,
@@ -163,6 +166,7 @@ function useItem(ctx: SimContext, e: Entity, p: PlayerData, wanted: ItemId): voi
   }
   if (def.thrown) {
     if (e.actor?.holding != null) return;
+    handle(ctx, e, 'toss', { x: e.pos.x, y: e.pos.y, z: e.z + 1.2 });
     removeItem(bagOf(e), id, 1);
     const pitch = p.input.pitch * 0.9;
     const sp = def.thrown.speed * (1 + (e.actor?.sheet.stats.might ?? 5) * 0.03);

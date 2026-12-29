@@ -308,9 +308,9 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
         if (item?.category === 'currency') {
           coins(e, e.sfx, t, ev.count);
         } else {
-          // The thing knocks against what it is made of, then the rustle of it going into the pack.
+          // The thing knocks against what it is made of as the hand closes, then the rustle of it going into the pack once it is there (content/handDeeds.ts `take`).
           strike(e, e.sfx, t, asItem(ev.item), { strength: 0.2 });
-          e.burst(e.sfx, t + jit(0.08, 0.2), jit(0.25, 0.2), 0.05, 'bandpass', jit(1800, 0.2), { q: 0.8, attack: 0.04 });
+          e.burst(e.sfx, t + jit(0.4, 0.1), jit(0.25, 0.2), 0.05, 'bandpass', jit(1800, 0.2), { q: 0.8, attack: 0.04 });
         }
       } else {
         const who = state.entities.get(ev.player);

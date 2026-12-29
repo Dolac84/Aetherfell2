@@ -28,6 +28,13 @@ export class ViewSwap {
     }
   }
 
+  /** `last` goes down to the hip, whatever is shown next comes up. */
+  change(last: string | null | undefined): void {
+    this.let = null;
+    this.old = { item: last ?? null };
+    this.t = 0;
+  }
+
   /** The hands come back (getting up, the glider closed): what is held rises in from the hip. */
   raise(): void {
     this.old = this.flung = this.let = null;

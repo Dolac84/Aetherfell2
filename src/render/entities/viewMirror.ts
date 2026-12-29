@@ -22,7 +22,12 @@ export function mirrorSelf(e: Entity): Entity {
   };
 }
 
-export const mirrorFrame = (f: ViewFrame): ViewFrame => ({ ...f, yaw: -f.yaw, eye: { ...f.eye, y: -f.eye.y }, wind: { x: f.wind.x, y: -f.wind.y } });
+const placed = (f: ViewFrame): Pick<ViewFrame, 'place'> => {
+  const place = f.place;
+  return place ? { place: (x, y, z) => { const s = place(x, y, z); return s && { ...s, x: -s.x }; } } : {};
+};
+
+export const mirrorFrame = (f: ViewFrame): ViewFrame => ({ ...f, ...placed(f), yaw: -f.yaw, eye: { ...f.eye, y: -f.eye.y }, wind: { x: f.wind.x, y: -f.wind.y } });
 
 /** Turns what was painted on `s` left for right, and the pictures queued for the GPU from number `from` on. */
 export function mirrorSurface(s: Surface, from: number): void {

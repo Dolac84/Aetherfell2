@@ -1,3 +1,4 @@
+import type { HandDeedId } from './handDeeds';
 import type { TileCellData } from './tiles';
 import type { SkillId } from './player';
 import type { ItemId, MaterialId, RuneId, SpellId, ThingId } from './defs';
@@ -69,6 +70,8 @@ export type SimEvent =
   | { type: 'lodge'; entity: number; x: number; y: number; z: number; soft: boolean; speed: number }
   | { type: 'impact'; entity: number; x: number; y: number; /** Height of the thing's middle where it struck (m). */ z: number; strength: number }
   | { type: 'propBroken'; def: ThingId; x: number; y: number }
+  /** A traveller's hand put to something (sim/handling.ts), said before what comes of it: where it takes hold, what it takes or lays down, the thing worked. */
+  | { type: 'handled'; entity: number; how: HandDeedId; x: number; y: number; z: number; item?: ItemId; thing?: number }
   | { type: 'pickup'; player: number; item: ItemId; count: number }
   | { type: 'footstep'; entity: number; x: number; y: number; surface: string }
   | { type: 'jump'; entity: number }

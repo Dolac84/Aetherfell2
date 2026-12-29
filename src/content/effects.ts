@@ -115,6 +115,11 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   { on: 'rinsed', burst: 'rinse', z: 0.7, hand: 0.25, spread: 0.4, tall: 0.5, where: { clean: false } },
   { on: 'rinsed', burst: 'rinsed', z: 0.8, hand: 0.25, spread: 0.4, tall: 0.6, where: { clean: true } },
   { on: 'poured', burst: 'flung', z: 0 },
+  // A hand takes hold: what lay there leaves its dust, a door shaken sheds some.
+  { on: 'handled', burst: 'lidDust', where: { how: 'take' }, z: -0.04, spread: 0.15, count: 0.35, speed: 0.6 },
+  { on: 'handled', burst: 'doorDust', where: { how: 'heft' }, z: -0.3, spread: 0.6, count: 0.8 },
+  { on: 'handled', burst: 'doorDust', where: { how: 'rattle' }, z: 0.3, spread: 0.5, tall: 0.6, count: 0.5 },
+  { on: 'handled', burst: 'lidDust', where: { how: 'pull' }, z: 0, spread: 0.12, count: 0.4 },
   { on: 'containerOpened', burst: 'lidDust', z: 0.6, spread: 0.5 },
   { on: 'unlocked', burst: 'lockGlint', z: 0.9 },
   { on: 'burntOut', burst: 'ashWisp', tile: true, z: 0.2, spread: 0.6 },

@@ -10,6 +10,9 @@ import type { WarpPoints } from './spriteWarp';
 import { ViewKick } from './viewKick';
 import { ViewInertia } from './viewInertia';
 import { ViewHands } from './viewHands';
+import type { ViewDeeds } from './viewDeed';
+import type { Lunge } from './viewLunge';
+import { HAND_FEEL } from '../../content/handDeeds';
 import { ViewRunes, type RuneLayout } from './viewRunes';
 import { armLook } from './viewArm';
 import { ViewSwap } from './viewSwap';
@@ -78,6 +81,8 @@ export class ViewModel {
   private lastYaw = 0;
   private lastPitch = 0;
   private away = false;
+  /** The tool out for the craft under way. */
+  private tool: string | null = null;
   private tipSpeed = 0;
   private lastTip: { x: number; y: number } | null = null;
   private lastWeapon: string | null | undefined = undefined;
@@ -98,7 +103,7 @@ export class ViewModel {
   }
 
   /** Remembers blows you land so the next frames can flash, throw sparks and kick the weapon. */
-  onEvent(e: SimEvent, state: SimState, localId: number | null): void {
+  onEvent(e: SimEvent, state: SimState, localId: number | null, lag = 0): void {
     if (localId === null) return;
     const me = state.entities.get(localId);
     if (!me?.actor) return;
@@ -118,6 +123,11 @@ export class ViewModel {
       this.swap.onThrown();
     } else if (e.type === 'spellCast' || e.type === 'fizzle' || e.type === 'consumed' || e.type === 'pickup') {
       this.hands.onEvent(e, localId, CONTENT.viewmodel.hands);
+    } else if (e.type === 'handled' && e.entity === localId) {
+      this.hands.deeds.handled(e, lag);
+    } else if (e.type === 'crafted' && e.entity === localId) {
+      const made = CONTENT.recipes[e.recipe]?.makes.item;
+      if (made) this.hands.deeds.made(made);
     } else if (e.type === 'equip' && e.entity === localId) {
       this.fx.clear();
       this.lastTip = null;
@@ -145,6 +155,8 @@ export class ViewModel {
     if (p.downed > 0 || p.gliding || arms === 0) {
       // Out of the hands for now: when they come back, what is held rises in, and the turn made meanwhile is no swing.
       this.away = true;
+      this.hands.deeds.drop();
+      this.hands.meal.drop();
       this.lastYaw = f.yaw;
       this.lastPitch = f.pitch;
       return;
@@ -156,7 +168,15 @@ export class ViewModel {
     const H = vp.height;
     const dt = Math.max(0.0005, Math.min(0.1, f.dt));
     this.swap.step(dt, vm.stow.time, vm.fling.time);
-    const shown = this.swap.shown(a.weapon);
+    // A craft is done with its tool, whatever else was in the hand: down with that, up with the tool, and back.
+    const tool = a.working ? this.work.tool(e) : this.work.mix > 0.05 ? this.tool : null;
+    if (tool !== this.tool) {
+      this.swap.change(this.tool ?? a.weapon);
+      this.tool = tool;
+      this.fx.clear();
+      this.lastTip = null;
+    }
+    const shown = this.swap.shown(tool ?? a.weapon);
     const item = shown === null ? null : itemDef(CONTENT, shown) ?? null;
     if (a.weapon !== this.lastWeapon) {
       this.lastWeapon = a.weapon;
@@ -276,19 +296,28 @@ export class ViewModel {
         this.comeHome(rest, vm, slow, dt, bare, !!a.guard);
       }
     }
+    this.hands.step(e, f, dt, vm.hands, lone || (!!bow && this.work.mix < 0.4), sideOf(W, H));
     // Changing what is held: down to the hip and the new thing back up.
     const low = f.swim && !sw && !c && !a.guard ? vm.swim.low : 0;
     this.swimMix += (low - this.swimMix) * (1 - Math.exp(-(low < this.swimMix ? vm.swim.up : vm.swim.ease) * dt));
     this.laid += ((lone && (this.hands.busy || !!a.sheet.channel) ? 1 : 0) - this.laid) * (1 - Math.exp(-vm.hands.follow * dt));
-    const dip = Math.max(this.swap.dip, lone ? smooth(Math.max(this.laid, this.runes.up01)) : 0, smooth(this.hands.climb), this.swimMix, smooth(this.runes.hand01));
+    const dip = Math.max(this.swap.dip, this.hands.deeds.both, lone ? smooth(Math.max(this.laid, this.runes.up01)) : 0, smooth(this.hands.climb), this.swimMix, smooth(this.runes.hand01));
     // The bow goes down out of both hands' way for a craft or the runebook; the right hand's own place does not.
     const bowDip = Math.max(dip, smooth(Math.max(this.runes.up01, this.work.mix)));
     const down = bare ? poseOf(vm.punch.low) : fromHand(vm.stow.pose);
     const lowered = dip > 0 && !bow ? mix(move.cur ?? rest, down, dip) : { ...(move.cur ?? rest) };
     const pose: HandPose = toHand(bare && fists.left ? mirrored(lowered) : lowered);
-    if (this.work.apply(pose, e, al, dt, vm.work)) this.kick.knock(vm.work.ring);
+    if (this.work.apply(pose, e, al, dt, vm.work)) {
+      this.kick.knock(vm.work.ring);
+      this.hands.deeds.lunge.jolt(vm.work.nod);
+    }
     const plain = { ...pose };
     this.swap.fling(pose, vm.fling);
+    // One arm out, the other shoulder back.
+    const lean = sw || c ? 0 : this.hands.deeds.reaching;
+    pose.x += HAND_FEEL.brace.x * lean;
+    pose.y += HAND_FEEL.brace.y * lean;
+    pose.z += HAND_FEEL.brace.z * lean;
     const base = { x: pose.x, y: pose.y, z: pose.z };
     const walk = Math.abs(Math.sin(f.bob));
     // Walking bobs the hand in a figure of eight (faded out while swinging, never cut); breathing lifts it, more when winded.
@@ -297,7 +326,6 @@ export class ViewModel {
     pose.y += (walk - 0.4) * vm.sway.walk * bob + this.breath.step(dt, a.sheet.stamina / Math.max(1, a.sheet.maxStamina), vm.sway) * this.walkMix;
     pose.x += Math.sin(f.bob) * vm.sway.walk * 0.6 * bob;
     this.inertia.apply(pose, f.eye, f.yaw, dt, vm.inertia);
-    if (e.actor?.holding != null) pose.y += vm.carry.y;
     // Turning the view drags the item behind it, then it catches up.
     const catchUp = 1 - Math.exp(-vm.sway.follow * dt);
     this.swayX += (clamp(dyaw * 0.012 * vm.sway.turn, -0.07, 0.07) - this.swayX) * catchUp;
@@ -387,11 +415,22 @@ export class ViewModel {
     const crafting = bow && this.work.mix > 0.05 ? { ...stand, x: here.x, y: here.y - 0.5 * (1 - smooth((this.work.mix - 0.05) / 0.85)), z: here.z } : null;
     const idle = lone ? null : fists.idle;
     const aside = idle ? { ...idle, x: idle.x + moved.x, y: idle.y + moved.y - dip * 0.5, z: idle.z + moved.z } : null;
-    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, motes: this.motes, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
+    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, piece: this.work.piece(e, vm.work), climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, motes: this.motes, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
     const book = (by: typeof moved): void => this.runes.draw(vp, e, real, vm.hands, vm.focal, warp, by, look, lone ? (this.flipped ? 'left' : 'right') : null);
     if (this.flipped) this.book = () => book({ ...moved, x: -moved.x });
     else book(moved);
     this.motes.fx(vp, dt, H);
+  }
+
+  /** How far the body behind the hands carries the eye (m, rad): the renderer moves the view by it. */
+  get lunge(): Readonly<Lunge> {
+    const l = this.hands.deeds.lunge.at;
+    return this.flipped ? { ...l, yaw: -l.yaw, roll: -l.roll } : l;
+  }
+
+  /** Where the free hand is and what it is after, for the judge. */
+  get deed(): ViewDeeds['seen'] {
+    return this.hands.deeds.seen;
   }
 
   /** The runes drawn in the air this frame, for vfx/runeSheet.ts. */

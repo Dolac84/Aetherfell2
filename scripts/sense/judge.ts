@@ -1,5 +1,6 @@
 // `npm run judge`: every body, prop, item, effect and sound judged from its pixels and samples; lists only failures not in known.txt (`learn` rewrites that). `npm run judge <name..> [key=value..]` gives the numbers of those
 import { castAsks, castSheet, filmCast, judgeCast } from './castFilm';
+import { DEED_SCENES, deedSheet, filmDeed, judgeDeed } from './deedFilm';
 import { CONTENT, spellFor, thingDef } from '../../src/content';
 import { AMBIENT_SOUNDS } from '../../src/audio/ambientSounds';
 import { type Clip, clipsOf, isBody, names } from './clips';
@@ -49,6 +50,21 @@ if (process.argv[2] === 'cast') {
     const v = judgeCast(film);
     console.log(`${v.bad.length ? 'FAIL' : 'ok  '} cast ${spell}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
     if (dir) fs.writeFileSync(`${dir}/cast_${spell.replaceAll('+', '_')}.png`, castSheet(film, 5));
+  }
+  process.exit(0);
+}
+
+// `deed [name..] [weapon=item] [sheet=dir] [from=frame] [every=frames]`: a hand put to the world, meals and crafts in first person.
+if (process.argv[2] === 'deed') {
+  const all = process.argv.slice(3);
+  const opt = (k: string): string | undefined => all.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1);
+  const ask = all.filter((w) => !w.includes('='));
+  const dir = opt('sheet');
+  for (const name of ask.length ? ask : Object.keys(DEED_SCENES)) {
+    const film = filmDeed(name, { pictures: !!dir, weapon: opt('weapon') ?? null });
+    const v = judgeDeed(film);
+    console.log(`${v.bad.length ? 'FAIL' : 'ok  '} deed ${name}: ${v.bad.length ? `${v.bad.join('; ')} | ` : ''}${v.numbers}`);
+    if (dir) fs.writeFileSync(`${dir}/deed_${name}.png`, deedSheet(film, 4, Number(opt('from') ?? 0), Number(opt('every') ?? 2)));
   }
   process.exit(0);
 }
@@ -199,6 +215,11 @@ if (sounds.length) {
 if (whole) for (const [form, move] of [...viewAsks(['sword', 'bow'], []), ...viewAsks(VIEW_FORMS.filter((f) => f !== 'sword' && f !== 'bow'), ['left', 'overhead', 'thrust', 'upRight'])]) {
   const v = judgeView(filmView(form, move));
   say(`view ${form} ${move}`, v.bad, v.numbers);
+}
+
+if (whole) for (const name of Object.keys(DEED_SCENES)) for (const weapon of [null, 'gear:sword:iron:common']) {
+  const v = judgeDeed(filmDeed(name, { weapon }));
+  say(`deed ${name}${weapon ? ' armed' : ''}`, v.bad, v.numbers);
 }
 
 if (whole) for (const spell of castAsks()) {

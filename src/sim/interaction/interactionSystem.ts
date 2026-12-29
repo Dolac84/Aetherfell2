@@ -8,6 +8,7 @@ import { settleFilms } from './films';
 import { usePortal, walkWays } from './portal';
 import { openWater, splash } from '../splash';
 import { act } from '../acting';
+import { handle, handleDoor, holdOf } from '../handling';
 import { atGrave } from '../graves';
 import { raiseUp } from '../rescue';
 import { feedsOn, lay } from '../hearthwood';
@@ -203,24 +204,29 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
       if (t.player && t.player.downed > 0) {
         raiseUp(ctx, t, content.rules.after.rescue.hp);
         if (pl.player) act(state, pl, 'uplift', 1);
+        handle(ctx, pl, 'raise', holdOf(pl, t, bodyOf(content, state.tick, t), 0.35));
         ctx.emit({ type: 'notice', player: t.id, text: `${pl.player?.name ?? 'A friend'} pulled you back to your feet.` });
         ctx.emit({ type: 'journal', text: `${pl.player?.name ?? 'Someone'} revived ${t.player.name}.` });
         continue;
       }
       const tdef = thingDef(content, t.def);
+      const at = (up: number): { x: number; y: number; z: number } => holdOf(pl, t, tdef.body, up);
       if (tdef.saddle && pl.actor && !t.dead) {
         pl.actor.wantRide = t.id;
         continue;
       }
       if (tdef.linked?.pull !== undefined) {
+        handle(ctx, pl, 'pull', at(0.75), { thing: t.id });
         state.queues.effects.push({ target: { kind: 'entity', id: t.id }, effects: [{ type: 'signal' }], source: pl.id, from: { x: pl.pos.x, y: pl.pos.y } });
         continue;
       }
       if (tdef.rings) {
+        if (t.cooldown <= 0) handle(ctx, pl, 'ring', at(0.6), { thing: t.id });
         strikeBell(ctx, t, pl, true);
         continue;
       }
       if (tdef.turns) {
+        handle(ctx, pl, 'turn', at(0.6), { thing: t.id });
         t.def = tdef.turns.to;
         ctx.emit({ type: 'latch', x: t.pos.x, y: t.pos.y, z: t.z });
         continue;
@@ -230,17 +236,20 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         if (!wood) ctx.emit({ type: 'notice', player: pl.id, text: 'You have no wood to lay on it.' });
         else if (removeItem(pl.actor.inventory, wood.id, 1)) {
           act(state, pl, 'reach', 0.8);
+          handle(ctx, pl, 'lay', at(0.6), { item: wood.id, thing: t.id });
           lay(ctx, t, wood.id, 1);
           if (t.site !== undefined) ctx.emit({ type: 'returned', entity: pl.id, place: t.site, item: wood.id, count: 1, x: t.pos.x, y: t.pos.y, z: t.z });
         }
         continue;
       }
       if (tdef.store && t.stored) {
+        handle(ctx, pl, 'lid', at(0.85), { thing: t.id });
         ctx.emit({ type: 'storeOpened', player: pl.id, entity: t.id });
         continue;
       }
       if (tdef.sleep) {
         if (lieDown(ctx, pl, t.id)) {
+          handle(ctx, pl, 'touch', at(0.8), { thing: t.id });
           if (t.site !== undefined) ctx.emit({ type: 'used', entity: pl.id, place: t.site, x: t.pos.x, y: t.pos.y, z: t.z });
         }
         continue;
@@ -249,6 +258,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         if (t.cooldown > 0) {
           ctx.emit({ type: 'notice', player: pl.id, text: `You are not tired enough to use the ${tdef.name} again yet.` });
         } else {
+          handle(ctx, pl, 'touch', at(0.8), { thing: t.id });
           t.cooldown = tdef.use.cooldown;
           state.queues.effects.push({ target: { kind: 'entity', id: pl.id }, effects: tdef.use.effects, source: t.id, from: { x: t.pos.x, y: t.pos.y } });
           ctx.emit({ type: 'notice', player: pl.id, text: t.label ?? tdef.use.text });
@@ -257,7 +267,10 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         continue;
       }
       if (tdef.portal) {
-        if (!tdef.portal.walk) usePortal(ctx, pl, t, tdef.portal);
+        if (!tdef.portal.walk) {
+          handle(ctx, pl, 'grip', at(0.6), { thing: t.id });
+          usePortal(ctx, pl, t, tdef.portal);
+        }
         continue;
       }
       const cdef = tdef.container;
@@ -265,6 +278,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
       if (t.container.locked && cdef.lock) {
         const inv = pl.actor?.inventory;
         if (!inv || countItem(inv, cdef.lock) === 0) {
+          handle(ctx, pl, 'rattle', at(0.8), { thing: t.id });
           ctx.emit({ type: 'locked', entity: t.id, x: t.pos.x, y: t.pos.y });
           const keyName = content.items[cdef.lock]?.name.toLowerCase() ?? 'key';
           ctx.emit({ type: 'notice', player: pl.id, text: `It's locked. You need ${aName(keyName)} — or something heavy enough to break it open.` });
@@ -272,10 +286,12 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         }
         removeItem(inv, cdef.lock, 1);
         t.container.locked = false;
+        handle(ctx, pl, 'unlock', at(0.7), { item: cdef.lock, thing: t.id });
         ctx.emit({ type: 'unlocked', entity: t.id, x: t.pos.x, y: t.pos.y });
       }
       t.container.opened = true;
-      if (pl) act(state, pl, 'reach', 1.2);
+      act(state, pl, 'reach', 1.2);
+      handle(ctx, pl, 'lid', at(0.85), { thing: t.id });
       ctx.emit({ type: 'containerOpened', entity: t.id, x: t.pos.x, y: t.pos.y });
       ctx.dropItems(t.pos.x, t.pos.y, t.z + 0.6, [...rollLoot(content, cdef.loot, rng, t.deep), ...(t.stored?.splice(0) ?? [])], t.site);
       continue;
@@ -295,18 +311,22 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         if (pl.player) ctx.emit({ type: 'notice', player: pl.id, text: `There is nothing to pick on the ${inf.name} at this time of year.` });
         continue;
       }
+      const grown = uz === GROUND_Z ? { x: u.tileX, y: u.tileY, z: tiles.ground(u.tileX + 0.5, u.tileY + 0.5) } : ctx.matter.place(u.tileX, u.tileY, uz);
+      handle(ctx, pl, 'pluck', { x: grown.x + 0.5, y: grown.y + 0.5, z: grown.z + Math.min(1.2, inf.height * 0.7) });
       state.queues.effects.push({ target: uz === GROUND_Z ? { kind: 'tile', x: u.tileX, y: u.tileY } : { kind: 'cell', x: u.tileX, y: u.tileY, z: uz }, effects: PLUCK, source: pl.id, from: null, hand: true });
       continue;
     }
     // A door worked from elsewhere (a lever, a plate) does not move for a hand; a hidden one only feels like the wall.
     const stuck = ctx.matter.info(u.tileX, u.tileY, uz)?.linked?.stuck;
     if (stuck !== undefined) {
+      if (stuck) handleDoor(ctx, pl, 'rattle', u.tileX, u.tileY, uz);
       if (stuck && pl?.player) ctx.emit({ type: 'notice', player: u.player, text: stuck });
       continue;
     }
     // A door the watch keeps (tile `watch`) is barred at night: only its keepers open it (ask one to let you through).
     const keeper = open ? undefined : ctx.matter.info(u.tileX, u.tileY, uz)?.watch;
     if (keeper && pl?.npc?.role !== keeper && isNight(content.rules.day, state.weather)) {
+      handleDoor(ctx, pl, 'rattle', u.tileX, u.tileY, uz);
       if (pl?.player) ctx.emit({ type: 'notice', player: u.player, text: content.talk.watch.barred });
       continue;
     }
@@ -315,15 +335,18 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     if (lock) {
       const inv = pl?.actor?.inventory;
       if (!inv || countItem(inv, lock.key) === 0) {
+        handleDoor(ctx, pl, 'rattle', u.tileX, u.tileY, uz);
         ctx.emit({ type: 'locked', entity: u.player, x: u.tileX + 0.5, y: u.tileY + 0.5 });
         const keyName = content.items[lock.key]?.name.toLowerCase() ?? 'key';
         ctx.emit({ type: 'notice', player: u.player, text: `It's locked. You need ${aName(keyName)}, or break it down, or burn it.` });
         continue;
       }
       removeItem(inv, lock.key, 1);
+      handleDoor(ctx, pl, 'unlock', u.tileX, u.tileY, uz, lock.key);
       for (const [cx, cy, z] of ctx.matter.leaf(u.tileX, u.tileY, uz)) ctx.matter.setKind(cx, cy, z, lock.into);
       ctx.emit({ type: 'unlocked', entity: u.player, x: u.tileX + 0.5, y: u.tileY + 0.5 });
     }
+    handleDoor(ctx, pl, open ? 'shut' : 'door', u.tileX, u.tileY, uz);
     if (open) {
       const blocker = ctx.query.near(u.tileX + 0.5, u.tileY + 0.5, 1.2).find((o) => {
         const od = thingDef(content, o.def);

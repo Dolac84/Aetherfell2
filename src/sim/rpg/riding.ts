@@ -1,4 +1,5 @@
 // Getting on and off a mount and staying on: a wild one bucks until ridden out, a hard shove or a stun unseats, and one broken to the saddle joins its rider's side
+import { handle, holdOf } from '../handling';
 import type { Entity, SimContext } from '../../types';
 import { bagOf, removeItem, ungraded } from '../../types';
 import { keeperOf } from '../steeds';
@@ -26,6 +27,7 @@ export function ride(ctx: SimContext, e: Entity): void {
   const m = state.entities.get(want);
   if (m && feed(ctx, e, m)) return;
   if (!m || !canMount(ctx, e, m)) return;
+  handle(ctx, e, 'grip', holdOf(e, m, thingDef(ctx.content, m.def).body, 0.8), { thing: m.id });
   e.seat = m.id;
   m.rider = e.id;
   const owner = keeperOf(state, m);
@@ -53,6 +55,7 @@ function feed(ctx: SimContext, e: Entity, m: Entity): boolean {
   const wild = m.faction !== e.faction;
   const most = md.breaks * F.last;
   if (wild ? (m.broken ?? 0) >= most : m.hp >= m.maxHp - 1 && sheet.stamina >= sheet.maxStamina * 0.8) return false;
+  handle(ctx, e, 'give', holdOf(e, m, thingDef(ctx.content, m.def).body, 0.8), { item: id, thing: m.id });
   if (!removeItem(bagOf(e), id, 1)) e.actor.weapon = null;
   m.hp = Math.min(m.maxHp, m.hp + F.heal);
   sheet.stamina = Math.min(sheet.maxStamina, sheet.stamina + F.wind);

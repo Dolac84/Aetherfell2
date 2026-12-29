@@ -65,6 +65,8 @@ face(tx + 0.5, ty - 0.7, tz, Math.PI / 2);
 check('using a door tile opens it', sim.tiles.door(tx, ty) > 128);
 hit({ kind: 'tile', x: tx, y: ty }, [{ type: 'damage', amount: 400, kind: 'blunt' }]);
 check('battering a door tile breaks it', sim.tiles.kind(tx, ty) !== tileCode('door'));
+sim.tiles.setKind(tx, ty, tileCode('door'));
+check('a new door hung where an open one was broken starts shut', sim.tiles.door(tx, ty) < 128);
 
 console.log(failures() === 0 ? 'door checks passed' : `${failures()} door checks FAILED`);
 if (failures() > 0) throw new Error('door checks failed');
