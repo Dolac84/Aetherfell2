@@ -82,7 +82,6 @@ export const UI_LOOK: UiLookDef = {
     panel: { face: 'leather', rim: 'iron', rimWidth: 10, pad: [10, 14], shape: { corners: 'bracket', corner: 30, brackets: 'brass', calm: 0.6 } },
     page: { face: 'parchment', pad: [12, 18], vars: INK, shape: { corners: 'round', corner: 4, edge: 'torn', calm: 0.55 } },
     book: { face: 'parchment', rim: 'leather', pad: [30, 34], vars: INK, shape: { corners: 'square', corner: 0, form: 'book', endSize: 16, calm: 0.6 } },
-    sack: { face: 'leather', rim: 'hide', pad: [20, 22], vars: LIGHT, shape: { corners: 'square', corner: 0, form: 'sack', endSize: 56, calm: 0.6 } },
     belt: { face: 'leather', rim: 'brass', pad: [4, 12], vars: LIGHT, shape: { corners: 'square', corner: 0, form: 'belt', calm: 0.4 } },
     shelf: { face: 'oak', rim: 'iron', pad: [0, 8], shape: { corners: 'square', corner: 0, form: 'shelf', endSize: 12 } },
     note: { face: 'parchment', pad: [4, 9], vars: INK, shape: { corners: 'round', corner: 3, edge: 'torn', calm: 0.6 } },

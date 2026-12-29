@@ -1,6 +1,5 @@
-// Whole-object forms for painted pieces: an open book, an open bag, a belt with a buckle, a wall shelf. Two materials each.
+// Whole-object forms for painted pieces: an open book, a belt with a buckle, a wall shelf. Two materials each.
 import type { UiMaterialDef } from '../../types';
-import { vnoise } from '../color';
 import { texel } from './materials';
 
 /** What a form painter is given: size and depth in texels, its two materials, how calm under text. */
@@ -8,10 +7,10 @@ export interface FormCtx {
   W: number;
   H: number;
   face: UiMaterialDef;
-  /** The second material: book cover, bag lining, belt buckle, shelf bracket. */
+  /** The second material: book cover, belt buckle, shelf bracket. */
   rim: UiMaterialDef;
   calm: number;
-  /** Texels: page sag (book), the leather below the mouth (bag), bracket depth (shelf). */
+  /** Texels: page sag (book), bracket depth (shelf). */
   depth: number;
 }
 
@@ -65,44 +64,6 @@ const book: FormPainter = (f, x, y, t) => {
   texel(f.rim, x * 2, y * 2, t);
   const k = cover < 1 ? 0.45 : cover < 2.5 && (x + y) % 4 < 2 ? 1.4 : 1 - Math.max(0, 3 - Math.min(Math.abs(y + 0.5 - top), Math.abs(y + 0.5 - bot))) * 0.12;
   shade(t, k);
-  t[3] = 255;
-  return true;
-};
-
-/** An open leather bag seen from above: the dark inside through the mouth, a rolled lip, a drawstring, folds below. */
-const sack: FormPainter = (f, x, y, t) => {
-  const { W, H } = f;
-  const m = 6;
-  const mb = H - f.depth;
-  // Square-ish shoulders at the mouth, a full round bottom.
-  const body = y < H / 2 ? inRound(x, y, 0, 0, W, H, 7) : inRound(x, y, 0, 0, W, H, Math.min(W / 3, Math.max(14, f.depth * 0.9)));
-  if (body < 0) return false;
-  const dm = inRound(x, y, m, m, W - m, mb, 14);
-  const lip = 4;
-  if (dm >= 0) {
-    // Inside: the far wall lit, falling into darkness.
-    texel(f.rim, x, y, t, 0.5);
-    shade(t, 0.82 - 0.5 * Math.min(1, dm / 9) + (y < m + 6 ? -0.15 : 0));
-  } else if (dm > -lip) {
-    texel(f.face, x * 2, y * 2, t);
-    shade(t, 0.75 + 0.55 * Math.cos(((dm + lip / 2) / (lip / 2)) * 1.3));
-  } else if (dm > -lip - 2 && (x * 2 + y) % 4 !== 0) {
-    // The drawstring threaded round the lip.
-    [t[0], t[1], t[2]] = [150, 122, 84];
-    shade(t, (x + y) % 3 === 0 ? 0.7 : 1);
-  } else {
-    texel(f.face, x, y, t, f.calm);
-    const fold = y > mb ? 0.88 + 0.2 * Math.sin(x * 0.32 + vnoise(x / 6, y / 9, 3) * 4) : 1;
-    shade(t, fold * (body < 2 ? 0.55 : 1) * (1 - Math.max(0, y - (H - 10)) * 0.04));
-    // The cord's two ends and knot, hanging at the right of the mouth.
-    const kx = W - m - 14;
-    const ky = mb + lip + 2;
-    const kd = Math.hypot(x + 0.5 - kx, y + 0.5 - ky);
-    if (kd < 2.2 || (y > ky && y < ky + 12 && (Math.abs(x + 0.5 - kx + (y - ky) * 0.25 + 1.5) < 0.8 || Math.abs(x + 0.5 - kx - (y - ky) * 0.15 - 1.5) < 0.8))) {
-      [t[0], t[1], t[2]] = [150, 122, 84];
-      shade(t, kd < 2.2 ? 1.1 - kd * 0.15 : 0.95);
-    }
-  }
   t[3] = 255;
   return true;
 };
@@ -166,4 +127,4 @@ const shelf: FormPainter = (f, x, y, t) => {
   return false;
 };
 
-export const FORMS: Readonly<Record<'book' | 'sack' | 'belt' | 'shelf', FormPainter>> = { book, sack, belt, shelf };
+export const FORMS: Readonly<Record<'book' | 'belt' | 'shelf', FormPainter>> = { book, belt, shelf };

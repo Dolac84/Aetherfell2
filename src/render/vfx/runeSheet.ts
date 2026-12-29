@@ -5,17 +5,12 @@ import { CONTENT } from '../../content';
 import type { MiniKind } from '../miniMap';
 import { FONT, RuneBrush, TAU, css } from './runeBrush';
 import { PagesPaint } from './pagesPaint';
+import { ViewSheet } from './viewSheet';
 import type { Rgb } from './runeColour';
 
 const hex = (s: string): Rgb => ({ r: parseInt(s.slice(1, 3), 16), g: parseInt(s.slice(3, 5), 16), b: parseInt(s.slice(5, 7), 16) });
 /** The names on the small map, in the full map's colours (render/miniMap.ts `MiniKind`). */
 const NAMES: Record<MiniKind, Rgb> = { 0: hex(CONTENT.hud.mapFound), 1: hex(CONTENT.hud.mapUnknown), 2: hex(CONTENT.hud.mapFriend), 4: hex(CONTENT.hud.mapHeart) };
-
-/** The sheet's size for a window `w` x `h` screen pixels: whole screen pixels to each of its own, near `lines` down. */
-export function sheetSize(w: number, h: number): { w: number; h: number; px: number } {
-  const px = Math.max(1, Math.round(h / S.sheet.lines));
-  return { w: Math.max(1, Math.round(w / px)), h: Math.max(1, Math.round(h / px)), px };
-}
 
 export interface Box {
   x: number;
@@ -46,9 +41,7 @@ export function nameBoxes(runes: readonly RuneSeen[], mid: { x: number; y: numbe
 }
 
 export class RuneSheet {
-  private canvas: HTMLCanvasElement | null = null;
-  private g: CanvasRenderingContext2D | null = null;
-  private shown = false;
+  private readonly sheet: ViewSheet;
   private readonly trail: { x: number; y: number; age: number }[] = [];
   private readonly brush = new RuneBrush();
   private readonly pages = new PagesPaint();
@@ -56,28 +49,25 @@ export class RuneSheet {
   private risen = 0;
 
   /** `under`: the game's own canvas, whose place and size on the page this one takes. */
-  constructor(private readonly under: HTMLCanvasElement) {}
+  constructor(under: HTMLCanvasElement) {
+    this.sheet = new ViewSheet(under);
+  }
 
   dispose(): void {
-    this.canvas?.remove();
-    this.canvas = this.g = null;
+    this.sheet.dispose();
   }
 
   draw(l: RuneLayout | null, dt: number): void {
     if (!l && !this.brush.sparks.length) {
-      if (this.shown && this.canvas) this.canvas.style.display = 'none';
-      this.shown = false;
+      this.sheet.hide();
       this.trail.length = 0;
       this.risen = 0;
       this.pages.rest();
       return;
     }
-    const g = this.open();
-    if (!g || !this.canvas) return;
-    const { width: W, height: H } = this.canvas;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, W, H);
-    g.translate(W / 2, H / 2);
+    const g = this.sheet.open();
+    if (!g || !this.sheet.canvas) return;
+    const { width: W, height: H } = this.sheet.canvas;
     if (l) {
       this.brush.circle(g, l, H);
       this.brush.line(g, l, H);
@@ -89,29 +79,6 @@ export class RuneSheet {
       this.flash(g, l, H);
     }
     this.brush.fly(g, dt);
-  }
-
-  private open(): CanvasRenderingContext2D | null {
-    if (!this.canvas) {
-      this.canvas = document.createElement('canvas');
-      this.canvas.style.cssText = 'position:absolute;image-rendering:pixelated;pointer-events:none;display:none';
-      this.under.parentElement?.appendChild(this.canvas);
-      this.g = this.canvas.getContext('2d');
-    }
-    if (!this.shown) this.canvas.style.display = 'block';
-    this.shown = true;
-    const { width, height } = this.under.style;
-    const [w, h] = [parseFloat(width) || this.under.width, parseFloat(height) || this.under.height];
-    const size = sheetSize(w * devicePixelRatio, h * devicePixelRatio);
-    if (this.canvas.width !== size.w || this.canvas.height !== size.h) {
-      this.canvas.width = size.w;
-      this.canvas.height = size.h;
-    }
-    if (this.canvas.style.width !== width || this.canvas.style.height !== height) {
-      this.canvas.style.width = width;
-      this.canvas.style.height = height;
-    }
-    return this.g;
   }
 
   /** Over the small map: its names, north's letter on the ring, and sparks struck off the ring as the land climbs, seats and turns. */

@@ -9,7 +9,6 @@ const SELECTOR: Readonly<Record<UiPieceId, string>> = {
   page: '.page',
   note: '.note',
   book: '.book',
-  sack: '.sack',
   belt: '.belt',
   shelf: '.shelf',
   button: 'button',

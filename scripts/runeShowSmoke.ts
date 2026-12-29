@@ -8,7 +8,8 @@ import type { RuneLayout } from '../src/render/entities/viewRunes';
 import { LightMap, computeEnv } from '../src/render/lighting';
 import { RuneCircles } from '../src/render/vfx/runeCircles';
 import { legible, lightness, runeColour } from '../src/render/vfx/runeColour';
-import { nameBoxes, sheetSize } from '../src/render/vfx/runeSheet';
+import { nameBoxes } from '../src/render/vfx/runeSheet';
+import { sheetSize } from '../src/render/vfx/viewSheet';
 import type { RuneDrawView, RuneId } from '../src/types';
 import { check, failures, world } from './matterKit';
 

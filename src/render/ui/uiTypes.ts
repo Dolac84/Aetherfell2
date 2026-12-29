@@ -1,5 +1,5 @@
 // The UI's shapes: what the title menu can ask for, the callbacks GameUI calls out with, and what it is given each frame.
-import type { BodyRegionId, CheatValue, Entity, ItemId, ItemStack, Making, NetStatus, SimState, ThrowAim } from '../../types';
+import type { BagPlace, BodyRegionId, CheatValue, Entity, ItemId, ItemStack, Making, NetStatus, SimState, ThrowAim } from '../../types';
 import type { Projection } from '../raycaster/camera';
 import type { MiniLabel } from '../miniMap';
 
@@ -8,7 +8,7 @@ export type MenuAction = 'solo' | 'host' | 'join' | 'continue';
 export interface UiCallbacks {
   use(id: ItemId): void;
   /** Your hands at something no rule of the world hears of: a window opened or shut, goods laid on the table. */
-  hands(act: 'lay' | 'bag' | 'paper' | 'press', item?: ItemId): void;
+  hands(act: 'lay' | 'take' | 'bag' | 'paper' | 'press', item?: ItemId): void;
   drop(id: ItemId): void;
   /** The bag: an item let go over the view, to be thrown toward that point. */
   throwItem(aim: ThrowAim): void;
@@ -40,6 +40,8 @@ export interface UiFrame {
   local: Entity | null;
   net: NetStatus;
   proj: Projection | null;
+  /** Where the inside of the bag in your hand is drawn (view heights from the middle), null while it is down. */
+  bagPlace: BagPlace | null;
   /** Names over the map's marks while its miniature stands (renderer.mapLabels). */
   mapLabels: readonly MiniLabel[];
   /** Quick-use keys 1..4: item id, '@throwable' or ''. */

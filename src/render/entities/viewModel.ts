@@ -1,11 +1,12 @@
 // The held item in first person: its picture warped along the swing paths, sheathing, trail, impact flash and flame.
-import { type Entity, type HandPose, type SimEvent, type SimState, type SwingDir, type ViewmodelDef } from '../../types';
+import { type BagPlace, type Entity, type HandPose, type SimEvent, type SimState, type SwingDir, type ViewmodelDef } from '../../types';
 import { CONTENT, actorHandling, aimAngle, chargeTicks, dirAngle, handsOf, heldLight, itemDef, lookDrag, offHanded, spellFor, thingDef, thrustShare } from '../../content';
 import type { Env, LightMap } from '../lighting';
 import type { Surface } from '../vfx/glow';
 import { VIEW_ART, heldSprite, warpPoints } from './spriteWarp';
 import { ViewStains } from './viewStains';
-import { drawHeld, projectWarp, heldWarp } from './viewHeld';
+import { drawHeld, handLight, projectWarp, heldWarp } from './viewHeld';
+import { ViewBag, type BagLayout } from './viewBag';
 import type { WarpPoints } from './spriteWarp';
 import { ViewKick } from './viewKick';
 import { ViewInertia } from './viewInertia';
@@ -70,6 +71,8 @@ export class ViewModel {
   private readonly hands = new ViewHands();
   private readonly runes = new ViewRunes();
   private readonly bow = new ViewBow();
+  private readonly bag = new ViewBag();
+  private readonly moved = { x: 0, y: 0, z: 0 };
   /** How much of the walk's bob the hand shows: none mid-swing, eased back after. */
   private walkMix = 1;
   private swimMix = 0;
@@ -121,6 +124,8 @@ export class ViewModel {
       this.kick.landed(clamp(e.power, 0, 1.2) * ring);
     } else if (e.type === 'thrown' && state.entities.get(e.entity)?.thrownBy === localId) {
       this.swap.onThrown();
+    } else if (this.bag.onEvent(e, localId)) {
+      return;
     } else if (e.type === 'spellCast' || e.type === 'fizzle' || e.type === 'consumed' || e.type === 'pickup') {
       this.hands.onEvent(e, localId, CONTENT.viewmodel.hands);
     } else if (e.type === 'handled' && e.entity === localId) {
@@ -137,12 +142,29 @@ export class ViewModel {
 
   draw(vp: Surface, e: Entity, env: Env, lm: LightMap, f: ViewFrame): void {
     this.flipped = offHanded(CONTENT, e);
-    if (!this.flipped) return this.paint(vp, e, env, lm, f, f);
+    Object.assign(this.moved, { x: 0, y: 0, z: 0 });
+    if (!this.flipped) {
+      this.paint(vp, e, env, lm, f, f);
+      return this.carryBag(vp, e, env, lm, f);
+    }
     const from = vp.warped?.length ?? 0;
     this.paint(vp, mirrorSelf(e), env, lm, mirrorFrame(f), f);
     mirrorSurface(vp, from);
     this.book?.();
     this.book = null;
+    this.moved.x *= -1;
+    this.carryBag(vp, e, env, lm, f);
+  }
+
+  /** The bag held open, whatever else the hands are at; it hangs by its strap when none is free for it. */
+  private carryBag(vp: Surface, e: Entity, env: Env, lm: LightMap, f: ViewFrame): void {
+    const p = e.player;
+    if (!f.bag && !this.bag.busy) return;
+    const arms = !p || p.downed > 0 || p.gliding ? 0 : handsOf(CONTENT, e);
+    lm.sample(e.pos.x, e.pos.y, e.z + 1.4, this.light);
+    const busy = this.hands.busy || !!e.actor?.sheet.channel || !!p?.climbing || e.actor?.holding != null || this.work.mix > 0.05;
+    const vm = CONTENT.viewmodel;
+    this.bag.step(f, vp.width / vp.height, { hold: arms > 1 && !p?.climbing, point: arms ? (this.flipped ? -1 : 1) : 0, busy }, this.moved, handLight(env, this.light, heldLight(CONTENT, e), f.time), armLook(e, vm.hands.arm), vm.hands, vm.focal);
   }
 
   /** `real`: the frame as it is, where `f` may be its mirror image. */
@@ -296,12 +318,12 @@ export class ViewModel {
         this.comeHome(rest, vm, slow, dt, bare, !!a.guard);
       }
     }
-    this.hands.step(e, f, dt, vm.hands, lone || (!!bow && this.work.mix < 0.4), sideOf(W, H));
+    this.hands.step(e, f, dt, vm.hands, lone || this.bag.busy || (!!bow && this.work.mix < 0.4), sideOf(W, H));
     // Changing what is held: down to the hip and the new thing back up.
     const low = f.swim && !sw && !c && !a.guard ? vm.swim.low : 0;
     this.swimMix += (low - this.swimMix) * (1 - Math.exp(-(low < this.swimMix ? vm.swim.up : vm.swim.ease) * dt));
     this.laid += ((lone && (this.hands.busy || !!a.sheet.channel) ? 1 : 0) - this.laid) * (1 - Math.exp(-vm.hands.follow * dt));
-    const dip = Math.max(this.swap.dip, this.hands.deeds.both, lone ? smooth(Math.max(this.laid, this.runes.up01)) : 0, smooth(this.hands.climb), this.swimMix, smooth(this.runes.hand01));
+    const dip = Math.max(this.swap.dip, this.hands.deeds.both, lone ? smooth(Math.max(this.laid, this.runes.up01)) : 0, smooth(this.hands.climb), this.swimMix, smooth(this.runes.hand01), smooth(this.bag.cleared));
     // The bow goes down out of both hands' way for a craft or the runebook; the right hand's own place does not.
     const bowDip = Math.max(dip, smooth(Math.max(this.runes.up01, this.work.mix)));
     const down = bare ? poseOf(vm.punch.low) : fromHand(vm.stow.pose);
@@ -334,6 +356,7 @@ export class ViewModel {
     pose.y += this.swayY;
     pose.roll += this.swayX * 2;
     const moved = { x: pose.x - base.x, y: pose.y - base.y, z: pose.z - base.z };
+    Object.assign(this.moved, moved);
     // A blow rings through it (spring), and a held-still blow trembles.
     this.kick.apply(pose, dt);
     const buzz = frozen ? this.bite.hold(pose, true, sw?.angle ?? 0) || 0.006 : shake;
@@ -415,7 +438,7 @@ export class ViewModel {
     const crafting = bow && this.work.mix > 0.05 ? { ...stand, x: here.x, y: here.y - 0.5 * (1 - smooth((this.work.mix - 0.05) / 0.85)), z: here.z } : null;
     const idle = lone ? null : fists.idle;
     const aside = idle ? { ...idle, x: idle.x + moved.x, y: idle.y + moved.y - dip * 0.5, z: idle.z + moved.z } : null;
-    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, piece: this.work.piece(e, vm.work), climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, motes: this.motes, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
+    this.hands.draw(vp, { right: free ? (fists.left ? aside : here) : crafting, left: free ? (fists.left ? here : aside) : null, swapped: lone || this.bag.busy || (!!bow && this.work.mix < 0.4), lone, guard: !!a.guard, work: this.work.mix, piece: this.work.piece(e, vm.work), climbing: !!p.climbing, eyeZ: f.eye.z, book: this.runes.busy, channel: a.sheet.channel ?? null, motes: this.motes, moved, look, r: warp.r, g: warp.g, b: warp.b, dt, time: f.time }, vm.hands, vm.focal);
     const book = (by: typeof moved): void => this.runes.draw(vp, e, real, vm.hands, vm.focal, warp, by, look, lone ? (this.flipped ? 'left' : 'right') : null);
     if (this.flipped) this.book = () => book({ ...moved, x: -moved.x });
     else book(moved);
@@ -431,6 +454,14 @@ export class ViewModel {
   /** Where the free hand is and what it is after, for the judge. */
   get deed(): ViewDeeds['seen'] {
     return this.hands.deeds.seen;
+  }
+
+  /** The bag held open this frame, for vfx/bagSheet.ts, and where its inside lies on screen, for the pointer. */
+  get bagLayout(): BagLayout | null {
+    return this.bag.layout;
+  }
+  get bagPlace(): BagPlace | null {
+    return this.bag.place;
   }
 
   /** The runes drawn in the air this frame, for vfx/runeSheet.ts. */

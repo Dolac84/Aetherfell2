@@ -1,6 +1,6 @@
 // GameUI: owns the HUD and every window, opens and closes them, routes sim events to them.
 import { CoverPage, type CoverView } from './cover';
-import type { ItemId, SimEvent, SimState } from '../../types';
+import type { BagView, ItemId, SimEvent, SimState } from '../../types';
 import { CONTENT, itemDef, spellFor } from '../../content';
 import { pulledBy } from '../../sim/towed';
 import { LAYOUT_CSS } from './layout';
@@ -47,6 +47,7 @@ export class GameUI {
   private restEl: HTMLElement;
   private sideMode: 'journal' | null = null;
   private bag: BagWindow;
+  private bagOut = false;
   private doll: PaperdollWindow;
   private store: StoreWindow;
   private trade: TradeBox;
@@ -97,6 +98,7 @@ export class GameUI {
       pickUp: (id) => this.cb.pickUp(id),
       wear: (id, slot) => this.cb.wear(id, slot, this.doll.who),
       wearFrom: (id) => this.cb.wearFrom(id),
+      heard: (act, id) => this.cb.hands(act, id),
     });
     this.doll = new PaperdollWindow(host, { remove: (r) => this.cb.remove(r, this.doll.who) });
     this.store = new StoreWindow(host, (id, item, put) => this.cb.stow(id, item, put), this.bag);
@@ -196,12 +198,16 @@ export class GameUI {
       this.making.toggle();
     } else if (what === 'map') {
       this.map.toggle();
+      // The runebook and the bag want the same hand.
+      if (this.map.open) this.bag.toggle(false);
     } else if (what === 'paperdoll') {
       this.doll.toggle();
     } else if (what === 'inventory') {
-      // The bag and the journal share the right side of the screen.
       this.bag.toggle();
-      if (this.bag.open) this.sideMode = null;
+      if (this.bag.open) {
+        this.sideMode = null;
+        this.map.toggle(false);
+      }
     } else {
       this.sideMode = this.sideMode === what ? null : what;
       if (this.sideMode) this.bag.toggle(false);
@@ -302,7 +308,7 @@ export class GameUI {
       this.talk.update(p.dialogue);
       this.trade.update(e);
       if (this.sideMode) this.sideKey = drawJournal(this.side, f.state, this.sideKey, e);
-      this.bag.update(e, f.proj, f.state);
+      this.bag.update(e, f.proj, f.state, f.bagPlace);
       this.store.update(f.state, e);
       this.doll.update(this.store.mate(f.state) ?? e);
     }
@@ -321,6 +327,19 @@ export class GameUI {
   /** A quick key was pressed: its pouch lights up (or shakes red when it is empty). */
   quickUsed(slot: number): void {
     this.hud.flash(slot);
+  }
+
+  /** The open bag, for the view to show in your hands; what stands where it is held makes room. */
+  bagView(): BagView | null {
+    if (this.bag.open !== this.bagOut) {
+      this.bagOut = this.bag.open;
+      const all = this.root.getBoundingClientRect();
+      for (const el of this.root.querySelectorAll<HTMLElement>('.hud-left, .log')) {
+        const r = el.getBoundingClientRect();
+        el.classList.toggle('aside', this.bag.open && (r.height ? r.left < all.width * 0.45 && r.bottom > all.height * 0.55 : !el.style.top));
+      }
+    }
+    return this.bag.view();
   }
 
   /** The item picked in the open bag, for the quick keys. */

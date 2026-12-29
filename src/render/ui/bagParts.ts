@@ -38,6 +38,10 @@ export interface Drag {
 export interface WorldDrag {
   entity: number;
   item: ItemId;
+  /** With the bag held open the hand takes it for good as it closes on it: how many you had before, whether it is in the fingers yet, and where it was let go of before it was. */
+  asked: { had: number; got: boolean; until: number; letGo: Spot | null } | null;
+  /** The size it was seen at (view heights). */
+  size: number;
   pointer: number;
   sx: number;
   sy: number;

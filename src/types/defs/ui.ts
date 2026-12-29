@@ -26,7 +26,7 @@ export interface UiMaterialDef {
 }
 
 /** The modular pieces. Each maps to a CSS class (or a plain element) in render/ui/pieces.ts. */
-export type UiPieceId = 'panel' | 'page' | 'note' | 'book' | 'sack' | 'belt' | 'shelf' | 'button' | 'pressed' | 'slot' | 'plate' | 'band' | 'slab' | 'field' | 'tag';
+export type UiPieceId = 'panel' | 'page' | 'note' | 'book' | 'belt' | 'shelf' | 'button' | 'pressed' | 'slot' | 'plate' | 'band' | 'slab' | 'field' | 'tag';
 
 /**
  * The outline of a piece painted whole (render/ui/skins.ts), so it is a shaped object, not a box,
@@ -49,7 +49,7 @@ export interface UiShapeDef {
    * an open bag (face = leather, rim = lining), a belt (rim = buckle), a shelf (face = plank, rim = brackets).
    * `endSize` is its depth: page bow, leather below the bag's mouth, bracket height.
    */
-  form?: 'book' | 'sack' | 'belt' | 'shelf';
+  form?: 'book' | 'belt' | 'shelf';
   /** Grain toned down this much (0..1) under the text, so lettering stays easy to read. */
   calm?: number;
 }

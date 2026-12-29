@@ -29,17 +29,18 @@ export class StoreWindow {
   ) {
     this.el = document.createElement('div');
     this.el.className = 'panel bag store hidden';
-    this.el.style.cssText = 'left:16px;right:auto;top:44px';
+    this.el.style.cssText = 'right:16px;top:44px';
     this.el.innerHTML = `<div class="bag-title grip"><h2></h2><button data-close>×</button></div>`;
     host.appendChild(this.el);
     const title = this.el.querySelector<HTMLElement>('.bag-title');
     const h2 = this.el.querySelector<HTMLElement>('h2');
     if (!title || !h2) throw new Error('store markup');
     this.title = h2;
-    this.area = new BagArea(host, this.el, this.spots, {});
+    this.area = new BagArea(host, this.el, this.spots, { inHand: (x, y) => this.bag.inHand(x, y) });
     this.el.appendChild(this.area.el);
     this.el.querySelector('button[data-close]')?.addEventListener('click', () => this.toggle(null));
     makeMovable(this.el, 'store');
+    this.bag.others.push(this.area);
     // Out of the store into the bag, and from the bag into the store.
     this.area.targets.push({
       tag: (_id, x, y) => (this.bag.open && this.bag.area.contains(x, y) ? 'take' : null),

@@ -51,12 +51,14 @@ export const LAYOUT_CSS = `
 #ui .craftbook details > .grid { padding: 6px 0 4px; }
 #ui .craftbook .dial { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
 #ui .craftbook .dial small { min-width: 96px; }
-#ui .bag { right: 16px; top: 44px; max-width: calc(100cqw - 32px); box-sizing: border-box; }
+#ui .held-bag { pointer-events: auto; position: absolute; left: 0; top: 0; z-index: 0; }
+#ui .held-bag .bag-item img { opacity: 0; }
+#ui .held-bag .bag-item .n { opacity: 0; font-size: 14px; }
+#ui .held-bag .bag-item:not(.lifted):hover .n { opacity: 1; }
+#ui .hud-left, #ui .log { transition: translate .22s ease-out; }
+#ui .aside { translate: 0 -46cqh; }
+#ui .bag { top: 44px; max-width: calc(100cqw - 32px); box-sizing: border-box; }
 #ui .bag .bag-title { display: flex; justify-content: space-between; align-items: center; cursor: move; touch-action: none; }
-#ui .sack .bag-title { position: absolute; right: 18px; top: 4px; z-index: 2; }
-#ui .sack .bag-title h2 { display: none; }
-#ui .sack .bag-area { margin-top: 2px; }
-#ui .sack .bag-foot { margin-top: 22px; text-align: center; font-size: 13px; }
 #ui .bag .bag-title h2 { margin: 0 0 6px; }
 #ui .bag .bag-title button { padding: 0 8px; font-size: 16px; line-height: 20px; }
 #ui .bag .bag-area { position: relative; }
@@ -70,9 +72,7 @@ export const LAYOUT_CSS = `
 #ui .bag-label { position: absolute; z-index: 5; transform: translate(-50%, -100%); width: 180px; font-size: 11px; pointer-events: none; }
 #ui .bag-label.under { transform: translate(-50%, 0); }
 #ui .bag-label b { display: block; color: var(--gold); font-weight: normal; font-size: 12px; }
-#ui .bag .bag-foot { margin-top: 6px; font-size: 11px; }
-#ui .bag .bag-foot .heavy { color: var(--warn); }
-#ui .doll { left: 16px; top: 44px; width: min(720px, calc(100cqw - 32px)); box-sizing: border-box; max-height: calc(100cqh - 60px); overflow: auto; }
+#ui .doll { right: 16px; top: 44px; width: min(720px, calc(100cqw - 32px)); box-sizing: border-box; max-height: calc(100cqh - 60px); overflow: auto; }
 #ui .doll .doll-title { display: flex; justify-content: space-between; align-items: center; }
 #ui .doll .doll-title h2 { margin: 0 0 6px; }
 #ui .doll .doll-title button { padding: 0 8px; font-size: 16px; line-height: 20px; }

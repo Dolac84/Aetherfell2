@@ -331,3 +331,33 @@ export interface BiteLook {
   keep: number;
   ring: number;
 }
+
+/** Your open bag as the interface has it, for the view to show in your hands. Places on screen: view heights from the middle, x right, y down. */
+export interface BagView {
+  /** What you carry against what you can (0..1 and over). */
+  load: number;
+  /** What lies in it, undermost first: `x`, `y` its middle (0..1 across and down the part things lie in). */
+  things: readonly { id: string; x: number; y: number; count: number; lit: boolean }[];
+  /** The pointer; `away`: over a window, where the hand does not go. */
+  pen: { x: number; y: number };
+  away: boolean;
+  /** In the fingers: `from` the size it was seen at before they took it (0: as it lay in the bag). */
+  carry: { id: string; from: number } | null;
+  /** A loose thing in the world the hand is closing on, or over one (`touch`) in reach. */
+  taking: string | null;
+  touch: boolean;
+  /** How hard letting go would throw it (0..1). */
+  power: number;
+  /** Counts the throws. */
+  threw: number;
+}
+
+/** Where the part of the held bag things lie in is drawn, and whether a hand is there to point. */
+export interface BagPlace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+  hand: boolean;
+}

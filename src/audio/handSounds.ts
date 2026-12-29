@@ -5,8 +5,8 @@ import type { AudioEngine } from './engine';
 import { jit, rnd, strike } from './sfx';
 import { asItem } from './struck';
 
-/** A thing set down, the bag (or whatever is worn) undone or done up, a sheet opened or folded away. */
-export type HandAct = 'lay' | 'bag' | 'paper' | 'press';
+/** A thing set down or drawn out from among others, the bag (or whatever is worn) undone or done up, a sheet opened or folded away. */
+export type HandAct = 'lay' | 'take' | 'bag' | 'paper' | 'press';
 
 const LAY = { level: 0.16, heavy: 6 };
 
@@ -51,6 +51,10 @@ export function handled(e: AudioEngine, act: HandAct, item?: ItemId): void {
   } else if (act === 'paper') paper(e, e.sfx, t);
   else if (act === 'lay') {
     if (item) lay(e, e.sfx, t, item);
+  } else if (act === 'take') {
+    // Fingers in among leather and cloth, and the thing knocking softly on its way out.
+    e.burst(e.sfx, t, jit(0.09, 0.3), 0.07, 'bandpass', jit(900, 0.25), { q: 0.8, to: 1500, attack: 0.02 });
+    if (item) lay(e, e.sfx, t + 0.04, item, 0.45);
   } else {
     // The buckle's tongue, then the flap dragging over what is under it.
     strike(e, e.sfx, t, 'metal', { strength: 0.1, mass: 0.15 });

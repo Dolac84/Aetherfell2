@@ -4,6 +4,7 @@
  *   cheat:<id>[=value]   any cheat of src/content/cheats.ts, e.g. cheat:time=22 cheat:toCoords=81,95 cheat:giveItem=torch cheat:placeThing=crate
  *   turn:<yaw>,<pitch>   look this way (radians)          key:<Code>[,secs]   tap or hold a key, e.g. key:KeyB,1.5
  *   click[:secs]         left button (rclick: right)       wait:<secs>         let the world run
+ *   point:<x>,<y>       move the freed pointer there (0..1 across and down the page); `down:click` first drags
  *   shot[:label]         one picture                       film:<count>,<secs> that many pictures, spread over the seconds
  * A `down:`/`up:` before a key or `click` holds it through later steps. Env SEED (4242), SIZE (640x360), SETTINGS (json), PORT.
  */
@@ -75,7 +76,8 @@ try {
       if (hold !== 'up:') await (code ? p.keyboard.down(code) : p.mouse.down({ button }));
       if (!hold) await run(secs);
       if (hold !== 'down:') await (code ? p.keyboard.up(code) : p.mouse.up({ button }));
-    } else if (kind === 'wait') await run(nums[0]);
+    } else if (kind === 'point') await p.mouse.move(nums[0] * width, nums[1] * height, { steps: 4 });
+    else if (kind === 'wait') await run(nums[0]);
     else if (kind === 'shot') await shoot(arg || String(shots.length + 1));
     else if (kind === 'film') for (let i = 0; i < nums[0]; i++) { if (i) await run((nums[1] ?? 1) / (nums[0] - 1)); await shoot(String(shots.length + 1)); }
     else { console.log(`unknown step "${step}"`); quit(2); }

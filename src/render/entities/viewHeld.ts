@@ -10,6 +10,13 @@ import type { ViewGrip } from './viewGrip';
 import { itemForm } from './itemLook';
 import { fromHand } from './viewPose';
 
+/** The light on your hands and what is in them, colour by colour. */
+export function handLight(env: Env, light: Float32Array, held: HeldLightDef | undefined, time: number): { r: number; g: number; b: number } {
+  const flick = held ? 1 - held.flicker * 0.5 + Math.sin(time * 17) * held.flicker * 0.25 + Math.sin(time * 29) * held.flicker * 0.25 : 1;
+  const lit = (amb: number, sun: number, l: number, own: number): number => Math.min(1.5, Math.max(0.22, amb * 0.8 + l * 0.55) + sun * 0.3 + own * flick * 0.35);
+  return { r: lit(env.ambR, env.sunR, light[0] ?? 0, held?.r ?? 0), g: lit(env.ambG, env.sunG, light[1] ?? 0, held?.g ?? 0), b: lit(env.ambB, env.sunB, light[2] ?? 0, held?.b ?? 0) };
+}
+
 /**
  * The flat picture tilted and foreshortened for `pose` so it reads as 3D, lit by the place and its own light.
  */
@@ -17,8 +24,6 @@ export function heldWarp(vm: ViewmodelDef, W: number, H: number, pose: HandPose,
   const wv = vm.warp;
   const z = Math.max(0.15, pose.z);
   const sc = (vm.focal * H) / z;
-  const flick = held ? 1 - held.flicker * 0.5 + Math.sin(time * 17) * held.flicker * 0.25 + Math.sin(time * 29) * held.flicker * 0.25 : 1;
-  const lit = (amb: number, sun: number, l: number, own: number): number => Math.min(1.5, Math.max(0.22, amb * 0.8 + l * 0.55) + sun * 0.3 + own * flick * 0.35);
   return {
     x: W / 2 + pose.x * sc,
     y: H / 2 - pose.y * sc,
@@ -28,9 +33,7 @@ export function heldWarp(vm: ViewmodelDef, W: number, H: number, pose: HandPose,
     across: 1,
     shear: 0,
     taper: Math.sin(pose.pitch) * wv.taper,
-    r: lit(env.ambR, env.sunR, light[0] ?? 0, held?.r ?? 0),
-    g: lit(env.ambG, env.sunG, light[1] ?? 0, held?.g ?? 0),
-    b: lit(env.ambB, env.sunB, light[2] ?? 0, held?.b ?? 0),
+    ...handLight(env, light, held, time),
     flare: glow,
   };
 }
