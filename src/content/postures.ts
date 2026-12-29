@@ -416,4 +416,38 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
       offFore: [[-14, 0, 0]],
     },
   },
+  // One of yours who is not sure of you: arms folded tight, chin down, the face turned off to one side and back.
+  doubting: {
+    when: ['doubting'],
+    unless: ['fighting', 'swimming', 'airborne', 'climbing', 'riding', 'sleeping', 'manning', 'working', 'crouching', 'yielding', 'reeling', 'casting'],
+    over: true,
+    frames: 4,
+    drive: 'time',
+    pace: 4,
+    roles: {
+      arm: [[-16, 0, -14]],
+      fore: [[-78, 0, -58]],
+      off: [[-22, 0, 14]],
+      offFore: [[-76, 0, 58]],
+      torso: [[4, -6, 0], [5, -6, 0], [4, -4, 0], [5, -6, 0]],
+      head: [[12, -26, 0], [14, -30, 0], [8, -8, 0], [13, -28, 0]],
+    },
+  },
+  // One who only does as told: shoulders up round the ears, hands held close, eyes on the ground.
+  cowed: {
+    when: ['cowed'],
+    unless: ['fighting', 'swimming', 'airborne', 'climbing', 'riding', 'sleeping', 'manning', 'working', 'crouching', 'yielding', 'reeling', 'casting'],
+    over: true,
+    frames: 4,
+    drive: 'time',
+    pace: 1.6,
+    roles: {
+      arm: [[-24, 0, -20], [-26, 0, -20], [-24, 0, -20], [-27, 0, -21]],
+      fore: [[-78, 0, -18]],
+      off: [[-24, 0, 20], [-26, 0, 20], [-24, 0, 20], [-27, 0, 21]],
+      offFore: [[-78, 0, 18]],
+      torso: [[24, 0, 0], [26, 0, 0], [24, 0, 0], [27, 0, 0]],
+      head: [[26, 0, 0], [28, 4, 0], [26, 0, 0], [28, -4, 0]],
+    },
+  },
 };

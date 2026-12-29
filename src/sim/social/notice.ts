@@ -52,7 +52,7 @@ function unmasked(ctx: SimContext, e: Entity, p: Entity): boolean {
 /** A guard has the colours of its town's foes off whoever walks in wearing them (ai/watch.ts `arrest`). */
 function orderOff(ctx: SimContext, e: Entity, p: Entity): void {
   const L = ctx.content.rules.law;
-  if (!e.ai || !e.npc || !p.guise || !L.watch.includes(e.npc.role) || e.ai.arrest || (e.ai.feels?.[p.id] ?? 0) < -0.5) return;
+  if (!e.ai || !e.npc || !p.guise || !L.watch.includes(e.npc.role) || e.ai.arrest || (e.ai.feels?.[p.id] ?? 0) < ctx.content.stances.shuns) return;
   if ((ctx.state.factions[e.faction]?.[p.guise] ?? 0) >= 0) return;
   e.ai.arrest = { who: p.id, fine: ctx.content.seen.guise.fine, until: ctx.state.tick + Math.round(L.wait * TICK_RATE), order: 'colours' };
   e.ai.think = 0;

@@ -2,7 +2,7 @@
 import type { Entity, ItemId, ItemStack, SimContext, TradeView } from '../../types';
 import { addItem, bagOf, countItem, countKind, removeItem, unbound } from '../../types';
 import { itemDef, sway, wardOf } from '../../content';
-import { regard } from './answers';
+import { regard } from '../stances';
 import { asksFor } from '../looks';
 import { giveThanks } from '../rescue';
 import { dearAt, isFood } from '../stores';

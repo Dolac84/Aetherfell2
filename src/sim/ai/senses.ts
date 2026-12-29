@@ -1,4 +1,5 @@
 // What a creature notices when it stops to think, and the small moves every behaviour shares.
+import { leaderOf } from '../stances';
 import { keeperOf } from '../steeds';
 import type { AiMode, BehaviourDef, BehaviourKind, BrainDef, Content, Creature, Entity, SimContext, Vec2 } from '../../types';
 import { TICK_RATE, unpackSpot } from '../../types';
@@ -207,6 +208,9 @@ export function leadOf(ctx: SimContext, me: Entity): Entity | undefined {
   // A band's beast keeps by its own rider.
   if (me.ai?.keeper !== undefined) return keeperOf(ctx.state, me);
   if (me.npc && !isFollower(ctx.content, me)) return companion(ctx, me);
+  // Their own traveller; while that one is away, the nearest friend of theirs.
+  const own = leaderOf(ctx, me);
+  if (own?.player && !own.dead) return own;
   let lead: Entity | undefined;
   let ld = Infinity;
   for (const id of Object.values(ctx.state.players)) {

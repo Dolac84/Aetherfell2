@@ -157,6 +157,7 @@ export const LAYOUT_CSS = `
 #ui .dialogue h2 small { font-size: 0.6em; color: var(--dim); font-weight: normal; font-style: italic; flex: 1; }
 #ui .dialogue .mood { font-size: 0.55em; padding: 2px 8px; border: 1px solid currentColor; border-radius: 9px; }
 #ui .dialogue .mood.hostile { color: var(--mood-hostile); } #ui .dialogue .mood.guarded { color: var(--mood-guarded); } #ui .dialogue .mood.civil { color: var(--dim); }
+#ui .dialogue .mood.cold, #ui .dialogue .mood.torn { color: var(--mood-hostile); } #ui .dialogue .mood.shaken, #ui .dialogue .mood.cowed { color: var(--mood-guarded); } #ui .dialogue .mood.loyal { color: var(--mood-warm); }
 #ui .dialogue .mood.friendly { color: var(--mood-friendly); } #ui .dialogue .mood.warm { color: var(--mood-warm); }
 #ui .dialogue.many .talk { height: 7em; }
 #ui .dialogue.dealing h2 { display: none; } #ui .dialogue.dealing .talk { height: 4.5em; } #ui .dialogue.dealing .opts { max-height: 7em; }

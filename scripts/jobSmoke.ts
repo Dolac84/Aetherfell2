@@ -7,7 +7,8 @@ import { CONTENT, ticksPerHour } from '../src/content';
 import { dropBag, makeQuest } from '../src/sim/quests';
 import { questOptions, takeQuest, turnInQuest } from '../src/sim/social/questTalk';
 import { joinGuild } from '../src/sim/social/guildTalk';
-import { regard, reply } from '../src/sim/social/answers';
+import { reply } from '../src/sim/social/answers';
+import { regard } from '../src/sim/stances';
 import { addItem, bagOf, type Entity, type RoleId, type SimContext } from '../src/types';
 
 const { sim, me } = world(4242);

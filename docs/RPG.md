@@ -163,10 +163,15 @@
   Friends: E on a friend opens the trade box with them (`friendTrade.ts`): a gift moves at once, asking back leaves `player.offer` to take or turn down.
   "Let me see your gear" opens
   their bag in the hold window and their paperdoll (wear/remove `on` their id), dismiss returns them to `factions.folk`.
-  The `follow` behaviour (villager brain) keeps them with the nearest traveller and fights what threatens the party.
+  The `follow` behaviour (villager brain) keeps them with whoever hired them (`leaderOf`) and fights what threatens the party.
   Told to wait (`postOptions`) a follower holds `ai.post` (where and, told while you crouch, `low`: hidden) and `player.waiting` marks
   it for you, near or far. Quiet (you crouch, or `low`) they crouch, keep still tongues and leave a foe be until it is after the party.
   They change realm with the party (`sim/travel.ts` `partyOf`, checked in `partySmoke`).
+- How anyone stands with a traveller (`sim/stances.ts`, `content/stances.ts`, `types/stances.ts`, check `stanceSmoke`): ONE answer, `standing(ctx, e, pl)`, a row (mood, trust, `talks`, `follows`, `fights`)
+  read from their own feeling, the deeds they know, an open score, their town and, for a hired hand, `Entity.bond`. Never test `feels` or a faction for how someone treats a traveller: ask the row,
+  or `asked(ctx, e, pl, ask)` for a request (null, or the words they refuse with and what would mend it). A new request is a row in `asks`, a new grievance a row in `causes`.
+  Hands (`social/bonds.ts`, `social/reckoning.ts`): `judge` weighs each deed they see or hear of (their town, kin and own person more); sworn, shaken, torn (stops, comes up, scene `reckoning`: vow, amends, explain, threaten, let go), cowed (walks, will not fight, slips off by night).
+  A broken word or silence ends it with a score of their own. Kin and townsfolk of a rival carry word, a sworn hand vouches (`social/goBetween.ts`): once a wrong, they speak and nothing else, as the HARD RULE below asks.
 - Barks (`social/barks.ts`, one system, last in the tick, reads `ctx.heard` = this tick's events): a thing with `speech.barks`
   says a line (a 'say': bubble + its voice) for moments: events (hurt, kill, allyDied, fire, rain, thunder, magic, statuses as
   `status.<id>`), its brain turning to a behaviour (`do.<kind>`), its routine sending it somewhere (`go.<place word>`, else
@@ -377,7 +382,7 @@ art feature `ribbon`. Friends get tales that are out (`SharedLog.tales`); in a s
 - Orders (`orderSmoke`): `working.paid` is handed back if the work cannot be finished; a done one waits a day for its buyer.
 
 ## Checks
-`scripts/footingSmoke.ts`, `scripts/mechanicsSmoke.ts`, `simSmoke.ts` (tick budget, save and reload), `cheatsSmoke.ts`, `dataSmoke.ts`, `gearSmoke.ts`, `senseSmoke.ts`, `handsSmoke.ts`, `townSmoke.ts` (paths, routines, topics), `partySmoke.ts` (hire, follow, fight, dress), `barkSmoke.ts` (barks, news by conversation, charisma), `peopleSmoke.ts` (one body/sheet, people cast, likes, own feelings), `wildSmoke.ts` (flocks, perching, spooking, who hunts whom), `questSmoke.ts` (a quest giver dies), `downedSmoke.ts` (revived by a friend), `raidSmoke.ts` (raiders march, rob, burn and make off).
+`scripts/footingSmoke.ts`, `scripts/mechanicsSmoke.ts`, `simSmoke.ts` (tick budget, save and reload), `cheatsSmoke.ts`, `dataSmoke.ts`, `gearSmoke.ts`, `senseSmoke.ts`, `handsSmoke.ts`, `townSmoke.ts` (paths, routines, topics), `partySmoke.ts` (hire, follow, fight, dress), `stanceSmoke.ts` (every mix of feeling, deeds, town, score and bond agrees with itself), `barkSmoke.ts` (barks, news by conversation, charisma), `peopleSmoke.ts` (one body/sheet, people cast, likes, own feelings), `wildSmoke.ts` (flocks, perching, spooking, who hunts whom), `questSmoke.ts` (a quest giver dies), `downedSmoke.ts` (revived by a friend), `raidSmoke.ts` (raiders march, rob, burn and make off).
 - Worn stories (`render/entities/storyDress.ts`): a foe who got away keeps the hurt you gave wrapped on that part, by harm
   (`scores.scars`); guild people and members wear its `sash`; the `lame` limp (posture `limp`).
 - Old scores (`content/scores.ts`, `types/scores.ts`, `sim/scoreMarks.ts`, `sim/rivals.ts`, `sim/rivalKeep.ts`, `sim/social/scores.ts`, check `scoreSmoke`):

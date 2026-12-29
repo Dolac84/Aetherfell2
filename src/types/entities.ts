@@ -1,6 +1,7 @@
 // Entity and its components
 import type { SceneKind } from './scenes';
 import type { Score } from './scores';
+import type { Bond } from './stances';
 import type { Vec2 } from './math';
 import type { ItemStack } from './items';
 import type { SwingDir, ThrowAim } from './input';
@@ -399,6 +400,8 @@ export interface Entity {
   /** A name of their own for someone travellers have reason to know, and what lies between them and each (types/scores.ts). */
   called?: string;
   scores?: Score[];
+  /** Walks with a traveller: whose they are, and how they take them (types/stances.ts). */
+  bond?: Bond;
   /** A person's errand far from home (a journey, a hunt, a way down), walked live or followed while away. */
   errand?: Errand;
   /** Tick it last fell asleep (left the live world): on waking it catches up on the time since. */

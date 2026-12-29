@@ -356,6 +356,27 @@ export const DEED_POSTURES: Readonly<Record<string, PostureDef>> = {
     rise: [0, -0.02, -0.03, -0.02, -0.03, -0.01],
     beat: { at: 0.2, every: 3, sound: { hit: 'cloth', strength: 0.35, mass: 8 } },
   },
+  // Having it out with one they followed: a hand to their own chest, then thrown out open at you, the head shaking.
+  reproach: {
+    when: ['manning'],
+    unless: ['moving', 'swimming', 'airborne', 'climbing', 'reeling', 'yielding', 'riding'],
+    stance: 'reproach',
+    drive: 'time',
+    frames: 6,
+    pace: 2.8,
+    roles: {
+      arm: [[-38, 0, -20], [-40, 0, -22], [-62, 0, 14], [-70, 0, 26], [-66, 0, 24], [-44, 0, -8]],
+      fore: [[-112, 0, -16], [-114, 0, -18], [-40, 0, 0], [-14, 0, 0], [-18, 0, 0], [-84, 0, -8]],
+      off: [[-6, 0, -8], [-8, 0, -10], [-30, 0, -22], [-44, 0, -28], [-40, 0, -26], [-14, 0, -12]],
+      offFore: [[-16, 0, 0], [-18, 0, 0], [-34, 0, 0], [-20, 0, 0], [-24, 0, 0], [-20, 0, 0]],
+      torso: [[4, -4, 0], [4, -4, 0], [10, 4, 0], [14, 6, 0], [13, 5, 0], [6, 0, 0]],
+      head: [[8, 0, 0], [4, 0, 0], [-4, 10, 0], [-6, -12, 0], [-6, 12, 0], [2, -8, 0]],
+      leg: [[-8, 0, -6]],
+      shin: [[10, 0, 0]],
+    },
+    rise: [0, 0, -0.02, -0.03, -0.03, -0.01],
+    beat: { at: 0.4, every: 3, voice: 'gasp' },
+  },
   // Begging: on their knees, face turned up, clasped hands lifted and shaken, sinking back between.
   plead: {
     when: ['manning', 'yielding'],

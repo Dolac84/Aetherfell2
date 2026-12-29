@@ -5,7 +5,8 @@ import { CONTENT, lineSeconds } from '../src/content';
 import { tileCode } from '../src/content/tiles';
 import { barkSystem, newsSystem } from '../src/sim/social';
 import { lineFor } from '../src/sim/social/barks';
-import { regard, reply } from '../src/sim/social/answers';
+import { reply } from '../src/sim/social/answers';
+import { regard } from '../src/sim/stances';
 import type { Entity, SimContext, SimEvent } from '../src/types';
 
 const { sim, me } = world();

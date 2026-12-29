@@ -8,7 +8,7 @@ type ReactionRule<K extends SimEvent['type']> = (ev: Extract<SimEvent, { type: K
 type ReactionTable = { [K in SimEvent['type']]?: ReactionRule<K> };
 
 /** How the score marks each turn in the story. */
-export const MOMENTS: Readonly<Record<Moment, CueId>> = { taken: 'jobTaken', done: 'jobDone', raised: 'raised', castOut: 'farewell', learned: 'learned', joined: 'friend', left: 'farewell', ready: 'ready', dread: 'dread', morning: 'morning', rival: 'rival', plea: 'plea' };
+export const MOMENTS: Readonly<Record<Moment, CueId>> = { taken: 'jobTaken', done: 'jobDone', raised: 'raised', castOut: 'farewell', learned: 'learned', joined: 'friend', left: 'farewell', ready: 'ready', dread: 'dread', morning: 'morning', rival: 'rival', plea: 'plea', torn: 'torn' };
 
 /** Unknown events are ignored; a rule returns null when the event is not about you. */
 export const REACTIONS: ReactionTable = {

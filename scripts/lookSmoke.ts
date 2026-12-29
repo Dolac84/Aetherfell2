@@ -6,7 +6,7 @@ import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { sense } from '../src/sim/ai/senses';
 import { knownTo, takenFor } from '../src/sim/looks';
-import { regard } from '../src/sim/social/answers';
+import { regard } from '../src/sim/stances';
 import { placeNews } from '../src/sim/social/placeTalk';
 import { askFor } from '../src/sim/social/trade';
 import { lawOptions } from '../src/sim/social/law';

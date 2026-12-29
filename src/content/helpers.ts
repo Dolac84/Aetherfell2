@@ -298,12 +298,13 @@ export function swimming(tiles: ReadonlyTiles, x: number, y: number, z: number):
 /** Is this body swimming (whoever is aboard a boat is not, however deep in a trough she rides)? */
 export const swims = (tiles: ReadonlyTiles, e: Pick<Entity, 'pos' | 'z' | 'aboard'>): boolean => e.aboard === undefined && swimming(tiles, e.pos.x, e.pos.y, e.z);
 
-/** Keeps a piece of news on a person (a killing replaces the beating that led to it); the oldest are forgotten. */
-export function keepNews(c: Content, o: Entity, n: News): void {
-  if (!o.ai) return;
+/** Keeps a piece of news on a person (a killing replaces the beating that led to it); the oldest are forgotten. Whether it was new to them. */
+export function keepNews(c: Content, o: Entity, n: News): boolean {
+  if (!o.ai) return false;
   const list = (o.ai.news ??= []);
-  if (list.some((x) => x.did === n.did && x.doer === n.doer && x.whom === n.whom)) return;
+  if (list.some((x) => x.did === n.did && x.doer === n.doer && x.whom === n.whom)) return false;
   if (c.rules.law.crimes[n.did]?.on === 'kill') o.ai.news = list.filter((x) => x.doer !== n.doer || x.whom !== n.whom);
   o.ai.news.push({ ...n });
   while (o.ai.news.length > c.barkRules.news.keep * knowsOf(c, o).keep) o.ai.news.shift();
+  return true;
 }

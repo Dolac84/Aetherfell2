@@ -1,3 +1,4 @@
+import { leaderOf } from '../stances';
 import type { BehaviourDef, BehaviourKind, Entity } from '../../types';
 import { startDrawing } from './spellDrawing';
 import { ownSaddle, saddleFor } from './mounted';
@@ -159,6 +160,13 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
 
   follow(s, b) {
     const { me, ctx } = s;
+    const stage = me.bond ? ctx.content.stances.rows[me.bond.stage] : undefined;
+    // Done following: up to their face to say why, then waiting there for an answer (sim/social/reckoning.ts).
+    if (stage && !stage.follows) {
+      const to = leaderOf(ctx, me);
+      if (!to || me.bond?.said || Math.hypot(to.pos.x - me.pos.x, to.pos.y - me.pos.y) <= ctx.content.stances.hands.near) return go(s, 'idle', null);
+      return goVia(s, 'goto', { x: to.pos.x, y: to.pos.y });
+    }
     const post = isFollower(ctx.content, me) ? me.ai.post : undefined;
     const by = leadOf(ctx, me);
     if ((!by && !post) || me.ai.tend?.job === 'rescue') return false;
@@ -166,7 +174,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const heart = post ?? (by as Entity).pos;
     if (by?.player && !post && (by.player.rest || me.ai.vigil) && isFollower(ctx.content, me) && keepWatch(s, by)) return true;
     // Whatever their side hates, or anything going for one of their own, near the one they follow.
-    const foe = me.npc && !isFollower(ctx.content, me) ? undefined : s.seen.find((o) => {
+    const foe = (stage && !stage.fights) || (me.npc && !isFollower(ctx.content, me)) ? undefined : s.seen.find((o) => {
       const aim = o.e.ai?.target;
       const theirs = aim !== null && aim !== undefined && ctx.state.entities.get(aim)?.faction === me.faction;
       // What the light keeps off is left to go round out there.
@@ -185,7 +193,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
       return goVia(s, 'goto', post);
     }
     if (!by) return false;
-    const near = s.quiet ? b.near * 0.6 : b.near;
+    const near = (s.quiet ? b.near * 0.6 : b.near) * (stage?.slack ?? 1);
     // Their lead in the saddle: up onto a spare mount of theirs nearby (sim/ai/mounted.ts), else on foot after them.
     const spare = saddleFor(ctx, me, by);
     if (spare) return go(s, 'goto', { x: spare.pos.x, y: spare.pos.y });
@@ -194,7 +202,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     // A spot a little short of them, on this side (not into their back).
     const k = ld > 0 ? (near * 0.6) / ld : 0;
     const spot = { x: by.pos.x + (me.pos.x - by.pos.x) * k, y: by.pos.y + (me.pos.y - by.pos.y) * k };
-    if (ld > b.far || (ld > near && busy(s, 'follow', 'run'))) {
+    if (ld > b.far * (stage?.slack ?? 1) || (ld > near && busy(s, 'follow', 'run'))) {
       // Keep the way found while it still leads close to them.
       const end = me.ai.aim ?? me.ai.goal;
       if (busy(s, 'follow', 'run') && end && Math.hypot(end.x - by.pos.x, end.y - by.pos.y) < near) return true;

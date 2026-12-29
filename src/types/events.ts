@@ -8,7 +8,7 @@ import type { DamageKind } from './effects';
 import type { VolumeBrickData } from './volume';
 
 /** Turns in a traveller's story that are more than news: a job taken or done, a rank won or lost, a craft learned, someone at your side or gone from it, work you ordered ready, a raid falling, waking to the morning. */
-export type Moment = 'taken' | 'done' | 'raised' | 'castOut' | 'learned' | 'joined' | 'left' | 'ready' | 'dread' | 'morning' | 'rival' | 'plea';
+export type Moment = 'taken' | 'done' | 'raised' | 'castOut' | 'learned' | 'joined' | 'left' | 'ready' | 'dread' | 'morning' | 'rival' | 'plea' | 'torn';
 
 /** What moved, on a door's event: the height of its foot, its way of moving, and for a door of the 3D layer each cell with its shape byte before, [x, y, z, shape] flat. */
 export interface DoorLeaf {

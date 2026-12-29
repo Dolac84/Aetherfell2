@@ -351,6 +351,9 @@ export function validateContent(c: Content): string[] {
   need(sc.ash in c.things, 'scores', `thing '${sc.ash}'`);
   need(!!itemDef(c, sc.paper)?.writes, 'scores', `written item '${sc.paper}'`);
   for (const m of [sc.fled, sc.felled, sc.took, sc.maimed, sc.spared]) need(m in sc.marks, 'scores', `mark '${m}'`);
+  const st = c.stances;
+  for (const m of [...Object.values(st.hands.marks), st.word.mark]) need(m in sc.marks, 'stances', `mark '${m}'`);
+  for (const [k, d] of Object.entries(st.causes)) for (const n of d.did ?? []) need(n in c.barkRules.news.deeds, 'stances', `deed '${n}' of '${k}'`);
   for (const n of [sc.deadNote, sc.seenNote]) need(n in c.places, 'scores', `place note '${n}'`);
   for (const r of Object.keys(sc.parts)) need(!!c.gear.regions[r]?.limb, 'scores', `limb '${r}'`);
   for (const [k, t] of Object.entries(c.journeys)) {

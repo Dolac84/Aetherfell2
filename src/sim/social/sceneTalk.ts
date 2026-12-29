@@ -9,7 +9,10 @@ import { heatOf, journal, know, lineOf, markScore, noteOf, placeBy } from '../sc
 import { surrender } from '../surrender';
 import { captive, captiveView } from './captiveTalk';
 import { lawOptions, slateOf } from './law';
+import { handName } from './bonds';
+import { vouch, voucher } from './goBetween';
 import { parleyView } from './parley';
+import { reckon, reckoningView, walkOut, whyNote } from './reckoning';
 
 interface Opening {
   view: DialogueView;
@@ -50,7 +53,11 @@ const OPENINGS: Readonly<Record<SceneKind, (ctx: SimContext, e: Entity, pl: Enti
   rivalMet(ctx, e, pl) {
     const s = scoreWith(e, pl);
     const m = s && [...s.marks].reverse().find((x) => (ctx.content.scores.marks[x.what]?.meets.length ?? 0) > 0);
-    return m ? { view: parleyView(ctx, e, pl, lineOf(ctx, e, s, m, 'meets')), sub: noteOf(ctx, e, s, m, 'note') } : null;
+    if (!m) return null;
+    const view = parleyView(ctx, e, pl, lineOf(ctx, e, s, m, 'meets'));
+    const by = voucher(ctx, e, s, pl);
+    if (by) view.options.unshift(opt('vouch', fillText(ctx.content.stances.word.let, { by: handName(ctx, by) })));
+    return { view, sub: noteOf(ctx, e, s, m, 'note') };
   },
   rivalMade(ctx, e, pl) {
     const s = scoreWith(e, pl);
@@ -93,6 +100,7 @@ const OPENINGS: Readonly<Record<SceneKind, (ctx: SimContext, e: Entity, pl: Enti
     const many = robbers(ctx, e, pl).length;
     return { view: viewOf(ctx, e, 'hostile', fillText(pick(ctx, H.lines), { who: pl.player?.name ?? '' }), options), sub: many > 1 ? fillText(H.many, { n: many }) : H.lone };
   },
+  reckoning: (ctx, e, pl) => (e.bond?.stage === 'torn' ? { view: reckoningView(ctx, e, pl), sub: whyNote(ctx, e) } : null),
 };
 
 /** Paid, or thought better of it: they leave the traveller alone and go. */
@@ -124,6 +132,10 @@ export function sceneChoice(ctx: SimContext, e: Entity, pl: Entity, arg: string 
       surrender(ctx, e, pl, 0);
       delete e.ai?.speaks;
       return say(S.rival.yes.halt);
+    }
+    case 'vouch': {
+      const s = scoreWith(e, pl);
+      return s ? vouch(ctx, e, s, pl) : '';
     }
     case 'buy': {
       const n = countItem(bagOf(pl), coin);
@@ -165,7 +177,7 @@ export function sceneChoice(ctx: SimContext, e: Entity, pl: Entity, arg: string 
       return say(S.holdUp.yes.daunt);
     }
     default:
-      return '';
+      return reckon(ctx, e, pl, arg);
   }
 }
 
@@ -183,6 +195,9 @@ function closed(ctx: SimContext, kind: SceneKind, e: Entity, pl: Entity): void {
     if (!s || s.stand === undefined) return;
     delete s.stand;
     if (!s.duel && heatOf(ctx, e, s) > 0) ctx.emit({ type: 'say', speaker: e.id, text: content.scores.parley.enough });
+  } else if (kind === 'reckoning') {
+    // Not a word in answer is an answer.
+    if (e.bond?.stage === 'torn') walkOut(ctx, e, pl);
   } else if (kind === 'holdUp' && ai.demand) {
     for (const o of robbers(ctx, e, pl)) if (o.ai) delete o.ai.demand;
     ctx.emit({ type: 'say', speaker: e.id, text: pick(ctx, content.scenes.holdUp.fight) });
@@ -192,6 +207,7 @@ function closed(ctx: SimContext, kind: SceneKind, e: Entity, pl: Entity): void {
 /** Broken off by a blow while the world was not standing still (a friend is off elsewhere). */
 function broken(kind: SceneKind, e: Entity, pl: Entity): boolean {
   if (kind === 'holdUp') return !e.ai?.demand;
+  if (kind === 'reckoning') return !e.bond;
   if (kind === 'mercy') return !e.ai?.yielded && !e.ai?.bound;
   // Paid by a friend, or out of patience.
   if (kind === 'arrest') return e.ai?.arrest?.who !== pl.id;

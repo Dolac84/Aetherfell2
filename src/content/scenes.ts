@@ -9,6 +9,7 @@ export const SCENES: SceneRules = {
     mercy: { head: 'They beg for their life', act: 'plead', every: 400, cue: 'plea' },
     holdUp: { head: 'Stand and deliver', act: 'challenge', every: 200, cue: 'dread' },
     arrest: { head: 'Stopped by the watch', act: 'challenge', every: 600, cue: 'dread' },
+    reckoning: { head: 'They have something to say', act: 'reproach', every: 200, cue: 'torn' },
   },
   near: 5,
   part: 14,

@@ -3,8 +3,7 @@ import type { TalkDef } from '../types';
 
 export const TALK: TalkDef = {
   ask: { where: 'Where is...', about: 'Tell me about...', self: 'Yourself', rumour: 'News and rumours', need: 'What do you need?', me: 'What do you make of me?', back: 'Something else.', farewell: 'Farewell.', watch: 'Open the gate for me.', trade: 'Let us trade.' },
-  charm: { perLevel: 0.04, name: 0.6, reserve: [0, 0.4], cold: -0.05, warm: 0.35 },
-  moods: [[-0.5, 'hostile'], [-0.05, 'guarded'], [0.15, 'civil'], [0.35, 'friendly'], [Infinity, 'warm']],
+  charm: { perLevel: 0.04, name: 0.6, reserve: [0, 0.4] },
   tone: {
     cold: ['Hmph. ', 'If you must know: ', 'Make it quick. ', '*sigh* ', 'Fine. '],
     warm: ['Happy to help! ', 'For you? Of course. ', 'Ah, glad you asked. ', 'Gladly. '],
@@ -86,7 +85,6 @@ export const TALK: TalkDef = {
   at: { home: 'at home', square: 'about the square', edge: 'out past the houses', building: 'at the {what}' },
   tunes: { ask: 'Sing of what I did here. ({fee} silver)', round: 'Stand the room a round of tunes. ({fee} silver)', sung: 'Oh, that is a good one. {name} of {place}! They will be humming it three towns from here.', stood: 'You heard our friend! This one is on them!', broke: 'We play for {fee} silver, friend. Come back when you have it.', over: 'The show is over, friend. Catch us in the next town.', thanks: ['Good on you, {name}!', 'Here is to {name}!', 'Now that is how you treat a room.', 'Play on!'] },
   scroll: { title: 'where to?', ask: 'The page holds every road you have walked. It will take you one way, once.', place: '{name}, {dist} to the {dir}', left: '{name} was too far off to be carried along, and waits where you stood.', more: 'Places farther off...', again: 'Back to the first page.', no: 'Roll it up.', none: 'You have discovered no place for the scroll to take you.', wait: 'Wait for {who}: the whole party must stand near to leave this realm together.', reads: 'You read the way to {place}. Friends who stay close go with you.', friend: '{name} is reading the way to {place}. Stand close to go along.' },
-  refuseBelow: -0.25,
   refuse: ['Find it yourself.', 'I have nothing to say to your sort.', 'Ask someone else.', 'Do I look like a signpost?', 'Not for you, I will not.'],
   town: {
     afraid: 0.5,
@@ -126,6 +124,7 @@ export const TALK: TalkDef = {
       delved: ['{doer} went into the deep places by {place} {when}. Has not slept right since.', '{doer} went down into the deep {when}, and came back up! Few do.', 'They say {doer} went under the ground near {place} {when}. Mad, if you ask me.'],
       hired: ['{whom} went off with {doer} and their band, out of {place}, {when}.', 'Have you heard? {doer} hired {whom} away from {place} {when}.', 'We are a pair of hands short since {doer} took {whom} off travelling, {when}.'],
       unpaid: ['{whom} came home from travelling with {doer}. Never saw a coin, they say.', '{doer} worked {whom} for days and paid nothing. Remember that if they come asking.'],
+      lostHand: ['{whom} went off in the pay of {doer} and never came home. We heard {when}.', '{doer} walked out of here with {whom}, and {whom} is dead. {when}, that was.'],
       lost: ['{doer} lost {whom} out by {place} {when}. Will not speak of it.', '{doer} came home {when} without {whom}. Lost out near {place}.', 'Poor {doer}. Went out with {whom} and came back alone, {when}.'],
     },
     mine: {
@@ -200,6 +199,7 @@ export const TALK: TalkDef = {
     comes: 'Right behind you.',
     waiting: 'All quiet here.',
     lost: '{name}, whom you left waiting, is dead.',
+    parted: '{name} left the party.',
     dismiss: 'We part ways here.',
     left: 'As you like. I will find my own way home.',
     mine: 'As you like. But what I came with goes home with me.',

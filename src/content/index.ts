@@ -59,6 +59,7 @@ import { SITES } from './sites';
 import { NAME_STYLES } from './names';
 import { SCORES } from './scores';
 import { SCENES } from './scenes';
+import { STANCES } from './stances';
 import { SEEN } from './looksSeen';
 import { DISTRICTS } from './districts';
 import { SKY } from './sky';
@@ -184,6 +185,7 @@ export const CONTENT: Content = {
   nameStyles: NAME_STYLES,
   scores: SCORES,
   scenes: SCENES,
+  stances: STANCES,
   tales: TALES,
   rules: RULES,
   making: MAKING,

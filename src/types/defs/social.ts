@@ -99,11 +99,9 @@ export type Routine = Partial<Record<DayPart | 'rain', readonly string[]>>;
 export interface TalkDef {
   /** Labels of the topics and menus. */
   ask: { where: string; about: string; self: string; rumour: string; need: string; me: string; back: string; farewell: string; watch: string; trade: string };
-  /** Charisma: each level past the first adds `perLevel` to how kindly people answer; under `cold` they answer curtly, over `warm` gladly; `reserve` for kinds without their own. */
+  /** Charisma: each level past the first adds `perLevel` to how kindly people answer; `reserve` for kinds without their own. */
   charm: { perLevel: number; /** How much the party's standing in their town (-1..1) moves how a townsperson takes a traveller (talk, prices). */
-    name: number; reserve: readonly [number, number]; cold: number; warm: number };
-  /** How someone takes you, shown in the window: the word for each regard under its number (the last covers the rest). */
-  moods: readonly [number, string][];
+    name: number; reserve: readonly [number, number] };
   /** Said before an answer by tone (cold, warm); a cold person turns personal questions away with `cold.no`. */
   tone: { cold: readonly string[]; warm: readonly string[]; no: readonly string[] };
   /** About themselves: what they are keenest on (a behaviour kind) and what they need most (a need id), each a few lines. */
@@ -136,8 +134,7 @@ export interface TalkDef {
   tunes: { ask: string; round: string; sung: string; stood: string; broke: string; over: string; thanks: readonly string[] };
   /** A travel scroll's page (sim/wayfaring.ts). */
   scroll: { title: string; ask: string; place: string; more: string; again: string; no: string; none: string; wait: string; reads: string; friend: string; /** A companion out of reach of the reading. */ left: string };
-  /** Below this feeling for the party, people will not give directions. */
-  refuseBelow: number;
+  /** Asked the way by someone they do not care for. */
   refuse: readonly string[];
   /** How folk speak of their own place's record (sim/places): under `afraid` safety they are uneasy; past `good`/`bad` standing they say what the place thinks of the party. */
   town: { afraid: number; good: number; bad: number; uneasy: readonly string[]; liked: readonly string[]; hated: readonly string[]; /** Wealth at or above / below which folk speak of good or lean times. */ rich: number; lean: number; flush: readonly string[]; poor: readonly string[] };
@@ -156,7 +153,7 @@ export interface TalkDef {
   passage: { greet: string; idle: string; offer: string; paid: string; broke: string; booked: string; come: string; left: string };
   /** Crews below ground and the marks they go by (sim/social/trailTalk.ts, sim/trailMarks.ts): what they say first ({name}), lost or not; the way to their stair ({dir}, {dist}); offering to lead them out; and what is written of it ({name}, {fee}). */
   trail: { greet: string; greetHome: string; greetLost: string; ask: string; way: string; wayLost: string; lead: string; leading: string; thanks: string; thanksOnly: string; journal: string };
-  party: { hire: string; joined: string; broke: string; gear: string; wait: string; hide: string; come: string; waits: string; hides: string; comes: string; waiting: string; lost: string; dismiss: string; left: string; /** Parting when what they came with had to be handed back, and when it is gone; their purse reached for. */ mine: string; robbed: string; purse: string; full: string; wage: string; owed: string; paid: string; grumble: readonly string[]; quit: readonly string[] };
+  party: { hire: string; parted: string; joined: string; broke: string; gear: string; wait: string; hide: string; come: string; waits: string; hides: string; comes: string; waiting: string; lost: string; dismiss: string; left: string; /** Parting when what they came with had to be handed back, and when it is gone; their purse reached for. */ mine: string; robbed: string; purse: string; full: string; wage: string; owed: string; paid: string; grumble: readonly string[]; quit: readonly string[] };
   /** Doors kept at night (tile `watch`): how long they leave it open, their answer, and the notice at a barred one. */
   /** `seconds`: how long a guard who agreed holds the gate up; `pass`: how long a keeper who opened it at night to walk through holds it. */
   /** What is cut on a grave ({name}, {trade}, {by}, {day}) by how they went (`<how>By` when it is known whose hand), and what kin say to flowers brought (sim/graves.ts). */

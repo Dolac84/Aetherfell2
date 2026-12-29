@@ -1,17 +1,14 @@
 // What anyone answers in conversation, asked by a traveller or by another person: one set of topics, tone and charisma for both
-import { fellowWarmth } from '../guilds';
 import { countriesRound } from '../world/countries';
 import type { DialogueOption, Entity, News, PlaceEventDef, SimContext } from '../../types';
-import { standingOf } from '../../types';
-import { feelingOf, fillText, lookFeel, knowsOf, pressing, siteBaseName, thingDef } from '../../content';
-import { dice, lineFor, nameOf, traitsOf, landOf, sentences } from './barks';
+import { feelingOf, fillText, knowsOf, pressing, siteBaseName, thingDef } from '../../content';
+import { lineFor, nameOf, traitsOf, landOf, sentences } from './barks';
 import { gossip, hear } from './news';
 import { answer, direction, distanceWords } from './topics';
 import { groupRumour } from './groupTalk';
 import { placeNews, tookIn } from './placeTalk';
 import { learn } from '../scoreMarks';
-import { homeBook } from '../homes';
-import { knownTo } from '../looks';
+import { standing } from '../stances';
 import { familyWords } from './familyTalk';
 
 /** An answer, and the news it passed on if it told some. */
@@ -22,40 +19,15 @@ export interface Said {
   kinds?: string[];
 }
 
-/** Each person's own reserve, fixed from their id within their kind's `mind.reserve`. */
-export function reserveOf(ctx: SimContext, e: Entity): number {
-  const [lo, hi] = thingDef(ctx.content, e.def).mind?.reserve ?? ctx.content.talk.charm.reserve;
-  return lo + (hi - lo) * dice(0, e.id, 77);
-}
-
-/** How kindly `npc` answers `asker`: their feeling for them, how they look and the party's name in their town, lifted by the asker's charisma, less their own reserve. */
-export function regard(ctx: SimContext, npc: Entity, asker: Entity): number {
-  const C = ctx.content.talk.charm;
-  const lvl = asker.actor?.sheet.skills.charisma.level ?? 1;
-  const st = asker.player && npc.npc ? standingOf(homeBook(ctx.state, ctx.content, npc), asker.player.name) : 0;
-  // A bad name sticks only to someone they know for its owner.
-  const name = st < 0 && !knownTo(ctx, npc, asker) ? 0 : st * C.name;
-  return feelingOf(ctx.state.factions, npc, asker) + name + (lvl - 1) * C.perLevel + fellowWarmth(ctx, npc, asker) + (asker.player ? lookFeel(ctx.content, npc, asker) : 0) - reserveOf(ctx, npc);
-}
-
 /** Too cool towards the asker to speak of themselves. */
-export function isCold(ctx: SimContext, r: number): boolean {
-  return r < ctx.content.talk.charm.cold;
-}
-
-/** The word for how someone takes you ('guarded', 'friendly'...). */
-export function moodWord(ctx: SimContext, r: number): string {
-  const rows = ctx.content.talk.moods;
-  return (rows.find(([m]) => r < m) ?? rows[rows.length - 1])?.[1] ?? '';
-}
+export const isCold = (ctx: SimContext, npc: Entity, asker: Entity): boolean => standing(ctx, npc, asker).trust <= ctx.content.stances.rows.wary.trust;
 
 /** Their answer to a topic; `roll` (0..1) picks among lines, so a person's own dice can answer another person. */
 export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: DialogueOption, roll: number): Said {
   const { state, content } = ctx;
   const T = content.talk;
-  const r = regard(ctx, npc, asker);
-  const cold = isCold(ctx, r);
-  const warm = r > T.charm.warm;
+  const cold = isCold(ctx, npc, asker);
+  const warm = standing(ctx, npc, asker).trust >= content.stances.rows.warm.trust;
   const pick = (l: readonly string[], k = 0): string => l[Math.floor(((roll + k * 0.618) % 1) * l.length)] ?? '';
   const toned = (t: string): string => (cold ? pick(T.tone.cold, 1) : warm && asker.player ? pick(T.tone.warm, 1) : '') + t;
   const grow = (xp: number): void => {
@@ -94,7 +66,7 @@ export function reply(ctx: SimContext, npc: Entity, asker: Entity, opt: Dialogue
     case 'place':
     case 'person':
       grow(1);
-      return { text: toned(answer(ctx, npc, opt, r)) };
+      return { text: toned(answer(ctx, npc, asker, opt)) };
     default:
       return { text: '' };
   }

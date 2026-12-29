@@ -14,6 +14,8 @@ export interface ScoreMark {
   /** What did it to that part: it shows there from then on (ScoreRules.scars). */
   harm?: DamageKind;
   item?: ItemId;
+  /** Who spoke for the traveller. */
+  by?: string;
   /** How much this one weighs, when not its row's `heat` (silver paid eases by what it was worth to them). */
   heat?: number;
 }
@@ -132,8 +134,6 @@ export interface ScoreRules {
   /** Note on a place whose folk have a traveller in plain sight (looked at every `look` ticks). */
   seenNote: string;
   look: number;
-  /** Someone who feels less than this about a traveller is against them, and goes by their own dealings only. */
-  against: number;
   /** Ticks they watch before they have seen enough, and how near they let the traveller come meanwhile. */
   watch: number;
   shy: number;

@@ -2,7 +2,7 @@
 import type { Chat, DialogueOption, Entity, SimContext } from '../../types';
 import { airChill, fillText, isNight, itemDef, pressing, rainAt, seasonOf, skyOver, snowShare } from '../../content';
 import { dice, fresh, landOf, lineFor, traitsOf } from './barks';
-import { isCold, regard, reply, type Said } from './answers';
+import { isCold, reply, type Said } from './answers';
 import { folkDeal } from './trade';
 import { larderAt } from '../stores';
 import { homeNews } from './familyTalk';
@@ -69,7 +69,7 @@ export function tellOf(ctx: SimContext, ch: Chat, topic: string, asker: Entity, 
   const roll = dice(state.tick, other.id, 61);
   const pick = (l: readonly string[]): string => (l.length ? fresh(ctx, l, roll) : '');
   const own = topic === 'work' || topic === 'family' || topic === 'free';
-  if (own && isCold(ctx, regard(ctx, other, asker))) return { text: pick(T.tone.no), kinds: ['no'] };
+  if (own && isCold(ctx, other, asker)) return { text: pick(T.tone.no), kinds: ['no'] };
   switch (topic) {
     case 'work':
       return { text: content.roles[other.npc?.role ?? '']?.about ?? '' };

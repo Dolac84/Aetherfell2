@@ -22,7 +22,7 @@ function drawn(ctx: SimContext, e: Entity, p: Entity): boolean {
   const { ai } = e;
   const def = thingDef(ctx.content, e.def);
   if (!ai || e.dead || e.npc || e.crew || !def.speech || !def.mind?.likes.hunt || ai.raid || ai.bound || ai.yielded || ai.beaten || ai.asleep || ai.target !== null || ai.lit === ctx.state.weather.day) return false;
-  return feelingOf(ctx.state.factions, e, p) < -0.3;
+  return feelingOf(ctx.state.factions, e, p) < ctx.content.stances.cold;
 }
 
 function come(ctx: SimContext, e: Entity, p: Entity, fire: Entity): void {

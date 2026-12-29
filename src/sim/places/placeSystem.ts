@@ -1,11 +1,11 @@
 // Town records: applies what happened at the land's places (raids, deaths, the party's deeds) and keeps the records by the clock
 import { deedAgainst, pardonOf } from '../guilds';
 import type { Entity, Location, PlaceBook, PlaceEvent, PlaceNote, SimContext, SimSystem } from '../../types';
-import { sway, thingDef, ticksPerHour } from '../../content';
+import { keepNews, sway, thingDef, ticksPerHour } from '../../content';
 import { makeRng } from '../rng';
 import { foodIn, goodsOf, storesOf, wealthOf } from '../stores';
 import { forgetKin } from '../tales';
-import { BORN, bereave, bereftOf, bondOf, livedIn as housed, related } from '../kin';
+import { BORN, bereave, bereftOf, bondOf, livedIn as housed, related, seatName } from '../kin';
 import { keepStores, moveGoods } from './placeGoods';
 import { fell } from '../groupClock';
 import { bookHere, booksHere, homeBook, livedIn, noteHome } from '../homes';
@@ -145,14 +145,17 @@ function handLost(ctx: SimContext, v: Entity | undefined): void {
   if (by !== undefined) noteHome(ctx, v, { what: 'handLost', by, got: v.npc.name, ...(v.npc.seat === undefined ? {} : { seat: v.npc.seat }) });
 }
 
-/** The kin of one lost in a traveller's pay think the worse of that traveller. */
+/** The kin of one lost in a traveller's pay think the worse of that traveller, and know why. */
 function blame(ctx: SimContext, b: PlaceBook, loc: Location, seat: number, by: string, much: number): void {
   const { state, content } = ctx;
   const who = Object.values(state.players).map((id) => state.entities.get(id)).find((e) => e?.player?.name === by);
   if (!who) return;
   for (const e of [...state.entities.values(), ...[...state.asleep.values()].flat()]) {
     const s = e.npc?.locationId === loc.id && !e.dead ? e.npc.seat : undefined;
-    if (s !== undefined && s !== seat && (related(b, s, seat) || bondOf(b, s, seat)?.wed)) sway(state.factions, content.rules.people.remember, e, who, -much);
+    if (s !== undefined && s !== seat && (related(b, s, seat) || bondOf(b, s, seat)?.wed)) {
+      sway(state.factions, content.rules.people.remember, e, who, -much);
+      keepNews(content, e, { did: 'lostHand', doer: who.id, doerName: by, whom: BORN + seat, whomName: seatName(content, loc, b, seat), whomSide: content.rules.factions.folk, place: loc.name, day: state.weather.day });
+    }
   }
 }
 

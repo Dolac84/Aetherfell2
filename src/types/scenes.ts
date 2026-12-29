@@ -1,7 +1,7 @@
 // Moments that stop the fight for words: who speaks to whom, why, and how each kind is shown (content/scenes.ts)
 import type { Moment } from './events';
 
-export type SceneKind = 'rivalMet' | 'rivalMade' | 'felled' | 'mercy' | 'holdUp' | 'arrest';
+export type SceneKind = 'rivalMet' | 'rivalMade' | 'felled' | 'mercy' | 'holdUp' | 'arrest' | 'reckoning';
 
 /** A moment as each traveller near it has it: friends see it and are held too, only `to` answers. */
 export interface SceneView {

@@ -97,7 +97,7 @@ export function knowFace(npc: Entity, o: Entity): void {
 /** Does this person know the traveller for the one their town has a grievance with: by face, or by how they look? */
 export function knownTo(ctx: SimContext, npc: Entity, pl: Entity): boolean {
   const n = homeBook(ctx.state, ctx.content, npc)?.looks?.[pl.player?.name ?? ''];
-  return !n || !!npc.ai?.faces?.includes(pl.id) || (npc.ai?.feels?.[pl.id] ?? 0) < -0.5 || looksLike(ctx.content, n.marks, pl);
+  return !n || !!npc.ai?.faces?.includes(pl.id) || (npc.ai?.feels?.[pl.id] ?? 0) < ctx.content.stances.shuns || looksLike(ctx.content, n.marks, pl);
 }
 
 /** Someone else this place is after whom `pl` looks like (their coat, their missing hand). */

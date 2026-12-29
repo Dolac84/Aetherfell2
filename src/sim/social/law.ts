@@ -2,13 +2,14 @@
 import { openGrave } from '../graves';
 import { markScore } from '../scoreMarks';
 import type { Content, CrimeDef, DialogueOption, Entity, LawSignal, Location, PlaceBook, SimContext, SimState } from '../../types';
-import { GROUND_Z, addItem, bagOf, countItem, removeItem, standingOf } from '../../types';
+import { GROUND_Z, addItem, bagOf, countItem, removeItem } from '../../types';
 import { fillText, hash3, isMute, itemDef, sway, thingDef, wardOf } from '../../content';
 import { seenBy } from '../witness';
 import { ownerOf } from '../whose';
 import { hideTale } from '../tales';
 import { breakPeace, sheltered, wardWays } from '../wards';
 import { knowFace, knownTo, noteLook, takenFor } from '../looks';
+import { townShuns } from '../stances';
 
 type Spot = { x: number; y: number; z: number };
 import { byIt, deed, remember } from './news';
@@ -85,7 +86,7 @@ function blow(ctx: SimContext, by: number, to: number): void {
 }
 
 /** Did they strike the doer first? */
-const answered = (ctx: SimContext, doer: Entity, whom: Entity): boolean => {
+export const answered = (ctx: SimContext, doer: Entity, whom: Entity): boolean => {
   const f = FIRST.get(ctx.state)?.get(pair(doer.id, whom.id));
   return !!f && f.by === whom.id;
 };
@@ -205,7 +206,7 @@ function summon(ctx: SimContext, loc: Location, p: Entity, as?: string): void {
     if (!ai || g.dead || g.npc?.locationId !== loc.id || !L.watch.includes(g.npc.role)) continue;
     const known = as !== undefined || knownTo(ctx, g, p);
     if (!known && ai.arrest?.who === p.id && !ai.arrest.said && !ai.arrest.order) delete ai.arrest;
-    if (!known || ai.arrest?.who === p.id || (ai.feels?.[p.id] ?? 0) < -0.5) continue;
+    if (!known || ai.arrest?.who === p.id || (ai.feels?.[p.id] ?? 0) < content.stances.shuns) continue;
     ai.arrest = { who: p.id, until: state.tick + Math.round(L.wait * 20), ...(as === undefined ? {} : { as }) };
     ai.think = 0;
   }
@@ -231,10 +232,9 @@ function bookOf(ctx: SimContext, npc: Entity): PlaceBook | undefined {
 
 /** Folk of a place that thinks this badly of the party will not talk: what they say instead. Its watch still takes what is owed. */
 export function shunned(ctx: SimContext, npc: Entity, pl: Entity): string | null {
-  const b = bookOf(ctx, npc);
-  if (watchOwed(ctx, npc, pl) || !knownTo(ctx, npc, pl)) return null;
+  if (watchOwed(ctx, npc, pl) || !townShuns(ctx, npc, pl)) return null;
   const lines = npc.npc?.realm ? ctx.content.talk.law.shunLone : ctx.content.talk.law.shun;
-  return standingOf(b, pl.player?.name) <= ctx.content.rules.law.shun ? (lines[npc.id % lines.length] ?? null) : null;
+  return lines[npc.id % lines.length] ?? null;
 }
 
 /** A guard reminds whoever owes their watch. */
@@ -244,7 +244,7 @@ export function oweWords(ctx: SimContext, npc: Entity, pl: Entity): string {
 }
 
 /** What a guard would have of this traveller: their own fine if they are known for it, else that of whoever they are taken for. */
-function watchOwed(ctx: SimContext, npc: Entity, pl: Entity): number {
+export function watchOwed(ctx: SimContext, npc: Entity, pl: Entity): number {
   return slateOf(ctx, npc, pl)?.fine ?? 0;
 }
 

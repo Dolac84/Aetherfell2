@@ -88,7 +88,7 @@ function alarm(s: Senses, lead: Entity, told: number[]): boolean {
   const T = ctx.content.talk.night;
   const far = C.wake * (1 - 0.5 * (me.actor.sheet.needs?.rest ?? 0));
   const eye = me.z + thingDef(ctx.content, me.def).body.height * 0.85;
-  const foes = ctx.query.near(me.pos.x, me.pos.y, far).filter((o) => !!o.ai && !o.dead && o.faction !== me.faction && feelingOf(ctx.state.factions, o, me) < -0.3 && !!thingDef(ctx.content, o.def).actor?.weapon
+  const foes = ctx.query.near(me.pos.x, me.pos.y, far).filter((o) => !!o.ai && !o.dead && o.faction !== me.faction && feelingOf(ctx.state.factions, o, me) < ctx.content.stances.cold && !!thingDef(ctx.content, o.def).actor?.weapon
     && !o.ai.yielded && !o.ai.bound && !o.ai.asleep && !atBay(ctx, o) && ctx.matter.clearLine(me.pos.x, me.pos.y, eye, o.pos.x, o.pos.y, o.z + thingDef(ctx.content, o.def).body.height * 0.8));
   const fresh = foes.filter((o) => !told.includes(o.id) || Math.hypot(o.pos.x - lead.pos.x, o.pos.y - lead.pos.y) < 6);
   const first = fresh[0];

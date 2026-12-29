@@ -85,10 +85,13 @@ function moveParty(ctx: SimContext, tiles: WorldTiles, query: SpatialHash, t: Tr
   if (!here) ctx.emit({ type: 'realmChanged', realm: t.to, x: at.x, y: at.y });
 }
 
+/** Goes where the party goes: in somebody's pay or company, not told to wait, and not at odds with them. */
+const comes = (e: Entity): boolean => isFollower(CONTENT, e) && !e.ai?.post && !(e.bond && !CONTENT.stances.rows[e.bond.stage].follows);
+
 /** Everyone who goes with the party: the travellers and whoever they hired and did not tell to wait. */
 function partyOf(state: SimContext['state']): Entity[] {
   const party: Entity[] = Object.values(state.players).map((id) => state.entities.get(id)).filter((e): e is Entity => !!e);
-  for (const e of state.entities.values()) if (isFollower(CONTENT, e) && !e.ai?.post) party.push(e);
+  for (const e of state.entities.values()) if (comes(e)) party.push(e);
   return party;
 }
 
@@ -220,7 +223,7 @@ function depart(ctx: SimContext, query: SpatialHash, t: TravelTicket, goers: str
     players[pid] = e;
     going.add(e.id);
   }
-  for (const e of state.entities.values()) if (isFollower(CONTENT, e) && !e.ai?.post && (t.wiped || Math.hypot(e.pos.x - m.x, e.pos.y - m.y) <= m.gather)) going.add(e.id);
+  for (const e of state.entities.values()) if (comes(e) && (t.wiped || Math.hypot(e.pos.x - m.x, e.pos.y - m.y) <= m.gather)) going.add(e.id);
   // What they hold goes with them (and what that holds); what holds one of them lets go.
   const held = (e: Entity): boolean => {
     for (let h = e.heldBy, n = 0; h !== null && n < 8; n++) {

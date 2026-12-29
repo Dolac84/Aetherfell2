@@ -46,7 +46,7 @@ export function heatOf(ctx: SimContext, e: Entity, s: Score): number {
 /** The words of a mark, for its lines. */
 function wordsOf(ctx: SimContext, e: Entity, s: Score, m: ScoreMark): Record<string, string> {
   return {
-    who: s.with, name: e.called ?? '', place: m.place,
+    who: s.with, name: e.called ?? '', place: m.place, by: m.by ?? 'Someone',
     part: ctx.content.scores.parts[m.part ?? '']?.word ?? 'hand',
     item: (m.item && itemDef(ctx.content, m.item)?.name.toLowerCase()) || 'gear',
   };
@@ -95,7 +95,7 @@ export function sayOf(ctx: SimContext, e: Entity, s: Score, m: ScoreMark, key: '
 }
 
 /** Something passed between `e` and a traveller: remembered by `e` alone (once a fight), said aloud (unless `quiet`), and written in the traveller's own notes if they know of them. Whether it was news. */
-export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, extra: Pick<ScoreMark, 'part' | 'item' | 'harm'> = {}, quiet = false): boolean {
+export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, extra: Pick<ScoreMark, 'part' | 'item' | 'harm' | 'by'> = {}, quiet = false): boolean {
   const { state, content } = ctx;
   const name = by.player?.name;
   if (name === undefined || !holds(ctx, e) || !content.scores.marks[what]) return false;
@@ -132,6 +132,8 @@ export function know(ctx: SimContext, by: Entity, e: Entity): void {
   n.look = lookOf(ctx, e);
   delete n.over;
   n.marks = s.marks.map((m) => noteOf(ctx, e, s, m, 'note'));
+  const home = e.npc?.realm ? undefined : ctx.state.locations[e.npc?.locationId ?? -1];
+  if (home && e.npc?.seat !== undefined) learn(ctx, by, e.id, fillText(ctx.content.stances.word.knows, { place: home.name }));
 }
 
 /** A trace of someone the traveller has a score with (what folk said, a paper read, a meeting): kept on their page. */

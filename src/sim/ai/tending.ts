@@ -54,7 +54,7 @@ export function tend(s: Senses, _b: Extract<BehaviourDef, { do: 'tend' }>): bool
   const tick = ctx.state.tick;
   // Those who go for foes on sight (the watch) drop it for one further off than folk who would rather not.
   const wary = me.ai.likes?.hunt ? 25 : 6;
-  if (s.seen.some((o) => !o.e.ai?.yielded && !o.e.ai?.bound && (o.provoked || (o.feeling < -0.3 && o.d < wary)))) return false;
+  if (s.seen.some((o) => !o.e.ai?.yielded && !o.e.ai?.bound && (o.provoked || (o.feeling < ctx.content.stances.cold && o.d < wary)))) return false;
   if (t.job === 'seize') return seize(s, t);
   if (t.job === 'shelter') return shelter(s, t);
   const A = ctx.content.rules.after;
@@ -298,7 +298,7 @@ function rescue(s: Senses, t: NonNullable<Senses['me']['ai']['tend']>): boolean 
 function stoodBy(s: Senses, t: NonNullable<Senses['me']['ai']['tend']>, words: 'mourn' | 'wedding'): void {
   const { me, ctx } = s;
   if (t.got) return;
-  const by = s.seen.find((o) => o.e.player && o.feeling > -0.2 && Math.hypot(o.e.pos.x - (t.gx ?? t.x), o.e.pos.y - (t.gy ?? t.y)) < 6);
+  const by = s.seen.find((o) => o.e.player && o.feeling >= ctx.content.stances.cold && Math.hypot(o.e.pos.x - (t.gx ?? t.x), o.e.pos.y - (t.gy ?? t.y)) < 6);
   if (!by) return;
   t.got = true;
   (me.ai.feels ??= {})[by.e.id] = Math.min(1, by.feeling + ctx.content.rules.after.rites.warms);

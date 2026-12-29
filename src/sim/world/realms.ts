@@ -3,9 +3,9 @@ import { CONTENT, isFollower } from '../../content';
 import { VolumeStore } from './volume';
 import { wakeAll } from './placeSleep';
 
-/** Who goes along when the party changes realm: the travellers, whoever they hired, and what any of them carry. */
+/** Who goes along when the party changes realm: the travellers, whoever they hired who still follows, and what any of them carry. */
 function travelling(state: SimState, e: Entity): boolean {
-  if (e.player || isFollower(CONTENT, e)) return true;
+  if (e.player || (isFollower(CONTENT, e) && (!e.bond || CONTENT.stances.rows[e.bond.stage].follows))) return true;
   if (e.heldBy === null) return false;
   const holder = state.entities.get(e.heldBy);
   return holder !== undefined && travelling(state, holder);

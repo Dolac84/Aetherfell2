@@ -168,6 +168,12 @@ export const CUES = {
     notes: [{ voice: 'fiddle', key: true, deg: 5, oct: 62, len: 6, vel: 0.45 }, { voice: 'fiddle', key: true, deg: 4, oct: 62, at: 6, len: 4, vel: 0.4 }, { voice: 'fiddle', key: true, deg: 2, oct: 62, at: 10, len: 14, vel: 0.42 }],
     sway: { len: 32, gain: { all: 0.35, perc: 0.1 }, tone: -0.3 },
   },
+  // Two who walked together: fiddle and cello on one note, then each going its own way until they grate, and only the low one left.
+  torn: {
+    grid: 'now', cooldown: 8, stinger: true,
+    notes: [{ voice: 'fiddle', key: true, deg: 4, oct: 62, len: 6, vel: 0.42 }, { voice: 'cello', key: true, deg: 4, oct: 50, len: 6, vel: 0.45 }, { voice: 'fiddle', key: true, deg: 5, oct: 62, at: 6, len: 6, vel: 0.44 }, { voice: 'cello', key: true, deg: 3, oct: 50, at: 6, len: 6, vel: 0.45 }, { voice: 'fiddle', key: true, deg: 6, oct: 62, at: 12, len: 5, vel: 0.4 }, { voice: 'cello', key: true, deg: 1, oct: 50, at: 12, len: 16, vel: 0.5 }],
+    sway: { len: 32, gain: { all: 0.4, perc: 0.15 }, tone: -0.35 },
+  },
   // --- Stingers --------------------------------------------------------------------------------
   discover: {
     grid: 'beat', cooldown: 3, stinger: true,

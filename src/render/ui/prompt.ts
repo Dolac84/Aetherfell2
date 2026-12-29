@@ -1,9 +1,17 @@
 // The line under the crosshair: what pressing E (or F, or jumping) would do with what you are looking at
 import type { Entity, SimState } from '../../types';
 import { CHUNK_SIZE, packKey } from '../../types';
-import { CONTENT, aName, handTaken, itemDef, thingDef, tileAhead } from '../../content';
+import { CONTENT, aName, fillText, handTaken, itemDef, thingDef, tileAhead } from '../../content';
 import { esc } from './bagParts';
 import { thingsNear } from '../../nearby';
+
+/** What stands between you and one of yours, after their name. */
+function doubts(e: Entity): string {
+  const b = e.bond;
+  if (!b || b.stage === 'sworn') return '';
+  const S = CONTENT.stances;
+  return fillText(S.hands.seen[b.stage], { why: fillText(S.causes[b.why?.id ?? 'plain'].note, { whom: b.why?.whom ?? 'them' }) });
+}
 
 export function promptText(state: SimState, e: Entity): string {
   const p = e.player;
@@ -51,7 +59,7 @@ export function promptText(state: SimState, e: Entity): string {
     else if (d.sleep) text = `<kbd>E</kbd> Sleep in the ${name}`;
     else if (d.use) text = best.cooldown > 0 ? `${aOr(name)} ${name}` : `<kbd>E</kbd> Use the ${name}`;
     else if (best.ai?.yielded || best.ai?.bound) text = `<kbd>E</kbd> Speak to the ${best.ai.bound ? 'prisoner' : 'beaten'} ${esc(best.called ?? name)}`;
-    else if (d.talk || best.scores?.some((s) => s.marks.length)) text = `<kbd>E</kbd> Talk to ${esc(best.called ?? best.npc?.name ?? name)}`;
+    else if (d.talk || best.scores?.some((s) => s.marks.length)) text = `<kbd>E</kbd> Talk to ${esc(best.called ?? best.npc?.name ?? name)}${esc(doubts(best))}`;
     else if (d.container) {
       const lock = d.container.lock && best.container?.locked ? ` (locked — needs ${esc(aName(CONTENT.items[d.container.lock]?.name.toLowerCase() ?? 'key'))})` : '';
       text = best.container?.opened ? `The ${name} is empty` : `<kbd>E</kbd> Open the ${name}${lock}`;

@@ -1,3 +1,4 @@
+import { isHandOf } from '../stances';
 import { laidBy } from '../homes';
 import { keeperOf } from '../steeds';
 import type { Entity, SimContext, SimState, SimSystem, SiteDef } from '../../types';
@@ -33,7 +34,9 @@ function personalFeelings(ctx: SimContext): void {
     for (const o of ctx.query.near(victim.pos.x, victim.pos.y, r.witness)) {
       if (!o.ai || o.dead || o === killer) continue;
       // Someone already against a traveller judges them by their own dealings only, not by what befell another.
-      if (killer.player && feelingOf(state.factions, o, killer) < ctx.content.scores.against) continue;
+      if (killer.player && feelingOf(state.factions, o, killer) < ctx.content.stances.cold) continue;
+      // Whoever walks with them makes up their own mind of it (sim/social/bonds.ts).
+      if (killer.player && isHandOf(ctx, o, killer)) continue;
       const toVictim = feelingOf(state.factions, o, victim);
       if (toVictim < 0) sway(o, killer, r.saved);
       else if (toVictim > 0.5) sway(o, killer, -r.hurt);
@@ -64,7 +67,7 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
     const victim = thingDef(ctx.content, k.def);
     if (!killer || !victim.faction || killer.faction === victim.faction || (killer.player && victim.faction === folk)) continue;
     for (const [f, feels] of Object.entries(state.factions)) {
-      if (f === killer.faction || (killer.player && f !== folk && (feels[killer.faction] ?? 0) < ctx.content.scores.against)) continue;
+      if (f === killer.faction || (killer.player && f !== folk && (feels[killer.faction] ?? 0) < ctx.content.stances.cold)) continue;
       const toVictim = f === victim.faction ? 1 : (feels[victim.faction] ?? 0);
       const before = feels[killer.faction] ?? 0;
       if (f === victim.faction) feels[killer.faction] = Math.max(-1, before - 0.6);

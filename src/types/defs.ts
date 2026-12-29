@@ -1,6 +1,7 @@
 // Content type + re-exports of defs/*
 import type { ScoreRules } from './scores';
 import type { SceneRules } from './scenes';
+import type { StanceRules } from './stances';
 import type { TaleRules } from './tales';
 import type { SeenRules } from './looks';
 import type { BiomeDef, SurfaceDef, TileInfo, TileKind, WorldGenDef } from './tiles';
@@ -131,6 +132,8 @@ export interface Content {
   /** What lies between people and travellers, and what they make of it (content/scores.ts). */
   scores: ScoreRules;
   scenes: SceneRules;
+  /** How people stand with a traveller, and what they do for it (content/stances.ts). */
+  stances: StanceRules;
   tales: TaleRules;
   rules: RulesDef;
   making: MakingRules;

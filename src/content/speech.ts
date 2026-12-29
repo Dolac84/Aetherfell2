@@ -21,7 +21,7 @@ export const BARK_RULES: BarkRules = {
   pressing: 0.6,
   keen: 1.12,
   personal: 0.6,
-  news: { keep: 6, placeReach: 400, wilds: 'the wilds', deeds: { childKilled: 1, childHurt: 0.5, killed: 0.5, hurt: 0.1, stole: 0.25, pilfered: 0.25, smashed: 0.2, burned: 0.4, trespass: 0.08, hired: 0, unpaid: 0.2 } },
+  news: { keep: 6, placeReach: 400, wilds: 'the wilds', deeds: { childKilled: 1, childHurt: 0.5, killed: 0.5, hurt: 0.1, stole: 0.25, pilfered: 0.25, smashed: 0.2, burned: 0.4, trespass: 0.08, hired: 0, unpaid: 0.2, lostHand: 0.15 } },
   odds: {
     'trail.lost': 1,
     'trail.found': 1,

@@ -1,4 +1,5 @@
 // Daggerfall-style topics: the "Where is..." and "Tell me about..." menus, and the answers townsfolk give from what they know.
+import { standing } from '../stances';
 import type { DialogueOption, Entity, SimContext } from '../../types';
 import { direction, fillText, hauntNow } from '../../content';
 
@@ -65,12 +66,12 @@ function people(ctx: SimContext, npc: Entity, action: 'person' | 'opinion'): Dia
   return townsfolk(ctx, npc).slice(0, PEOPLE).map((e) => ({ label: `${e.npc?.name ?? 'Someone'} the ${e.npc?.role ?? 'villager'}`, action, arg: String(e.id) }));
 }
 
-/** Where a place or person is. Folk who think poorly of the asker (`mood` = their regard) keep it to themselves. */
-export function answer(ctx: SimContext, npc: Entity, opt: DialogueOption, mood: number): string {
+/** Where a place or person is. Folk who think poorly of the asker keep it to themselves. */
+export function answer(ctx: SimContext, npc: Entity, asker: Entity, opt: DialogueOption): string {
   const talk = ctx.content.talk;
   const { rng } = ctx;
   const pick = (lines: readonly string[]): string => lines[rng.int(lines.length)] ?? '';
-  if (mood < talk.refuseBelow) return pick(talk.refuse);
+  if (standing(ctx, npc, asker).trust < ctx.content.stances.rows.wary.trust) return pick(talk.refuse);
   if (opt.action === 'place') {
     const key = opt.arg ?? 'square';
     const at = ctx.state.locations.find((l) => l.id === npc.npc?.locationId)?.landmarks?.[key];

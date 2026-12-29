@@ -5,13 +5,16 @@ import { submenu } from './topics';
 import { act } from '../acting';
 import { canGive, giftsFor, giveStep, giveTo, treat } from './giving';
 import { rouse, shakeAwake } from '../rest';
-import { moodWord, regard, reply } from './answers';
+import { isCold, reply } from './answers';
+import { asked, isHandOf, openScore, shunning, standing, whyOf } from '../stances';
+import { handsStep, reckoningView, unsaid } from './reckoning';
 import { handWords, partyChoice, partyOptions, postChoice, payHands } from './party';
 import { friendChoice, friendDeal, friendView } from './friendTrade';
 import { barter, tradeView } from './trade';
 import { visitDeals } from './visits';
 import { sceneChoice } from './sceneTalk';
 import { coverFor, coverOptions, parleyChoice, parleyView, parleys, scoreOptions } from './parley';
+import { wordChoice, wordOptions } from './goBetween';
 import { serviceAnswer, serviceOptions } from './services';
 import { placeMood } from './placeTalk';
 import { questOptions, takeQuest, turnInQuest } from './questTalk';
@@ -26,7 +29,7 @@ import { rankGreeting } from '../guilds';
 import { giveThanks, thanksOwed } from '../rescue';
 import { captive, captiveChoice, feedCaptive, captiveView, handOver, handOverOptions } from './captiveTalk';
 import { caughtWith, purseOptions, settlePurse } from './purses';
-import { buyLeave, forFriend, lawOptions, oweWords, payFine, shunned } from './law';
+import { buyLeave, forFriend, lawOptions, oweWords, payFine, shunned, watchOwed } from './law';
 import { KEEPERS, dayPart, feelingOf, fillText, isNight, isYoung, keptDoorNear, rainAt, skyOver, looksOf, thingDef } from '../../content';
 
 /**
@@ -53,26 +56,28 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
     }
     if (!npc || npc.dead || !pl?.player) continue;
     rouse(ctx, npc);
-    const mood = folkMood(ctx, npc, pl);
+    const stance = standing(ctx, npc, pl);
     if (captive(npc)) {
       pl.player.dialogue = captiveView(ctx, npc, pl);
       npc.angle = Math.atan2(pl.pos.y - npc.pos.y, pl.pos.x - npc.pos.x);
       continue;
     }
-    // Someone with a score who is ready to hear it (a stranger, or a townsperson past ordinary talk).
-    if ((!npc.npc || mood < -0.5) && parleys(ctx, npc, pl)) {
+    // Someone with a score who is ready to hear it (a stranger, or a townsperson past ordinary talk): one long settled is no reason to hear out a traveller they shun for something else.
+    const hears = parleys(ctx, npc, pl);
+    if (hears && (stance.talks ? !npc.npc : openScore(ctx, npc, pl))) {
       pl.player.dialogue = parleyView(ctx, npc, pl);
       npc.angle = Math.atan2(pl.pos.y - npc.pos.y, pl.pos.x - npc.pos.x);
       continue;
     }
     // Townsfolk, and the people of a travelling group (a caravan's, a ship's crew), who talk only of their road.
-    if (!npc.npc && !groupOf(ctx, npc)) continue;
-    const shun = mood < -0.5 ? 'Keep away from me, murderer!' : shunned(ctx, npc, pl);
-    if (shun) {
-      ctx.emit({ type: 'say', speaker: npc.id, text: shun });
+    if (!npc.npc && !groupOf(ctx, npc) && !hears) continue;
+    // Someone of the watch still takes the fine you owe.
+    if (!stance.talks && !watchOwed(ctx, npc, pl)) {
+      ctx.emit({ type: 'say', speaker: npc.id, text: (whyOf(ctx, npc, pl).id === 'town' ? shunned(ctx, npc, pl) : null) ?? shunning(ctx, npc, pl) });
       continue;
     }
-    pl.player.dialogue = openDialogue(ctx, npc, pl);
+    // One of yours who has stopped following has only one thing to talk about.
+    pl.player.dialogue = isHandOf(ctx, npc, pl) && npc.bond?.stage === 'torn' ? reckoningView(ctx, npc, pl) : openDialogue(ctx, npc, pl);
     if (npc.ai) {
       npc.ai.chat = undefined;
       npc.ai.mode = 'idle';
@@ -87,6 +92,7 @@ export const socialSystem: SimSystem = (ctx: SimContext) => {
   visitDeals(ctx);
   giveStep(ctx);
   payHands(ctx);
+  handsStep(ctx);
 };
 
 /** Every open conversation answered, also while the world stands still for one (sim/scenes.ts). */
@@ -168,11 +174,10 @@ function greeting(ctx: SimContext, npc: Entity, pl: Entity): string {
   const rain = skyOver(ctx.content, ctx.state.realm) && rainAt(ctx.content.sky, ctx.state.weather, npc.pos.x, npc.pos.y, npc.z) > 0.3;
   const hour = GREETINGS[dayPart(ctx.content.rules.day, ctx.state.weather)];
   const flavour = rain ? ' Foul weather for the road.' : '';
-  const mood = folkMood(ctx, npc, pl) > 0.3 ? ' Folk speak well of your party.' : '';
+  const mood = !npc.bond && folkMood(ctx, npc, pl) > 0.3 ? ' Folk speak well of your party.' : '';
   const role = n ? (ctx.content.roles[n.role]?.greeting ?? '') : '';
-  const r = regard(ctx, npc, pl);
   const tone = ctx.content.talk.tone;
-  const curt = r < ctx.content.talk.charm.cold ? (tone.cold[npc.id % tone.cold.length] ?? '').trim() : '';
+  const curt = isCold(ctx, npc, pl) ? (tone.cold[npc.id % tone.cold.length] ?? '').trim() : '';
   const owe = oweWords(ctx, npc, pl) || (thanksOwed(ctx, npc, pl) ? ctx.content.talk.saved.owe : '');
   const fellow = rankGreeting(ctx, npc, pl);
   // Something about you they cannot look past is what they open with.
@@ -196,8 +201,8 @@ function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[]
   opts.push({ label: ask.trade, action: 'trade' });
   if (pl) opts.push(...handOverOptions(ctx, npc, pl), ...lawOptions(ctx, npc, pl), ...serviceOptions(ctx, npc, pl), ...guildOptions(ctx, npc, pl), ...passageOptions(ctx, npc, pl));
   if (barredNear(ctx, npc)) opts.push({ label: ask.watch, action: 'letThrough' });
-  if (pl) opts.push(...partyOptions(ctx, npc, pl, folkMood(ctx, npc, pl)));
-  if (pl) opts.push(...scoreOptions(ctx, npc, pl), ...coverOptions(ctx, npc, pl), ...keepsakeOptions(ctx, npc, pl));
+  if (pl) opts.push(...[unsaid(ctx, npc, pl) ? { label: ctx.content.stances.hands.open, action: 'reckon' as const } : null].filter((o) => !!o), ...partyOptions(ctx, npc, pl));
+  if (pl) opts.push(...scoreOptions(ctx, npc, pl), ...wordOptions(ctx, npc, pl), ...coverOptions(ctx, npc, pl), ...keepsakeOptions(ctx, npc, pl));
   opts.push({ label: ask.farewell, action: 'farewell' });
   return opts;
 }
@@ -216,7 +221,7 @@ function openDialogue(ctx: SimContext, npc: Entity, pl: Entity): DialogueView {
 /** The window's view: who, their trade and how they take you now, what they said and what you can say. */
 function view(ctx: SimContext, npc: Entity, pl: Entity, text: string, options: DialogueOption[]): DialogueView {
   const role = npc.npc?.role ?? thingDef(ctx.content, npc.def).name;
-  return { speaker: npc.id, speakerName: npc.npc?.name ?? npc.called ?? 'Villager', role, mood: moodWord(ctx, regard(ctx, npc, pl)), text, options, log: [] };
+  return { speaker: npc.id, speakerName: npc.npc?.name ?? npc.called ?? 'Villager', role, mood: standing(ctx, npc, pl).mood, text, options, log: [] };
 }
 
 function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): DialogueView | null {
@@ -226,7 +231,7 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
   let text = '';
   switch (opt.action) {
     case 'farewell':
-      if (p.scene) return null;
+      if (p.scene || npc.bond?.stage === 'torn') return null;
       ctx.emit({ type: 'say', speaker: npc.id, text: npc.npc ? 'Safe travels.' : ctx.content.scores.parley.leave });
       return null;
     case 'where':
@@ -259,8 +264,9 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       // They draw up the gate and leave it up a while (their `tendDoors` waits) so the party can pass.
       const d = barredNear(ctx, npc);
       if (!d || !npc.npc) return null;
-      if (regard(ctx, npc, pl) < ctx.content.talk.refuseBelow) {
-        text = ctx.content.talk.refuse[ctx.rng.int(ctx.content.talk.refuse.length)] ?? '';
+      const no = asked(ctx, npc, pl, 'letThrough');
+      if (no) {
+        text = no;
         break;
       }
       moveDoor(ctx, d[0], d[1], d[2], true);
@@ -292,7 +298,7 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       const said = parleyChoice(ctx, npc, pl, opt.arg);
       if (said === null) return null;
       ctx.emit({ type: 'say', speaker: npc.id, text: said });
-      if (!npc.npc || folkMood(ctx, npc, pl) < -0.5) return parleyView(ctx, npc, pl, said);
+      if (!npc.npc || !standing(ctx, npc, pl).talks) return parleyView(ctx, npc, pl, said);
       text = said;
       return view(ctx, npc, pl, text, optionsFor(ctx, npc, pl));
     }
@@ -301,6 +307,11 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       if (said) ctx.emit({ type: 'say', speaker: npc.id, text: said });
       return null;
     }
+    case 'reckon':
+      return reckoningView(ctx, npc, pl);
+    case 'word':
+      text = wordChoice(ctx, npc, pl, opt.arg) || text;
+      break;
     case 'cover':
       text = coverFor(ctx, npc, pl, opt.arg);
       break;

@@ -9,6 +9,6 @@ export function behind(ctx: SimContext, id: number | null | undefined): Entity |
   if (e?.thrownBy != null) e = state.entities.get(e.thrownBy);
   if (!e || e.player) return e;
   if (!isFollower(content, e)) return undefined;
-  const hirer = state.entities.get(state.players[e.npc?.hired?.by ?? ''] ?? -1);
+  const hirer = state.entities.get(state.players[e.bond?.to ?? e.npc?.hired?.by ?? ''] ?? -1);
   return hirer ?? Object.values(state.players).map((p) => state.entities.get(p)).find((p) => !!p?.player);
 }

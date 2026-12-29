@@ -5,7 +5,9 @@ import { sees, sightRange } from '../witness';
 import { nameOf, sentences } from './barks';
 import { chatStep } from './chat';
 import { goodStep } from './goodDeeds';
-import { crimeOf, lawStep } from './law';
+import { judge } from './bonds';
+import { answered, crimeOf, lawStep } from './law';
+import { isHandOf } from '../stances';
 import { placeBy } from '../scoreMarks';
 import { homeOf, noteHome } from '../homes';
 
@@ -46,8 +48,8 @@ export function hear(ctx: SimContext, o: Entity, n: News): void {
   const { state, content } = ctx;
   const doer = state.entities.get(n.doer);
   if (ownDealings(ctx, o, doer, n.whom)) return;
-  remember(ctx, o, n);
-  if (!doer || doer === o || n.whom === o.id) return;
+  remember(ctx, o, n, ctx.content.stances.hands.hearsay);
+  if (!doer || doer === o || n.whom === o.id || isHandOf(ctx, o, doer)) return;
   const toWhom = o.ai?.feels?.[n.whom] ?? (n.whomSide === o.faction ? 1 : (state.factions[o.faction]?.[n.whomSide] ?? 0));
   sway(state.factions, content.rules.people.remember, o, doer, -(content.barkRules.news.deeds[n.did] ?? 0) * toWhom);
   // A place hears of a traveller's deed against folk elsewhere and thinks less of them (rules.law.heard), once.
@@ -66,7 +68,7 @@ export function witness(ctx: SimContext, did: string, doer: Entity | undefined, 
 }
 
 /** Someone already against a traveller goes by their own dealings with them alone: what was done to another is nothing to them. */
-const ownDealings = (ctx: SimContext, o: Entity, doer: Entity | undefined, whom: number): boolean => !!doer?.player && o.id !== whom && feelingOf(ctx.state.factions, o, doer) < ctx.content.scores.against;
+const ownDealings = (ctx: SimContext, o: Entity, doer: Entity | undefined, whom: number): boolean => !!doer?.player && o.id !== whom && feelingOf(ctx.state.factions, o, doer) < ctx.content.stances.cold;
 
 /** Someone who keeps and tells news: a living person with bark lines, not a traveller. */
 export function talks(ctx: SimContext, e: Entity): boolean {
@@ -76,11 +78,12 @@ export function talks(ctx: SimContext, e: Entity): boolean {
 /** A deed as news: who did what to whom, near which place, on which day. */
 export function deed(ctx: SimContext, did: string, doer: Entity, whom: Entity): News {
   const { state, content } = ctx;
-  return { did, doer: doer.id, doerName: nameOf(content, doer), whom: whom.id, whomName: nameOf(content, whom), whomSide: whom.faction, place: placeBy(ctx, whom.pos), day: state.weather.day };
+  return { did, doer: doer.id, doerName: nameOf(content, doer), whom: whom.id, whomName: nameOf(content, whom), whomSide: whom.faction, place: placeBy(ctx, whom.pos), day: state.weather.day, ...(answered(ctx, doer, whom) ? { fair: true as const } : {}) };
 }
 
-export function remember(ctx: SimContext, o: Entity, n: News): void {
-  keepNews(ctx.content, o, n);
+/** Keeps it; whoever walks with the doer takes them to task for it (`share`: how much of it, only told). */
+export function remember(ctx: SimContext, o: Entity, n: News, share = 1): void {
+  if (keepNews(ctx.content, o, n)) judge(ctx, o, n, share);
 }
 
 /** What a person would say of a deed when asked for news ({when} from its day). */

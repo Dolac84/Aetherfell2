@@ -5,7 +5,8 @@ import { postOptions } from './party';
 import { feelingOf, fillText, isFollower, itemDef, thingDef } from '../../content';
 import { heatOf, journal, know, placeBy, travellerNamed, sumOf } from '../scoreMarks';
 import { homeBook, landRealm } from '../homes';
-import { regard } from './answers';
+import { asked } from '../stances';
+import { bindTo, unbind } from './bonds';
 
 const same = (a: string, b: string): boolean => a.split('@')[0] === b.split('@')[0];
 
@@ -16,10 +17,10 @@ function about(ctx: SimContext, e: Entity, pl: Entity): Score | undefined {
   return [...(e.scores ?? [])].filter((s) => s.marks.length).sort((a, b) => heatOf(ctx, e, b) - heatOf(ctx, e, a))[0];
 }
 
-/** Whether they will be spoken to: standing off to hear it, on their knees, at peace with this traveller, or walking with them. */
+/** Whether they will be spoken to: at home and not at your throat, standing off to hear it, on their knees, at peace with this traveller, or walking with them. */
 export function parleys(ctx: SimContext, e: Entity, pl: Entity): boolean {
   if (!e.scores?.some((s) => s.marks.length) || e.dead || !e.ai || e.scores.some((s) => s.duel)) return false;
-  return isFollower(ctx.content, e) || !!e.ai.yielded || e.scores.some((s) => (s.stand ?? 0) > ctx.state.tick) || feelingOf(ctx.state.factions, e, pl) >= 0;
+  return isFollower(ctx.content, e) || (!!e.npc && e.ai.target == null) || !!e.ai.yielded || e.scores.some((s) => (s.stand ?? 0) > ctx.state.tick) || feelingOf(ctx.state.factions, e, pl) >= 0;
 }
 
 
@@ -64,7 +65,7 @@ export function parleyView(ctx: SimContext, e: Entity, pl: Entity, text?: string
 }
 
 /** A way of making it good leaves its own mark; once nothing is left to want, they are at peace with that traveller. */
-export function makeGood(ctx: SimContext, e: Entity, s: Score, mark: Pick<ScoreMark, 'what' | 'item' | 'heat'>): void {
+export function makeGood(ctx: SimContext, e: Entity, s: Score, mark: Pick<ScoreMark, 'what' | 'item' | 'heat' | 'by'>): void {
   const { state, content } = ctx;
   s.marks.push({ tick: state.tick, day: state.weather.day, place: placeBy(ctx, e.pos), ...mark });
   const p = travellerNamed(state, s.with);
@@ -127,13 +128,13 @@ export function parleyChoice(ctx: SimContext, e: Entity, pl: Entity, arg: string
       delete e.ai.band;
       delete e.ai.trek;
       delete e.ai.yielded;
-      e.faction = pl.faction;
       makeGood(ctx, e, s, { what: P.marks.join });
+      bindTo(ctx, e, pl);
       journal(ctx, fillText(P.joined, { name: e.called ?? '' }), 'joined');
       return P.yes.join;
     }
     case 'part':
-      e.faction = thingDef(content, e.def).faction ?? content.rules.factions.default;
+      unbind(ctx, e);
       for (const id of Object.values(state.players)) (e.ai.feels ??= {})[id] = P.peace;
       journal(ctx, fillText(P.parted, { name: e.called ?? '' }), 'left');
       ctx.emit({ type: 'say', speaker: e.id, text: P.yes.part });
@@ -161,7 +162,9 @@ export function coverFor(ctx: SimContext, npc: Entity, pl: Entity, arg: string |
   const C = content.scores.parley.cover;
   const b = npc.npc?.realm ? undefined : homeBook(state, content, npc);
   const name = pl.player?.name;
-  if (!b || name === undefined || regard(ctx, npc, pl) < 0) return C.no;
+  if (!b || name === undefined) return C.no;
+  const no = asked(ctx, npc, pl, 'cover');
+  if (no) return no;
   (b.cover ??= {})[name] = { until: state.tick + content.scores.hush, ...(arg === undefined ? {} : { place: Number(arg) }) };
   delete b.seen?.[name];
   return C.yes;

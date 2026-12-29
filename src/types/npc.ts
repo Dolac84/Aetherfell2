@@ -45,6 +45,8 @@ export interface News {
   day: number;
   /** Who told them of it; missing if they saw it (or did it) themselves. */
   from?: string;
+  /** The other had struck first. */
+  fair?: true;
 }
 
 /** A role id from content/roles.ts. */
