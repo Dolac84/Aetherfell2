@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "peerjs-js-binarypack": "^2.1.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.8"
   }

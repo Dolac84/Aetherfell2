@@ -47,6 +47,16 @@ export type Meeting = (id: string | null) => Station;
 const FAST_ID = 512;
 
 /**
+ * A message as it can travel: fields that are not set are left out. PeerJS would bring them back as null, which the other
+ * end's checks rightly refuse (that once kept every friend out). Every road's `send` goes through here.
+ */
+export function sendable(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map((x) => sendable(x) ?? null);
+  if (typeof v !== 'object' || v === null || Object.getPrototypeOf(v) !== Object.prototype) return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, sendable(x)]));
+}
+
+/**
  * PeerJS's road. The fast road is a channel of our own on the same link: PeerJS's own "unreliable" option still resends
  * forever, which is what let delays grow without end.
  */
@@ -81,7 +91,7 @@ class PeerRoad implements Road {
   }
 
   send(msg: unknown): void {
-    void this.conn.send(msg);
+    void this.conn.send(sendable(msg));
   }
 
   get fastReady(): boolean {

@@ -34,7 +34,8 @@
   world and drawing rely on); a message that still breaks on arrival is dropped with a console warning. Transport: `net/net.ts` (host), `hostPost.ts` (what the host sends each tick), `hostDoor.ts` (split-party door), `net/guest.ts` (a guest's link).
 - Links (`net/roads.ts`): host and guest only see a `Station` (found by its id on the meeting server) and `Road`s (the sure road and the
   fast one on the same link). PeerJS gives them in the game; `scripts/netKit.ts` MemoryNet gives them in memory for the checks (delay,
-  a lossy or missing fast road, pairs that cannot reach each other, bytes counted each way). `src/mainCoop.ts` CoopPlay is the co-op
+  a lossy or missing fast road, pairs that cannot reach each other, bytes counted each way), packed by PeerJS's own packer.
+  Every road's `send` goes through `sendable`: PeerJS turns an unset field into null, which the validators refuse (it kept every friend out). `src/mainCoop.ts` CoopPlay is the co-op
   half of main.ts (our player, one tick as host or guest, the guest's frame), so the checks run whole sessions through the game's own code.
   `scripts/coopKit.ts` runs them on one test clock (50 ms a tick): `performance.now`, the game's timers and its off-thread squeezing
   (`scripts/fflateKit.ts`) all move with it, so a check plays out the same on any machine; only ms budgets use the real clock (`machineKit`).

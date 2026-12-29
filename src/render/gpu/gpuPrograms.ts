@@ -97,8 +97,8 @@ export function programReady(gl: WebGL2RenderingContext, prog: WebGLProgram): bo
   return b.state === 'ready';
 }
 
-/** How far the programs a picture needs are (throws if one is broken). With all of them done, the driver is given the rest. */
-export function programsBuilt(gl: WebGL2RenderingContext): { done: number; total: number } {
+/** How far the programs a picture needs are (throws if one is broken). With all of them done and `rest`, the driver is given the rest. */
+export function programsBuilt(gl: WebGL2RenderingContext, rest = true): { done: number; total: number } {
   const shelf = shelfOf(gl);
   let done = 0;
   for (const b of shelf.needed) {
@@ -109,7 +109,7 @@ export function programsBuilt(gl: WebGL2RenderingContext): { done: number; total
     // Where the browser cannot tell, each look waits for one program: one a frame, so the page stays alive.
     if (!shelf.tells && was === 'asked') break;
   }
-  if (done === shelf.needed.length) for (const b of shelf.queue.splice(0)) ask(gl, b);
+  if (rest && done === shelf.needed.length) for (const b of shelf.queue.splice(0)) ask(gl, b);
   return { done, total: shelf.needed.length };
 }
 

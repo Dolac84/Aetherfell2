@@ -100,7 +100,7 @@ export class Renderer {
   private gpu: GpuRenderer | null = null;
   /** The graphics could not start here: nothing can be drawn (the title page says so). */
   failed = false;
-  /** How many of the shaders a picture needs are built (total 0: not asked for yet). */
+  /** How far the first picture is: its shaders built, then its parts drawn (total 0: not asked for yet). */
   built = { done: 0, total: 0 };
   /** Frames drawn with a traveller's own eyes. */
   private seen = 0;
@@ -299,14 +299,17 @@ export class Renderer {
       this.built = this.gpu.built();
       // Nothing is drawn while the shaders still build, so the menu shows at once instead of after them; the land round
       // the traveller is made ready meanwhile.
-      if (this.built.done < this.built.total) {
+      const shaders = this.built;
+      const worn = this.gpu.worn;
+      this.built = { done: shaders.done + worn.done, total: shaders.total + worn.total };
+      if (shaders.done < shaders.total) {
         if (!me) return false;
         this.lod.beginFrame(4, cx, cy);
         this.jobs.pump(4);
         this.gpu.prepare(cx, cy);
         return false;
       }
-      if (me) this.seen++;
+      if (me && worn.done === worn.total) this.seen++;
       this.gpu.hiz.collect();
     } catch (e) {
       console.error('The graphics could not start.', e);

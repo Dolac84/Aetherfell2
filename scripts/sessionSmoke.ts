@@ -125,6 +125,16 @@ const tick = (s: Session): Promise<void> => tickAll(s);
   f.play.join('NOSUCH', f.name);
   for (let i = 0; i < 10; i++) await tick(s);
   check('a wrong code is answered in plain words', !f.joined && f.play.net.status.role === 'solo' && f.play.net.status.message.length > 10, f.play.net.status.message);
+  // A greeting the host cannot read is answered at once, never left waiting.
+  let answer: unknown = null;
+  const odd = net.meeting(null);
+  odd.on('open', () => {
+    const road = odd.connect(PREFIX + (host.play.net.status.code ?? ''));
+    road.on('data', (d) => (answer = d));
+    road.on('open', () => road.send({ t: 'hello', name: 7 }));
+  });
+  for (let i = 0; i < 10; i++) await tick(s);
+  check('a greeting that makes no sense is turned away in words', (answer as { t?: string } | null)?.t === 'refuse', JSON.stringify(answer));
   check('the host is untouched', host.play.net.status.peers === 0 && host.play.net.status.role === 'host');
 }
 

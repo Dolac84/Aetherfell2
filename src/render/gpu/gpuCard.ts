@@ -6,6 +6,12 @@ const KINDS = ['Texture', 'Buffer', 'Framebuffer', 'VertexArray', 'Query'] as co
  * next; `clear` frees all they made. Programs are kept (gpuPrograms.ts): a new world builds none again.
  */
 export class GpuCard {
+  /** Parts of the page's first picture drawn so far (GpuRenderer.pause). */
+  worn = 0;
+  /** A pass is drawn for the first time in this frame. */
+  begun = false;
+  /** Set once something was drawn for the first time, until the card is through with it. */
+  private first: WebGLSync | null = null;
   canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext | null = null;
   private readonly made = new Map<(typeof KINDS)[number], Set<object>>(KINDS.map((k) => [k, new Set()]));
@@ -17,6 +23,8 @@ export class GpuCard {
     if (this.gl && !this.gl.isContextLost()) return this.gl;
     if (this.gl) {
       this.canvas.remove();
+      this.worn = 0;
+      this.first = null;
       this.canvas = document.createElement('canvas');
       for (const set of this.made.values()) set.clear();
     }
@@ -27,6 +35,24 @@ export class GpuCard {
     this.host.insertAdjacentElement('afterend', this.canvas);
     this.host.style.opacity = '0';
     return (this.gl = gl);
+  }
+
+  /** Something was just drawn for the first time: the driver only now finishes its shader, which can take long. */
+  mark(): void {
+    this.begun = false;
+    this.first = this.gl?.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
+    this.gl?.flush();
+  }
+
+  /** The card still works on the last first draw: start no other (asks without waiting, so the page stays live). */
+  get busy(): boolean {
+    const gl = this.gl;
+    if (this.begun) return true;
+    if (!gl || !this.first) return false;
+    if (gl.getSyncParameter(this.first, gl.SYNC_STATUS) === gl.UNSIGNALED) return true;
+    gl.deleteSync(this.first);
+    this.first = null;
+    return false;
   }
 
   /** Notes everything made on the context, whichever pass makes it. */

@@ -209,7 +209,8 @@ export const LAYOUT_CSS = `
 #ui .make-swatch { display: inline-block; width: 40px; height: 12px; vertical-align: middle; border: 1px solid #0008; }
 #ui .menu .keys { text-align: left; font-size: 12px; color: var(--text-soft); columns: 2; margin-top: 12px; }
 #ui .hidden { display: none !important; }
-#ui.prestart > :not(.menu):not(style):not(.cover):not(.cover-note) { display: none !important; }
+/* :where keeps this weak, so the few things shown over the title page (below, the tips, the settings) win. */
+#ui.prestart > :where(:not(.menu, style, .cover, .cover-note)) { display: none !important; }
 #ui .cover { position: absolute; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: #07060b; opacity: 0; visibility: hidden; transition: opacity 1.1s ease-out, visibility 0s 1.1s; }
 #ui.covered .cover { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .15s; }
 #ui .cover-box { width: min(420px, calc(100cqw - 32px)); text-align: center; }
@@ -219,7 +220,7 @@ export const LAYOUT_CSS = `
 #ui .cover-bar i { display: block; height: 100%; width: 0; background: var(--brass); transition: width .3s; }
 #ui .cover-note { position: absolute; right: 16px; bottom: 12px; font-size: 12px; color: var(--dim); max-width: min(460px, calc(100cqw - 32px)); text-align: right; }
 #ui .cover-note.bad { font-size: 14px; color: var(--warn); }
-#ui.covered > .net.busy, #ui.covered > .log:not(:empty) { z-index: 91; }
+#ui.covered > .net.busy, #ui.covered > .log:not(:empty), #ui.prestart > .net.busy, #ui.prestart > .log:not(:empty) { z-index: 91; }
 #ui.prestart > .net.busy, #ui.prestart > .log:not(:empty) { display: block !important; position: absolute; left: 50% !important; right: auto !important; top: auto !important; transform: translateX(-50%) !important; width: max-content; max-width: min(520px, calc(100cqw - 32px)); text-align: center; white-space: pre-wrap; font-size: 14px; }
 #ui.prestart > .net.busy { bottom: 22px !important; }
 #ui.prestart > .log { bottom: 72px !important; }

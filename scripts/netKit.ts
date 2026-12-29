@@ -1,5 +1,6 @@
 // Roads made in memory for the checks: whole co-op sessions in one process, with delay, a lossy fast road, blocked pairs and bytes counted
-import type { Meeting, Road, Station } from '../src/net/roads';
+import { type Packable, type Unpackable, pack, unpack } from 'peerjs-js-binarypack';
+import { type Meeting, type Road, type Station, sendable } from '../src/net/roads';
 
 type Fn = (arg: never) => void;
 
@@ -57,7 +58,8 @@ class MemRoad implements Road {
 
   send(msg: unknown): void {
     if (!this.open || !this.other) return;
-    this.net.carry(this, this.other, msg, false);
+    // As PeerJS sends it: whatever its packing changes (or loses) on the way is changed here too.
+    this.net.carry(this, this.other, unpack<Unpackable>(pack(sendable(msg) as Packable) as ArrayBuffer), false);
   }
 
   sendFast(bytes: Uint8Array): boolean {

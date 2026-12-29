@@ -134,7 +134,11 @@ export class NetSession {
     const hear = (data: unknown): void => {
       if (gone) return;
       const raw = data instanceof Uint8Array || data instanceof ArrayBuffer ? unpackFast(data) : data;
-      if (!isGuestMessage(raw)) return;
+      if (!isGuestMessage(raw)) {
+        // A greeting we cannot read is answered, or the friend would wait on a silent door.
+        if ((raw as { t?: unknown } | null)?.t === 'hello' && !this.guests.has(conn.peer)) conn.send({ t: 'refuse', build: BUILD } satisfies HostMessage);
+        return;
+      }
       const g = this.guests.get(conn.peer);
       if (!g && raw.t === 'party') {
         if (!this.door.party) return;

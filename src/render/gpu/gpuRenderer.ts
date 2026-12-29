@@ -134,21 +134,26 @@ interface TimerExt {
 
 const NONE_NEAR: readonly NearBody[] = [];
 
+/** Parts the first picture of the page is drawn in, one more each frame (`pause`). */
+const PARTS = 10;
+
 /** A pass the first picture can do without: skipped until its programs are built, then grown in. */
 class Follower<T> {
   readonly pass: T;
   private readonly programs: readonly WebGLProgram[];
   private since: number | null = null;
 
-  constructor(private readonly gl: WebGL2RenderingContext, make: () => T) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly card: GpuCard, make: () => T) {
     ({ pass: this.pass, programs: this.programs } = following(gl, make));
   }
 
   /** 0 (not ready: do not draw it) .. 1 at `time` (s). */
   grown(time: number): number {
     if (this.since === null) {
-      if (!this.programs.every((p) => programReady(this.gl, p))) return 0;
+      // One new pass at a time, none before the first picture stands: a first draw can hold the page.
+      if (this.card.worn < PARTS || this.card.busy || !this.programs.every((p) => programReady(this.gl, p))) return 0;
       this.since = time;
+      this.card.begun = true;
     }
     return Math.max(0.001, Math.min(1, (time - this.since) / GROW));
   }
@@ -214,7 +219,7 @@ export class GpuRenderer {
     this.laid = new ResizeObserver(look);
     this.laid.observe(this.host);
     if (this.host.parentElement) this.laid.observe(this.host.parentElement);
-    const later = <T>(make: () => T): Follower<T> => new Follower(gl, make);
+    const later = <T>(make: () => T): Follower<T> => new Follower(gl, card, make);
     const surf = makeSurfaceAtlas(gl);
     this.year = new GpuYear(gl);
     this.sheets = new GpuSheets(gl);
@@ -268,7 +273,28 @@ export class GpuRenderer {
 
   /** How many of the shaders a picture needs are built (a broken one throws); drawing waits for all of them. */
   built(): { done: number; total: number } {
-    return programsBuilt(this.gl);
+    return programsBuilt(this.gl, this.card.worn >= PARTS);
+  }
+
+  /** How much of the page's first picture has been drawn. */
+  get worn(): { done: number; total: number } {
+    return { done: this.card.worn, total: PARTS };
+  }
+
+  /**
+   * The page's first picture is drawn a part more each frame, under the cover: the driver finishes a shader at its first
+   * draw, and all of them in one frame froze the page. True: this frame ends here (part `n` had not been drawn before).
+   */
+  private pause(n: number): boolean {
+    if (this.card.worn >= n) return false;
+    this.card.worn = n;
+    this.card.mark();
+    if (this.query && this.timer) {
+      this.gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+      this.gl.deleteQuery(this.query);
+      this.query = null;
+    }
+    return true;
   }
 
   /** Readies the land round the eye while the shaders still build. */
@@ -312,6 +338,7 @@ export class GpuRenderer {
 
   draw(f: GpuFrame): void {
     const gl = this.gl;
+    if (this.card.worn < PARTS && this.card.busy) return;
     this.fit();
     const w = this.canvas.width;
     const h = this.canvas.height;
@@ -327,23 +354,28 @@ export class GpuRenderer {
     this.year.update(f.weather, f.realm, this.sampler.source?.()?.seed ?? 0, f.eye.x, f.eye.y);
     this.terrain.update(f.eye.x, f.eye.y);
     this.sheets.step();
+    if (this.pause(1)) return;
     this.terrain.carve(f.eye.x, f.eye.y);
     this.terrain.tracks?.upload(f.tracks);
     this.light.upload(f.lightmap.lights, f.eye.x, f.eye.y);
     sendDoors(this.gl, f.doors);
     this.solid.update(f.eye, f.tiles, f.volume, f.frames ?? [], f.doors, f.time);
+    if (this.pause(2)) return;
     // The air and its cloud shadows are built before the light pass reads them.
     this.clouds.prepare(f.eye, f.env, f.weather, f.time, { tiles: f.tiles, burning: f.burning, volume: f.volume });
     const fog = this.surfaceFog.grown(f.time) > 0;
     if (fog) this.surfaceFog.pass.step(f.time, f.realm, f.env, f.weather, f.eye, this.solid, this.clouds, f.fogStirs, f.tiles);
     if (this.waterField.grown(f.time) > 0) this.waterField.pass.step(f.time, f.realm, f.eye, f.tiles, f.ripples.waders, f.ripples.drops, f.ripples.field);
+    if (this.pause(3)) return;
     this.sky.paint();
     this.post.begin(w, h);
     this.sky.draw(cam, f.eye, f.env, f.time, f.fallingStars);
+    if (this.pause(4)) return;
     this.post.surfaces(true);
     this.sway.update(f.env.open ? f.weather.wind : STILL, f.time);
     // Walls near the eye first, then the land, then what lies farther: little is painted that something nearer hides.
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time, f.moss, f.doors);
+    if (this.pause(5)) return;
     this.structures.scene = this.post.sceneTarget;
     const land = (): void => {
       // Standing grass before the ground it hides.
@@ -351,18 +383,25 @@ export class GpuRenderer {
       this.terrain.draw(vp, f.eye, f.env, f.time, f.ripples, this.sway, f.moss, f.hearts);
     };
     this.structures.draw(vp, cam, w, h, f.time, f.eye, f.env, f.volume, NEAR, FAR, f.frames ?? [], f.moss, f.doors, land);
+    if (this.pause(6)) return;
     if (this.hullWater.grown(f.time) > 0) this.hullWater.pass.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.farBuildings.draw(vp, cam, f.eye, f.env, f.volume, f.hearts?.spent ?? NONE);
     this.hiz.capture(this.post.depthTexture, w, h, vp, f.eye, NEAR, FAR, this.post.sceneTarget);
     this.sprites.draw(vp, cam, f.eye, f.env, f.billboards, this.sway);
     this.motes.drawLit(vp, cam, f.env, h, f.motes);
     this.post.surfaces(false);
+    if (this.pause(7)) return;
     this.casters.update(this.sprites.casters, this.solid.origin.x, this.solid.origin.y);
     // Every pixel's surface is known now: light all of them in one pass (sky, sun, lights, each with its shadow rays).
     const s = this.post.surfaceTextures;
     this.light.draw(cam, f.eye, f.env, f.light, s.alb, s.nrm, this.post.depthTexture, this.post.litTarget, this.solid, this.casters, this.farShade, w, h, NEAR, FAR, f.time);
+    if (this.pause(8)) return;
     // Shiny surfaces (wet, ice, polished stuff) mirror the lit scene: from the screen or by a ray through the solid field.
-    const mirror = f.light.reflections === 'off' ? null : this.reflect.kind(f.light.reflections === 'traced');
+    let mirror = f.light.reflections === 'off' ? null : this.reflect.kind(f.light.reflections === 'traced');
+    if (mirror !== null && this.reflectSince === null) {
+      if (this.card.worn < PARTS || this.card.busy) mirror = null;
+      else this.card.begun = true;
+    }
     if (mirror !== null) this.reflect.draw(mirror, Math.min(1, (f.time - (this.reflectSince ??= f.time)) / GROW), cam, vp, f.eye, f.env, s.alb, s.nrm, this.post.depthTexture, this.post.sceneTarget, this.post.litTarget, this.solid, this.casters, w, h, NEAR, FAR);
     if (f.runeCircles?.length && this.runeCircle.grown(f.time) > 0) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.post.litTarget);
@@ -373,6 +412,7 @@ export class GpuRenderer {
     gl.viewport(0, 0, w, h);
     this.farLights.draw(vp, cam, f.eye, f.env, h, f.lightmap.far, f.lightmap.farCount, f.hearts);
     this.clouds.draw(cam, f.eye, f.env, f.weather, w, h, this.post.depthTexture, this.post.litTarget, this.post.sceneTarget, NEAR, FAR, f.time);
+    if (this.pause(9)) return;
     const rays = this.rays.grown(f.time);
     if (rays > 0) this.rays.pass.draw(cam, f.env, w, h, this.post.depthTexture, this.clouds.cover, this.post.sceneTarget, { eye: f.eye, solid: this.solid, casters: this.casters, farShade: this.farShade, near: NEAR, far: FAR, amount: f.post.fx.shafts, grown: rays });
     gl.viewport(0, 0, w, h);
@@ -385,6 +425,7 @@ export class GpuRenderer {
     if (this.miniMap.grown(f.time) > 0) this.miniMap.pass.draw(vp0, f.eye, f.env, f.miniMap, f.time, undefined, { target: this.post.sceneTarget, w, h, near: NEAR, far: FAR });
     this.motes.drawShine(vp, cam, f.env, h, f.motes);
     this.fx.drawRain(f.env, w, h, f.windSide, f.time);
+    if (this.pause(10)) return;
     // Before the hand: a torch held up close is not what you look at.
     const open = f.post.fx.eyes ? (this.eyes?.grown(f.time) ?? 0) : 0;
     const eyes = open > 0 && this.eyes ? { state: this.eyes.pass.look(this.post.colourTexture, w, h, f.time, f.env.flash > 0, f.post.asleep ?? false), k: open } : null;
@@ -407,6 +448,7 @@ export class GpuRenderer {
     const look = glow > 0 && glow < 1 ? { ...f.post, fx: { ...f.post.fx, bloom: f.post.fx.bloom * glow } } : f.post;
     this.post.finish(look, { bloom, eyes, clouds: this.clouds.cover, sun: [sun.sx * 0.5 + 0.5, sun.sy * 0.5 + 0.5, sun.seen * edge], sunCol: [e.sunR, e.sunG, e.sunB], time: f.time, warps: f.airWarps, vp });
     if (timing && this.timer && this.query) gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+    if (this.card.begun) this.card.mark();
   }
 
   private readTimer(): void {

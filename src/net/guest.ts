@@ -158,7 +158,7 @@ export class GuestLink {
       }
       this.owner.status = { role: this.inGame ? 'guest' : 'solo', code, peers: 0, message: this.inGame ? `${why} Reload and join again: your character waits for you.` : why };
     };
-    this.timer = setTimeout(() => fail('Your friend did not answer in time. Check the code, and that their game is hosting, then try again.'), coop.joinWait * 1000);
+    this.timer = setTimeout(() => fail(this.host?.open ? 'Reached your friend\'s game, but it never sent its world. Both reload, get the newest play.html, then try again.' : this.host ? netProblem('negotiation-failed') : netProblem('network')), coop.joinWait * 1000);
     peer.on('error', (type) => fail(netProblem(type)));
     // A realm gate that cannot be reached (both behind strict NATs) may never say so: don't wait the whole join time.
     if (target !== PREFIX + code) {
@@ -244,7 +244,7 @@ export class GuestLink {
       this.watcher = setInterval(() => this.watch(fail), WATCH_MS);
     });
     conn.on('data', onData);
-    conn.on('close', () => fail(this.welcomed ? 'Lost touch with the host.' : 'Could not link up with your friend.'));
+    conn.on('close', () => fail(this.welcomed ? 'Lost touch with the host.' : netProblem('negotiation-failed')));
   }
 
   /**

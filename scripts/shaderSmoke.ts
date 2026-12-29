@@ -3,6 +3,7 @@ import { GpuLight } from '../src/render/gpu/gpuLight';
 import { LIGHT_DEFAULT, LIGHT_VS, lightFs } from '../src/render/gpu/gpuLightShader';
 import { terrainShaders } from '../src/render/gpu/gpuTerrainShader';
 import { attrib, compile, following, programReady, programsBuilt } from '../src/render/gpu/gpuPrograms';
+import { GpuCard } from '../src/render/gpu/gpuCard';
 import { check, failures } from './smokeKit';
 
 const COMPLETION_STATUS = 0x91b1;
@@ -45,6 +46,22 @@ const VS = 'in vec4 aA; in vec3 aB;\nout vec2 v; float f(in vec3 x, float y){ re
   c.done.add(programs[0] as object);
   check('and may be drawn with when built', programReady(gl, programs[0] as WebGLProgram));
   check('nothing ever waited for a build', c.waits === 0, `${c.waits}`);
+}
+{
+  // First draws go one at a time: none starts while the card still works on the last, and asking never waits.
+  let through = false;
+  const gl = new Proxy({ SYNC_STATUS: 1, UNSIGNALED: 2, SIGNALED: 3, isContextLost: () => false, fenceSync: () => ({}), getSyncParameter: () => (through ? 3 : 2) } as Record<string | symbol, unknown>, { get: (o, k) => (k in o ? o[k] : () => null) });
+  const canvas = { style: {}, getContext: () => gl, insertAdjacentElement: () => null };
+  Object.assign(globalThis, { document: { createElement: () => canvas } });
+  const gpu = new GpuCard(canvas as unknown as HTMLCanvasElement);
+  gpu.open();
+  const free = !gpu.busy;
+  gpu.begun = true;
+  const taken = gpu.busy;
+  gpu.mark();
+  const working = gpu.busy;
+  through = true;
+  check('first draws are taken one at a time', free && taken && working && !gpu.busy, `${free} ${taken} ${working}`);
 }
 {
   const { gl, c } = card(false);
