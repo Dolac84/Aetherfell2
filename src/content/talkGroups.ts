@@ -23,11 +23,11 @@ const GROUP_OF: Record<Action, TalkGroupId> = {
   score: 'matters', scene: 'matters', captive: 'matters', handOver: 'matters', thank: 'matters', payFine: 'matters', leave: 'matters', filched: 'matters', payFor: 'matters', pointOut: 'matters',
   accept: 'matters', decline: 'matters', cover: 'matters', letThrough: 'matters', keepsake: 'matters',
   turnIn: 'work', quest: 'work', fund: 'work', join: 'work',
-  where: 'talk', about: 'talk', rumour: 'talk', self: 'talk', need: 'talk', me: 'talk',
+  where: 'talk', wayUp: 'talk', about: 'talk', rumour: 'talk', self: 'talk', need: 'talk', me: 'talk',
   place: 'places', goTo: 'places', farther: 'places',
   person: 'people',
   opinion: 'opinions',
-  hire: 'company', dismiss: 'company', gear: 'company', wait: 'company', come: 'company', passage: 'company',
+  hire: 'company', dismiss: 'company', gear: 'company', wait: 'company', come: 'company', passage: 'company', leadOut: 'company',
   trade: 'goods', gifts: 'goods', give: 'goods', mend: 'goods', tend: 'goods', tendOther: 'goods', teach: 'goods', hint: 'goods', order: 'goods', rent: 'goods', round: 'goods', song: 'goods',
   back: 'out', farewell: 'out',
 };

@@ -1,4 +1,5 @@
 // Voices of the dark under the land: the shellback's grinding plates and low hum (creak), the web spinner's dry chitter and hiss (chitter), and what their living sounds like: cropping caps, tearing meat, shells slamming shut, silk drawn out
+import type { LivingAct } from '../../types';
 import type { AudioEngine } from '../engine';
 import { jit, rint, rnd } from './vary';
 import type { Utterance, VoiceProfile } from './voices';
@@ -57,7 +58,7 @@ export function chitter(e: AudioEngine, out: Out, t: number, v: VoiceProfile, wh
 }
 
 /** Living, heard: what each act (events.ts `living`) sounds like close by. */
-export const LIVING_SOUNDS: Readonly<Record<'crop' | 'gnaw' | 'shut' | 'spin' | 'rolled', (e: AudioEngine, out: Out, t: number) => void>> = {
+export const LIVING_SOUNDS: Readonly<Record<LivingAct, (e: AudioEngine, out: Out, t: number) => void>> = {
   crop: (e, out, t) => {
     for (let i = 0, tt = t; i < 4; i++) {
       e.burst(out, tt, 0.05, 0.1 * rnd(0.6, 1), 'bandpass', rnd(900, 1500), { q: 1.4, attack: 0.003 });
@@ -85,6 +86,34 @@ export const LIVING_SOUNDS: Readonly<Record<'crop' | 'gnaw' | 'shut' | 'spin' | 
     e.tone(out, 'triangle', 118, t, 0.2, 0.4, { to: 52, attack: 0.002 });
     e.burst(out, t, 0.09, 0.3, 'bandpass', 700, { q: 1.2, attack: 0.001 });
     grind(e, out, t + 0.05, 600, 0.22, 0.14);
+  },
+  // Flat stones set one on another: a scrape and a knock each, higher as the pile goes up.
+  stack: (e, out, t) => {
+    for (let i = 0; i < 3; i++) {
+      const at = t + i * 0.21 + rnd(0, 0.03);
+      grind(e, out, at, 900 + i * 260, 0.1, 0.09);
+      e.tone(out, 'triangle', 310 + i * 95, at + 0.1, 0.07, 0.22, { to: 200 + i * 70, attack: 0.001 });
+      e.burst(out, at + 0.1, 0.03, 0.2, 'bandpass', 1500 + i * 350, { q: 2, attack: 0.001 });
+    }
+  },
+  // Those who are lost, telling anyone who can hear: iron on stone, three and three, carried by the rock.
+  knock: (e, out, t) => {
+    for (let i = 0; i < 6; i++) {
+      const at = t + i * 0.42 + (i > 2 ? 0.75 : 0);
+      e.tone(out, 'sine', jit(188, 0.02), at, 0.5, 0.5, { to: 148, attack: 0.002 });
+      e.tone(out, 'triangle', jit(1240, 0.02), at, 0.05, 0.2, { to: 900, attack: 0.001 });
+      e.burst(out, at, 0.05, 0.3, 'bandpass', 2100, { q: 3, attack: 0.001 });
+      e.burst(out, at + 0.24, 0.3, 0.05, 'bandpass', 500, { q: 2, attack: 0.02 });
+    }
+  },
+  // The pile going over: knocks tumbling closer together, then one rolling off.
+  topple: (e, out, t) => {
+    for (let i = 0, at = t; i < 5; i++) {
+      e.tone(out, 'triangle', jit(300 - i * 24, 0.12), at, 0.08, 0.24, { to: 150, attack: 0.001 });
+      e.burst(out, at, 0.04, 0.22, 'bandpass', rnd(900, 1900), { q: 1.8, attack: 0.001 });
+      at += 0.15 - i * 0.022;
+    }
+    grind(e, out, t + 0.5, 1100, 0.3, 0.06);
   },
 };
 

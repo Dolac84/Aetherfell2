@@ -7,7 +7,9 @@ import { castAway, peril, takenBy } from './adrift';
 import { type Leg, choose, clearHome, dice } from './groupChoice';
 import { landRealm } from './homes';
 import { herdLeft, herdTake } from './herds';
-import { fallThere, sellFinds, takeFinds } from './delving';
+import { digUp, fallHere, fallThere, sellFinds, takeFinds } from './delving';
+import { byTrail, planTrail, sellAbove, tellAbove } from './trailMarks';
+import { hallOff, stairOff } from './world/underRoute';
 import { tellHome } from './groupMarks';
 import { berthFree, landfall, route, seafaring } from './groupRoutes';
 import { loadCargo } from './groupGoods';
@@ -62,7 +64,7 @@ export function legTicks(ctx: SimContext, g: Group, a: Vec2, b: Vec2): number {
 
 /** It keeps to the way there is for its kind from `at` to its leg's end (roads on foot, lanes at sea; none: straight across). */
 export function keepRoad(ctx: SimContext, g: Group, at: Vec2): void {
-  const via = g.stage === 'out' ? route(ctx, g.kind, at, g.to) : null;
+  const via = g.stage === 'out' ? (byTrail(ctx, g, at) ?? route(ctx, g.kind, at, g.to)) : null;
   if (via?.length) g.via = via.map((p) => ({ x: p.x, y: p.y }));
   else delete g.via;
 }
@@ -76,13 +78,15 @@ export function setOff(ctx: SimContext, g: Group, leg: Leg, at: Vec2): void {
   delete g.hit;
   delete g.chase;
   delete g.stall;
+  delete g.dug;
   g.from = { ...at };
   g.to = leg.to;
-  keepRoad(ctx, g, at);
-  g.start = ctx.state.tick;
-  g.end = ctx.state.tick + legTicks(ctx, g, at, leg.to);
   if (leg.target === undefined) delete g.target;
   else g.target = leg.target;
+  keepRoad(ctx, g, at);
+  planTrail(ctx, g);
+  g.start = ctx.state.tick;
+  g.end = ctx.state.tick + legTicks(ctx, g, at, leg.to);
   loadCargo(ctx, g);
   // Some ships' legs are flown up in the clouds (raiders hide there; traders ride the calmer, faster air).
   const ship = ctx.content.groups[g.kind]?.ship;
@@ -161,6 +165,7 @@ export function arrive(ctx: SimContext, g: Group, far: boolean, players: readonl
     return;
   }
   if (far && j.finds && loc) takeFinds(ctx, g, loc, j.finds);
+  if (far && j.digs) digUp(ctx, g, j.digs, r);
   if (far && j.raid) delete g.looted;
   // Far off a show draws as many as the place feels safe enough to send out.
   if (j.show) g.crowd = far && loc ? Math.round(j.show.most * (state.ledger?.books[loc.id]?.safety ?? 1)) : 0;
@@ -197,6 +202,8 @@ export function finish(ctx: SimContext, g: Group, at: Vec2, left?: number): void
   const crowd = j?.show ? Math.min(1, (g.crowd ?? 0) / j.show.most) : 1;
   const sold = j?.cargo && left !== undefined && g.brought ? Math.max(0, 1 - left / g.brought) : j?.catches && g.seen ? Math.min(1, (g.cargo ?? []).reduce((n, s) => n + s.count, 0) / j.catches.count[0]) : 1;
   delete g.brought;
+  // Worked with a traveller by for part of it, and alone after.
+  if (!g.live && j?.digs && g.dug !== undefined) digUp(ctx, g, j.digs, dice(ctx.state, g.id, g.end ^ 0xd16));
   if (j) for (const [k, w] of Object.entries(j.eases)) if (k in g.needs) g.needs[k] = Math.max(0, Math.min(1, (g.needs[k] ?? 0) - w * (k === j.show?.need ? crowd : sold)));
   // Through its stay whole: word home.
   if (j && j.to !== 'prey' && (!j.finds || g.haul?.length)) tellHome(ctx, g, j.tells);
@@ -204,6 +211,7 @@ export function finish(ctx: SimContext, g: Group, at: Vec2, left?: number): void
   delete g.crowd;
   const place = j?.arms && g.target !== undefined ? ctx.state.locations[g.target] : undefined;
   if (place) readyUp(ctx, g, place);
+  if (j?.to === 'home' && !g.live && ctx.content.groups[g.kind]?.marks) sellAbove(ctx, g);
   moveOn(ctx, g);
   setOff(ctx, g, g.ahead ?? choose(ctx, g, at), at);
   delete g.ahead;
@@ -215,6 +223,8 @@ export function lose(ctx: SimContext, g: Group, at?: Vec2, by?: string): void {
   if (!g.lost) {
     tellHome(ctx, g, ctx.content.journeys[g.journey]?.missed, at ?? groupAt(g, ctx.state.tick), by);
     if (at) castAway(ctx, g, at, by);
+    if (at && ctx.content.groups[g.kind]?.realm) fallHere(ctx, g, at);
+    if (ctx.content.groups[g.kind]?.marks) tellAbove(ctx, g, { what: 'crewLost', by: g.name });
   }
   g.lost = true;
   if (g.size !== undefined) g.size = 0;
@@ -241,12 +251,25 @@ export function newGroup(ctx: SimContext, id: number, kind: string, home: Vec2):
 }
 
 /** New groups for kinds short of their number, each with its home out past the edge of a known place of its kinds. */
-export function muster(ctx: SimContext, G: Groups): void {
+export function muster(ctx: SimContext, G: Groups, players: readonly Entity[] = []): void {
   const { state, content } = ctx;
+  // Saves from before groups went by realm can hold the land's below it.
+  if (G.list.some((g) => (content.groups[g.kind]?.realm ?? landRealm(content)) !== state.realm)) G.list = G.list.filter((g) => (content.groups[g.kind]?.realm ?? landRealm(content)) === state.realm);
   for (const [kind, def] of Object.entries(content.groups)) {
+    if ((def.realm ?? landRealm(content)) !== state.realm) continue;
     let have = 0;
     for (const g of G.list) if (g.kind === kind) have++;
     if (have >= def.count) continue;
+    if (def.near) {
+      // One look in five, and one kind's camp at a time: finding a hall for it is a walk through the rock.
+      if (!players.length || Math.floor(state.tick / content.rules.groups.every) % 5 !== Object.keys(content.groups).indexOf(kind) % 5) continue;
+      const r = dice(state, G.next, state.tick);
+      const p = r.pick(players).pos;
+      const home = (def.near.stair ? stairOff : hallOff)(state.seed, p, def.near.span, r.int(1e6));
+      const sees = (def.near.span[0] * 2) / 3;
+      if (home && players.every((o) => Math.hypot(o.pos.x - home.x, o.pos.y - home.y) > sees) && !G.list.some((o) => Math.hypot(o.home.x - home.x, o.home.y - home.y) < 30)) G.list.push(newGroup(ctx, G.next++, kind, home));
+      continue;
+    }
     const sea = seafaring(ctx, kind);
     const homes = state.locations.filter((l) => def.homes.includes(l.kind) && (!sea || berthFree(ctx, kind, l)));
     for (; have < def.count && homes.length; have++) {

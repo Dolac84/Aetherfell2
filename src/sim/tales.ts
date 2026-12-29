@@ -136,7 +136,7 @@ export function taleStep(ctx: SimContext): void {
   const players = Object.values(state.players).map((id) => state.entities.get(id)).filter((e): e is Entity => !!e && !e.dead);
   for (const t of tales) {
     // The band is no more: what it had lies where its camp was.
-    if (t.held === 'band' && !state.groups?.list.some((g) => g.id === t.band && !g.lost)) t.held = 'ground';
+    if (t.held === 'band' && t.realm === state.realm && !state.groups?.list.some((g) => g.id === t.band && !g.lost)) t.held = 'ground';
     if ((t.held !== 'ground' && t.held !== 'site') || !t.at || t.realm !== state.realm) continue;
     const at = t.at;
     if (players.some((p) => Math.hypot(p.pos.x - at.x, p.pos.y - at.y) < T.near) && ctx.tiles.loaded(at.x, at.y)) lay(ctx, t, at);

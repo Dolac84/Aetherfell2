@@ -19,6 +19,7 @@ import { guildOptions, joinGuild } from './guildTalk';
 import { taleStep } from '../tales';
 import { keepsakeChoice, keepsakeOptions, keepsakeStep } from './keepsakes';
 import { groupOf, passageChoice, passageOptions, travellerGreeting } from './passage';
+import { trailChoice, trailGreeting, trailOptions } from './trailTalk';
 import { tuneChoice, tuneOptions } from './tunes';
 import { pickPlace } from '../wayfaring';
 import { rankGreeting } from '../guilds';
@@ -184,7 +185,7 @@ function greeting(ctx: SimContext, npc: Entity, pl: Entity): string {
 
 function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[] {
   const ask = ctx.content.talk.ask;
-  if (!npc.npc) return [...(pl ? [...passageOptions(ctx, npc, pl), ...tuneOptions(ctx, npc, pl)] : []), { label: ask.farewell, action: 'farewell' }];
+  if (!npc.npc) return [...(pl ? [...trailOptions(ctx, npc), ...passageOptions(ctx, npc, pl), ...tuneOptions(ctx, npc, pl)] : []), { label: ask.farewell, action: 'farewell' }];
   const opts: DialogueOption[] = [{ label: ask.where, action: 'where' }, { label: ask.about, action: 'about' }];
   const owed = pl ? thanksOwed(ctx, npc, pl) : 0;
   if (pl) opts.unshift(...purseOptions(ctx, npc, pl));
@@ -203,19 +204,19 @@ function optionsFor(ctx: SimContext, npc: Entity, pl?: Entity): DialogueOption[]
 
 function openDialogue(ctx: SimContext, npc: Entity, pl: Entity): DialogueView {
   if (!npc.npc) {
-    const text = travellerGreeting(ctx, npc);
+    const text = trailGreeting(ctx, npc) ?? travellerGreeting(ctx, npc);
     return { ...view(ctx, npc, pl, text, optionsFor(ctx, npc, pl)), log: [`${thingDef(ctx.content, npc.def).name}: ${text}`] };
   }
   const hand = handWords(ctx, npc);
   const shared = treat(ctx, npc, pl, folkMood(ctx, npc, pl));
   const text = shared ? shared : hand ? `${greeting(ctx, npc, pl)} ${hand}` : greeting(ctx, npc, pl);
-  return { ...view(ctx, npc, pl, text, optionsFor(ctx, npc, pl)), log: [`${npc.npc?.name ?? 'Villager'}: ${text}`] };
+  return { ...view(ctx, npc, pl, text, optionsFor(ctx, npc, pl)), log: [`${npc.npc?.name ?? npc.called ?? 'Villager'}: ${text}`] };
 }
 
 /** The window's view: who, their trade and how they take you now, what they said and what you can say. */
 function view(ctx: SimContext, npc: Entity, pl: Entity, text: string, options: DialogueOption[]): DialogueView {
   const role = npc.npc?.role ?? thingDef(ctx.content, npc.def).name;
-  return { speaker: npc.id, speakerName: npc.npc?.name ?? 'Villager', role, mood: moodWord(ctx, regard(ctx, npc, pl)), text, options, log: [] };
+  return { speaker: npc.id, speakerName: npc.npc?.name ?? npc.called ?? 'Villager', role, mood: moodWord(ctx, regard(ctx, npc, pl)), text, options, log: [] };
 }
 
 function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): DialogueView | null {
@@ -311,6 +312,10 @@ function choose(ctx: SimContext, npc: Entity, pl: Entity, opt: DialogueOption): 
       break;
     case 'join':
       text = joinGuild(ctx, npc, pl, opt.arg) || text;
+      break;
+    case 'wayUp':
+    case 'leadOut':
+      text = trailChoice(ctx, npc, pl, opt.action);
       break;
     case 'passage':
       text = passageChoice(ctx, npc, pl) || text;

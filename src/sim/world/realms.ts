@@ -43,6 +43,7 @@ export function takeActive(state: SimState, stays: (e: Entity) => boolean = () =
     tileWear: [...state.tileWear],
     regions: [...state.regions],
     locations: state.locations,
+    ...(state.groups ? { groups: state.groups } : {}),
     leftAt: state.tick,
   };
   wakeAll(state);
@@ -66,6 +67,8 @@ export function putActive(state: SimState, realm: RealmId, world: RealmWorld): v
   state.tileWear = new Map(world.tileWear);
   state.regions = new Set(world.regions);
   state.locations = world.locations;
+  if (world.groups) state.groups = world.groups;
+  else delete state.groups;
   for (const e of world.entities) state.entities.set(e.id, e);
   state.tileChanges.clear();
 }

@@ -15,7 +15,7 @@ artPaintBudget(1e9);
 const art = new ArtSprites();
 const tiles = { waterLevel: () => -1e9, ground: () => 0 } as unknown as ReadonlyTiles;
 const [CW, CH] = [84, 60];
-const rows: [string, string, number][] = [['shellback', 'shellback', 0], ['shellback', 'shellback', 1], ['shellback', 'shellbackCurled', 0], ['webSpinner', 'webSpinner', 0], ['webSpinner', 'webSpinner', 1.6], ['web', 'web', 0], ['cocoon', 'cocoon', 0]];
+const rows: [string, string, number][] = [['shellback', 'shellback', 0], ['shellback', 'shellback', 1], ['shellback', 'shellbackCurled', 0], ['webSpinner', 'webSpinner', 0], ['webSpinner', 'webSpinner', 1.6], ['web', 'web', 0], ['cocoon', 'cocoon', 0], ['delver', 'delver', 0], ['delver', 'delver', 1.3], ['lampThief', 'lampThief', 0], ['packShellback', 'packShellback', 0], ['trailMark', 'trailMark', 0], ['trailMarkDown', 'trailMarkDown', 0], ['coldLamp', 'coldLamp', 0]];
 const N = 8;
 const [W, H] = [CW * N, CH * rows.length];
 const px = new Uint32Array(W * H).fill(0xff4a4e52);

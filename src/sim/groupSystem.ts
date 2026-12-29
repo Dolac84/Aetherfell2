@@ -1,12 +1,13 @@
 // Every travelling group, sky or ground, each look: needs grow, legs go on by the clock far off, and the nearest are made real by their way near a traveller
-import type { Entity, Group, Groups, GroupWay, SimContext } from '../types';
+import type { Entity, Group, Groups, GroupWay, SimContext, Vec2 } from '../types';
 import { fillText, ticksPerHour } from '../content';
 import { doneWith } from './rivals';
 import { climbOut, closeBook, goHome, setOut } from './rivalKeep';
-import { onLand } from './homes';
+import { landRealm, onLand } from './homes';
+import { dropMarks, goByMarks, showMarks } from './trailMarks';
 import { settleNotes } from './places/placeSystem';
-import { arrive, finish, groupAt, muster, newGroup, setOff } from './groupClock';
-import { choose } from './groupChoice';
+import { arrive, finish, groupAt, lose, muster, newGroup, setOff } from './groupClock';
+import { choose, dice } from './groupChoice';
 import { layOut } from './delving';
 import { weatherbound } from './adrift';
 
@@ -14,12 +15,13 @@ import { weatherbound } from './adrift';
  * Each group is one record (types/groups.ts). Far from every traveller it goes a straight leg by the clock: nothing is
  * stepped, nothing built, one roll at each arrival. A traveller in the land realm coming within its way's `show` has it
  * built there by its way (`ways`, wired in sim/simLoop.ts: a ship and crew, or people and a camp), nearest first and at
- * most `most` of a way at once; that way keeps it and folds it back once nobody is near. Out of the land realm, groups
- * far off go on as ever and one that was about waits with its realm.
+ * most `most` of a way at once; that way keeps it and folds it back once nobody is near. Every realm keeps its own: out
+ * of the land realm, the land's go on as ever (one that was about waits with its realm), and so do those of the realm the
+ * party is in. Kinds with no fixed home (`near`) are only about while a traveller is somewhere round them.
  */
 export function groupSystem(ctx: SimContext, ways: Readonly<Record<string, GroupWay>>): void {
   const { state, content } = ctx;
-  if (content.realms[state.realm]?.ground === 'surface') call(ctx, ways);
+  call(ctx, ways);
   if (state.tick % content.rules.groups.every === 0) lookAtGroups(ctx, ways);
 }
 
@@ -34,15 +36,21 @@ export function lookAtGroups(ctx: SimContext, ways: Readonly<Record<string, Grou
       lookAtGroups(there, ways, true);
       settleNotes(there);
     });
-    return;
-  }
-  if (!state.locations.length) return;
-  const G = (state.groups ??= { list: [], next: 0 });
-  if (!away) {
+  } else if (!state.locations.length) return;
+  // (Ids are never shared between realms: a band's people and papers go by them.)
+  const G = (state.groups ??= { list: [], next: land ? 0 : 1e5 });
+  if (land && !away) {
     climbOut(ctx);
     setOut(ctx);
   }
+  const players = away ? [] : Object.values(state.players).map((id) => state.entities.get(id)).filter((e): e is Entity => !!e && !e.dead);
   G.list = G.list.filter((g) => {
+    const near = content.groups[g.kind]?.near;
+    if (near) {
+      if (g.live || !players.length || !far(players, groupAt(g, state.tick), near.span[1] * 2.5)) return true;
+      dropMarks(ctx, g);
+      return false;
+    }
     if (!content.groups[g.kind]?.lone) return true;
     if (g.lost) {
       closeBook(ctx, g, content.scores.quiet);
@@ -50,8 +58,7 @@ export function lookAtGroups(ctx: SimContext, ways: Readonly<Record<string, Grou
     }
     return !doneWith(ctx, g) || !goHome(ctx, g);
   });
-  muster(ctx, G);
-  const players = away ? [] : Object.values(state.players).map((id) => state.entities.get(id)).filter((e): e is Entity => !!e && !e.dead);
+  muster(ctx, G, players);
   if (!away) layOut(ctx, players);
   const grow = R.every / ticksPerHour(content);
   const live: Record<string, number> = {};
@@ -60,7 +67,10 @@ export function lookAtGroups(ctx: SimContext, ways: Readonly<Record<string, Grou
   for (let i = 0; i < G.list.length; i++) {
     const g = G.list[i] as Group;
     if (g.lost) {
-      if (state.tick >= g.end) G.list[i] = newGroup(ctx, G.next++, g.kind, g.home);
+      if (state.tick >= g.end) {
+        dropMarks(ctx, g);
+        G.list[i] = newGroup(ctx, G.next++, g.kind, g.home);
+      }
       continue;
     }
     const def = content.groups[g.kind];
@@ -76,8 +86,12 @@ export function lookAtGroups(ctx: SimContext, ways: Readonly<Record<string, Grou
       continue;
     }
     if (g.stage === 'out' && state.tick >= g.end) arrive(ctx, g, true, players);
-    else if (g.stage === 'there' && state.tick >= g.end && !weatherbound(ctx, g, g.to)) finish(ctx, g, groupAt(g, state.tick));
+    else if (g.stage === 'there' && state.tick >= g.end && !weatherbound(ctx, g, g.to)) {
+      if (dice(state, g.id, g.end ^ 0x9e).chance(content.journeys[g.journey]?.perish ?? 0)) lose(ctx, g, groupAt(g, state.tick));
+      else finish(ctx, g, groupAt(g, state.tick));
+    }
     if (g.lost || away) continue;
+    goByMarks(ctx, g, groupAt(g, state.tick));
     const at = groupAt(g, state.tick);
     let d = Infinity;
     for (const p of players) d = Math.min(d, Math.hypot(p.pos.x - at.x, p.pos.y - at.y));
@@ -90,7 +104,11 @@ export function lookAtGroups(ctx: SimContext, ways: Readonly<Record<string, Grou
     live[w] = (live[w] ?? 0) + 1;
     bodies += n;
   }
+  if (!away) showMarks(ctx, G, players);
 }
+
+/** No traveller within `reach` of a spot. */
+const far = (players: readonly Entity[], at: Vec2, reach: number): boolean => players.every((p) => Math.hypot(p.pos.x - at.x, p.pos.y - at.y) > reach);
 
 /** A camp it moved on from, near a traveller now: its cold ash is there, how long ago in the reading of it, and a paper left by it. */
 function coldCamps(ctx: SimContext, g: Group, players: readonly Entity[]): void {
@@ -119,8 +137,8 @@ function call(ctx: SimContext, ways: Readonly<Record<string, GroupWay>>): void {
   const by = state.entities.get(ask.by);
   const def = content.groups[ask.kind];
   const way = def ? ways[def.way] : undefined;
-  if (!by || !def || !way || !state.locations.length) return;
-  const G: Groups = (state.groups ??= { list: [], next: 0 });
+  if (!by || !def || !way || !state.locations.length || (def.realm ?? landRealm(content)) !== state.realm) return;
+  const G: Groups = (state.groups ??= { list: [], next: def.realm ? 1e5 : 0 });
   let g = G.list.find((o) => o.kind === ask.kind && !o.lost && !o.live);
   if (!g) G.list.push((g = newGroup(ctx, G.next++, ask.kind, { x: by.pos.x, y: by.pos.y })));
   const side = by.angle + Math.PI / 2;

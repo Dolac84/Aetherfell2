@@ -30,7 +30,6 @@ export interface RealmPack {
   quests: Quest[];
   nextQuestId: number;
   homes: Home[];
-  /** The land realm's sky companies (only in its own pack). */
   groups?: Groups;
   ledger?: Ledger;
   herds?: SimState['herds'];
@@ -54,7 +53,7 @@ export interface RealmPack {
 
 /** The active realm as plain data, sharing nothing with the live state (safe to keep while the realm runs on). */
 /** What the land's realm keeps beside its world: handed over, copied and saved with it, whoever runs it. A new such field of the state goes here. */
-export const LAND = ['groups', 'ledger', 'herds', 'laid', 'hearts'] as const;
+export const LAND = ['ledger', 'herds', 'laid', 'hearts'] as const;
 type Land = Pick<SimState, (typeof LAND)[number]>;
 
 /** The land's records, for its own realm only (none for any other). */
@@ -93,6 +92,7 @@ export function realmPackOf(state: SimState): RealmPack {
     wear: [...state.tileWear],
     regions: [...state.regions],
     locations: state.locations,
+    ...(state.groups ? { groups: state.groups } : {}),
   };
   if (state.catchUp !== undefined) pack.catchUp = state.catchUp;
   if (state.cheats !== undefined) pack.cheats = state.cheats;
@@ -251,6 +251,7 @@ export function packStashed(state: SimState, realm: RealmId): RealmPack | null {
     wear: w.tileWear,
     regions: w.regions,
     locations: w.locations,
+    ...(w.groups ? { groups: w.groups } : {}),
   };
   // Time went on there while nobody was in it (fires, rain): as the party's own swap into it would catch up.
   if (away > 0) pack.catchUp = Math.min(away, 200);
@@ -293,6 +294,7 @@ export function worldOfPack(p: RealmPack, regen: Regen, makeVolume: () => Volume
     tileWear: p.wear,
     regions: p.regions,
     locations: p.locations,
+    ...(isGroups(p.groups) ? { groups: p.groups } : {}),
     leftAt: p.tick,
   };
   return { world, asleep: p.asleep, absent };

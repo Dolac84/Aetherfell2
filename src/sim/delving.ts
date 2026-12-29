@@ -1,9 +1,9 @@
 // What becomes of a place adventurers put down at: its chests emptied and urns broken by them (far off by the dice, up close by hand), what they found sold on; and those who died there lying where they fell
-import type { Content, Creature, Entity, Group, ItemId, ItemStack, Location, Rng, SimContext, ThingDef } from '../types';
+import type { Content, Creature, Entity, Group, ItemId, JourneyDef, ItemStack, Location, Rng, SimContext, ThingDef, Vec2 } from '../types';
 import { addItem, bagOf, countItem, removeItem, ungraded } from '../types';
-import { composeName, dirAngle, hash3, isCreature, itemDef, rollLoot, thingDef } from '../content';
+import { composeName, dirAngle, hash3, isCreature, itemDef, rollLoot, thingDef, ticksPerHour } from '../content';
 import { act } from './acting';
-import { bookHere } from './homes';
+import { bookHere, booksHere, laidBy } from './homes';
 import { homeTown } from './groupMarks';
 import { dice } from './groupChoice';
 
@@ -123,22 +123,71 @@ export function fallThere(ctx: SimContext, g: Group, loc: Location, share: numbe
   if (home && j?.missed) state.queues.places.push({ place: home.id, what: j.missed, by: who[0] ?? g.name, got: g.name, at: { x: loc.pos.x, y: loc.pos.y }, realm: state.realm });
 }
 
-/** A traveller comes to where some of them died: they are there, and fall where they fell (their packs spill as any death's do). */
+/** Gone in the dark, far from anyone: they lie where they fell, with what they had found. */
+export function fallHere(ctx: SimContext, g: Group, at: Vec2): void {
+  const G = ctx.state.groups;
+  const def = ctx.content.groups[g.kind];
+  if (!G || !def || !g.size) return;
+  const last = def.marks?.last;
+  const text = last ? `${(g.roster ?? [g.name]).join(', ')}. ${g.journey === def.marks?.strays ? last.strayed : last.slain}` : '';
+  (G.fallen ??= []).push({ x: at.x, y: at.y, body: def.member, n: g.size, goods: g.cargo ?? [], ...(g.roster ? { who: g.roster } : {}), ...(last ? { last: { thing: last.thing, text } } : {}) });
+  if (G.fallen.length > 12) G.fallen.shift();
+  delete g.cargo;
+}
+
+/** Working a hall with a traveller by: now and then one of them prises something out of the stones, for whichever of them picks it up first (a stranger too). */
+export function prise(ctx: SimContext, g: Group, d: NonNullable<JourneyDef['digs']>, hands: readonly Entity[]): void {
+  const { state, content } = ctx;
+  if ((g.dug ?? 0) >= d.rolls) return;
+  const r = dice(state, g.id, state.tick);
+  const e = hands.filter((h) => h.ai?.seek?.at && h.ai.seek.id === undefined && (h.ai.mode === 'goto' || h.ai.mode === 'idle' || h.ai.mode === 'wander'))[0];
+  const looks = (content.journeys[g.journey]?.stay[0] ?? 1) * ticksPerHour(content) / content.rules.groups.every;
+  if (!e || !r.chance((d.rolls * 1.6) / looks)) return;
+  g.dug = (g.dug ?? 0) + 1;
+  act(state, e, 'reach', 1.6);
+  const at = { x: e.pos.x + Math.cos(e.angle) * 0.7, y: e.pos.y + Math.sin(e.angle) * 0.7 };
+  ctx.emit({ type: 'living', act: 'topple', entity: e.id, x: at.x, y: at.y, z: e.z });
+  ctx.dropItems(at.x, at.y, e.z + 0.3, rollLoot(content, d.loot, r, 0).filter((s) => worthSelling(content, s.id)));
+}
+
+/** Far off in some hall: what they come by, by the dice, less what they have dug out already. */
+export function digUp(ctx: SimContext, g: Group, d: NonNullable<JourneyDef['digs']>, r: Rng): void {
+  const got = Array.from({ length: Math.max(0, d.rolls - (g.dug ?? 0)) }, () => rollLoot(ctx.content, d.loot, r, 0)).flat().filter((s) => worthSelling(ctx.content, s.id));
+  for (const s of got) addItem((g.cargo ??= []), s.id, s.count);
+  noteHaul(g, got.map((s) => s.id));
+}
+
+/** One of the dead, lying by a spot with these goods in their pack: they fall where they fell (the pack spills as any death's does). */
+function lay(ctx: SimContext, body: string, by: Vec2, a: number, goods: readonly ItemStack[], label?: string): void {
+  const { state, content } = ctx;
+  const at = [3, 4.5, 6, 8].map((d) => ({ x: by.x + Math.cos(a) * d, y: by.y + Math.sin(a) * d })).find((p) => ctx.tiles.loaded(p.x, p.y) && !ctx.tiles.blocked(p.x, p.y) && !ctx.tiles.info(p.x, p.y).liquid) ?? by;
+  const z = state.volume.standAt(at.x, at.y, ctx.tiles.ground(at.x, at.y), thingDef(content, body).body.height);
+  const e = ctx.spawn(body, at.x, at.y, { z, prevZ: z, ...(label === undefined ? {} : { label }) });
+  for (const s of goods) addItem(bagOf(e), s.id, s.count);
+  state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: [{ type: 'damage', amount: e.maxHp * 20, kind: 'cut' }], source: null, from: null });
+}
+
+/** A traveller comes to where some of them died: they are there. */
 export function layOut(ctx: SimContext, players: readonly Entity[]): void {
   const { state, content } = ctx;
-  for (const [key, b] of Object.entries(state.ledger?.books ?? {})) {
+  const by = (p: Vec2, reach: number): boolean => players.some((e) => Math.hypot(e.pos.x - p.x, e.pos.y - p.y) < reach);
+  const G = state.groups;
+  if (G?.fallen) {
+    const left = G.fallen.filter((f) => {
+      if (!by(f, 90) || !ctx.tiles.loaded(f.x, f.y)) return true;
+      if (f.last) ctx.spawn(f.last.thing, f.x, f.y, { label: f.last.text });
+      for (let k = 0; k < f.n; k++) lay(ctx, f.body, f, k * 2.4, f.goods.filter((_, n) => n % f.n === k), f.who?.[k]);
+      return false;
+    });
+    if (left.length) G.fallen = left;
+    else delete G.fallen;
+  }
+  for (const [key, b] of booksHere(state, content)) {
     if (!b.fallen) continue;
-    const loc = state.locations[Number(key)];
-    if (!loc?.populated || !players.some((p) => Math.hypot(p.pos.x - loc.pos.x, p.pos.y - loc.pos.y) < loc.radius + content.rules.groups.raid.near)) continue;
+    const loc = state.locations[key];
+    if (!loc?.populated || !by(loc.pos, loc.radius + content.rules.groups.raid.near)) continue;
     let i = 0;
-    for (const f of b.fallen) for (const [k, name] of f.who.entries()) {
-      const a = i++ * 2.4 + loc.id;
-      const at = [3, 4.5, 6, 8].map((d) => ({ x: loc.pos.x + Math.cos(a) * d, y: loc.pos.y + Math.sin(a) * d })).find((p) => ctx.tiles.loaded(p.x, p.y) && !ctx.tiles.blocked(p.x, p.y) && !ctx.tiles.info(p.x, p.y).liquid) ?? loc.pos;
-      const z = state.volume.standAt(at.x, at.y, ctx.tiles.ground(at.x, at.y), thingDef(content, f.body).body.height);
-      const e = ctx.spawn(f.body, at.x, at.y, { z, prevZ: z, label: name });
-      f.goods.forEach((s, n) => n % f.who.length === k && addItem(bagOf(e), s.id, s.count));
-      state.queues.effects.push({ target: { kind: 'entity', id: e.id }, effects: [{ type: 'damage', amount: e.maxHp * 20, kind: 'cut' }], source: null, from: null });
-    }
+    for (const f of b.fallen) for (const [k, name] of f.who.entries()) lay(ctx, f.body, loc.pos, i++ * 2.4 + loc.id, f.goods.filter((_, n) => n % f.who.length === k), name);
     delete b.fallen;
   }
 }
@@ -147,7 +196,7 @@ export function layOut(ctx: SimContext, players: readonly Entity[]): void {
 export function findFor(ctx: SimContext, e: Creature): Entity | undefined {
   const k = e.ai.seek;
   const { state, content } = ctx;
-  const loc = k && state.locations[k.place];
+  const loc = k && (k.at ? { pos: k.at, radius: k.reach ?? 10 } : state.locations[k.place]);
   if (!k || !loc) return undefined;
   const now = k.id === undefined ? undefined : state.entities.get(k.id);
   if (now && isFind(content, now) && state.tick < (k.until ?? 0)) return now;
@@ -159,7 +208,7 @@ export function findFor(ctx: SimContext, e: Creature): Entity | undefined {
   let bd = Infinity;
   let best: Entity | undefined;
   for (const o of near) {
-    if ((o.site !== k.place && !o.item) || o.aboard !== undefined || !isFind(content, o) || theirs.has(o.id) || k.skip?.includes(o.id)) continue;
+    if ((!k.at && o.site !== k.place && !o.item) || (k.at && laidBy(state, o)) || o.aboard !== undefined || !isFind(content, o) || theirs.has(o.id) || k.skip?.includes(o.id)) continue;
     const d = Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y);
     if (d < bd) [best, bd] = [o, d];
   }

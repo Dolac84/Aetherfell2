@@ -93,6 +93,7 @@ export const DEEP_BRAINS: Record<BrainId, BrainDef> = {
       { do: 'curl', within: 7, trust: 0.35, ticks: 90 },
       { do: 'forage', within: 16, eats: ['caveCaps', 'graveCap'], tiles: CAPS, chance: 0.6, sated: 12, ticks: [70, 150] },
       { do: 'amble', within: 14, trust: 0.75, near: 2.5, chance: 0.7 },
+      { do: 'follow', near: 3, far: 6, guard: 0 },
       { do: 'graze', chance: 0.3, ticks: [40, 90] },
       { do: 'wander', roam: 18, chance: 0.3 },
     ],

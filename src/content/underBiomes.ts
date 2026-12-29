@@ -28,8 +28,8 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
       { weight: 3, pillars: { tile: 'ruinWall', every: 3 } },
       { weight: 1, scatter: [{ thing: 'altar', chance: 1, at: 'middle' }, { thing: 'candles', chance: 0.8, at: 'corner' }, { thing: 'candles', chance: 0.8, at: 'corner' }] },
       { weight: 1, scatter: [{ thing: 'weaponRack', chance: 0.9, at: 'wall', robbed: 0.65 }, { thing: 'weaponRack', chance: 0.6, at: 'wall', robbed: 0.65 }, { thing: 'crate', chance: 0.6, at: 'corner' }] },
-      { weight: 2, gallery: 'flagstone', scatter: [{ thing: 'raider', chance: 0.12, at: 'any' }] },
-      { weight: 3, tiers: { levels: 3, height: 4, deck: 'flagstone', holes: 0.03 }, scatter: [{ thing: 'raider', chance: 0.15, at: 'any' }, { thing: 'urn', chance: 0.6, at: 'corner' }] },
+      { weight: 2, gallery: 'flagstone', scatter: [{ thing: 'raider', chance: 0.06, at: 'any' }] },
+      { weight: 3, tiers: { levels: 3, height: 4, deck: 'flagstone', holes: 0.03 }, scatter: [{ thing: 'raider', chance: 0.08, at: 'any' }, { thing: 'urn', chance: 0.6, at: 'corner' }] },
       { weight: 1, sink: 1.5, scatter: [{ thing: 'bonePile', chance: 0.8, at: 'any' }, { thing: 'bonePile', chance: 0.6, at: 'any' }] },
     ],
     scatter: [

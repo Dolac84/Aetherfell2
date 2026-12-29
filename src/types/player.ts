@@ -65,7 +65,7 @@ export interface Sheet {
 export interface DialogueOption {
   label: string;
   /** What the option does — resolved by the social system. */
-  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'leave' | 'filched' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'scene' | 'cover' | 'passage' | 'keepsake' | 'thank';
+  action: 'gifts' | 'give' | 'tendOther' | 'captive' | 'handOver' | 'rumour' | 'quest' | 'trade' | 'farewell' | 'turnIn' | 'where' | 'about' | 'place' | 'person' | 'self' | 'back' | 'need' | 'me' | 'opinion' | 'hire' | 'dismiss' | 'gear' | 'wait' | 'come' | 'letThrough' | 'goTo' | 'farther' | 'round' | 'song' | 'mend' | 'tend' | 'teach' | 'hint' | 'order' | 'rent' | 'fund' | 'payFine' | 'leave' | 'filched' | 'payFor' | 'pointOut' | 'accept' | 'decline' | 'join' | 'score' | 'scene' | 'cover' | 'passage' | 'keepsake' | 'thank' | 'wayUp' | 'leadOut';
   /** Which place (a landmark key) or person (an entity id) a 'place'/'person'/'opinion' topic asks about. */
   arg?: string;
 }

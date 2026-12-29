@@ -7,6 +7,7 @@ import { climbs, shapeId } from '../../content/shapes';
 import { tileCode } from '../../content/tiles';
 import { startRaising } from './raising';
 import { noteLaid } from '../whose';
+import { wronged } from '../groupGoods';
 import { launchSpot, roomFor } from '../hullRoom';
 
 export type Spot = { x: number; y: number; z: number; turn?: number; /** A boat's heading. */ yaw?: number };
@@ -217,6 +218,7 @@ export function claimHome(ctx: SimContext, e: Entity, o: Entity): void {
 
 /** Taking from a store inside a guarded home that is not yours is theft, and the town's people may see it. */
 export function noteTheft(ctx: SimContext, e: Entity, store: Entity): void {
+  if (store.ai?.keeper !== undefined) wronged(ctx, store, e);
   const id = Object.entries(ctx.state.players).find(([, v]) => v === e.id)?.[0];
   const home = ctx.state.homes?.find((h) => h.guarded && h.realm === ctx.state.realm && Math.hypot(h.x - store.pos.x, h.y - store.pos.y) < h.radius);
   const owner = home?.owners[0];

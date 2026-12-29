@@ -9,6 +9,8 @@ import { homeTown, warded } from './groupMarks';
 import { landfall, offshore, route, seafaring, spoken } from './groupRoutes';
 import { wealthOf } from './stores';
 import { livedIn } from './homes';
+import { below } from './trailMarks';
+import { hallNear, hallOff, underRoute } from './world/underRoute';
 import { quarryAt, seeks } from './rivals';
 
 /** A group's own dice for one moment: the same rolls on every computer and after a load, never the shared stream. */
@@ -58,6 +60,13 @@ function whereTo(ctx: SimContext, g: Group, id: string, j: JourneyDef, at: Vec2,
   const { state } = ctx;
   if (j.to === 'home') return { id, to: { ...(g.home = clearHome(ctx, g.kind, g.home)) } };
   const sea = seafaring(ctx, g.kind);
+  const deep = below(ctx, g.kind);
+  if (j.to === 'hall') {
+    // Finds turn up where travellers go, and so do they.
+    const near = Object.values(state.players).flatMap((p) => state.entities.get(p)?.pos ?? []).sort((a, b) => Math.hypot(a.x - g.home.x, a.y - g.home.y) - Math.hypot(b.x - g.home.x, b.y - g.home.y))[0];
+    const h = hallOff(state.seed, g.home, j.out ?? [60, 200], r.int(1e6), near);
+    return h && { id, to: h };
+  }
   if (j.to === 'sea') {
     const p = offshore(ctx, at, j.out ?? [200, 600], r);
     return p ? { id, to: p } : null;
@@ -77,14 +86,17 @@ function whereTo(ctx: SimContext, g: Group, id: string, j: JourneyDef, at: Vec2,
     let bd = Infinity;
     for (const o of state.groups?.list ?? []) {
       if (o === g || o.lost || !j.prey?.includes(o.kind)) continue;
+      // Below ground they follow a trail: one still at its own fire has laid none.
+      if (deep && !o.trail?.laid) continue;
       const d = Math.hypot(o.to.x - at.x, o.to.y - at.y);
       if (j.reach !== undefined && d > j.reach) continue;
       if (d < bd) [best, bd] = [o, d];
     }
     // At sea they lie in wait off the harbour it is bound for, never in it.
     // On land they wait on its road in, clear of every town: robbers inside the walls are nobody's ambush.
-    const to = best && (sea ? (best.via?.at(-1) ?? best.to) : roadIn(ctx, best));
-    return best && to && (!sea || route(ctx, g.kind, at, to)) ? { id, to: { ...to }, target: best.id } : null;
+    // Below ground, after them into whatever hall they are bound for.
+    const to = best && (sea ? (best.via?.at(-1) ?? best.to) : deep ? (ctx.content.journeys[best.journey]?.to === 'home' ? best.home : best.to) : roadIn(ctx, best));
+    return best && to && ((!sea && !deep) || route(ctx, g.kind, at, to)) ? { id, to: { ...to }, target: best.id } : null;
   }
   const off = j.off ?? 1;
   // Nearest first; goods (`draw`) go where most folk are to buy them: a city far off outweighs a hamlet next door; raiders (`rich`) go where the silver is; traders where what they carry sells best.
@@ -110,6 +122,15 @@ function whereTo(ctx: SimContext, g: Group, id: string, j: JourneyDef, at: Vec2,
       if (ports.push({ id, to: { ...f.at }, target: l.id }) === 3) break;
     }
     return ports.length ? r.pick(ports) : null;
+  }
+  if (deep) {
+    // Only what can be walked to, and is no great way.
+    for (const l of near.filter((o) => Math.hypot(o.pos.x - at.x, o.pos.y - at.y) < (j.reach ?? 400)).slice(0, 2)) {
+      const leg = by(l, off);
+      const h = hallNear(state.seed, leg.to.x, leg.to.y);
+      if (h && underRoute(state.seed, at, h)) return { ...leg, to: h };
+    }
+    return null;
   }
   // Nobody walks over the sea.
   const land = near.slice(0, 6).filter((l) => ctx.content.groups[g.kind]?.way !== 'ground' || !overSea(state.seed, at, l.pos)).slice(0, 3);

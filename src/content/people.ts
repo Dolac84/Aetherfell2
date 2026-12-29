@@ -23,7 +23,7 @@ const BODY = {
 } satisfies Partial<ThingDef>;
 
 /** What may differ between kinds of person: never the body, only who they side with, what they like, know and start with. */
-type Kind = Pick<ThingDef, 'name' | 'faction' | 'outfit' | 'carries' | 'sprite' | 'speech' | 'talk' | 'despawn' | 'onDestroy'> & Required<Pick<ThingDef, 'mind'>>;
+type Kind = Pick<ThingDef, 'name' | 'faction' | 'outfit' | 'carries' | 'sprite' | 'speech' | 'talk' | 'despawn' | 'onDestroy' | 'light'> & Required<Pick<ThingDef, 'mind'>>;
 
 /** A person: everyone's body, the shared `person` brain, and their own kind's starting self. */
 export function person(kind: Kind): ThingDef {

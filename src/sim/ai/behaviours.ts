@@ -17,6 +17,7 @@ import { bites, dive, feed, haul, prowl, ram, scent } from './swimming';
 import { amble, curl, forage } from './foraging';
 import { spin } from './weaving';
 import { breach, kindle, march, rob } from './raiding';
+import { delve } from './delvers';
 import { boardWith } from './crewing';
 import { cutLoose, led, shed } from './captive';
 import { track } from './tracking';
@@ -287,6 +288,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
   rob,
   breach,
   march,
+  delve,
   arrest,
   demand,
   tend,

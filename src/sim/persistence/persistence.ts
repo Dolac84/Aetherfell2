@@ -29,6 +29,7 @@ interface SavedRealm {
   regions: number[];
   locations: Location[];
   leftAt: number;
+  groups?: Groups;
 }
 
 interface SaveFile {
@@ -162,6 +163,7 @@ function saveText(state: SimState): string {
       wear: w.tileWear,
       regions: w.regions,
       locations: w.locations,
+      ...(w.groups ? { groups: w.groups } : {}),
       leftAt: w.leftAt,
     };
     stash.push(`${JSON.stringify(id)}:${withLand(w.chunks, w.volume, set)}`);
@@ -251,6 +253,7 @@ export function deserialize(bytes: Uint8Array, regen: Regen, makeVolume: () => V
       tileWear: w.wear,
       regions: w.regions,
       locations: w.locations,
+      ...(isGroups(w.groups) ? { groups: w.groups } : {}),
       leftAt: w.leftAt,
     };
   }

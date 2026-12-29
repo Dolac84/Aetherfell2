@@ -212,7 +212,7 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       break;
     }
     case 'living': {
-      const out = a.at(ev.x, ev.y, 26, ev.z);
+      const out = a.at(ev.x, ev.y, ev.act === 'knock' ? 110 : 26, ev.z);
       if (out) LIVING_SOUNDS[ev.act](e, out, t);
       break;
     }

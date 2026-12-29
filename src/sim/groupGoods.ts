@@ -1,13 +1,15 @@
 // A travelling group's goods: loaded from its home town's stores as it sets off, shared into its people's bags up close, gathered back as it folds, and the folk of the place each one goes to deal with
 import { noteHaul, pool } from './delving';
-import type { Content, Entity, Group, SimContext } from '../types';
-import { fromAfar, itemDef, paysIn, waysOf } from '../content';
+import type { Content, Entity, Group, ItemStack, SimContext } from '../types';
+import { fromAfar, itemDef, paysIn, sway, waysOf } from '../content';
 import { addItem, bagOf, bareKind, removeItem, countKind, ungraded } from '../types';
 import { homeTown } from './groupMarks';
 import { dice } from './groupChoice';
 import { storesOf, takeFrom } from './stores';
 import { unload } from './captives';
 import { act } from './acting';
+import { keeperOf } from './steeds';
+import { speak } from './social/barks';
 
 /**
  * The goods its journey sets out carrying, taken out of its home town's stores (what is left over from before kept): it
@@ -93,6 +95,48 @@ export function bankSwag(ctx: SimContext, g: Group, people: readonly Entity[]): 
   }
 }
 
+/** What its people came by goes into the packs of the beast they lead, by whoever stands beside it. */
+export function loadUp(ctx: SimContext, g: Group, people: readonly Entity[]): void {
+  const beast = beastsOf(ctx, g)[0];
+  if (!beast?.stored) return;
+  pool(ctx, g, people);
+  const goods = wares(ctx, g);
+  for (const e of people) {
+    if (Math.hypot(beast.pos.x - e.pos.x, beast.pos.y - e.pos.y) > 5 || !shed(e, goods, beast.stored)) continue;
+    act(ctx.state, e, 'reach', 1.2);
+    ctx.emit({ type: 'containerOpened', entity: beast.id, x: beast.pos.x, y: beast.pos.y });
+  }
+}
+
+/** Its beasts with packs on, still with their keepers. */
+function beastsOf(ctx: SimContext, g: Group): Entity[] {
+  return (g.live ?? []).flatMap((id) => {
+    const m = ctx.state.entities.get(id);
+    return m?.stored && !m.dead && keeperOf(ctx.state, m)?.ai?.band === g.id ? [m] : [];
+  });
+}
+
+/** Everything in someone's bag that is their group's goods, moved to `to`; whether there was any. */
+function shed(e: Entity, goods: ReadonlySet<string>, to: ItemStack[]): boolean {
+  const bag = bagOf(e);
+  const off = bag.filter((s) => goods.has(ungraded(s.id))).map((s) => ({ ...s }));
+  for (const { id, count } of off) {
+    removeItem(bag, id, count);
+    addItem(to, id, count);
+  }
+  return off.length > 0;
+}
+
+/** Their beast's packs opened, or the beast itself fed away, under their noses: every one of the band who is by takes it ill, and one of them says so. */
+export function wronged(ctx: SimContext, beast: Entity, who: Entity): void {
+  const band = keeperOf(ctx.state, beast)?.ai?.band;
+  if (band === undefined) return;
+  const R = ctx.content.rules.people;
+  const saw = ctx.query.near(beast.pos.x, beast.pos.y, R.witness).filter((e) => e.ai?.band === band && !e.dead && !e.ai?.asleep);
+  for (const e of saw) sway(ctx.state.factions, R.remember, e, who, -R.hurt);
+  saw.some((e) => speak(ctx, e, 'trail.robbed', who));
+}
+
 /** How many of its goods it has now: in its people's bags and still on its record. */
 export function goodsOf(ctx: SimContext, g: Group, people: readonly Entity[]): number {
   const goods = wares(ctx, g);
@@ -108,13 +152,10 @@ export function gather(ctx: SimContext, g: Group, people: readonly Entity[]): vo
   for (const e of people) if (e.ai?.swag) unload(e, (g.loot ??= []));
   const goods = wares(ctx, g);
   if (!goods.size) return;
-  for (const e of people) {
-    const bag = bagOf(e);
-    for (const { id, count } of bag.filter((s) => goods.has(ungraded(s.id))).map((s) => ({ ...s }))) {
-      removeItem(bag, id, count);
-      addItem((g.cargo ??= []), id, count);
-    }
-  }
+  const cargo = g.cargo ?? [];
+  for (const e of people) shed(e, goods, cargo);
+  for (const m of beastsOf(ctx, g)) for (const s of m.stored?.splice(0) ?? []) addItem(cargo, s.id, s.count);
+  if (cargo.length) g.cargo = cargo;
 }
 
 /** Whoever keeps a rack of wares at the place (a role with stock), nearest the spot first. */

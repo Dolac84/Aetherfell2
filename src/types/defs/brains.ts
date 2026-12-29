@@ -176,6 +176,8 @@ export type BehaviourDef =
   | { do: 'chores'; field: number; load: number; reach: number; chance: number; /** Hunger past which they fetch themselves something to eat. */ hungry: number }
   /** On a raid: makes for its mark (the traveller it waylays, or the place it falls on) until within `near` metres; once its time is up, off the way it came. One of a band on a trip (`ai.trek`): walks there. */
   | { do: 'march'; near: number }
+  /** Working a hall below ground (`ai.seek` with a spot): from one find to the next, opened, broken or picked up (sim/delving.ts). `like`: as for `breach`. */
+  | { do: 'delve'; like?: BehaviourKind }
   /**
    * Below `below` of its health: drinks or eats something from its bag that heals (the player's own use of it), else,
    * with no enemy in sight (fled, or hidden in cover), rests and gets back `rest` health a second. Bleeding with no enemy

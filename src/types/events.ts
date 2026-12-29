@@ -18,6 +18,9 @@ export interface DoorLeaf {
   cells?: number[];
 }
 
+/** What the living below ground are heard at close by (audio/sfx/deepCalls.ts). */
+export type LivingAct = 'crop' | 'gnaw' | 'shut' | 'spin' | 'rolled' | 'stack' | 'topple' | 'knock';
+
 /** Things that happened during a tick. Audio, render effects, UI and the network react to these. */
 export type SimEvent =
   | { type: 'tileChanged'; x: number; y: number; cell: TileCellData }
@@ -121,8 +124,8 @@ export type SimEvent =
   | { type: 'notice'; player: number; text: string; moment?: Moment }
   | { type: 'playerJoined'; playerId: string; name: string }
   | { type: 'playerLeft'; playerId: string }
-  /** A creature going about its living: eating (caps, or flesh), shutting its shell, spinning. */
-  | { type: 'living'; act: 'crop' | 'gnaw' | 'shut' | 'spin' | 'rolled'; entity: number; x: number; y: number; z: number }
+  /** A creature going about its living: eating (caps, or flesh), shutting its shell, spinning; or a trail mark set and knocked down. */
+  | { type: 'living'; act: LivingAct; entity: number; x: number; y: number; z: number }
   | { type: 'trapSprung'; entity: number; x: number; y: number }
   /** A linked thing was switched (a lever thrown, a plate pressed or let up). */
   | { type: 'switched'; entity: number; x: number; y: number; on: boolean }

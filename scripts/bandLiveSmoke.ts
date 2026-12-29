@@ -142,7 +142,7 @@ if (walled && l) {
     run(sim, 1);
     const at = things(walled).filter((e) => e.ai?.band === walled.id);
     if (at.some((e) => Math.hypot(e.pos.x - goal.x, e.pos.y - goal.y) < 15)) inside = true;
-    if (!back && walled.journey === 'home') [back, turnedAt] = [true, t];
+    if (!back && CONTENT.journeys[walled.journey]?.to === 'home') [back, turnedAt] = [true, t];
     if (at[0]) me.pos = { x: at[0].pos.x, y: at[0].pos.y + 25 };
   }
   const mid = things(walled).filter((e) => e.ai?.band === walled.id);

@@ -52,6 +52,8 @@ import { ERRANDS, NEEDS } from './needs';
 import { RUNES, RUNE_ORDER, STARTING_RUNES } from './runes';
 import { DEEP_BRAINS, DEEP_CREATURES, DEEP_HABITATS, DEEP_ITEMS, DEEP_LOOT, DEEP_MATERIALS, DEEP_RECIPES, DEEP_STATUSES, DEEP_THINGS } from './deepLife';
 import { DEEP_ART } from './deepArt';
+import { DEEP_FOLK, DEEP_FOLK_BRAINS, DEEP_FOLK_LOOT, DEEP_GROUPS, DEEP_JOURNEYS, DEEP_NOTES } from './deepFolk';
+import { DEEP_FOLK_ART } from './deepFolkArt';
 import { SEA_ART, SEA_BRAINS, SEA_CREATURES, SEA_HABITATS, SEA_ITEMS, SEA_LOOT, SEA_RECIPES } from './sealife';
 import { SITES } from './sites';
 import { NAME_STYLES } from './names';
@@ -136,7 +138,7 @@ export { aimAngle, blendShape, dirAngle, dirBlend, dragAngle, dragLook, lookDrag
 
 /** Every definition in the game, in one object. */
 const ALL_RECIPES = { ...RECIPES, ...TRAVEL_RECIPES, ...FISH_RECIPES, ...SEA_RECIPES, ...DEEP_RECIPES, ...gearRecipes(GEAR) };
-const ALL_THINGS = { ...THINGS, ...TOWN_THINGS, ...MADE_THINGS, ...STATION_THINGS, ...FISH_THINGS, ...SEA_CREATURES, ...DEEP_CREATURES, ...DEEP_THINGS };
+const ALL_THINGS = { ...THINGS, ...TOWN_THINGS, ...MADE_THINGS, ...STATION_THINGS, ...FISH_THINGS, ...SEA_CREATURES, ...DEEP_CREATURES, ...DEEP_THINGS, ...DEEP_FOLK };
 const ALL_MATERIALS = { ...MATERIALS, ...DEEP_MATERIALS };
 const ALL_ITEMS = { ...ITEMS, ...FISH_ITEMS, ...SEA_ITEMS, ...DEEP_ITEMS };
 
@@ -155,15 +157,15 @@ export const CONTENT: Content = {
   startingRunes: STARTING_RUNES,
   runeOrder: RUNE_ORDER,
   statuses: { ...STATUSES, ...DEEP_STATUSES },
-  brains: { ...BRAINS, ...SEA_BRAINS, ...DEEP_BRAINS },
+  brains: { ...BRAINS, ...SEA_BRAINS, ...DEEP_BRAINS, ...DEEP_FOLK_BRAINS },
   crewPosts: CREW_POSTS,
-  groups: GROUPS,
-  journeys: JOURNEYS,
-  places: PLACE_EVENTS,
+  groups: { ...GROUPS, ...DEEP_GROUPS },
+  journeys: { ...JOURNEYS, ...DEEP_JOURNEYS },
+  places: { ...PLACE_EVENTS, ...DEEP_NOTES },
   quests: QUESTS,
   guilds: GUILDS,
   factions: FACTIONS,
-  loot: { ...LOOT, ...FAR_LOOT, ...SEA_LOOT, ...DEEP_LOOT, ...WONDER_LOOT },
+  loot: { ...LOOT, ...FAR_LOOT, ...SEA_LOOT, ...DEEP_LOOT, ...DEEP_FOLK_LOOT, ...WONDER_LOOT },
   habitats: [...HABITATS, ...SEA_HABITATS, ...DEEP_HABITATS],
   raids: RAIDS,
   sites: SITES,
@@ -187,7 +189,7 @@ export const CONTENT: Content = {
   making: MAKING,
   gear: GEAR,
   // One table of pictures built from parts: creatures (looks.ts), trees, rocks and plants (forms.ts, smallForms.ts), props (props.ts), item pieces (itemGearArt.ts, itemGoodsArt.ts).
-  art: { ...LOOKS, ...WILD_LOOKS, ...FAR_LOOKS, ...FORMS, ...FAR_FORMS, ...SMALL_FORMS, ...PROPS, ...SHIP_PROPS, ...SHIP_DECK_ART, ...BELL_ART, ...BOAT_PROPS, ...FISH_ART, ...SEA_ART, ...DEEP_ART, ...UNDER_PROPS, ...WONDER_ART, ...ITEM_GEAR_ART, ...ITEM_WEAPON_ART, ...ITEM_WORN_ART, ...ITEM_GOODS_ART, ...ITEM_RAW_ART, ...ITEM_WILD_ART, ...MADE_ART, ...STATION_ART, ...pieceArt(ALL_RECIPES, TILES), ...runeArt(RUNES, ITEM_GOODS_ART['item.stone'] as ArtDef) },
+  art: { ...LOOKS, ...WILD_LOOKS, ...FAR_LOOKS, ...FORMS, ...FAR_FORMS, ...SMALL_FORMS, ...PROPS, ...SHIP_PROPS, ...SHIP_DECK_ART, ...BELL_ART, ...BOAT_PROPS, ...FISH_ART, ...SEA_ART, ...DEEP_ART, ...DEEP_FOLK_ART, ...UNDER_PROPS, ...WONDER_ART, ...ITEM_GEAR_ART, ...ITEM_WEAPON_ART, ...ITEM_WORN_ART, ...ITEM_GOODS_ART, ...ITEM_RAW_ART, ...ITEM_WILD_ART, ...MADE_ART, ...STATION_ART, ...pieceArt(ALL_RECIPES, TILES), ...runeArt(RUNES, ITEM_GOODS_ART['item.stone'] as ArtDef) },
   palettes: PALETTES,
   realms: REALMS,
   sky: SKY,

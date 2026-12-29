@@ -246,6 +246,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'kindle', within: 10, chance: 0.25 },
       { do: 'breach', within: 8, kick: 30, every: 1.5, like: 'smash' },
       { do: 'march', near: 6 },
+      { do: 'delve', like: 'march' },
       { do: 'lift', within: 6, chance: 0.15, setDown: 0.05 },
       { do: 'sate', above: 0.45 },
       { do: 'chores', field: 8, load: 6, reach: 160, chance: 0.05, hungry: 0.45 },
@@ -303,8 +304,8 @@ const GROUNDS: HabitatDef[] = [
   // Wolves den only in the caves near a way out; deeper, bands grow and the blind hunters of the dark take over.
   { realm: 'underworld', thing: 'wolf', tiles: [T('caveFloor'), T('mud')], day: 1, night: 1, group: [1, 2], nightGroup: [1, 2], clear: 30, shallow: 0.12 },
   { realm: 'underworld', thing: 'hexer', tiles: [T('flagstone'), T('cryptFloor'), T('tiledFloor')], day: 1, night: 1, group: [1, 1], nightGroup: [1, 1], clear: 30, deep: 0.3 },
-  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.8, night: 0.8, group: [1, 2], nightGroup: [1, 2], clear: 45, shallow: 0.6 },
-  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.8, night: 0.8, group: [2, 3], nightGroup: [2, 3], clear: 45, deep: 0.6 },
+  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.5, night: 0.5, group: [1, 2], nightGroup: [1, 2], clear: 45, shallow: 0.6 },
+  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.5, night: 0.5, group: [2, 3], nightGroup: [2, 3], clear: 45, deep: 0.6 },
   { realm: 'underworld', thing: 'paleHunter', tiles: [T('caveFloor'), T('mud'), T('cryptFloor'), T('flagstone'), T('gravel')], day: 1, night: 1, group: [1, 2], nightGroup: [1, 2], clear: 40, deep: 0.6 },
   { realm: 'underworld', thing: 'bat', tiles: [T('caveFloor'), T('mud'), T('gravel'), T('flagstone')], day: 6, night: 6, group: [3, 6], nightGroup: [3, 6] },
   { realm: 'underworld', thing: 'caveRat', tiles: [T('flagstone'), T('cryptFloor'), T('gravel'), T('tiledFloor'), T('caveFloor')], day: 3, night: 3, group: [1, 3], nightGroup: [1, 3] },

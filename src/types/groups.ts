@@ -1,5 +1,5 @@
 // Travelling groups as data: every kind (sky companies, raider bands, caravans…), the journeys their needs send them on, and each group's record (a unit by the clock far off, real near a traveller)
-import type { ItemId, SiteId, ThingId } from './defs/ids';
+import type { ItemId, RealmId, SiteId, ThingId } from './defs/ids';
 import type { DayPart } from './defs/social';
 import type { ItemStack } from './items';
 import type { Vec2 } from './math';
@@ -12,9 +12,9 @@ import type { ColdCamp } from './scores';
  * they go, and once there they stay a while and those needs are eased.
  */
 export interface JourneyDef {
-  /** A known place of one of `sites` (not the one they are at), their own home, open water (`sea`), another group (`prey`), or where they last heard the traveller they have a score with was (`quarry`). */
-  to: 'place' | 'home' | 'prey' | 'quarry' | 'sea';
-  /** For `to: 'sea'`: how far out from where they lie they go to open water (m), and the kinds and number of fish they come back with from far off (up close: what their net really took). */
+  /** A known place of one of `sites` (not the one they are at), their own home, open water (`sea`), another group (`prey`), where they last heard the traveller they have a score with was (`quarry`), or some hall below ground (`hall`). */
+  to: 'place' | 'home' | 'prey' | 'quarry' | 'sea' | 'hall';
+  /** For `to: 'hall'` (below ground): how far from home the hall they pick is (m). For `to: 'sea'`: how far out from where they lie they go to open water (m), and the kinds and number of fish they come back with from far off (up close: what their net really took). */
   out?: readonly [number, number];
   catches?: { goods: readonly ItemId[]; count: readonly [number, number] };
   /** Hunting: how near its end of the leg its prey must be, far off, to be caught (m, default 200). */
@@ -51,6 +51,10 @@ export interface JourneyDef {
   raid?: string;
   /** It carries word: the bad deeds heard of at one stop told at the next (rules.law). */
   word?: true;
+  /** Down in a hall they open and empty what lies within `reach` metres; far off, `rolls` of the loot table `loot` is what they came by. */
+  digs?: { reach: number; loot: string; rolls: number };
+  /** Far off, the chance they are never heard of again when the stay is up (those who lost their way). */
+  perish?: number;
   /** Goods it sets out carrying (`stacks` kinds of `goods`, `count` of each, from its home town's stores: sim/groupGoods.ts), sold to the place's folk there; far off they go into its store. */
   cargo?: { goods: readonly ItemId[]; stacks: readonly [number, number]; count: readonly [number, number] };
   /** Days apart: no two groups on this journey bound for one place at once, nor one where its `note` was left fewer than this many days ago. */
@@ -101,12 +105,36 @@ export interface MountsDef {
   pace: number;
 }
 
+export interface TrailMarksDef {
+  /** The mark, and what is left of one knocked down. */
+  thing: ThingId;
+  down: ThingId;
+  /** The journey of those whose marks were touched, and the kinds of group that follow the marks in. */
+  strays: string;
+  /** Silver a head for whoever leads them back to a mark they know, or to their stair. */
+  thanks: readonly [number, number];
+  /** The chance a trip that some beast blunders into one of their marks while they are at work. */
+  mishap: number;
+  /** What a crew that never came up leaves standing, their names scratched on it, and the last line of it: they had strayed, or were set upon. */
+  last: { thing: ThingId; strayed: string; slain: string };
+}
+
 export interface GroupDef {
   /** How it is about near a traveller (a row of rules.groups.ways): 'sky' and 'sea' a ship and crew, 'ground' people on foot and a camp. */
   way: string;
   names: readonly string[];
   /** How many roam the land at once. */
   count: number;
+  /** The realm it travels (absent: the land). */
+  realm?: RealmId;
+  /** No fixed home: each makes its own in a hall this far from a traveller (m), by a way up to the land with `stair`, and is let go once they are well past it. */
+  near?: { span: readonly [number, number]; stair?: true };
+  /** What it leaves at every hall it goes through on its way in, to find the way out by (sim/trailMarks.ts). */
+  marks?: TrailMarksDef;
+  /** Its people each go by a name of this style (content/names.ts); the group remembers who is left. */
+  folk?: string;
+  /** Beasts of burden it leads. */
+  leads?: { thing: ThingId; count: readonly [number, number] };
   /** Keeps its camp clear of lived places (`rules.places.outside`): robbers, never carters. */
   shuns?: true;
   /** Kinds of place they make their home by, and how far out past its edge (m). */
@@ -204,6 +232,10 @@ export interface Group {
   song?: string;
   /** The goods it carries now (its journey's `cargo`; up close, in its people's bags). */
   cargo?: ItemStack[];
+  /** What each of them is called (its kind's `folk`). */
+  roster?: string[];
+  /** Finds prised out of the hall it is working, so far. */
+  dug?: number;
   /** What it found in old places (item ids): goods to it, wherever it trades next. */
   haul?: ItemId[];
   /** Travellers who paid to come along (players' keys), each to a place (location id). */
@@ -214,16 +246,46 @@ export interface Group {
   held?: number;
   /** A `lone` group far off: the very person, kept whole (about for real, they are in the world). */
   person?: Entity;
+  /** The marks along its way in, from its home on: the first `laid` stand, or were touched since. */
+  trail?: { marks: TrailMark[]; laid: number };
+  /** Those who lost their way: the traveller they follow out (entity id). */
+  led?: number;
   /** Camps it has left (newest last), until a traveller comes by them. */
   camps?: ColdCamp[];
   /** Gone: a new group of its kind takes its place at `end`. */
   lost?: boolean;
 }
 
-/** Every group of the land realm, and the next id to give. */
+/** One mark on a trail: where, the way out from there (radians), and what somebody did to it. */
+export interface TrailMark {
+  x: number;
+  y: number;
+  a: number;
+  /** Where its arrow points now, when somebody turned it. */
+  now?: number;
+  down?: boolean;
+  /** Standing there for real. */
+  id?: number;
+}
+
+/** Travellers of the realm who died far from anyone, lying where they fell with what they had on them. */
+export interface Fallen {
+  x: number;
+  y: number;
+  body: ThingId;
+  n: number;
+  goods: ItemStack[];
+  /** What they were called, if their kind goes by name. */
+  who?: string[];
+  /** Left standing where they died, and what is scratched on it. */
+  last?: { thing: ThingId; text: string };
+}
+
+/** Every group of a realm, and the next id to give. */
 export interface Groups {
   list: Group[];
   next: number;
+  fallen?: Fallen[];
   /** Ships whose company was lost far from anyone, afloat still for whoever finds them first. */
   adrift?: Derelict[];
 }

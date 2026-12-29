@@ -224,6 +224,15 @@ export const QUESTS: Record<string, QuestDef> = {
     turnIn: 'The beast is dead.',
     thanks: 'Then the boats can go out again. The whole harbour owes you a drink.',
   },
+  lampLate: {
+    goal: 'find', on: ['crewLate', 'crewLost'], givers: ['elder', 'innkeeper', 'trader', 'scavenger'], reward: 45,
+    title: 'Knocking under the ground',
+    offer: 'Is somebody late back?',
+    ask: '{by}. They went down with their lamps and never came up. Going by what they said, they would be {where}. A lost crew knocks on the stone, three and three. Follow the knocking, or their marks. Bring us word and {reward} silver is yours.',
+    turnIn: 'I found {by}.',
+    thanks: 'You went down there for them? Then drink with us tonight. Here, as promised.',
+    found: 'You have found {by}. Lead them out if they can still walk, and bring word up.',
+  },
   overdue: {
     goal: 'find', on: ['boatLost', 'boatTaken'], givers: ['elder', 'innkeeper', 'trader'], reward: 50,
     title: 'What became of the {by}',

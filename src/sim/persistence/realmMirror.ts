@@ -6,7 +6,7 @@ import { type SavedChunk, packChunks } from './persistence';
 import { PACK_VERSION, LAND, type RealmPack, landOf } from './realmPack';
 
 /** Fields sent whole, and only when they differ from what was sent last time. */
-const WHOLE = ['players', 'absent', 'weather', 'cheats', 'catchUp', 'burning', 'damp', 'temp', 'later', 'wear', 'regions', 'locations', 'loaded', 'asleep', ...LAND] as const;
+const WHOLE = ['players', 'absent', 'weather', 'cheats', 'catchUp', 'burning', 'damp', 'temp', 'later', 'wear', 'regions', 'locations', 'loaded', 'asleep', 'groups', ...LAND] as const;
 type Whole = (typeof WHOLE)[number];
 
 /** One copy's worth of changes: against copy `base` (-1: from nothing, everything is in it). */
@@ -49,7 +49,7 @@ function wholeOf(state: SimState): Record<Whole, unknown> {
     locations: state.locations,
     loaded: [...state.chunks.keys()],
     asleep: [...state.asleep].map(([place, folk]) => [place, folk.map((e) => e.id)]),
-    groups: land.groups ?? null,
+    groups: state.groups ?? null,
     ledger: land.ledger ?? null,
     herds: land.herds ?? null,
     laid: land.laid ?? null,
@@ -321,6 +321,7 @@ export class RealmCopy {
       regions: (w.regions as number[] | undefined) ?? [],
       locations: (w.locations as RealmPack['locations'] | undefined) ?? [],
     };
+    if (w.groups) pack.groups = w.groups as NonNullable<RealmPack['groups']>;
     if (w.catchUp !== null && w.catchUp !== undefined) pack.catchUp = w.catchUp as number;
     if (w.cheats !== null && w.cheats !== undefined) pack.cheats = w.cheats as NonNullable<RealmPack['cheats']>;
     Object.assign(pack, landOf(w as Parameters<typeof landOf>[0], this.realm));

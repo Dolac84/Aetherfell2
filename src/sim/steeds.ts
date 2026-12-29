@@ -1,5 +1,5 @@
 // Horses that belong to someone: a mounted band's beasts, each keeping by its own rider, and loose for whoever can sit them once that rider is gone
-import type { Content, Entity, Group, MountsDef, SimContext, SimState } from '../types';
+import type { Content, Entity, Group, MountsDef, SimContext, SimState, ThingId } from '../types';
 import { thingDef } from '../content';
 
 /** Whose beast this is, while they live. */
@@ -36,6 +36,24 @@ export function giveSteeds(ctx: SimContext, riders: readonly Entity[], def: Moun
       m.rider = e.id;
     }
     ids.push(m.id);
+  }
+  return ids;
+}
+
+/** Beasts of burden led on foot, `n` of them, each by one of these people: they come along behind, and trust the hands that load them. */
+export function leadHerd(ctx: SimContext, people: readonly Entity[], thing: ThingId, n: number): number[] {
+  const ids: number[] = [];
+  for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
+    const by = people[i % Math.max(1, people.length)];
+    if (!by) break;
+    const [x, y] = [by.pos.x + (1.5 + tries * 0.2) * Math.cos(tries * 2.4), by.pos.y + (1.5 + tries * 0.2) * Math.sin(tries * 2.4)];
+    if (ctx.tiles.blocked(x, y) || ctx.tiles.info(x, y).liquid) continue;
+    const z = ctx.tiles.ground(x, y);
+    const m = ctx.spawn(thing, x, y, { z, prevZ: z, faction: by.faction });
+    if (!m.ai) break;
+    m.ai.keeper = by.id;
+    ids.push(m.id);
+    i++;
   }
   return ids;
 }

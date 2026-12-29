@@ -1,12 +1,15 @@
 // The ground way of a travelling group: near a traveller its members and camp are set out where its record says, walked on its journey for real, and folded back into the record once nobody is near
 import type { Entity, Group, GroupWay, SimContext, Vec2 } from '../../types';
 import { arrive, finish, keepRoad, leftOf, legAt, legTicks, lose, setOff, waitsForFare } from '../groupClock';
-import { bankSwag, dealAt, endDeals, gather, goodsOf, handOut } from '../groupGoods';
+import { bankSwag, dealAt, endDeals, gather, goodsOf, handOut, loadUp } from '../groupGoods';
 import { getAway, stow } from '../rivalKeep';
-import { giveSteeds, keeperOf, mounted } from '../steeds';
+import { prise } from '../delving';
+import { dice } from '../groupChoice';
+import { giveSteeds, keeperOf, leadHerd, mounted } from '../steeds';
+import { goByMarks, homeLeg, ledOut } from '../trailMarks';
 import { drawCrowd, hears, spotsRound, stageOf } from '../stage';
 import { addItem, bagOf } from '../../types';
-import { dayPart, isCreature, thingDef } from '../../content';
+import { composeName, dayPart, isCreature, thingDef } from '../../content';
 import { boundFor } from '../bound';
 import { bearTales } from '../tales';
 
@@ -75,6 +78,12 @@ function rebase(ctx: SimContext, b: Group, at: Vec2): void {
   b.end = ctx.state.tick + legTicks(ctx, b, at, b.to);
 }
 
+/** What its people are called: the same whenever it is asked. */
+function rollCall(ctx: SimContext, b: Group, style: string): string[] {
+  const r = dice(ctx.state, b.id, 0x9a3e);
+  return Array.from({ length: b.size ?? 1 }, () => composeName(ctx.content.nameStyles[style], (l) => r.pick(l)).name);
+}
+
 /** Sets a group out where its record puts it: its camp if it is at home, its members round it (making for their leg's end if on the road). */
 function make(ctx: SimContext, b: Group): boolean {
   const { state, content } = ctx;
@@ -86,6 +95,7 @@ function make(ctx: SimContext, b: Group): boolean {
   if (def.lone) return comeBack(ctx, b, middle);
   const ids: number[] = atCamp(ctx, b) ? pitch(ctx, b) : [];
   const size = b.size ?? 1;
+  if (def.folk) b.roster ??= rollCall(ctx, b, def.folk);
   for (let i = 0, tries = 0; i < size && tries < size * 6; tries++) {
     const a = (tries / Math.max(1, size)) * Math.PI * 2 + b.id;
     const r = atCamp(ctx, b) ? 3.5 + (tries % 3) : 1.5 + (tries % 4);
@@ -95,6 +105,8 @@ function make(ctx: SimContext, b: Group): boolean {
     i++;
     if (!e.ai) continue;
     e.ai.band = b.id;
+    const called = b.roster?.[i - 1];
+    if (called) e.called = called;
     e.ai.home = { x: middle.x, y: middle.y };
     if (b.stage === 'out') e.ai.trek = nextStop(b);
   }
@@ -105,6 +117,10 @@ function make(ctx: SimContext, b: Group): boolean {
     b.horses = horses.length;
     ids.push(...horses);
   }
+  if (def.leads) {
+    b.horses ??= def.leads.count[0] + (b.id % (def.leads.count[1] - def.leads.count[0] + 1));
+    ids.push(...leadHerd(ctx, members(ctx, b), def.leads.thing, b.horses));
+  }
   const writ = def.writ;
   const first = members(ctx, b)[0];
   if (writ && first) addItem(bagOf(first), `${writ}#${b.id}`, 1);
@@ -113,7 +129,15 @@ function make(ctx: SimContext, b: Group): boolean {
   bearTales(ctx, b, members(ctx, b));
   handOut(b, members(ctx, b));
   if (b.stage === 'there' && b.target !== undefined) dealAt(ctx, b, members(ctx, b), b.target, middle);
+  if (b.stage === 'there') delveHere(ctx, b, middle);
   return true;
+}
+
+/** Come to work a hall: each of them after what lies there (sim/delving.ts, behaviour `delve`). */
+function delveHere(ctx: SimContext, b: Group, at: Vec2): void {
+  const digs = ctx.content.journeys[b.journey]?.digs;
+  if (digs) b.dug ??= b.cargo?.length ? digs.rolls : 0;
+  for (const e of digs ? members(ctx, b) : []) if (e.ai) e.ai.seek = { place: -1, at: { x: at.x, y: at.y }, reach: digs?.reach ?? 10 };
 }
 
 /** Its members still about and standing. */
@@ -145,11 +169,13 @@ function keep(ctx: SimContext, b: Group, players: readonly Entity[]): boolean {
     return false;
   }
   b.size = hands.length;
+  if (b.roster) b.roster = hands.map((e) => e.called ?? '');
   if (b.horses !== undefined) b.horses = (b.live ?? []).filter((id) => theirs(ctx, b, id)).length;
   let cx = 0;
   let cy = 0;
   for (const e of hands) [cx, cy] = [cx + e.pos.x / hands.length, cy + e.pos.y / hands.length];
   const mid = { x: cx, y: cy };
+  goByMarks(ctx, b, mid);
   // A raid ended: the raiders take up their journey again.
   for (const e of hands) if (e.ai?.raid && state.tick >= e.ai.raid.until) delete e.ai.raid;
   if (b.stage === 'out') {
@@ -160,11 +186,14 @@ function keep(ctx: SimContext, b: Group, players: readonly Entity[]): boolean {
     for (const e of hands) if (e.ai && !e.ai.raid) e.ai.trek = nextStop(b);
     if (b.stage === 'out' && Math.hypot(b.to.x - cx, b.to.y - cy) < 10) there(ctx, b, mid);
     ward(ctx, b, hands, mid);
-  } else if (state.tick >= b.end && !hands.some((e) => e.ai?.raid) && !waitsForFare(ctx, b, mid)) {
+  } else if (state.tick >= b.end && b.led === undefined && !hands.some((e) => e.ai?.raid) && !waitsForFare(ctx, b, mid)) {
     endDeals(hands);
+    for (const e of hands) if (e.ai) delete e.ai.seek;
     leaveCamp(ctx, b);
     finish(ctx, b, mid, goodsOf(ctx, b, hands));
     for (const e of hands) if (e.ai) e.ai.trek = nextStop(b);
+  } else if (ledOut(ctx, b, hands, mid)) {
+    // Lost, and led out by a traveller.
   } else if (ward(ctx, b, hands, mid)) {
     // Keeping the peace: after the raiders.
   } else if (content.journeys[b.journey]?.show) show(ctx, b, hands, mid);
@@ -175,6 +204,9 @@ function keep(ctx: SimContext, b: Group, players: readonly Entity[]): boolean {
     else if (e.ai?.trek && b.stage === 'there') delete e.ai.trek;
   }
   if (b.stash !== undefined && b.stage === 'there') bankSwag(ctx, b, hands);
+  const digs = b.stage === 'there' && b.led === undefined ? content.journeys[b.journey]?.digs : undefined;
+  if (digs) prise(ctx, b, digs, hands);
+  if (content.groups[b.kind]?.leads) loadUp(ctx, b, hands);
   const near = players.some((p) => Math.hypot(p.pos.x - cx, p.pos.y - cy) < (content.rules.groups.ways[content.groups[b.kind]?.way ?? '']?.fold ?? 0));
   if (near) return true;
   fold(ctx, b, mid);
@@ -198,7 +230,7 @@ function stuck(ctx: SimContext, b: Group, hands: readonly Entity[], mid: Vec2): 
     for (const e of hands) if (e.ai) delete e.ai.path;
     if (st.tries < S.back) {
       rebase(ctx, b, mid);
-    } else if (b.journey !== 'home') setOff(ctx, b, { id: 'home', to: { ...b.home } }, mid);
+    } else if (ctx.content.journeys[b.journey]?.to !== 'home') setOff(ctx, b, homeLeg(ctx, b), mid);
     else {
       b.home = { ...mid };
       b.to = { ...mid };
@@ -277,6 +309,7 @@ function there(ctx: SimContext, b: Group, mid: Vec2): void {
   const { state, content } = ctx;
   arrive(ctx, b, false);
   if (b.target !== undefined) dealAt(ctx, b, members(ctx, b), b.target, mid);
+  delveHere(ctx, b, mid);
   b.from = mid;
   if (content.journeys[b.journey]?.camps) b.home = { ...mid };
   b.to = content.journeys[b.journey]?.to === 'home' ? { ...b.home } : mid;
@@ -324,7 +357,7 @@ function fold(ctx: SimContext, b: Group, mid: Vec2): void {
     } else if (getAway(ctx, e) && b.size !== undefined) b.size--;
   }
   // A beast somebody else has won over since stays with them.
-  const strays = new Set((b.live ?? []).filter((id) => !!thingDef(ctx.content, state.entities.get(id)?.def ?? '')?.saddle && !theirs(ctx, b, id)));
+  const strays = new Set((b.live ?? []).filter((id) => !!state.entities.get(id)?.ai && state.entities.get(id)?.ai?.band === undefined && !theirs(ctx, b, id)));
   for (const id of b.live ?? []) {
     const e = state.entities.get(id);
     if (e && id !== b.stash && !strays.has(id)) state.entities.delete(id);

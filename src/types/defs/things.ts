@@ -4,6 +4,7 @@ import type { BrainId, FactionId, ItemId, LootId, MaterialId, RealmId, SpriteId,
 import type { Color } from '../math';
 import type { DamageKind, Effect } from '../effects';
 import type { SwingDir } from '../input';
+import type { LivingAct } from '../events';
 import type { AirDef } from '../sky';
 import type { HandlingDef } from './handling';
 import type { CraftDef, StationDef } from '../craft';
@@ -324,8 +325,8 @@ export interface ThingDef {
   holds?: true;
   /** A bell: struck by hand (E) it sounds this note (Hz) and is heard `far` metres off by travellers. */
   rings?: { note: number; far: number };
-  /** Turned by hand (E) into this other thing, where it stands: a lantern shuttered or opened again. `text` is what the prompt offers. */
-  turns?: { to: ThingId; text: string };
+  /** Turned by hand (E) into this other thing, where it stands: a lantern shuttered or opened again. `text` is what the prompt offers. `aims`: it is left facing the way whoever did it faces, with the sound `sound` (audio LIVING_SOUNDS). */
+  turns?: { to: ThingId; text: string; aims?: true; sound?: LivingAct };
   /** A fire that eats what is laid on it, things with this tag: `out` when it has none left, `lit` when it is given some (sim/hearthwood.ts). `as`: what an open fire is by how much is on it, on its last piece `low`; it starts with `start` of them, eats one in `hours`. */
   feeds?: { tag: string; out?: ThingId; lit?: ThingId; as?: { low: ThingId; full: ThingId }; start?: number; hours?: number; text: string };
   /** Its eyes give light back in the dark: metres before, beside and above its middle, and the motes they show as. */

@@ -62,7 +62,6 @@ export function onLand(ctx: SimContext, work: (land: SimContext) => void): boole
   const kept = state.stash[realm];
   if (!kept) return false;
   const L = (state.ledger ??= { books: {} });
-  state.groups ??= { list: [], next: 0 };
   const entities = new Map(kept.entities.map((e) => [e.id, e]));
   for (const id of Object.values(state.players)) {
     const p = state.entities.get(id);
@@ -72,7 +71,8 @@ export function onLand(ctx: SimContext, work: (land: SimContext) => void): boole
   const asleep = new Map<number, Entity[]>();
   const stash = { ...state.stash, [state.realm]: here };
   delete stash[realm];
-  work({ ...ctx, state: { ...state, realm, locations: kept.locations, entities, asleep, stash, queues: { ...state.queues, places: (L.waiting ??= []) } } });
+  const groups = (kept.groups ??= { list: [], next: 0 });
+  work({ ...ctx, state: { ...state, realm, locations: kept.locations, groups, entities, asleep, stash, queues: { ...state.queues, places: (L.waiting ??= []) } } });
   for (const list of asleep.values()) kept.entities.push(...list);
   for (const e of here.entities) fileAway(state, e, content.rules.life.area);
   return true;

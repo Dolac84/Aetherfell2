@@ -191,7 +191,7 @@ export function questProgress(ctx: SimContext): void {
       q.progress = q.needed;
       note(ctx, `Quest: no ${pluralName(thingDef(content, q.targetKind))} are left about ${l.name}. Return to ${q.giverName}.`);
       continue;
-    } else if (q.kind === 'escort' && q.progress < q.needed) {
+    } else if (q.kind === 'escort' && q.progress < q.needed && (q.realm ?? 'overworld') === state.realm) {
       const b = state.groups?.list.find((x) => x.id === q.band);
       if (!b || b.lost || ((b.came ?? 0) > (q.came ?? 0) && !b.seen)) {
         q.state = 'lost';

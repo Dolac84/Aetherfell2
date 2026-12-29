@@ -71,6 +71,8 @@ export interface RealmWorld {
   tileWear: [number, number][];
   regions: number[];
   locations: Location[];
+  /** Its travelling groups (sim/groupClock.ts). */
+  groups?: Groups;
   /** When the party left (sim tick): the realm catches up on this much time when they come back. */
   leftAt: number;
 }
@@ -126,7 +128,7 @@ export interface SimState {
   absent: Record<string, Entity>;
   /** Homes travellers claimed by setting down a bed or hearth they made (missing in older saves). */
   homes?: Home[];
-  /** Travelling groups of the land realm, sky and ground (sim/groupClock.ts), host only but for ships' legs; absent until the first places are known. */
+  /** Travelling groups of the realm the party is in (sim/groupClock.ts), host only but for ships' legs; absent until the first are known. */
   groups?: Groups;
   /** The land realm's town records (sim/places), host only; absent until something happens at a place. */
   ledger?: Ledger;

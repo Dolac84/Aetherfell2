@@ -109,6 +109,11 @@
   take meat over you and leave you be while fed; what bleeds below grows grave caps, which feed the grazers. A shellback curls and
   rolls (hurts what it meets), and one fed by hand follows you. All rows and traits, no creature named in a system. `foodWebSmoke.ts`;
   `underCensus.ts` counts who you meet and what a tick costs, `deepShot.ts` draws them.
+- **Who has business below** (`content/deepFolk.ts`, `trailMarks.ts`, `delving.ts`, `ai/delvers.ts`, `social/trailTalk.ts`): groups belong to a
+  realm (`GroupDef.realm`) and, below, walk hall to hall (`world/underRoute.ts`: never a locked door or a gate). Lamp crews come in by a
+  way up, pile an arrow at every hall, dig, load a led beast and go home by their arrows. An arrow turned or knocked down (by you, or by
+  a beast) sends them wrong: they knock on the stone, the town above asks after them (`lampLate`), you can lead them out, or put the arrow
+  right, or find the cold lamp with their names. Thieves go in by the same arrows. All of it `TrailMarksDef` data. `bandsBelowSmoke.ts`.
 - `RealmDef.scatter` lines what lies in every hall (`under` limits it to halls under given places); `habitats[].realm`
   says where a creature lives; below, a habitat's `tiles` are biome floors, so each biome has its own life (bats roost in
   caves, grottoes and mines, cave rats carry off food and gnaw urns open, hexers keep crypts and archives). **Seeps** (`seep`, `ThingDef.drips`, in caves, grottoes and a few halls)

@@ -191,8 +191,8 @@ export interface AiData {
   haste?: true;
   /** Come to trade: the person of the place it deals with, what it sells and what it buys (sim/social/visits.ts). */
   deal?: { with: number; sells: readonly ItemId[]; buys: readonly ItemId[] };
-  /** Ashore after what lies at `place` (sim/delving.ts): the find it is at, how long it gives it, those it gave up on; and what it has found (item ids). */
-  seek?: { place: number; id?: number; until?: number; skip?: number[] };
+  /** Ashore after what lies at `place`, or within `reach` m of the spot `at` (sim/delving.ts): the find it is at, how long it gives it, those it gave up on; and what it has found (item ids). */
+  seek?: { place: number; at?: Vec2; reach?: number; id?: number; until?: number; skip?: number[] };
   finds?: ItemId[];
   /** What travellers have warmed them by with gifts and good prices on day `day`, by who. */
   given?: { day: number; by: Record<number, number> };

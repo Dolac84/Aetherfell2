@@ -49,11 +49,11 @@ export const REALMS: Record<RealmId, RealmDef> = {
       { thing: 'caveRat', chance: 0.4, at: 'wall', under: ['village', 'watchtower'] },
       // Far from any way out: vaults that want a key, and those who keep the keys.
       { thing: 'ruinChest', chance: 0.07, at: 'middle', deep: 0.5 },
-      { thing: 'raider', chance: 0.12, at: 'corner', deep: 0.4 },
+      { thing: 'raider', chance: 0.06, at: 'corner', deep: 0.4 },
       { thing: 'hexer', chance: 0.3, at: 'corner', deep: 0.6 },
       // Deeper still the bands grow, covens gather, and the blind hunters keep the dark.
-      { thing: 'raider', chance: 0.12, at: 'corner', deep: 0.65 },
-      { thing: 'raider', chance: 0.15, at: 'any', deep: 0.85 },
+      { thing: 'raider', chance: 0.08, at: 'corner', deep: 0.65 },
+      { thing: 'raider', chance: 0.1, at: 'any', deep: 0.85 },
       { thing: 'hexer', chance: 0.25, at: 'corner', deep: 0.85 },
       { thing: 'paleHunter', chance: 0.25, at: 'any', deep: 0.6 },
       { thing: 'paleHunter', chance: 0.3, at: 'any', deep: 0.8 },

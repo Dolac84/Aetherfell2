@@ -1,6 +1,8 @@
 // How a travelling group gets from one spot to another by its kind's way: along the roads on foot, by the sea lanes from berth or beach in a ship, straight through the air
 import type { Group, Landfall, Location, SimContext, Vec2 } from '../types';
 import type { makeRng } from './rng';
+import { below } from './trailMarks';
+import { underRoute } from './world/underRoute';
 import { roadVia } from './world/groupRoads';
 import { outOf, seaRoad } from './world/ports';
 import { openWater, overSea } from './world/seaLanes';
@@ -22,6 +24,7 @@ export function route(ctx: SimContext, kind: string, a: Vec2, b: Vec2): Vec2[] |
   const { state, content } = ctx;
   if (seafaring(ctx, kind)) return seaRoad(state, a, b);
   if (content.groups[kind]?.way !== 'ground') return [];
+  if (below(ctx, kind)) return underRoute(state.seed, a, b);
   return overSea(state.seed, a, b) ? null : (roadVia(state.seed, a, b) ?? []);
 }
 

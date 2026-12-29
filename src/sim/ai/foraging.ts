@@ -2,6 +2,8 @@
 import type { BehaviourDef, Entity, Vec2 } from '../../types';
 import { TICK_RATE } from '../../types';
 import { isShut, looksDangerous, sway, thingDef } from '../../content';
+import { freeSteed } from '../steeds';
+import { wronged } from '../groupGoods';
 import { type Senses, busy, go, goVia } from './senses';
 
 type Way<K extends BehaviourDef['do']> = Extract<BehaviourDef, { do: K }>;
@@ -44,6 +46,11 @@ function thank(s: Senses, food: Entity): void {
 export function amble(s: Senses, b: Way<'amble'>): boolean {
   if (busy(s, 'amble', 'goto')) return true;
   const to = s.seen.find((o) => o.e.player && !o.provoked && o.feeling >= b.trust && o.d < b.within && o.d > b.near);
+  // Fed into it, a led beast is whoever's hand it eats from.
+  if (to && s.me.ai.keeper !== undefined) {
+    wronged(s.ctx, s.me, to.e);
+    freeSteed(s.ctx, s.me);
+  }
   return !!to && s.ctx.rng.chance(b.chance) && goVia(s, 'goto', to.e.pos, to.e.z);
 }
 

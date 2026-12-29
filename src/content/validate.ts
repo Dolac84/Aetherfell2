@@ -337,6 +337,9 @@ export function validateContent(c: Content): string[] {
     for (const j of g.journeys) need(j in c.journeys, w, `journey '${j}'`);
     for (const p of g.pitch ?? []) need(p.thing in c.things, w, `thing '${p.thing}'`);
     for (const h of g.homes) need(h in c.sites, w, `site '${h}'`);
+    if (g.realm) need(g.realm in c.realms, w, `realm '${g.realm}'`);
+    for (const t of [g.marks?.thing, g.marks?.down, g.leads?.thing]) if (t) need(t in c.things, w, `thing '${t}'`);
+    if (g.marks) need(g.marks.strays in c.journeys, w, `journey '${g.marks.strays}'`);
     if (g.ship) {
       need(g.ship.thing in c.things, w, `thing '${g.ship.thing}'`);
       for (const p of g.ship.posts) need(p in c.crewPosts, w, `crew post '${p}'`);
@@ -355,6 +358,7 @@ export function validateContent(c: Content): string[] {
     for (const n of [t.note, t.fails]) if (n) need(n in c.places, w, `place note '${n}'`);
     if (t.raid) need(c.raids.some((r) => r.name === t.raid), w, `raid '${t.raid}'`);
     for (const s of t.sites ?? []) need(s in c.sites, w, `site '${s}'`);
+    if (t.digs) need(t.digs.loot in c.loot, w, `loot '${t.digs.loot}'`);
     for (const p of t.prey ?? []) need(p in c.groups, w, `group '${p}'`);
   }
   for (const [k, q] of Object.entries(c.quests)) {

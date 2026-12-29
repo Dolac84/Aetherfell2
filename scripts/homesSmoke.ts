@@ -11,7 +11,7 @@ import { shunned } from '../src/sim/social/law';
 import { isTowed } from '../src/sim/towed';
 import { goodsOf } from '../src/sim/stores';
 import { onLand } from '../src/sim/homes';
-import type { Entity, Group, Quest, SimContext } from '../src/types';
+import type { Entity, Group, Groups, Quest, SimContext } from '../src/types';
 
 const { sim, me } = world();
 const s = sim.state;
@@ -98,7 +98,8 @@ if (ruin && town) {
     return n;
   };
   const n0 = food();
-  const G = (s.groups ??= { list: [], next: 0 });
+  let G: Groups = { list: [], next: 0 };
+  onLand(ctx, (up) => { G = up.state.groups ?? G; });
   check('the land\'s groups are still on the road', G.list.length > 0, `${G.list.length}`);
   const haul: Group = { id: G.next++, kind: 'caravan', name: 'Test Carts', home: { ...(v?.pos ?? me.pos) }, needs: { trade: 1, rest: 0 }, journey: 'haul', stage: 'out', from: { ...(v?.pos ?? me.pos) }, to: { ...(v?.pos ?? me.pos) }, start: s.tick - 100, end: s.tick - 1, target: v?.id ?? 0, cargo: [{ id: 'plank', count: 9 }] };
   let told = false;
