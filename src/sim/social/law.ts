@@ -160,7 +160,7 @@ function judge(ctx: SimContext, doer: Entity, did: string, row: CrimeDef, place:
   // Nobody to fetch and no fine to pay: blood is answered by everyone near.
   if (loc && !guarded) {
     if (row.on === 'kill' || row.cherished) turnWatch(ctx, loc, doer, w, true);
-  } else if (loc) summon(ctx, loc, doer, (owed(ctx, place, name) ?? 0) + fine);
+  } else if (loc) summon(ctx, loc, doer);
 }
 
 /** Someone who is not a traveller has no slate to pay: the witness and the place's watch near by (`all`: everyone of it) turn on them. */
@@ -187,17 +187,16 @@ function callWatch(ctx: SimContext): void {
       if (!p?.player) continue;
       const own = b.wanted[p.player.name];
       const as = own ? undefined : takenFor(ctx, b, p);
-      const fine = own ?? b.wanted[as ?? ''];
-      if (!fine || Math.hypot(p.pos.x - loc.pos.x, p.pos.y - loc.pos.y) > loc.radius + content.rules.law.call) continue;
+      if (!(own ?? b.wanted[as ?? '']) || Math.hypot(p.pos.x - loc.pos.x, p.pos.y - loc.pos.y) > loc.radius + content.rules.law.call) continue;
       // Paid this tick: the ledger hears of it only when the place queue runs.
       if (state.queues.places.some((q) => q.what === 'paid' && q.place === loc.id && q.by === (as ?? p.player?.name))) continue;
-      summon(ctx, loc, p, fine, as);
+      summon(ctx, loc, p, as);
     }
   }
 }
 
 /** Every guard of the place within `call` metres of the traveller who would know them (by face, or by the look they were told of) sets out to stop them; one still on the way who no longer would gives up. `as`: whom they are taken for. */
-function summon(ctx: SimContext, loc: Location, p: Entity, fine: number, as?: string): void {
+function summon(ctx: SimContext, loc: Location, p: Entity, as?: string): void {
   const { state, content } = ctx;
   const L = content.rules.law;
   if (sheltered(content, p)) return;
@@ -207,7 +206,7 @@ function summon(ctx: SimContext, loc: Location, p: Entity, fine: number, as?: st
     const known = as !== undefined || knownTo(ctx, g, p);
     if (!known && ai.arrest?.who === p.id && !ai.arrest.said && !ai.arrest.order) delete ai.arrest;
     if (!known || ai.arrest?.who === p.id || (ai.feels?.[p.id] ?? 0) < -0.5) continue;
-    ai.arrest = { who: p.id, fine, until: state.tick + Math.round(L.wait * 20), ...(as === undefined ? {} : { as }) };
+    ai.arrest = { who: p.id, until: state.tick + Math.round(L.wait * 20), ...(as === undefined ? {} : { as }) };
     ai.think = 0;
   }
 }
@@ -249,12 +248,13 @@ function watchOwed(ctx: SimContext, npc: Entity, pl: Entity): number {
   return slateOf(ctx, npc, pl)?.fine ?? 0;
 }
 
-function slateOf(ctx: SimContext, npc: Entity, pl: Entity, owned = false): { name: string; fine: number } | undefined {
+/** Whose slate a guard holds a traveller to, and what is on it now. `owned`: the traveller owns up to it, known or not. */
+export function slateOf(ctx: SimContext, npc: Entity, pl: Entity, owned = false): { name: string; fine: number } | undefined {
   if (!npc.npc || !pl.player || !ctx.content.rules.law.watch.includes(npc.npc.role)) return undefined;
   const b = bookOf(ctx, npc);
   const own = b?.wanted?.[pl.player.name];
   if (own) return owned || knownTo(ctx, npc, pl) ? { name: pl.player.name, fine: own } : undefined;
-  const as = takenFor(ctx, b, pl);
+  const as = (npc.ai?.arrest?.who === pl.id ? npc.ai.arrest.as : undefined) ?? takenFor(ctx, b, pl);
   return as === undefined ? undefined : { name: as, fine: b?.wanted?.[as] ?? 0 };
 }
 
@@ -344,8 +344,8 @@ export function forFriend(ctx: SimContext, npc: Entity, pl: Entity, action: 'pay
     ctx.state.queues.places.push({ place: loc.id, what: 'pointed', by: pl.player.name });
   }
   for (const g of ctx.query.near(f.pos.x, f.pos.y, ctx.content.rules.law.call)) if (g.npc?.locationId === loc.id && ctx.content.rules.law.watch.includes(g.npc.role)) knowFace(g, f);
-  if (npc.ai && npc.ai.arrest?.who !== f.id) [npc.ai.arrest, npc.ai.think] = [{ who: f.id, fine, until: ctx.state.tick + Math.round(ctx.content.rules.law.wait * 20) }, 0];
-  summon(ctx, loc, f, fine);
+  if (npc.ai && npc.ai.arrest?.who !== f.id) [npc.ai.arrest, npc.ai.think] = [{ who: f.id, until: ctx.state.tick + Math.round(ctx.content.rules.law.wait * 20) }, 0];
+  summon(ctx, loc, f);
   return fillText(known ? T.known : T.pointed, { who });
 }
 

@@ -301,7 +301,7 @@
   Judged for anyone with a voice who is not its own folk (on its side), its watch or an open foe, only if a townsperson
   sees it (`seenBy`: range `see`, ×`dark` at night, clear line). Seen: the witness cries (`talk.law.cry[deed]`) and keeps
   the news; a traveller's deed goes on the record, `wanted` adds `fine` (or `worth` × value) and guards within `call` get
-  `ai.arrest` (pay or fight); anyone else's turns the witness and the watch on them (feels). The same deed by the same hand
+  `ai.arrest` (pay or fight; the sum is always read from `wanted`, `slateOf`); anyone else's turns the witness and the watch on them (feels). The same deed by the same hand
   within `hush` ticks is a spree: only the fine grows (row `again`). Check: `deedSmoke`. Unseen: `slain` only. `payFine` (talk) squares it. Other towns learn only from news (`heard` rows) and bands with
   `word` trips (`passWord`); a heard row's `bounty` is then owed there too, so its watch comes to collect (a price on your
   head travels with the news). A guard you owe always hears you out. The party's `standing` in a town feeds `regard`

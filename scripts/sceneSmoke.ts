@@ -6,6 +6,7 @@ import type { DialogueOption, Entity, SceneKind, SimContext, SimEvent } from '..
 import type { Simulation } from '../src/sim';
 import { act } from '../src/sim/acting';
 import { surrender } from '../src/sim/surrender';
+import { bookHere } from '../src/sim/homes';
 import { speakTo } from '../src/sim/scenes';
 import { markScore } from '../src/sim/scoreMarks';
 import { CUBE, STONE } from './matterKit';
@@ -152,8 +153,24 @@ function play(where: string, cells: boolean): void {
   // The watch with a fine to take.
   g.clear();
   const guard = g.ctx.spawn('guard', g.spot.x + 6, g.spot.y, { z: g.high, prevZ: g.high });
-  guard.ai!.arrest = { who: me.id, fine: 7, place: 0, until: sim.state.tick + 2000 } as NonNullable<typeof guard.ai>['arrest'];
-  check(`${where}: the watch stops you and names the fine`, g.scene('arrest', 300) && !!me.player?.dialogue?.text.includes('7'), `${guard.ai?.mode}/${guard.ai?.doing} ${me.player?.scene?.kind}`);
+  const town = sim.state.locations.find((l) => l.id >= 0)!;
+  const book = bookHere(sim.state, CONTENT, town);
+  const name = me.player!.name;
+  guard.npc = { name: 'Guard', role: 'guard', home: { ...g.spot }, haunts: {}, locationId: town.id, questId: null, stock: [] };
+  book.wanted = { [name]: 7 };
+  guard.ai!.arrest = { who: me.id, until: sim.state.tick + 2000 };
+  g.step(1);
+  // Another deed while they are on their way.
+  book.wanted[name] = 179;
+  const met = g.scene('arrest', 300);
+  const asked = [me.player?.dialogue?.text, me.player?.scene?.sub, me.player?.dialogue?.options.find((o) => o.action === 'payFine')?.label];
+  check(`${where}: the watch stops you: words, heading and offer all name the whole debt`, met && asked.every((s) => s?.match(/\d+/)?.[0] === '179'), `${guard.ai?.mode}/${guard.ai?.doing} ${asked.join(' | ')}`);
+  addItem(bagOf(me), COIN, 200);
+  const purse = countItem(bagOf(me), COIN);
+  g.answer((o) => o.action === 'payFine');
+  check(`${where}: paying takes just that and clears it all`, purse - countItem(bagOf(me), COIN) === 179 && !book.wanted?.[name] && !guard.ai?.arrest, `${purse} -> ${countItem(bagOf(me), COIN)} ${JSON.stringify(book.wanted)}`);
+  guard.ai!.arrest = { who: me.id, until: sim.state.tick + 2000 };
+  check(`${where}: nothing owed, a guard still on the way stands down`, g.step(40, {}, () => !guard.ai?.arrest) && !me.player?.scene);
   delete guard.ai!.arrest;
   g.step(1);
   check(`${where}: let off (a friend paid), the watch's words are over`, !me.player?.dialogue && !me.player?.scene, `${me.player?.scene?.kind}`);

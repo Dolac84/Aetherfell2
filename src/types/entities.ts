@@ -209,8 +209,8 @@ export interface AiData {
   /** Standing over traveller `who` for a toll until tick `until`; the `lead` does the talking (sim/ai/demanding.ts). Those it has weighed doing so to. */
   demand?: { who: number; until: number; lead?: true; said?: true };
   asked?: number[];
-  /** The watch: come to traveller `who`, who owes their place `fine` silver, until tick `until` (then fight them); `said` once it has told them. */
-  arrest?: { who: number; fine: number; until: number; said?: true; /** Told to take off what they wear, or to be gone from where they stand (talk.law.orders), not for a deed. */ order?: 'colours' | 'grounds'; /** Taken for this one, whom they look like. */ as?: string };
+  /** The watch: come to traveller `who`, who owes their place (how much is only ever on its record, `PlaceBook.wanted`), until tick `until` (then fight them); `said` once it has told them. */
+  arrest?: { who: number; until: number; said?: true; /** Told to take off what they wear, or to be gone from where they stand (talk.law.orders), not for a deed; defied, it costs `fine`. */ order?: 'colours' | 'grounds'; fine?: number; /** Taken for this one, whom they look like. */ as?: string };
   /** Faces they would know whatever they wear (entity ids, sim/looks.ts). */
   faces?: number[];
   /**

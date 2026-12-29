@@ -8,7 +8,7 @@ import { quit } from '../routed';
 import { heatOf, journal, know, lineOf, markScore, noteOf, placeBy } from '../scoreMarks';
 import { surrender } from '../surrender';
 import { captive, captiveView } from './captiveTalk';
-import { lawOptions } from './law';
+import { lawOptions, slateOf } from './law';
 import { parleyView } from './parley';
 
 interface Opening {
@@ -73,11 +73,11 @@ const OPENINGS: Readonly<Record<SceneKind, (ctx: SimContext, e: Entity, pl: Enti
     return { view: captive(e) ? captiveView(ctx, e, pl, plea) : viewOf(ctx, e, 'beaten', plea, [opt('spare', M.ask.spare), leave(M.ask.leave)]), sub: M.sub };
   },
   arrest(ctx, e, pl) {
-    const a = e.ai?.arrest;
-    if (!a) return null;
+    const fine = e.ai?.arrest && slateOf(ctx, e, pl, true)?.fine;
+    if (!fine) return null;
     const A = ctx.content.scenes.arrest;
-    const text = fillText(pick(ctx, ctx.content.talk.law.stop), { fine: a.fine });
-    return { view: viewOf(ctx, e, 'hostile', text, [...lawOptions(ctx, e, pl), leave(A.leave)]), sub: fillText(A.sub, { fine: a.fine }) };
+    const text = fillText(pick(ctx, ctx.content.talk.law.stop), { fine });
+    return { view: viewOf(ctx, e, 'hostile', text, [...lawOptions(ctx, e, pl), leave(A.leave)]), sub: fillText(A.sub, { fine }) };
   },
   holdUp(ctx, e, pl) {
     const H = ctx.content.scenes.holdUp;

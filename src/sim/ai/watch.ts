@@ -2,6 +2,7 @@
 import type { BehaviourDef, Creature, SimContext } from '../../types';
 import { KEEPERS, coloursOf, isNight, keptDoorNear, sway } from '../../content';
 import { type Senses, go, goVia } from './senses';
+import { homeBook } from '../homes';
 import { knowFace } from '../looks';
 import { speakTo } from '../scenes';
 import { sheltered } from '../wards';
@@ -48,7 +49,8 @@ export function arrest(s: Senses, b: Extract<BehaviourDef, { do: 'arrest' }>): b
   }
   const T = ctx.content.talk.law;
   const O = a.order ? T.orders[a.order] : undefined;
-  if (!a.order && sheltered(ctx.content, who)) {
+  // Squared some other way (with a guard elsewhere in town, by a friend): nothing left to take.
+  if (!a.order && (sheltered(ctx.content, who) || !homeBook(ctx.state, ctx.content, me)?.wanted?.[a.as ?? who.player?.name ?? ''])) {
     delete me.ai.arrest;
     return false;
   }
