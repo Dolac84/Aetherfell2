@@ -204,8 +204,10 @@ export class Particles implements FireSink, MoteSink, SpellSink {
       case 'trapSprung':
         // The floor breathes fire: a ring of flame rolling outwards.
         {
-          const d = fx('trapFire');
-          const z = state.entities.get(e.entity)?.z ?? 0;
+          const trap = state.entities.get(e.entity);
+          const own = trap && thingDef(CONTENT, trap.def).contact?.fx;
+          const d = fx(own ?? 'trapFire');
+          const z = (trap?.z ?? 0) + (own ? 0.9 : 0);
           for (let i = 0; i < d.count; i++) {
             const a = Math.random() * Math.PI * 2;
             const sp = d.speed * (0.4 + Math.random() * 0.6);
@@ -232,6 +234,9 @@ export class Particles implements FireSink, MoteSink, SpellSink {
         break;
       case 'impact':
         this.play(fx('impact'), e.x, e.y, e.z, 1 + e.strength * 3);
+        break;
+      case 'living':
+        this.play(fx(`living.${e.act}`), e.x, e.y, e.z + 0.25);
         break;
       case 'stoked':
         this.play(fx('stoked'), e.x, e.y, e.z + 0.35);

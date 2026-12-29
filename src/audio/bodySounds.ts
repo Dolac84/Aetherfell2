@@ -6,6 +6,7 @@ import { handTaken } from '../content/picking';
 import { CONTENT, itemDef, rainAt, thingDef, spellFor } from '../content';
 import { brush, burstSpell, castSpell, creak, cry, effectBurst, crowded, fatigue, hashString, individual, jit, heldFast, lutePhrase, nockArrow, personVoice, pluck, rustle, scythe, rint, rnd, speak, speciesVoice, step, strike, swing, twang } from './sfx';
 
+import { LIVING_SOUNDS, webCaught } from './sfx/deepCalls';
 import type { Struck, SwingOpts } from './sfx';
 import { bookOpens, bookShuts } from './bookSounds';
 import { clink } from './poseSounds';
@@ -210,12 +211,21 @@ export function bodySounds(a: GameAudio, ev: SimEvent, state: SimState, localId:
       e.burst(out, t + 0.08, jit(0.6, 0.2), 0.12, 'lowpass', jit(ev.on ? 260 : 340, 0.15), { to: 90, attack: 0.05 });
       break;
     }
+    case 'living': {
+      const out = a.at(ev.x, ev.y, 26, ev.z);
+      if (out) LIVING_SOUNDS[ev.act](e, out, t);
+      break;
+    }
     case 'trapSprung': {
       const out = a.at(ev.x, ev.y);
       if (!out) break;
       // The click of the plate, then whatever the trap does (its effects, like a spell's burst).
       const trap = state.entities.get(ev.entity);
       const def = trap ? thingDef(CONTENT, trap.def) : null;
+      if (def?.contact?.holds) {
+        webCaught(e, out, t);
+        break;
+      }
       strike(e, out, t, a.thing(trap), { strength: 0.4, mass: 5, weapon: 'pierce' });
       if (def?.contact) effectBurst(e, out, t + jit(0.06, 0.3), CONTENT, def.contact.effects, def.contact.radius);
       else e.burst(out, t + 0.06, jit(1.1, 0.15), 0.4, 'lowpass', jit(600, 0.15), { to: 140, attack: 0.04 });

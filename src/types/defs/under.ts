@@ -78,6 +78,8 @@ export interface UnderBiomeDef {
   /** Chance a passage between two neighbouring halls is open. */
   link: number;
   rubble?: { tile: string; chance: number };
+  /** What grows on its floors in patches (`share` of the ground, thinning to their edges). */
+  grows?: { tile: string; share: number };
   /** Doors where corridors meet halls: this share of mouths, and of those this share locked (`lockedDeep` at full depth). */
   doors?: { tile: string; chance: number; locked: number; lockedTile: string; lockedDeep?: number; linked?: readonly LinkedDoorDef[] };
   /** Its air: warmth 0..1 (as the land's: under the breath line it is cold) and dampness 0..1 (a damp cold bites like a soaking). Unset: the realm's `lattice.air`. */

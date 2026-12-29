@@ -6,7 +6,8 @@ import { siteSpot } from '../src/sim/world/sites';
 import { foodIn, storesOf } from '../src/sim/stores';
 import type { Entity } from '../src/types';
 
-const { sim, me } = world();
+// A ruin with several households: one lone family by a doorstep leaves the routine to chance.
+const { sim, me } = world(7);
 const seed = sim.state.seed;
 const land = landOf(seed);
 let ruin: { cx: number; cy: number } | null = null;
@@ -45,9 +46,12 @@ if (ruin) {
   const start = new Map(here.map((e) => [e.id, { x: e.pos.x, y: e.pos.y }]));
   sim.state.weather.time = 0.3;
   let errands = 0;
+  // Cut beds grow back in minutes: the fewest that stood at any time tells whether they were cut.
+  let least = caps0;
   for (let k = 0; k < 150; k++) {
     run(sim, 40);
     errands += folk().filter((e) => e.errand).length;
+    least = Math.min(least, bedsBy(capsKind));
   }
   const moved = folk().filter((e) => {
     const s = start.get(e.id);
@@ -57,9 +61,12 @@ if (ruin) {
   check('they stay below (no errand takes them up to the land)', errands === 0, `${errands}`);
   // Dusk: they keep to their door and its beds.
   sim.state.weather.time = 0.75;
-  for (let k = 0; k < 55; k++) run(sim, 40);
+  for (let k = 0; k < 55; k++) {
+    run(sim, 40);
+    least = Math.min(least, bedsBy(capsKind));
+  }
   const capsIn = (): number => foodIn(CONTENT, storesOf(sim.state, CONTENT, id)[0]?.stored ?? []) + folk().reduce((a, e) => a + (e.actor?.inventory.filter((st) => st.id === 'caveCaps').reduce((b, st) => b + st.count, 0) ?? 0), 0);
-  check('they cut the ripe caps by hand: fewer stand, caps go into their bags and the store', bedsBy(capsKind) < caps0 && capsIn() > 0, `${caps0} -> ${bedsBy(capsKind)} beds, ${capsIn()} caps carried`);
+  check('they cut the ripe caps by hand: fewer stand, caps go into their bags and the store', least < caps0 && capsIn() > 0, `${caps0} -> ${least} beds, ${capsIn()} caps carried`);
   const had = capsIn();
   for (const e of folk()) if (e.actor?.sheet.needs) e.actor.sheet.needs.hunger = 0.95;
   for (let k = 0; k < 20; k++) run(sim, 40);

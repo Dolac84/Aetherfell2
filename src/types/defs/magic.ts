@@ -258,6 +258,10 @@ export interface StatusDef {
   slows?: number;
   /** It sees this share as far (a brain's senses; a traveller's view narrows by content/screenFeel.ts). */
   sight?: number;
+  /** Shut up tight: what hunts loses interest in it unless it has been hurt by it. */
+  shut?: true;
+  /** Round: a shove takes it as if it weighed this share, it rolls on far, and knocks down what it meets (sim/ecology/rolling.ts). */
+  rolls?: number;
   /** Its feet drag: the limp's look and sound. */
   limps?: true;
   /** Taken again while it lasts, this comes on as well (a second draught on top of the first). */

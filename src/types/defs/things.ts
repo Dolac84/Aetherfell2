@@ -300,7 +300,18 @@ export interface ThingDef {
   /** Effects and loot when it breaks or dies. */
   onDestroy?: Partial<Burst> & { loot?: LootId };
   /** Effects on whatever steps on it (traps). Fires a burst around itself, then rests. */
-  contact?: Burst & { minMass: number; cooldown: number; reach: number };
+  contact?: Burst & {
+    minMass: number; cooldown: number; reach: number;
+    /** What it throws up as it goes off (an effects burst id; default `trapFire`). */
+    fx?: string;
+    /**
+     * Holds whoever touches it (a web): `status` for `ticks` x (`strong` / its weight - 1), at most `most`; one of `strong` kg or more
+     * tears it down. `spares` go through it unhindered. Each catch strains it by the weight.
+     */
+    holds?: { status: string; ticks: number; strong: number; most: number; spares: ThingId[] };
+  };
+  /** What it wraps its kills in: their things go into this instead of falling loose. */
+  wraps?: ThingId;
   /**
    * Works what it is linked to (`Entity.link`) by `signal`s on the effect queue. `press`: on while something of at least
    * `minMass` kg (a body, a dropped stone, a heaved crate) lies within `reach` m (a plate); `pull`: flipped by a hand (the
@@ -353,7 +364,7 @@ export interface ThingDef {
   /** Talks with a voice (people): how it sounds and which bark lines it reacts with (types/defs/speech.ts). */
   speech?: SpeechDef;
   /** Creature voice gesture (calls, growls, cries); `squeal` never calls out, only screams when hurt. Voiceless swimmers are heard by what they do to the water (`thrash`). */
-  voice?: 'howl' | 'bleat' | 'grunt' | 'chirp' | 'caw' | 'bark' | 'squeal' | 'bellow' | 'neigh' | 'roar' | 'rasp' | 'click' | 'thrash';
+  voice?: 'howl' | 'bleat' | 'grunt' | 'chirp' | 'caw' | 'bark' | 'squeal' | 'bellow' | 'neigh' | 'roar' | 'rasp' | 'click' | 'thrash' | 'creak' | 'chitter';
   /** Goes on four feet, on hooves or paws: how its steps sound (none: two feet or boots). */
   tread?: 'hoof' | 'paw';
   /** Bleeds when hit (blood particles). */

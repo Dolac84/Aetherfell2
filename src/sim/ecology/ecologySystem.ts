@@ -4,12 +4,14 @@ import type { Entity, SimContext, SimState, SimSystem, SiteDef } from '../../typ
 import { CHUNK_SIZE, TICK_RATE, unpackKey } from '../../types';
 import { biomeShare, biomeTop, feelingOf, hash3, isDark, isFollower, seasonOf, soakAt, sway as swayFeeling, thingDef } from '../../content';
 import { liveNeeds } from './needs';
+import { feedGround } from './afterDeath';
+import { bowl } from './rolling';
 import { startle } from './startle';
 import { angle } from './angling';
 import { shoalsNear, showShoals, waterAt } from '../shoals';
 import { getAway } from '../rivalKeep';
 import { giftAt, ripeOf } from '../hearts';
-import { herdLeft, herdTake, isHerd } from '../herds';
+import { herdLeft, herdShare, herdTake, isHerd } from '../herds';
 
 /**
  * Each person's own feelings (`ai.feels`, over what their side feels): whoever hurts them is liked less, and whoever
@@ -70,6 +72,8 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
     }
   }
   personalFeelings(ctx);
+  feedGround(ctx);
+  bowl(ctx);
   startle(ctx);
   angle(ctx);
   showShoals(ctx);
@@ -117,7 +121,7 @@ export const ecologySystem: SimSystem = (ctx: SimContext) => {
       let k = 0;
       const roll = (): number => hash3(state.tick, hi * 64 + k++, pi, state.seed);
       const range = (lo: number, top: number): number => lo + roll() * (top - lo);
-      const cap = (night ? h.night : h.day) * (h.seasons?.[season] ?? 1);
+      const cap = (night ? h.night : h.day) * (h.seasons?.[season] ?? 1) * (h.needs || h.hunted ? herdShare(ctx, h.thing, p.pos.x, p.pos.y) : 1);
       if (cap < 0.1) continue;
       let count = 0;
       for (const o of ctx.query.near(p.pos.x, p.pos.y, H.far[1])) if (o.def === h.thing) count++;

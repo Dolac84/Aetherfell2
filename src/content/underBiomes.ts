@@ -28,8 +28,8 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
       { weight: 3, pillars: { tile: 'ruinWall', every: 3 } },
       { weight: 1, scatter: [{ thing: 'altar', chance: 1, at: 'middle' }, { thing: 'candles', chance: 0.8, at: 'corner' }, { thing: 'candles', chance: 0.8, at: 'corner' }] },
       { weight: 1, scatter: [{ thing: 'weaponRack', chance: 0.9, at: 'wall', robbed: 0.65 }, { thing: 'weaponRack', chance: 0.6, at: 'wall', robbed: 0.65 }, { thing: 'crate', chance: 0.6, at: 'corner' }] },
-      { weight: 2, gallery: 'flagstone', scatter: [{ thing: 'raider', chance: 0.3, at: 'any' }] },
-      { weight: 3, tiers: { levels: 3, height: 4, deck: 'flagstone', holes: 0.03 }, scatter: [{ thing: 'raider', chance: 0.4, at: 'any' }, { thing: 'urn', chance: 0.6, at: 'corner' }] },
+      { weight: 2, gallery: 'flagstone', scatter: [{ thing: 'raider', chance: 0.12, at: 'any' }] },
+      { weight: 3, tiers: { levels: 3, height: 4, deck: 'flagstone', holes: 0.03 }, scatter: [{ thing: 'raider', chance: 0.15, at: 'any' }, { thing: 'urn', chance: 0.6, at: 'corner' }] },
       { weight: 1, sink: 1.5, scatter: [{ thing: 'bonePile', chance: 0.8, at: 'any' }, { thing: 'bonePile', chance: 0.6, at: 'any' }] },
     ],
     scatter: [
@@ -55,6 +55,7 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
     corridor: { half: 1, height: 4 },
     link: 0.8,
     rubble: { tile: 'stalagmite', chance: 0.03 },
+    grows: { tile: 'wildCaps', share: 0.2 },
     rooms: [
       { weight: 3 },
       { weight: 2, pillars: { tile: 'stalagmite', every: 2 } },
@@ -62,7 +63,7 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
       { weight: 2, sink: 1.2, pool: true },
       { weight: 1, scatter: [{ thing: 'campfire', chance: 1, at: 'middle' }, { thing: 'crate', chance: 0.8, at: 'any' }, { thing: 'raider', chance: 0.7, at: 'any' }, { thing: 'raider', chance: 0.4, at: 'any' }, { thing: 'stash', chance: 0.5, at: 'corner' }] },
     ],
-    scatter: [{ thing: 'bonePile', chance: 0.4, at: 'any' }, { thing: 'torch', chance: 0.25, at: 'any' }, { thing: 'wolf', chance: 0.25, at: 'any', shallow: 0.3 }, { thing: 'paleHunter', chance: 0.3, at: 'any', deep: 0.55 }, { thing: 'seep', chance: 0.6, at: 'any' }],
+    scatter: [{ thing: 'bonePile', chance: 0.4, at: 'any' }, { thing: 'torch', chance: 0.25, at: 'any' }, { thing: 'wolf', chance: 0.25, at: 'any', shallow: 0.12 }, { thing: 'paleHunter', chance: 0.3, at: 'any', deep: 0.55 }, { thing: 'seep', chance: 0.6, at: 'any' }],
   },
   crypts: {
     name: 'the crypts',
@@ -106,6 +107,7 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
     corridor: { half: 1, height: 4 },
     link: 0.7,
     rubble: { tile: 'rubble', chance: 0.06 },
+    grows: { tile: 'wildCaps', share: 0.09 },
     rooms: [
       { weight: 3, pillars: { tile: 'timberProp', every: 3 } },
       { weight: 2, scatter: [{ thing: 'crate', chance: 1, at: 'any' }, { thing: 'barrel', chance: 0.8, at: 'any' }, { thing: 'oilBarrel', chance: 0.8, at: 'corner' }, { thing: 'oilBarrel', chance: 0.5, at: 'corner' }] },
@@ -159,6 +161,7 @@ export const UNDER_BIOMES: Record<string, UnderBiomeDef> = {
     corridor: { half: 1, height: 4 },
     link: 0.75,
     rubble: { tile: 'stalagmite', chance: 0.02 },
+    grows: { tile: 'wildCaps', share: 0.24 },
     rooms: [
       { weight: 3, sink: 1.6, pool: true },
       { weight: 1 },

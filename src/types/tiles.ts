@@ -92,6 +92,8 @@ export interface TileInfo {
   readonly sway?: number;
   /** Kind of grass standing on it as single blades (content/tallGrass.ts). */
   readonly blades?: string;
+  /** Ground that blood feeds where no sun comes: what this becomes where something dies on it (sim/ecology/rot.ts). */
+  readonly feeds?: TileKind;
   /** Damage it takes before it breaks when struck (after the material's resistance). None = it cannot be broken by blows. */
   readonly durability?: number;
   /** What it becomes when it breaks (a door becomes a plank floor). */

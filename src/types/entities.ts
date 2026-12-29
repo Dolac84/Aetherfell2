@@ -161,6 +161,8 @@ export interface AiData {
   /** Ticks until the next decision. */
   think: number;
   home: Vec2;
+  /** It strings webs: when it last laid one, and where the next goes. */
+  spun?: { at: number; next?: { x: number; y: number; angle: number } };
   /** Waypoints still to walk after `goal`, from the path finder (sim/ai/paths.ts); dropped when another plan takes over. */
   path?: Vec2[];
   /** Where that found way is meant to lead in the end (it may stop short when the way is long). */
@@ -356,6 +358,8 @@ export interface Entity {
   towedBy?: number;
   /** Who last threw it (credited for what it breaks). */
   thrownBy: number | null;
+  /** Something loose: whose hand it last left (a beast that eats it warms to them, sim/ai/foraging.ts). */
+  gift?: number;
   /** Who lit the fire that last heated it (credited if it burns to death, and for what it sets alight). */
   litBy?: number;
   /** A loose item still burning where it fell (sim/heldReact.ts). */

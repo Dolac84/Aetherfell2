@@ -14,6 +14,8 @@ import { cover, giveUp, lure, mend, yielded } from './wiles';
 import { errand, sate, seek } from './needsWays';
 import { flock, spook } from './flocking';
 import { bites, dive, feed, haul, prowl, ram, scent } from './swimming';
+import { amble, curl, forage } from './foraging';
+import { spin } from './weaving';
 import { breach, kindle, march, rob } from './raiding';
 import { boardWith } from './crewing';
 import { cutLoose, led, shed } from './captive';
@@ -260,6 +262,11 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
   },
 
   track,
+
+  forage,
+  amble,
+  curl,
+  spin,
 
   lurk(s, b) {
     if (busy(s, 'lurk', 'wander')) return true;

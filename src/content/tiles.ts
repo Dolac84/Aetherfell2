@@ -48,6 +48,8 @@ export interface TileEntry {
   breaksInto?: string;
   /** It turns into another tile (by id) by itself after some minutes. */
   later?: TileLater<string>;
+  /** Where something bleeds to death on it out of the sun, it becomes this (by id). */
+  feeds?: string;
   /** 0..1: how hot it is to stand on (1 burns, rules.touch). */
   hot?: number;
   /** What breaking it drops, over its material's own yield. */
@@ -141,8 +143,8 @@ const BASE: Record<string, TileEntry> = {
   darkPlanks: { durability: 140, breaksInto: 'road', name: 'oak boards', floor: 'darkPlanks', wall: 'darkPlanks', material: 'wood', flammability: 0.06, fuel: 140, far: [88, 60, 40] },
   rushFloor: { durability: 40, breaksInto: 'road', name: 'rush-strewn earth', floor: 'rushes', material: 'grass', flammability: 0.4, fuel: 60, far: [138, 116, 74] },
   setts: { name: 'setts', floor: 'setts', material: 'stone' },
-  gravel: { durability: 20, breaksInto: 'gravel', yield: { loot: 'yield.gravel', tool: 'dig', skill: 'labour', without: 0 }, name: 'gravel', floor: 'gravel', material: 'stone' },
-  mud: { durability: 14, breaksInto: 'mud', yield: { loot: 'yield.clay', tool: 'dig', skill: 'labour', without: 0 }, name: 'mud', floor: 'mud', material: 'earth' },
+  gravel: { feeds: 'rotBed', durability: 20, breaksInto: 'gravel', yield: { loot: 'yield.gravel', tool: 'dig', skill: 'labour', without: 0 }, name: 'gravel', floor: 'gravel', material: 'stone' },
+  mud: { feeds: 'rotBed', durability: 14, breaksInto: 'mud', yield: { loot: 'yield.clay', tool: 'dig', skill: 'labour', without: 0 }, name: 'mud', floor: 'mud', material: 'earth' },
   // A ship's tarred hull strakes (decked over in planks) and the sailcloth of an airship's envelope.
   hullPlank: { durability: 240, breaksInto: 'woodFloor', name: 'hull planking', floor: 'planks', wall: 'hull', material: 'wood', shape: 'block', solid: true, flammability: 0.12, fuel: 255, far: [126, 84, 52] },
   sailcloth: { durability: 30, breaksInto: 'ash', name: 'sailcloth', floor: 'canvas', wall: 'canvas', material: 'cloth', shape: 'block', solid: true, flammability: 0.6, fuel: 90, far: [214, 200, 168] },
@@ -152,7 +154,7 @@ const BASE: Record<string, TileEntry> = {
   sailBlue: { durability: 30, breaksInto: 'ash', name: 'blue sailcloth', floor: 'canvasBlue', wall: 'canvasBlue', material: 'cloth', shape: 'block', solid: true, flammability: 0.6, fuel: 90, far: [118, 140, 160] },
   // The living rock of the underworld: you cannot dig through it, nor climb over it.
   caveRock: { name: 'living rock', floor: 'rock', wall: 'rock', material: 'stone', shape: 'block', solid: true, height: 30, far: [38, 34, 40], moss: 0.5 },
-  caveFloor: { name: 'cave floor', floor: 'rock', material: 'stone', far: [52, 48, 54], moss: 0.6 },
+  caveFloor: { feeds: 'rotBed', name: 'cave floor', floor: 'rock', material: 'stone', far: [52, 48, 54], moss: 0.6 },
   peat: { durability: 16, breaksInto: 'peat', name: 'peat bog', floor: 'peat', material: 'peat', flammability: 0.2, fuel: 255 },
 };
 
@@ -218,6 +220,7 @@ function build(): { byCode: Record<TileKind, TileInfo>; ids: Record<string, Tile
       ...(e.blades ? { blades: e.blades } : {}),
       ...(e.durability !== undefined ? { durability: e.durability } : {}),
       ...(e.breaksInto !== undefined ? { breaksInto: ref(e.breaksInto) } : {}),
+      ...(e.feeds !== undefined ? { feeds: ref(e.feeds) } : {}),
       ...(e.lock ? { lock: { key: e.lock.key, into: ref(e.lock.into) ?? 0 } } : {}),
       ...(e.shape === 'door' ? { hung: shapeId(e.hung ?? 'doorPair') } : {}),
       ...(e.linked ? { linked: e.linked } : {}),

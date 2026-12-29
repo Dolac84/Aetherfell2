@@ -1,5 +1,6 @@
 // Wild calls for the voice gestures chirp (songbirds), caw (crows), bark (foxes), squeal (hares), neigh (horses), roar (bears), rasp and click (what lives in the dark), and wingbeats for anything that flies
 import type { AudioEngine } from '../engine';
+import { chitter, creak } from './deepCalls';
 import { clamp, jit, rint, rnd } from './vary';
 import type { Utterance, VoiceProfile } from './voices';
 
@@ -186,7 +187,7 @@ function thrash(e: AudioEngine, out: Out, t: number, v: VoiceProfile, what: Utte
   for (let i = rint(3, 6); i > 0; i--) e.tone(out, 'sine', rnd(220, 480), tt + rnd(0, 0.35), rnd(0.04, 0.08), lv * 0.045, { to: rnd(600, 1000), attack: 0.004 });
 }
 
-const OWN = { neigh, roar, rasp, click, thrash } as const;
+const OWN = { neigh, roar, rasp, click, thrash, creak, chitter } as const;
 
 /** True when this gesture is one of the wild calls played here. */
 export function isWild(g: VoiceProfile['gesture']): boolean {

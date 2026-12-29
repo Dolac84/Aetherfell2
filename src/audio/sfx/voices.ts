@@ -71,6 +71,8 @@ const GESTURES: Readonly<Record<Gesture, { base: number; drop: number; wave: Osc
   rasp: { base: 260, drop: 0.5, wave: 'sawtooth', mouth: 3.6, length: 0.9, calls: 'night', chatty: 0.7, cry: 0 },
   click: { base: 1500, drop: 0.15, wave: 'sine', mouth: 1.4, length: 0.5, calls: 'night', chatty: 1, cry: -8 },
   thrash: { base: 420, drop: 0.5, wave: 'sine', mouth: 1.8, length: 0.6, calls: 'never', chatty: 1, cry: 2 },
+  creak: { base: 78, drop: 0.3, wave: 'triangle', mouth: 6, length: 0.9, calls: 'day', chatty: 1.6, cry: 0 },
+  chitter: { base: 1150, drop: 0.2, wave: 'square', mouth: 2, length: 0.4, calls: 'night', chatty: 1.2, cry: 0 },
   squeal: { base: 700, drop: 1, wave: 'triangle', mouth: 1.5, length: 0.3, calls: 'never', chatty: 1, cry: -4.3 },
 };
 

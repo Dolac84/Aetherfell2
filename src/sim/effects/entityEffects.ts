@@ -9,7 +9,7 @@ import { hurtLimb, limbGone, limbSpot, limbStruck, knitLimbs, regrowLimbs } from
 import { scarred } from '../rescue';
 import { guardMiss, parryWindow, practise, worthPractice } from './guarding';
 import { runOn } from './conduct';
-import { bodyOf, dirAngle, fillText, gearEffect, itemDef, pickRegion, rowAt, statusWeakness, takeBlows, thingDef } from '../../content';
+import { bodyOf, dirAngle, fillText, gearEffect, itemDef, pickRegion, rolling, rowAt, statusWeakness, takeBlows, thingDef } from '../../content';
 
 export const PHYSICAL = new Set(['cut', 'blunt', 'pierce', 'fall']);
 
@@ -176,7 +176,7 @@ export function applyToEntity(ctx: SimContext, e: Entity, r: EffectRequest): voi
         const dx = e.pos.x - r.from.x;
         const dy = e.pos.y - r.from.y;
         const d = Math.hypot(dx, dy) || 1;
-        const k = (eff.force * scale * (blocked ? 0.4 : 1)) / Math.max(0.5, def.body.mass / 50);
+        const k = (eff.force * scale * (blocked ? 0.4 : 1)) / Math.max(0.5, (def.body.mass * (rolling(content, e.status) || 1)) / 50);
         // A shove can have its own direction (a sweep throws sideways).
         const ux = eff.angle !== undefined ? Math.cos(eff.angle) : dx / d;
         const uy = eff.angle !== undefined ? Math.sin(eff.angle) : dy / d;

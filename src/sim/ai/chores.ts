@@ -333,9 +333,11 @@ function ripeNear(ctx: SimContext, e: Entity, x: number, y: number, r: number): 
   let bd = Infinity;
   const cx = Math.floor(x);
   const cy = Math.floor(y);
+  // One blade to a bed: what a neighbour is at is left to them.
+  const taken = new Set(ctx.query.near(x, y, r + 4).flatMap((o) => (o !== e && !o.dead && o.ai?.chore?.job === 'reap' ? [`${o.ai.chore.x},${o.ai.chore.y}`] : [])));
   for (let j = -r; j <= r; j++) {
     for (let i = -r; i <= r; i++) {
-      if (!isRipe(ctx, cx + i, cy + j)) continue;
+      if (!isRipe(ctx, cx + i, cy + j) || taken.has(`${cx + i},${cy + j}`)) continue;
       const t = spotYield(ctx.content, ctx.tiles.info(cx + i + 0.5, cy + j + 0.5))?.tool;
       if (!t || !tools.has(t)) continue;
       const d = (cx + i + 0.5 - e.pos.x) ** 2 + (cy + j + 0.5 - e.pos.y) ** 2;

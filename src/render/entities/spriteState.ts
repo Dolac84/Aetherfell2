@@ -27,6 +27,11 @@ export function stateArt(def: ThingDef, e: Entity, sprite: string, spun: number)
     const id = `${sprite}${Math.round(Math.max(0, Math.min(1, f)) * (st.gauge - 1))}`;
     if (CONTENT.art[id]) return id;
   }
+  // Under a spell or a state that changes its whole shape: `shellbackCurled`.
+  for (const id in e.status) {
+    const as = `${sprite}${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+    if (CONTENT.art[as]) return as;
+  }
   if (e.on && CONTENT.art[`${sprite}On`]) return `${sprite}On`;
   return e.container?.opened && CONTENT.art[`${sprite}Open`] ? `${sprite}Open` : sprite;
 }

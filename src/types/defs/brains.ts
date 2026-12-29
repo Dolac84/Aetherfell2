@@ -1,6 +1,6 @@
 import type { BodyRegionId, GearRoll } from '../gear';
 import type { DamageKind, Effect } from '../effects';
-import type { ItemId, RealmId, RuneId, ThingId } from './ids';
+import type { ItemId, LootId, RealmId, RuneId, ThingId } from './ids';
 import type { TileKind } from '../tiles';
 import type { BiomeWeights } from '../worldgen';
 
@@ -115,6 +115,20 @@ export type BehaviourDef =
   | { do: 'play'; near: number; chance: number }
   /** Stops to graze now and then, for a while. */
   | { do: 'graze'; chance: number; ticks: [number, number] }
+  /**
+   * Eats: loose items of its food (`eats`: ids, tags or categories) within `within` metres, or with chance `chance` a think the
+   * nearest of these `tiles`, which it crops down to what they break into. A meal takes `ticks`; fed, it wants nothing for `sated` seconds.
+   */
+  | { do: 'forage'; within: number; eats: string[]; tiles?: string[]; chance: number; sated: number; ticks: [number, number] }
+  /** Ambles after one it has come to trust (`trust` or more) within `within` m, up to `near` of them, a chance a think. */
+  | { do: 'amble'; within: number; trust: number; near: number; chance: number }
+  /** Shuts itself up (status `curled`, `ticks` at a time) while one it trusts less than `trust` is within `within` m, or hurt it and is still about. */
+  | { do: 'curl'; within: number; trust: number; ticks: number }
+  /**
+   * Strings the narrowest ways within `within` m of its home with `web`s: `keep` of them, there before anyone comes by; each one lost
+   * it lays again after `rest` seconds, going there to do it. `larder`: what it has put by already.
+   */
+  | { do: 'spin'; web: ThingId; keep: number; within: number; rest: number; larder?: { thing: ThingId; count: [number, number]; loot: LootId } }
   /** Sits still in its patch and only now and then shuffles a little way. */
   | { do: 'lurk'; roam: number; chance: number }
   /** Strolls around its home. */
@@ -350,6 +364,10 @@ export interface HabitatDef {
   biomes?: BiomeWeights;
   /** Scales how many are about by season (content/year.ts ids; 1 where left out, 0 = none: asleep in its den, flown south). */
   seasons?: Readonly<Record<string, number>>;
+  /** Kinds it lives on: the fewer of them a stretch holds, the fewer it feeds of these. */
+  needs?: ThingId[];
+  /** Kinds that keep it down: with them gone from a stretch, it holds half as many again. */
+  hunted?: ThingId[];
   /** Below ground: only at least this deep, or only shallower than `shallow` (0..1: far from any way out). */
   deep?: number;
   shallow?: number;

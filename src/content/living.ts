@@ -149,12 +149,13 @@ export const BRAINS: Record<BrainId, BrainDef> = {
     // Feels rather than sees: a short reach all round, the same in the black; ears and nose do the hunting.
     senses: { sight: 3.5, dark: 1, arc: Math.PI, behind: 1, ears: 2.2, trail: 10, alarm: 0 },
     hate: -0.3,
-    startle: 34,
     behaviours: [
       { do: 'panic' },
       { do: 'fleeFire', chance: 0.4, distance: 10 },
       { do: 'retreat', below: 0.2, distance: 16 },
-      { do: 'hunt', growl: 0.1, style: STYLES.brute, sated: 200 },
+      // Meat thrown its way buys time: fed, it wants no one.
+      { do: 'forage', within: 14, eats: ['meat'], chance: 1, sated: 200, ticks: [100, 160] },
+      { do: 'hunt', growl: 0.1, style: STYLES.brute, sated: 200, spares: true },
       { do: 'heed', ticks: 900 },
       { do: 'wander', roam: 14, chance: 0.1 },
     ],
@@ -170,6 +171,7 @@ export const BRAINS: Record<BrainId, BrainDef> = {
       { do: 'avoid', within: 1, distance: 12, trust: 0.1 },
       { do: 'retreat', below: 0.8, distance: 14 },
       { do: 'grab', within: 12, keep: 3, chance: 0.8, want: 'food' },
+      { do: 'forage', within: 9, eats: [], tiles: ['wildCaps', 'caveCaps'], chance: 0.25, sated: 60, ticks: [50, 110] },
       { do: 'smash', within: 8, chance: 0.08 },
       { do: 'wander', roam: 10, chance: 0.25 },
     ],
@@ -259,18 +261,19 @@ export const BRAINS: Record<BrainId, BrainDef> = {
 
 /** Who likes whom at the start of the world. The ecology system shifts these as the party acts. */
 export const FACTIONS: Record<FactionId, FactionDef> = {
-  party: { name: 'the party', feels: { party: 1, village: 0.2, pack: -1, cabal: -0.6, brine: -1 } },
-  village: { name: 'villagers', feels: { party: 0.2, village: 1, pack: -1, cabal: -0.6, brine: -1 } },
+  party: { name: 'the party', feels: { party: 1, village: 0.2, pack: -1, cabal: -0.6, brine: -1, web: -1 } },
+  village: { name: 'villagers', feels: { party: 0.2, village: 1, pack: -1, cabal: -0.6, brine: -1, web: -1 } },
   wild: { name: 'wild animals', friendlyFire: true, feels: {} },
   pack: { name: 'wolf packs', feels: { party: -1, village: -1, wild: -0.6, pack: 1, den: -0.6, sounder: -0.6 } },
   den: { name: 'foxes', feels: { party: -0.2, village: -0.2, wild: -0.6, pack: -0.6, sounder: -0.2, den: 1 } },
   sounder: { name: 'boars', feels: { party: -0.4, village: -0.4, pack: -0.6, den: -0.4, sounder: 1 } },
-  cabal: { name: 'hedge-mages and raiders', feels: { party: -1, village: -0.8, pack: -0.2, cabal: 1, brine: -1 } },
+  cabal: { name: 'hedge-mages and raiders', feels: { party: -1, village: -0.8, pack: -0.2, cabal: 1, brine: -1, web: -1 } },
   sleuth: { name: 'bears', feels: { party: -0.4, village: -0.4, wild: -0.4, pack: -0.5, sounder: -0.3, sleuth: 1 } },
   kiln: { name: 'the fired ones', feels: { party: -1, village: -1, wild: -0.4, pack: -1, cabal: -0.8, sounder: -0.4, sleuth: -0.4, kiln: 1 } },
   mire: { name: 'fen creatures', feels: { party: -1, village: -0.5, pack: -0.3 } },
   brine: { name: 'the hunters of the sea', feels: { party: -1, village: -1, wild: -0.6, pack: -0.6, cabal: -1, brine: 1 } },
   deep: { name: 'the things of the deep', feels: { party: -1, village: -1, wild: -0.4, pack: -0.6, cabal: -0.8, deep: 1 } },
+  web: { name: 'web spinners', feels: { party: -1, village: -1, wild: -0.6, pack: -0.6, cabal: -0.8, deep: -0.6, web: 1 } },
   scorch: { name: 'jackals', feels: { party: -1, village: -0.8, wild: -0.6, pack: -0.6, cabal: -0.8, scorch: 1 } },
 };
 
@@ -298,10 +301,10 @@ const GROUNDS: HabitatDef[] = [
   { thing: 'bogToad', tiles: [Tile.Peat], seasons: { spring: 1.6, winter: 0 }, day: 2, night: 3, group: [1, 2], nightGroup: [1, 3] },
   // Under the land (realm 'underworld'), always night: each biome's own floor says who lives there.
   // Wolves den only in the caves near a way out; deeper, bands grow and the blind hunters of the dark take over.
-  { realm: 'underworld', thing: 'wolf', tiles: [T('caveFloor'), T('mud')], day: 1, night: 1, group: [1, 2], nightGroup: [1, 2], clear: 30, shallow: 0.25 },
+  { realm: 'underworld', thing: 'wolf', tiles: [T('caveFloor'), T('mud')], day: 1, night: 1, group: [1, 2], nightGroup: [1, 2], clear: 30, shallow: 0.12 },
   { realm: 'underworld', thing: 'hexer', tiles: [T('flagstone'), T('cryptFloor'), T('tiledFloor')], day: 1, night: 1, group: [1, 1], nightGroup: [1, 1], clear: 30, deep: 0.3 },
-  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 2, night: 2, group: [1, 2], nightGroup: [1, 2], clear: 30, shallow: 0.6 },
-  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 2, night: 2, group: [2, 4], nightGroup: [2, 4], clear: 30, deep: 0.6 },
+  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.8, night: 0.8, group: [1, 2], nightGroup: [1, 2], clear: 45, shallow: 0.6 },
+  { realm: 'underworld', thing: 'raider', tiles: [T('flagstone'), T('gravel')], day: 0.8, night: 0.8, group: [2, 3], nightGroup: [2, 3], clear: 45, deep: 0.6 },
   { realm: 'underworld', thing: 'paleHunter', tiles: [T('caveFloor'), T('mud'), T('cryptFloor'), T('flagstone'), T('gravel')], day: 1, night: 1, group: [1, 2], nightGroup: [1, 2], clear: 40, deep: 0.6 },
   { realm: 'underworld', thing: 'bat', tiles: [T('caveFloor'), T('mud'), T('gravel'), T('flagstone')], day: 6, night: 6, group: [3, 6], nightGroup: [3, 6] },
   { realm: 'underworld', thing: 'caveRat', tiles: [T('flagstone'), T('cryptFloor'), T('gravel'), T('tiledFloor'), T('caveFloor')], day: 3, night: 3, group: [1, 3], nightGroup: [1, 3] },

@@ -104,6 +104,11 @@
   Render eases the light between realms (`env.ts realmEase`), so the swap is unseen. Check: `passageSmoke.ts`.
 - Ways: `ThingDef.portal`, always `walk` (no way is taken by pressing a key; a save's things of kinds that left the game are left behind on load; `stairSmoke.ts`). Whole party must be within `RealmDef.gather` m. On return the
   surface catches up (<= 200 interaction passes, 10 a tick: `SimState.catchUp`). `RealmDef.wipe` = where a downed party wakes (no `arrival` way is raised there: they must find a real one); a player who wakes unrevived (wipe or by the road) leaves their bag where they fell.
+- **Who eats whom below** (`content/deepLife.ts`, `ai/foraging.ts`, `ai/weaving.ts`, `ecology/afterDeath.ts`, `rolling.ts`): caps feed
+  shellbacks and rats (`eats` things by trait, beds regrow); spinners web the narrow ways and hang what they catch in silk; pale hunters
+  take meat over you and leave you be while fed; what bleeds below grows grave caps, which feed the grazers. A shellback curls and
+  rolls (hurts what it meets), and one fed by hand follows you. All rows and traits, no creature named in a system. `foodWebSmoke.ts`;
+  `underCensus.ts` counts who you meet and what a tick costs, `deepShot.ts` draws them.
 - `RealmDef.scatter` lines what lies in every hall (`under` limits it to halls under given places); `habitats[].realm`
   says where a creature lives; below, a habitat's `tiles` are biome floors, so each biome has its own life (bats roost in
   caves, grottoes and mines, cave rats carry off food and gnaw urns open, hexers keep crypts and archives). **Seeps** (`seep`, `ThingDef.drips`, in caves, grottoes and a few halls)

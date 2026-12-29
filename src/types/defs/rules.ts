@@ -240,7 +240,7 @@ export interface RulesDef {
    * Personal feelings: `hurt` lost towards whoever hurts them, `saved` gained towards whoever kills a foe of theirs
    * within `witness` metres; at most `remember` people are remembered (the oldest go first).
    */
-  people: { spread: number; hurt: number; saved: number; witness: number; remember: number };
+  people: { spread: number; hurt: number; saved: number; /** A beast that eats what you put down warms to you by this much (its kind looking on, half). */ fed: number; witness: number; remember: number };
   /** Below `hurt` of its health and `clear` m from the party it ran from, a creature has had enough and goes `away` m off. */
   rout: { hurt: number; clear: number; away: number };
   life: LifeRules;

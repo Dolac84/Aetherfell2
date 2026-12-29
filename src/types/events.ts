@@ -121,6 +121,8 @@ export type SimEvent =
   | { type: 'notice'; player: number; text: string; moment?: Moment }
   | { type: 'playerJoined'; playerId: string; name: string }
   | { type: 'playerLeft'; playerId: string }
+  /** A creature going about its living: eating (caps, or flesh), shutting its shell, spinning. */
+  | { type: 'living'; act: 'crop' | 'gnaw' | 'shut' | 'spin' | 'rolled'; entity: number; x: number; y: number; z: number }
   | { type: 'trapSprung'; entity: number; x: number; y: number }
   /** A linked thing was switched (a lever thrown, a plate pressed or let up). */
   | { type: 'switched'; entity: number; x: number; y: number; on: boolean }

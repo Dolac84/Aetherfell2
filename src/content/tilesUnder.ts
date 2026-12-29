@@ -10,6 +10,11 @@ export const UNDER_TILES: Record<string, TileEntry> = {
   // Dwellers' fungus beds by their doors below: caps come up in the dark, cut with a blade to food and the bare bed, which comes up again.
   caveBed: { made: true, durability: 14, breaksInto: 'mud', name: 'fungus bed', floor: 'mud', material: 'earth', moss: 0.8, sown: 'caveBed', later: { into: 'caveCaps', minutes: [40, 80] } },
   caveCaps: { made: true, durability: 4, breaksInto: 'caveBed', yield: { loot: 'yield.caps', tool: 'cut', skill: 'labour', without: 0.3 }, name: 'cave caps', floor: 'mud', material: 'grass', shape: 'billboard', sprite: 'mushrooms', moss: 0.8, height: 0.3, flammability: 0.05, fuel: 20, burnsInto: 'caveBed', sown: 'caveBed' },
+  // What grows wild down there: grazed to the bed it is up again in minutes. Where blood soaked in it is grave caps, for one crop.
+  wildBed: { name: 'nibbled fungus bed', floor: 'mud', material: 'earth', moss: 0.8, later: { into: 'wildCaps', minutes: [8, 14] } },
+  wildCaps: { durability: 4, breaksInto: 'wildBed', yield: { loot: 'yield.caps', tool: 'cut', skill: 'labour', without: 0.3 }, name: 'wild caps', floor: 'mud', material: 'grass', shape: 'billboard', sprite: 'mushrooms', moss: 0.8, height: 0.3, flammability: 0.05, fuel: 20, burnsInto: 'wildBed' },
+  rotBed: { name: 'fouled ground', floor: 'mud', material: 'earth', moss: 0.3, later: { into: 'rotCaps', minutes: [5, 9] } },
+  rotCaps: { durability: 4, breaksInto: 'caveFloor', yield: { loot: 'yield.graveCaps', tool: 'cut', skill: 'labour', without: 0.3 }, name: 'grave caps', floor: 'mud', material: 'grass', shape: 'billboard', sprite: 'graveCaps', moss: 0.5, height: 0.35, flammability: 0.05, fuel: 20, burnsInto: 'caveFloor', later: { into: 'caveFloor', minutes: [30, 60] } },
   cryptWall: { name: 'tomb masonry', floor: 'cryptStone', wall: 'cryptStone', material: 'stone', shape: 'block', solid: true, height: 30, far: [70, 66, 62], moss: 0.2 },
   cryptFloor: { name: 'worn grave slabs', floor: 'cryptFloor', material: 'stone', far: [74, 70, 66], moss: 0.15 },
   mineRock: { name: 'hewn rock', floor: 'mineRock', wall: 'mineRock', material: 'stone', shape: 'block', solid: true, height: 30, far: [64, 54, 46] },

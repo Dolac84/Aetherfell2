@@ -1,6 +1,6 @@
 import type { StatusDef, StatusId } from '../types';
 
-function status(p: Partial<StatusDef> & { name: string }): StatusDef {
+export function status(p: Partial<StatusDef> & { name: string }): StatusDef {
   return { tags: [], cancels: [], blockedBy: [], every: [], move: 1, disables: false, panic: false, ...p };
 }
 
@@ -9,7 +9,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   burning: status({
     name: 'Burning',
     tags: ['fire'],
-    cancels: ['frozen'],
+    cancels: ['frozen', 'curled', 'snared'],
     blockedBy: ['wet'],
     every: [
       { ticks: 5, effects: [{ type: 'damage', amount: 2, kind: 'fire' }], at: 'self' },

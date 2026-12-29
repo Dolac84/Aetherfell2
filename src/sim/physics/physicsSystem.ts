@@ -2,7 +2,7 @@
 import { giftOf, heartActs } from '../hearts';
 import type { Entity, ReadonlyTiles, ReadonlyVolume, SimContext, SimSystem, StuckState, ThingDef, TileInfo } from '../../types';
 import { lyingOf } from '../rest';
-import { bodyHeight, bodyOf, itemDef, motionOf, thingDef } from '../../content';
+import { bodyHeight, bodyOf, itemDef, motionOf, rolling, thingDef } from '../../content';
 import { impacts, shotMagic } from './impacts';
 import { separateBodies } from './separate';
 import { drift, stirWater } from '../splash';
@@ -12,6 +12,8 @@ import { seaLift } from '../swell';
 export const MAX_STEP = 0.55;
 /** Knockback left after each tick (it fades in about a third of a second). */
 const KB_FADE = 0.8;
+/** The same for one rolled up in a ball. */
+const KB_ROLL = 0.975;
 /** Furthest a far walker moves in one paced step (m): under a wall's thickness, so none is ever stepped through. */
 const WALK_STEP = 0.5;
 /** Water at least this deep (m) takes a fall from any height. */
@@ -315,8 +317,9 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
 
   // Knockback fades against the ground; a body flung into the air keeps it until it lands.
   if (e.kb && onGround0) {
-    e.kb.x *= KB_FADE;
-    e.kb.y *= KB_FADE;
+    const fade = rolling(ctx.content, e.status) ? KB_ROLL : KB_FADE;
+    e.kb.x *= fade;
+    e.kb.y *= fade;
     if (Math.abs(e.kb.x) + Math.abs(e.kb.y) < 0.2) delete e.kb;
   }
 
@@ -366,6 +369,7 @@ function move(ctx: SimContext, e: Entity, d: ThingDef, dt: number): boolean {
       if (!flow.surf && Math.abs(e.vel.x) + Math.abs(e.vel.y) < 0.05) {
         e.vel.x = 0;
         e.vel.y = 0;
+        if (e.item && e.thrownBy !== null) e.gift = e.thrownBy;
         e.thrownBy = null;
       }
     }

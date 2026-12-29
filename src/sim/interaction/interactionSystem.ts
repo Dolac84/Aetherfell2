@@ -13,6 +13,7 @@ import { atGrave } from '../graves';
 import { raiseUp } from '../rescue';
 import { feedsOn, lay } from '../hearthwood';
 import { lieDown } from '../rest';
+import { hold } from './webs';
 
 const HEAT: readonly Effect[] = [{ type: 'heat', amount: 1 }];
 const PLUCK: readonly Effect[] = [{ type: 'damage', amount: 1, kind: 'cut' }];
@@ -176,20 +177,22 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
         e.cooldown--;
         continue;
       }
-      let triggered = false;
+      let triggered: Entity | undefined;
       for (const o of ctx.query.near(e.pos.x, e.pos.y, c.reach + 0.6)) {
         if (o === e || o.dead || o.heldBy !== null) continue;
         const od = thingDef(content, o.def);
-        if (od.body.ghost || od.body.mass < c.minMass) continue;
+        if (od.body.ghost || od.body.mass < c.minMass || c.holds?.spares.includes(o.def)) continue;
         if (Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) > c.reach + bodyOf(ctx.content, ctx.state.tick, o, od).radius * 0.5) continue;
-        if (Math.abs(o.z - e.z) > 0.6) continue;
-        triggered = true;
+        // A web hangs as high as it is; anything laid on the floor only where feet come.
+        if (o.z - e.z > (c.holds ? def.body.height * 0.8 : 0.6) || e.z - o.z > 0.6) continue;
+        triggered = o;
         break;
       }
       if (triggered) {
         e.cooldown = c.cooldown;
-        state.queues.effects.push({ target: { kind: 'area', x: e.pos.x, y: e.pos.y, z: e.z, radius: c.radius }, effects: c.effects, source: e.id, from: { x: e.pos.x, y: e.pos.y }, exclude: e.id });
-        if (def.health === undefined && c.cooldown >= 30) ctx.emit({ type: 'trapSprung', entity: e.id, x: e.pos.x, y: e.pos.y });
+        if (c.holds) hold(ctx, e, triggered, c.holds);
+        else state.queues.effects.push({ target: { kind: 'area', x: e.pos.x, y: e.pos.y, z: e.z, radius: c.radius }, effects: c.effects, source: e.id, from: { x: e.pos.x, y: e.pos.y }, exclude: e.id });
+        if ((c.holds || def.health === undefined) && c.cooldown >= 30) ctx.emit({ type: 'trapSprung', entity: e.id, x: e.pos.x, y: e.pos.y });
       }
     }
   }

@@ -64,6 +64,9 @@ export const GEAR: GearTables = {
     ash: { name: 'ash', family: 'wood', material: 'wood', tint: 0xc0a478, power: 0.9, weight: 0.9, durability: 1.1, value: 0.8, resist: { fire: 1.3 }, rarity: 2.5, plate: 0, mends: { item: 'plank', at: 'bench' }, surface: 'wood' },
     // The best a smith can make, out of what two far countries have: the desert's metal, and the mountains' hide to line and grip it.
     steel: { name: 'steel', family: 'metal', material: 'metal', tint: 0xc4ccd8, power: 2, weight: 1.2, durability: 2.2, value: 4.5, resist: { fire: 0.85, cold: 1.05, cut: 0.62, shock: 1.3 }, rarity: 0.7, plate: 1, worked: { item: 'steelBar', at: 'anvil', level: 4, needs: [{ item: 'whitePelt', count: 1 }] }, surface: 'metal' },
+    // Out of the dark under the land: plates that turn a blade and take a blow, and silk too tough to cut that burns like a wick.
+    shell: { name: 'shell-plate', family: 'hide', material: 'bone', tint: 0x5a6470, power: 1.3, weight: 1.35, durability: 1.6, value: 2.6, resist: { cut: 0.7, pierce: 0.7, blunt: 0.95 }, rarity: 0.05, plate: 0.7, worked: { item: 'shellPlate', at: 'tannery', level: 2 }, surface: 'shell' },
+    silk: { name: 'silk', family: 'cloth', material: 'silk', tint: 0xd8dce4, power: 0.8, weight: 0.35, durability: 1.3, value: 3, resist: { cut: 0.72, pierce: 0.8, fire: 1.5 }, rarity: 0.05, plate: 0, worked: { item: 'spinnerSilk', at: 'loom', level: 2 }, surface: 'cloth' },
     // Only what is taken off the beast itself: light as hide, turns a blade like plate, and the cold of the sea with it.
     serpentScale: { name: 'serpent-scale', family: 'hide', material: 'fur', tint: 0x2e6a62, power: 1.7, weight: 1.05, durability: 2.1, value: 6, resist: { cut: 0.65, blunt: 0.85, cold: 0.6, fire: 0.85 }, rarity: 0.002, plate: 0.6, worked: { item: 'serpentHide', at: 'tannery', level: 3 }, surface: 'scales' },
   },

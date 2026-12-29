@@ -89,6 +89,7 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
         vel: { x: Math.cos(e.angle) * 2, y: Math.sin(e.angle) * 2 },
         vz: 1.5,
         item: { id: p.input.dropItem, count: 1 },
+        gift: e.id,
       });
     }
     if (p.input.throwItem) throwFromBag(ctx, e, p.input.throwItem);

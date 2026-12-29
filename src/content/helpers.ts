@@ -105,6 +105,18 @@ export function looksDangerous(c: Content, e: Entity): boolean {
   return (brain?.behaviours.some((b) => b.do === 'hunt') ?? false) && (!likes || (likes.hunt ?? 0) > 0);
 }
 
+/** Shut up tight against whatever would eat it. */
+export function isShut(c: Content, status: Readonly<Record<string, number>>): boolean {
+  for (const id in status) if (c.statuses[id]?.shut) return true;
+  return false;
+}
+
+/** The share of its weight a shove feels while it is rolled up into a ball, or 0 when it is not. */
+export function rolling(c: Content, status: Readonly<Record<string, number>>): number {
+  for (const id in status) if (c.statuses[id]?.rolls) return c.statuses[id].rolls;
+  return 0;
+}
+
 /** Combined movement multiplier from every active status. */
 export function moveFactor(c: Content, status: Readonly<Record<string, number>>): number {
   let m = 1;

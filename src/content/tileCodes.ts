@@ -28,4 +28,5 @@ export const TILE_LEDGER: readonly string[] = [
   'snowBoulder', 'thornTree', 'redOutcrop', 'dryBones',
   'berryBush', 'nightshade', 'cutBush', 'pickedBush', 'cutFern', 'cutCaps', 'cutFlowers', 'cutReeds', 'cutNightshade', 'birchStump', 'willowStump',
   'tallGrass', 'cutGrass', 'burntGrass', 'goldGrass', 'cutGold', 'burntGold',
+  'wildBed', 'wildCaps', 'rotBed', 'rotCaps',
 ];

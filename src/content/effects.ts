@@ -29,6 +29,13 @@ export const EFFECTS: Record<string, BurstDef> = {
   douse: { kind: 'smoke', count: 6, speed: 0.8, colour: 0xc8c8c8, life: 2, size: 0.4 },
   frostCreep: { kind: 'frost', count: 3, speed: 1.2, colour: 0xe4f6ff, glow: true, life: 0.9, size: 0.13 },
   trapFire: { kind: 'flame', count: 70, speed: 5, colour: 0xff7828, colourTo: 0xffc828, glow: true, life: 0.7, size: 0.3 },
+  webThreads: { kind: 'mote', count: 5, speed: 0.5, colour: 0xdfe6ee, colourTo: 0xa8b2be, life: 1.1, size: 0.035 },
+  // Life about its business: caps cropped, flesh torn, a shell slammed shut, silk drawn out, a shut one bowling into somebody
+  'living.crop': { kind: 'crumb', count: 9, speed: 1.1, colour: 0xd8cbb0, colourTo: 0xa8784a, life: 0.9, size: 0.05 },
+  'living.gnaw': { kind: 'crumb', count: 9, speed: 1.4, colour: 0xa03028, colourTo: 0x601818, life: 0.8, size: 0.05 },
+  'living.shut': { kind: 'dust', count: 12, speed: 1.6, colour: 0x8c8478, colourTo: 0xb4aca0, life: 0.8, size: 0.09 },
+  'living.spin': { kind: 'mote', count: 12, speed: 0.7, colour: 0xf0f4fa, colourTo: 0xb8c2ce, life: 1.4, size: 0.04 },
+  'living.rolled': { kind: 'dust', count: 16, speed: 2.6, colour: 0x8c8478, colourTo: 0xb4aca0, life: 0.9, size: 0.11 },
   // Small things happening: a door or lid stirring old dust, a fire dying to ash, ice letting go, a spell failing in the hand
   doorDust: { kind: 'dust', count: 7, speed: 0.6, colour: 0x8c7c64, colourTo: 0xb4a68c, life: 1.1, size: 0.05 },
   // Happenings that were only heard before

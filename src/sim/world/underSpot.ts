@@ -198,5 +198,12 @@ function dryAt(seed: number, x: number, y: number, L: Lattice, nb: UnderBiomeDef
 
 /** A floor tile, now and then strewn with the biome's rubble. */
 function floorOf(seed: number, x: number, y: number, b: UnderBiomeDef, id: string): TileKind {
-  return tileCode(b.rubble && hash2(seed + 4021, x, y) < b.rubble.chance ? b.rubble.tile : id);
+  if (b.rubble && hash2(seed + 4021, x, y) < b.rubble.chance) return tileCode(b.rubble.tile);
+  // Beds of what grows down here: thick in the middle of a patch, a stray one at its edge.
+  const g = b.grows;
+  if (g) {
+    const thick = valueNoise(seed + 4055, x / 6, y / 6) - (1 - g.share * 2);
+    if (thick > 0 && hash2(seed + 4057, x, y) < Math.min(0.8, 0.15 + thick * 2.5)) return tileCode(g.tile);
+  }
+  return tileCode(id);
 }

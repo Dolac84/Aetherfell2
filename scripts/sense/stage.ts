@@ -112,6 +112,7 @@ export function eventOf(type: string, st: Stage, o: Record<string, string>): Sim
   };
   if (spot) (base as { z?: number }).z = undefined;
   if (type === 'handled') base.how = 'take';
+  if (type === 'living') base.act = 'rolled';
   const given = Object.fromEntries(Object.entries(o).filter(([k]) => k in base).map(([k, v]) => [k, plain(v)]));
   return { ...base, ...given } as unknown as SimEvent;
 }

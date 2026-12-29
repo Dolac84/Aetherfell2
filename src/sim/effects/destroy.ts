@@ -58,5 +58,8 @@ export function destroy(ctx: SimContext, e: Entity, src: Entity | null): void {
   // A flame in the hand always falls, still burning.
   const flame = e.actor?.weapon ? alight(ctx, e, e.actor.weapon) : {};
   if (flame.alight && e.actor?.weapon) drops.push({ id: e.actor.weapon, count: 1, ...flame });
-  if (drops.length) ctx.dropItems(e.pos.x, e.pos.y, e.z + 0.5, drops, e.site);
+  // Wrapped up and put by for later: what it had on it stays in there until someone cuts it open.
+  const wraps = e.actor && by && by !== e ? thingDef(content, by.def).wraps : undefined;
+  if (wraps) ctx.spawn(wraps, e.pos.x, e.pos.y, { z: e.z, stored: drops.map(({ alight: _, ...i }) => i) });
+  else if (drops.length) ctx.dropItems(e.pos.x, e.pos.y, e.z + 0.5, drops, e.site);
 }

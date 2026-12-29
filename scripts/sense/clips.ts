@@ -114,7 +114,7 @@ function effectClips(ask: Ask, events: readonly string[]): Clip[] {
   if (!events.includes(name) && !row && !spell) return [];
   const st = onStage({ floor: 'grass', ...opts });
   const { sim, me, who } = st;
-  const runs: [string, (p: Particles) => void][] = events.includes(name) ? [['', (p) => p.onEvent(eventOf(name, st, opts), sim.state, me.id)]] : row ? [['', (p) => p.play(row, me.pos.x + 2.5, me.pos.y, me.z + 1)]]
+  const runs: [string, (p: Particles) => void][] = events.includes(name) ? [['', (p) => p.onEvent(eventOf(name, st, opts), sim.state, me.id)]] : row ? [['', (p) => ((globalThis as { reseed?: () => void }).reseed?.(), p.play(row, me.pos.x + 2.5, me.pos.y, me.z + 1))]]
     : [['cast', (p) => p.onEvent(eventOf('spellCast', st, { ...opts, spell: name }), sim.state, me.id)], ['burst', (p) => p.onEvent(eventOf('spellBurst', st, { ...opts, spell: name }), sim.state, me.id)]];
   return runs.map(([doing, fire]) => {
     const p = new Particles();

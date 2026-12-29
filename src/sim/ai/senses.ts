@@ -2,7 +2,7 @@
 import { keeperOf } from '../steeds';
 import type { AiMode, BehaviourDef, BehaviourKind, BrainDef, Content, Creature, Entity, SimContext, Vec2 } from '../../types';
 import { TICK_RATE, unpackSpot } from '../../types';
-import { bloodOf, bodyHeight, bodyOf, feelingOf, isFollower, thingDef, wantOf } from '../../content';
+import { bloodOf, bodyHeight, bodyOf, feelingOf, isFollower, isShut, thingDef, wantOf } from '../../content';
 import { findPath, findWay } from './paths';
 import { companion } from '../kin';
 import { lightOn } from '../lightAt';
@@ -233,6 +233,8 @@ export function isEnemy(s: Senses, o: Seen): boolean {
   if (s.me.ai.beaten && !s.me.ai.yielded && !o.provoked) return false;
   // One who has given up the fight (behaviour `yield`) is no one's foe while it stays down.
   if (o.e.ai?.yielded || o.e.ai?.bound) return false;
+  // Shut up in its shell, it is no meal: not worth a hunter's teeth.
+  if (!o.provoked && isShut(s.ctx.content, o.e.status)) return false;
   // Boarders and boarded keep to the terms while neither strikes the other (sim/craft/seaChase.ts).
   if (!o.provoked && ((s.me.ai.terms !== undefined && o.e.aboard === s.me.ai.terms) || (o.e.ai?.terms !== undefined && s.me.aboard === o.e.ai.terms))) return false;
   // Robbers who have named their price let the traveller answer (sim/ai/demanding.ts).
