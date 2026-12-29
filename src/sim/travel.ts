@@ -7,6 +7,7 @@ import { raiseUp } from './rescue';
 import type { Departure, Entity, PassageRef, SimContext, TravelTicket } from '../types';
 import { interactionSystem } from './interaction';
 import { openFloorNear, swapRealm } from './world/realms';
+import { comeThrough } from './fallThrough';
 import { rememberPlaces } from './wayfaring';
 import { meetTwin } from './world/passageTwin';
 import type { SpatialHash } from './physics';
@@ -120,6 +121,15 @@ function setDown(ctx: SimContext, tiles: WorldTiles, t: TravelTicket, party: Ent
   const lamp = t.lamp !== undefined ? state.hearts?.[t.lamp] : undefined;
   if (lamp) t = { ...t, ...landing(ctx, lamp) };
   if (t.passage && walkOn(ctx, tiles, t.passage, party)) return { x: t.x, y: t.y };
+  if (t.through) {
+    // Still in the air: only the level changes. (Asking for the ground grows it, so there is something to land on.)
+    const inIt = t.through;
+    const ground = tiles.ground(t.x, t.y);
+    const down = CONTENT.realms[t.to]?.ground === 'lattice';
+    for (const e of party) if (inIt.includes(e.id)) comeThrough(state.seed, e, down ? null : tiles.ground(e.pos.x, e.pos.y));
+    for (const e of party) if (e.heldBy !== null && inIt.includes(e.heldBy)) e.z = e.prevZ = ground;
+    party = party.filter((e) => !inIt.includes(e.id) && e.heldBy === null);
+  }
   const def = CONTENT.realms[t.to];
   const spot = t.z !== undefined;
   const vol = state.volume;
@@ -134,7 +144,7 @@ function setDown(ctx: SimContext, tiles: WorldTiles, t: TravelTicket, party: Ent
   const stand = (x: number, y: number): number => vol.standAt(x, y, tiles.ground(x, y), 1.8);
   const z0 = t.z ?? stand(base.x, base.y);
   // The way back stands where they arrive.
-  const marker = t.wiped || t.magic ? undefined : def?.arrival?.thing;
+  const marker = t.wiped || t.magic || t.through ? undefined : def?.arrival?.thing;
   if (marker !== undefined) {
     let have = false;
     for (const e of state.entities.values()) if (e.def === marker && Math.hypot(e.pos.x - base.x, e.pos.y - base.y) < 3) have = true;
@@ -191,7 +201,7 @@ function goersOf(ctx: SimContext, t: TravelTicket): string[] {
   for (const [pid, id] of Object.entries(state.players)) {
     const e = state.entities.get(id);
     if (!e) continue;
-    if (t.wiped || id === t.by || Math.hypot(e.pos.x - m.x, e.pos.y - m.y) <= m.gather) out.push(pid);
+    if (t.through ? t.through.includes(id) : t.wiped || id === t.by || Math.hypot(e.pos.x - m.x, e.pos.y - m.y) <= m.gather) out.push(pid);
   }
   return out;
 }
@@ -233,6 +243,7 @@ function depart(ctx: SimContext, query: SpatialHash, t: TravelTicket, goers: str
   for (const pid of Object.keys(players)) delete state.players[pid];
   for (const e of state.entities.values()) if (e.heldBy !== null && going.has(e.heldBy)) e.heldBy = null;
   query.rebuild(state.entities.values());
+  if (t.through) t = { ...t, through: [...t.through, ...things.filter((e) => e.heldBy !== null).map((e) => e.id)] };
   return { ticket: t, from: state.realm, tick: state.tick, players, things };
 }
 

@@ -63,11 +63,16 @@
   great halls) open a ragged hole over the middle (in a tiered hall, over its well) and 1–3 cracks from it, only where the
   land above is clear of places (and their barrows and walk-in stairs), ways and water within `clear` m. Below,
   `roofLatticeChunk` leaves those roof cells out and raises a rock lining `chimney` m round them, the shaft widening `flare`
-  m per metre up inside the hall (`shaftAt`), so a slanting sun or moon still reaches the floor near midday and midnight; above, chunkgen lays the
-  same tiles as a `sinkhole` (solid: no one walks in) and `fissure`s, sinks the ground `sink` m into it (terrainSample sinks
+  m per m per metre up inside the hall (`shaftAt`) (`shaftAt`), so a slanting sun or moon still reaches the floor near midday and midnight; above, chunkgen lays the
+  same tiles as a `sinkhole` (`solid`: walkers keep off; `drops`: it has no floor) and `fissure`s, sinks the ground `sink` m into it (terrainSample sinks
   the drawn land the same) and drops boulders (`rim`) on its lip. All from the seed, so a party sees the same holes. The light
   comes down them in render/env.ts (sun by day, `light.moon` by night); rain falls through (`volume.openSky` is true under the
-  hole, so splashes, wet floors and soaked travellers follow). `skylightSmoke.ts`. `lattice.streams` = rivers of the dark alone (noise band; bridged where corridors/ways cross).
+  hole, so splashes, wet floors and soaked travellers follow). **Falling in** (`sim/fallThrough.ts`): whatever goes below the
+  ground of a `drops` tile leaves the land: travellers by a `through` ticket (only who is in the hole; speed kept, set at `shaftTop`; hired folk
+  come down beside), anything else alone (into the stashed realm, or a `Departure` with no players where the party may part). A floor laid over
+  the hole holds. The roof is open `wide` m past the pit so a leap clears it, and a rain `pool` deep enough to take the fall lies beneath
+  (`poolAt`; `dugAt` = the hall before it). Flying up out of a shaft comes out on the land. The hole's light counts for sight too (`lightAt.ts`).
+  `skylightSmoke.ts`, `holeKit.ts`. `lattice.streams` = rivers of the dark alone (noise band; bridged where corridors/ways cross).
   Furnishing (`underFurnish.ts`): realm + biome + room scatter per hall (`robbed`: share found open and empty); `at` middle/corner/wall/any/path (path = out in
   a corridor: traps); mounted things are felt onto a real wall face (`onWall`), never doorways or air; a spot another thing's body already covers is
   nudged 1.5 m or skipped (a chest never lands in a sarcophagus; `query.near` sees things made earlier the same tick).

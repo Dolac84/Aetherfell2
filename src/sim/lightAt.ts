@@ -1,7 +1,8 @@
 // How lit a spot is right now (0 dark .. 1 daylight), from the same light data the picture is lit by: sky, held torches, lamps, spells, anything burning
 import type { Entity, LightDef, SimContext } from '../types';
 import { unpackSpot } from '../types';
-import { bodyOf, heldLight, isDark, spellFor, thingDef } from '../content';
+import { bodyOf, heldLight, isDark, isNight, spellFor, thingDef } from '../content';
+import { skylightsNear } from './world/skylights';
 
 const cache = new WeakMap<object, { tick: number; at: Map<number, number> }>();
 
@@ -15,6 +16,12 @@ export function lightAt(ctx: SimContext, x: number, y: number, z: number): numbe
     const d = Math.hypot(lx - x, ly - y, lz - z);
     if (d < L.radius) lit = Math.max(lit, k * Math.min(1, Math.max(L.r, L.g, L.b)) * (1 - d / L.radius));
   };
+  // Under rock, daylight or the moon's comes down through a broken roof (render/env.ts hangs the same lamp there).
+  const S = content.realms[state.realm]?.lattice?.skylights;
+  if (S) {
+    const k = isNight(content.rules.day, state.weather) ? S.light.fill.moon : 1;
+    for (const s of skylightsNear(state.seed, x, y, S.light.fill.radius)) add({ r: 1, g: 1, b: 1, radius: S.light.fill.radius, flicker: 0 }, k, s.cx, s.cy, z);
+  }
   const fire = content.matterStates.fire?.light;
   const glow = content.realms[state.realm]?.glow;
   for (const e of ctx.query.near(x, y, content.rules.senses.lightReach)) {

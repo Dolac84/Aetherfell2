@@ -1,3 +1,4 @@
+import { poolAt } from './skylights';
 import type { RealmDef, TileKind, UnderBiomeDef } from '../../types';
 import { CONTENT, latticeRealmDef } from '../../content';
 import { tileCode, TILES } from '../../content/tiles';
@@ -68,8 +69,20 @@ function wet(s: UnderSpot, L: Lattice, edge: number): void {
   s.bed = s.level - Math.min(L.water.depth, 0.4 + out * 0.5);
 }
 
-/** What the underworld is at tile (x, y). */
+/** What the underworld is at tile (x, y): as it was dug, and the rain pool under a hole in the roof. */
 export function underAt(seed: number, x: number, y: number): UnderSpot {
+  const s = dugAt(seed, x, y);
+  if (s.spot !== 'hall' || s.tier?.flight) return s;
+  const deep = poolAt(seed, x, y);
+  if (deep <= 0) return s;
+  s.level = underFloor() - lattice().water.sink;
+  s.bed = Math.min(s.bed, underFloor() - deep);
+  s.tile = null;
+  return s;
+}
+
+/** The same before any rain fell in. */
+export function dugAt(seed: number, x: number, y: number): UnderSpot {
   const L = lattice();
   const land = landOf(seed);
   const px = x + 0.5;

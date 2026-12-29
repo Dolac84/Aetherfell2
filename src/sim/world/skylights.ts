@@ -8,7 +8,7 @@ import { hash2, valueNoise } from './noise';
 import { landOf } from './terrain';
 import { wayHit } from './roads';
 import { nodeKey, PITCH, planFor } from './underPlan';
-import { hall, hasHall, underAt } from './underSpot';
+import { dugAt, hall, hasHall, underFloor } from './underSpot';
 import { inHall } from './underRooms';
 import { tierPlan } from './underTiers';
 
@@ -34,6 +34,20 @@ export interface Skylight {
   hx: number;
   hy: number;
   cracks: { angle: number; len: number; wob: number }[];
+}
+
+/** Where a shaft opens at its top, down in the realm beneath (m). */
+export function shaftTop(s: Skylight): number {
+  const L = latticeRealmDef(CONTENT)?.lattice;
+  return underFloor() + Math.round(s.ceil) + (L?.shell ?? 2) + (L?.skylights?.chimney ?? 0);
+}
+
+/** How deep the rain pool under a hole is at tile (x, y) (metres below the floor; 0: none). Wide enough that a body dropping straight down any part of the hole lands in it. */
+export function poolAt(seed: number, x: number, y: number): number {
+  const S = skylightDef();
+  if (!S) return 0;
+  const s = skylightOf(seed, Math.floor(x / PITCH), Math.floor(y / PITCH));
+  return s && Math.hypot(x + 0.5 - s.cx, y + 0.5 - s.cy) < s.r * 1.2 + S.pool.rim ? S.pool.depth : 0;
 }
 
 export const skylightDef = (): Skylights | undefined => latticeRealmDef(CONTENT)?.lattice?.skylights;
@@ -83,12 +97,12 @@ function make(seed: number, i: number, j: number, S: Skylights): Skylight | null
   if (!(hash2(seed + 4601, i, j) < S.share) || !hasHall(seed, i, j) || planFor(seed, i, j).boost.has(nodeKey(i, j))) return null;
   const h = hall(seed, i, j);
   if (Math.min(h.hx, h.hy) < S.minHall) return null;
-  const mid = underAt(seed, h.cx, h.cy);
+  const mid = dugAt(seed, h.cx, h.cy);
   if (mid.spot !== 'hall' || mid.ceil < S.minCeil) return null;
   // In a tiered hall the hole stands over the open well, so the light falls all the way to the floor.
   const g = inHall(seed, h.cx, h.cy);
   const tp = g ? tierPlan(seed, g) : null;
-  const room = tp ? Math.min(tp.W, tp.D) / 2 - tp.band - 0.5 : Math.min(h.hx, h.hy) - 1.5;
+  const room = tp ? Math.min(tp.W, tp.D) / 2 - tp.band - 0.5 : Math.min(h.hx, h.hy) - 1.8;
   const [lo, hi] = S.radius;
   const r = Math.min(room, lo + hash2(seed + 4602, i, j) * (hi - lo));
   if (r < 1) return null;
@@ -156,11 +170,12 @@ export function shaftAt(seed: number, x: number, y: number): { lining: boolean; 
   const dx = x + 0.5 - s.cx;
   const dy = y + 0.5 - s.cy;
   const d = Math.hypot(dx, dy);
-  const top = s.r + (S.chimney + (latticeRealmDef(CONTENT)?.lattice?.shell ?? 2)) * S.flare;
+  const wide = s.r + S.wide;
+  const top = wide + (S.chimney + (latticeRealmDef(CONTENT)?.lattice?.shell ?? 2)) * S.flare;
   if (d > top + 1.5) return NONE;
   // The rim keeps a metre of rock at least; the shaft stays inside the hall's walls.
   const inside = Math.abs(dx) <= s.hx - 0.5 && Math.abs(dy) <= s.hy - 0.5;
-  return { lining: true, open: inside && S.flare > 0 && d <= top ? Math.max(1, (d - s.r) / S.flare) : Infinity };
+  return { lining: true, open: !inside || d > top ? Infinity : d <= wide ? 0 : S.flare > 0 ? Math.max(1, (d - wide) / S.flare) : Infinity };
 }
 const NONE = { lining: false, open: Infinity };
 

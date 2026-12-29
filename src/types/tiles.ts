@@ -120,6 +120,8 @@ export interface TileInfo {
   readonly sown?: TileKind;
   /** Made by hands (fields, walls, doors, floors): in a lived place it is that place's, so breaking or burning it there is a deed (sim/whose.ts). */
   readonly made?: boolean;
+  /** No floor to it: whatever comes over it falls through into the realm beneath (sim/fallThrough.ts). `solid` with it only keeps walkers from choosing to go there. */
+  readonly drops?: boolean;
   /** 0..1: how much glowing moss and fungus grows on it, floor and wall (content/glowMoss.ts); the rings of light from steps run through it. */
   readonly moss?: number;
 }

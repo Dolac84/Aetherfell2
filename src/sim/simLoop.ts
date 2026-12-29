@@ -18,6 +18,7 @@ import { deserialize, serialize } from './persistence';
 import { ecologySystem } from './ecology';
 import { effectsSystem } from './effects';
 import { generateChunk } from './world/chunkgen';
+import { fallThrough } from './fallThrough';
 import { interactionSystem } from './interaction';
 import { magicSystem } from './magic';
 import { endTick, makeContext } from './simContext';
@@ -202,6 +203,7 @@ export class Simulation {
     for (const sys of this.systems) sys(this.ctx);
     this.tiles.peek = false;
     checkWipe(this.ctx);
+    fallThrough(this.ctx, this.query, this.crossing && this.departures);
     travel(this.ctx, this.tiles, this.query, this.crossing, this.departures);
 
     return this.takeEvents();

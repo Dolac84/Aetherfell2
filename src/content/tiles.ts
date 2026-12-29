@@ -58,6 +58,7 @@ export interface TileEntry {
   sown?: string;
   /** Made by hands: in a lived place it is the place's (sim/whose.ts). */
   made?: boolean;
+  drops?: boolean;
   moss?: number;
   /** Kind of grass standing on it as single blades (content/tallGrass.ts). */
   blades?: string;
@@ -231,6 +232,7 @@ function build(): { byCode: Record<TileKind, TileInfo>; ids: Record<string, Tile
       ...(e.yield ? { yield: e.yield } : {}),
       ...(e.sown !== undefined ? { sown: ref(e.sown) ?? 0 } : {}),
       ...(e.made ? { made: true } : {}),
+      ...(e.drops ? { drops: true } : {}),
       ...(e.moss !== undefined ? { moss: e.moss } : {}),
     };
     byCode[info.code] = info;

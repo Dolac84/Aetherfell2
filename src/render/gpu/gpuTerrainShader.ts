@@ -83,9 +83,9 @@ void main(){
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp usampler2D;
 ${SURFACE_SHADER}
-${MOSS_SHADER}
-${SURFACE_OUT}
 ${STATE_SHADER}
+${SURFACE_OUT}
+${MOSS_SHADER}
 ${CANOPY_SHADER}
 ${WATER_SHADER}
 ${TRACKS_SHADER}
@@ -196,7 +196,7 @@ void main(){
     float pool = stateRipple(gCell, uRainWet), brim = mix(-0.03, 0.025, pool), under = smoothstep(0.35, 0.8, pool) * smoothstep(brim + 0.004, brim - 0.004, gUp);
     n = normalize(mix(n, lay, under));
     uint mc = texelFetch(uCode, gCell, 0).r;
-    if (mc != 255u) moss = mossOn(int(mc), false, vPos, d, base); // glowing moss underground
+    if (mc != 255u) { moss = mossOn(int(mc), false, vPos, d, base); if (moss != vec3(0.0)) moss *= mossAlive(sc); } // glowing moss underground
     float dry = surfShine; base = blendStates(base, sc, gPos * 16.0, uRainWet, lie, 0.7 + 0.3 * sin(uTime * 20.0 + vPos.x * 3.0), glow);
     base *= mix(trod, 1.0, under); // over what the weather laid on it too: prints show in fallen snow
     if (gStand > 0.0 && pool > 0.35) surfShine = mix(surfShine, dry, 0.7 * (1.0 - under) * smoothstep(0.35, 0.8, pool));

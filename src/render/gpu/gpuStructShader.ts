@@ -35,8 +35,8 @@ uniform vec3 uFwd, uRight, uUp; uniform vec3 uRes; /* x,y = target size, z = tan
 in vec3 vWorld; flat in vec4 fB0; flat in vec4 fB1; flat in vec4 fB2; flat in vec4 fB3; layout(location = 0) out vec4 o;
 ${SURFACE_SHADER}
 ${SHEET_SHADER}
-${MOSS_SHADER}
 ${STATE_SHADER}
+${MOSS_SHADER}
 ${SURFACE_OUT}
 ${SHAPE_SHADER}
 ${DOOR_SHADER}
@@ -207,11 +207,12 @@ void main(){
   vec3 col = sheet(seen, wall, at, uv, w, T, B, n, d, th, across * 16.0, open ? uSunDir * uTurn : vec3(0.0));
   if (along >= 0.0 && isDoor(int(cellWorld(cell + ivec3(0, 0, 1)).x))) col = doorRing(col, vec2(along * 16.0 - 13.0, (w.z - float(cell.z)) * 16.0 - 14.0));
   // What has happened to this cell (the same matter states the sim's rules use), blended over its own surface.
+  ivec2 stAt = ivec2((slot % 32) * 64 + (cell.z - origin.z & 3) * 16 + (cell.x - origin.x), (slot / 32) * 64 + ((cell.z - origin.z) >> 2) * 16 + (cell.y - origin.y));
   vec3 glow = vec3(0.0);
-  if (fB2.w > 0.5 || (open && uRainWet > 0.0) || lie > 0.0) col = blendStates(col, ivec2((slot % 32) * 64 + (cell.z - origin.z & 3) * 16 + (cell.x - origin.x), (slot / 32) * 64 + ((cell.z - origin.z) >> 2) * 16 + (cell.y - origin.y)), vec2(shAt & 4095) + 0.5, open ? uRainWet : 0.0, lie, 0.75 + 0.25 * sin(uTime * 40.0 + float(cell.x) * 1.7 + float(cell.y) * 2.3 + float(cell.z)), glow);
+  if (fB2.w > 0.5 || (open && uRainWet > 0.0) || lie > 0.0) col = blendStates(col, stAt, vec2(shAt & 4095) + 0.5, open ? uRainWet : 0.0, lie, 0.75 + 0.25 * sin(uTime * 40.0 + float(cell.x) * 1.7 + float(cell.y) * 2.3 + float(cell.z)), glow);
   n = normalize(mix(shN, n, 0.7 * lie)); // snow fills what it lies on
   if (across > 0.25) n = normalize(mix(n, lieOf(cell, n, dom), smoothstep(0.25, 0.5, across)));
-  vec3 moss = mossOn(mat, wall, w, th, col);
+  vec3 moss = mossOn(mat, wall, w, th, col); if (fB2.w > 0.5 && moss != vec3(0.0)) moss *= mossAlive(stAt);
   surfaceOut(col, uTurn * n, 0.76 + 0.24 * shSun, surfShine);
   float f = min(0.97, 1.0 - exp(-th / uFogDist));
   o = vec4((col * glow + moss) * (1.0 - f) + uFog * f, 1.0);

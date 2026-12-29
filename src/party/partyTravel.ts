@@ -1,5 +1,6 @@
 // A split party's travel between realms, at the save host: who takes a realm on, travellers sent where their realm runs, realms coming home
 import type { Departure, RealmId } from '../types';
+import { fallInto } from '../sim/fallThrough';
 import type { Crossing } from '../sim/travel';
 import { type RealmPack, packActive, packStashed, readRealmPack, zipPack } from '../sim/persistence/realmPack';
 import { emptyRealm } from '../sim/world/realms';
@@ -186,6 +187,11 @@ export class PartyTravel {
       if (r.road && !r.order) sendParty(r.road, { k: 'arrive', dep });
       else if (r.order) (r.order.arrive ??= []).push(dep);
       else r.queued.push(dep);
+      return;
+    }
+    // Only things came (they fell through a hole): nobody is there to run it, so they wait in it as it is kept here.
+    if (!goers.length && !r) {
+      fallInto(s, dep);
       return;
     }
     if (!s.stash[to]) s.stash[to] = emptyRealm(s.tick);

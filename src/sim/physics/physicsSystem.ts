@@ -36,7 +36,8 @@ function blockedAt(tiles: ReadonlyTiles, x: number, y: number, r: number): boole
  */
 function solidTop(tiles: ReadonlyTiles, x: number, y: number): number {
   if (!tiles.blocked(x, y)) return -Infinity;
-  const h = tiles.info(x, y).height;
+  const { height: h, drops } = tiles.info(x, y);
+  if (drops) return -Infinity;
   return h > 0 ? tiles.ground(x, y) + h : Infinity;
 }
 
@@ -70,6 +71,7 @@ function standsOnWater(info: TileInfo): boolean {
 /** Ground you rest on here: terrain, ice, or the water surface (you wade and swim instead of sinking). */
 function floorAt(ctx: SimContext, e: Entity, d: ThingDef): number {
   const { tiles } = ctx;
+  if (tiles.info(e.pos.x, e.pos.y).drops) return -Infinity;
   const g = tiles.ground(e.pos.x, e.pos.y);
   // The surface of the water here: sea level, or the height of the river or lake (a bridge or ice rests on it too).
   const lvl = tiles.waterLevel(e.pos.x, e.pos.y);

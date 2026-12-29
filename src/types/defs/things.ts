@@ -170,7 +170,7 @@ export interface RealmDef {
      * `radius` m with `cracks` cracks `crackLen` m long; `chimney` m of rock line the shaft above the roof, which widens
      * `flare` m for each metre up (so a slanting sun or moon still finds the floor and its patch creeps). Up top: `hole`
      * and `crack` tiles, the ground sunk `sink` m. `light`: the sun (`sun`, a share of the land's) or moon (`moon`, its
-     * colour) falls through; a soft `fill` lamp of the sky's light (`gain`, `radius` m) hangs under each hole, out to `reach` m.
+     * colour) falls through; a soft `fill` lamp of the sky's light (`gain`, with `sun` of the sun's own thrown about off the walls, or `moon` of the moon's; `radius` m) hangs under each hole, out to `reach` m.
      */
     skylights?: {
       share: number;
@@ -182,11 +182,15 @@ export interface RealmDef {
       crackLen: readonly [number, number];
       chimney: number;
       flare: number;
+      /** The roof below is broken this much wider than the pit on the land (m), so whoever leaps in falls clear of its edge. */
+      wide: number;
+      /** Rain gathered under the hole: `depth` m down from the floor (deep enough to take a fall), out to `rim` m past the hole. */
+      pool: { depth: number; rim: number };
       hole: string;
       crack: string;
       rim: string;
       sink: number;
-      light: { sun: number; moon: readonly [number, number, number]; fill: { gain: number; radius: number }; reach: number };
+      light: { sun: number; moon: readonly [number, number, number]; fill: { gain: number; sun: number; moon: number; radius: number }; reach: number };
     };
   };
   /** The land's places that have a cavern beneath them are places here too, named by this pattern (`{name}` = the place above). */

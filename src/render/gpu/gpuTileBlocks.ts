@@ -46,10 +46,10 @@ const FS = `#version 300 es
 precision highp float; precision highp int;
 ${SURFACE_SHADER}
 ${SHEET_SHADER}
-${MOSS_SHADER}
+${STATE_SHADER}
 ${DOOR_SHADER}
 ${SURFACE_OUT}
-${STATE_SHADER}
+${MOSS_SHADER}
 uniform vec3 uEye, uFog; uniform float uFogDist, uRainWet, uTime, uStAny;
 in vec3 vPos, vRest, vLeaf; flat in float fMat; flat in int vInst; layout(location = 0) out vec4 o;
 void main(){
@@ -66,7 +66,7 @@ void main(){
   if (wall && vLeaf.z > -5.0) { float u = (abs(m.x) > abs(m.y) ? vLeaf.y : vLeaf.x) - 0.5; col = doorRing(col, vec2(abs(u) * 16.0 - 3.0, vLeaf.z * 16.0)); }
   vec3 glow = vec3(0.0);
   if (uStAny > 0.0 || uRainWet > 0.0 || lie > 0.0) col = blendStates(col, ivec2(vInst % ${ST_W}, vInst / ${ST_W}), vec2(shAt & 4095) + 0.5, uRainWet, lie, 0.75 + 0.25 * sin(uTime * 40.0 + vPos.x * 1.7 + vPos.y * 2.3), glow);
-  vec3 moss = mossOn(int(fMat), wall, vPos, far, col);
+  vec3 moss = mossOn(int(fMat), wall, vPos, far, col); if (uStAny > 0.0 && moss != vec3(0.0)) moss *= mossAlive(ivec2(vInst % ${ST_W}, vInst / ${ST_W}));
   surfaceOut(col, normalize(mix(shN, n, 0.7 * lie)), 0.76 + 0.24 * shSun, surfShine);
   float f = min(0.97, 1.0 - exp(-far / uFogDist));
   o = vec4((col * glow + moss) * (1.0 - f) + uFog * f, 1.0);

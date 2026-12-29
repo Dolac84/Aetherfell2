@@ -186,7 +186,7 @@ export class Renderer {
 
   private show(e: SimEvent, state: SimState, localId: number | null): void {
     this.particles.onEvent(e, state, localId);
-    this.moss.onEvent(e, state, this.time);
+    this.moss.onEvent(e, state, this.time, this.lastProjection?.cam, this.world);
     // A splash with no downward speed is a body wading: its rings and white water come from the wake trail (vfx/wakes).
     if (e.type === 'splash' && e.vz < 0) this.ripples.add(e.x, e.y, e.force, e.r, e.vx, e.vy, this.time);
     else if (e.type === 'footstep' && e.surface !== 'water') this.ripples.add(e.x, e.y, 0, 0.2, 0, 0, this.time, true); // rings in puddles only
@@ -332,6 +332,8 @@ export class Renderer {
     if (env.open) this.sea.spray(this.particles, tiles, cx, cy, f.dt);
     breathe(this.particles, state, tiles, env, this.wakes.bodies, cx, cy, this.time, f.dt);
     this.fogStirs.collect(this.wakes.bodies, tiles, env.open ? state.weather.wind : null, this.time);
+    this.moss.brush(this.fogStirs.gusts);
+    this.moss.walk(this.wakes.bodies, state, cam, this.time);
     this.runeCircles.collect(state, me?.id ?? null, f.runes?.links ?? (f.pages || f.bookMap ? [] : null), cam, (e) => {
       const k = alphaOf(e);
       return { x: lerp(e.prev.x, e.pos.x, k), y: lerp(e.prev.y, e.pos.y, k), z: lerp(e.prevZ, e.z, k) };

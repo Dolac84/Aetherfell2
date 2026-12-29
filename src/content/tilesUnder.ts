@@ -39,7 +39,7 @@ export const UNDER_TILES: Record<string, TileEntry> = {
   archiveWall: { name: 'vault stone', floor: 'ashlar', wall: 'ashlar', material: 'stone', shape: 'block', solid: true, height: 30, far: [150, 144, 130] },
   greatPaving: { name: 'great paving', floor: 'greatPaving', material: 'stone', far: [92, 88, 84] },
   kerb: { name: 'kerbstone', floor: 'kerb', material: 'stone', far: [70, 68, 70] },
-  // Up on the land over a hall open to the sky: the hole itself (no one walks into it) and the cracks running from it.
-  sinkhole: { name: 'sinkhole', floor: 'abyss', material: 'stone', solid: true, height: 2, far: [16, 15, 17] },
+  // Up on the land over a hall open to the sky: the hole itself (no one walks in of their own will; who jumps, is thrown or slips falls through) and the cracks running from it.
+  sinkhole: { name: 'sinkhole', floor: 'abyss', material: 'stone', solid: true, drops: true, height: 2, far: [16, 15, 17] },
   fissure: { name: 'fissure', floor: 'abyss', material: 'stone', far: [26, 24, 26] },
 };

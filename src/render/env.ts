@@ -3,8 +3,8 @@
  * horizon (or the cloud you stand in) so far land always fades into the sky behind it. Every drawer reads this one Env.
  */
 import type { SimState } from '../types';
-import { CONTENT, latticeRealmDef, overcastAt, rainAt, sunAngle, sunHeight } from '../content';
-import { skylightsNear } from '../sim/world/skylights';
+import { CONTENT, overcastAt, rainAt, sunAngle, sunHeight } from '../content';
+import { shaftTop, skylightsNear } from '../sim/world/skylights';
 import { underFloor } from '../sim/world/underSpot';
 import { FLASH_LIGHT } from '../content/flashLight';
 
@@ -107,11 +107,10 @@ function skylit(out: Env, S: SkylightDef, state: SimState, flash: number, x: num
   const above = openEnv(state, flash, x, y, sight, z);
   let k = 0;
   const floor = underFloor();
-  const shell = latticeRealmDef(CONTENT)?.lattice?.shell ?? 2;
   for (const s of near) {
     k = Math.max(k, 1 - smooth(S.light.reach * 0.4, S.light.reach, Math.hypot(s.cx - x, s.cy - y) - s.r));
     out.holes.push({ x: s.cx, y: s.cy, z: floor + s.ceil - 0.5, radius: S.light.fill.radius });
-    out.skyZ = Math.max(out.skyZ, floor + Math.round(s.ceil) + shell + S.chimney);
+    out.skyZ = Math.max(out.skyZ, shaftTop(s));
   }
   // Sun by day, the moon's cool light by night, thinned by cloud; both come in only while high enough to reach down.
   const t = clamp01((above.sunEl + 0.12) / 0.2);
@@ -119,8 +118,10 @@ function skylit(out: Env, S: SkylightDef, state: SimState, flash: number, x: num
   const [mr, mg, mb] = S.light.moon;
   const sun = S.light.sun;
   out.through = [k * (above.sunR * sun * t + mr * (1 - t) * dim), k * (above.sunG * sun * t + mg * (1 - t) * dim), k * (above.sunB * sun * t + mb * (1 - t) * dim)];
-  const g = S.light.fill.gain * dim * k;
-  const sky = (i: number): number => ((above.zenith[i] ?? 0) / 255) * t + (S.light.moon[i] ?? 0) * 0.5 * (1 - t);
+  const F = S.light.fill;
+  const g = F.gain * dim * k;
+  const direct = [above.sunR, above.sunG, above.sunB];
+  const sky = (i: number): number => ((above.zenith[i] ?? 0) / 255 + (direct[i] ?? 0) * F.sun) * t + (S.light.moon[i] ?? 0) * F.moon * (1 - t);
   out.fill = [sky(0) * g, sky(1) * g, sky(2) * g];
   out.lx = above.lx;
   out.ly = above.ly;

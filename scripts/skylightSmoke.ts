@@ -4,6 +4,7 @@ import { TILES, tileCode } from '../src/content/tiles';
 import { skyOpening, skylightOf, skySink, skylightDef } from '../src/sim/world/skylights';
 import type { Skylight } from '../src/sim/world/skylights';
 import { hasHall, underAt, underFloor } from '../src/sim/world/underSpot';
+import { fallHole } from './holeKit';
 import { generateLatticeChunk, roofLatticeChunk } from '../src/sim/world/underworld';
 import { generateChunk } from '../src/sim/world/chunkgen';
 import { landOf } from '../src/sim/world/terrain';
@@ -74,8 +75,8 @@ const topZ = roofZ + shell + S.chimney - 1;
 const inHallAt = (x: number, y: number): boolean => underAt(seed, x, y).spot === 'hall';
 let openLow = 0, openHigh = 0;
 for (let y = Math.floor(s.cy - s.hy); y <= s.cy + s.hy; y++) for (let x = Math.floor(s.cx - s.hx); x <= s.cx + s.hx; x++) if (inHallAt(x, y)) { if (v.shapeAt(x, y, roofZ) === 0) openLow++; if (v.shapeAt(x, y, topZ) === 0) openHigh++; }
-check('below: the shaft widens as it rises (a slanting sun still finds the floor)', openHigh > openLow * 2, `${openLow} open cells at the roof, ${openHigh} up top`);
-const topR = s.r + (S.chimney + shell) * S.flare;
+check('below: the shaft widens as it rises (a slanting sun still finds the floor)', openHigh > openLow, `${openLow} open cells at the roof, ${openHigh} up top`);
+const topR = s.r + S.wide + (S.chimney + shell) * S.flare;
 const ring = [];
 for (let y = Math.floor(s.cy - topR - 2); y <= s.cy + topR + 2; y++) for (let x = Math.floor(s.cx - topR - 2); x <= s.cx + topR + 2; x++) { const d = Math.hypot(x + 0.5 - s.cx, y + 0.5 - s.cy); if (d > topR + 0.5 && d <= topR + 1.5 && inHallAt(x, y)) ring.push([x, y]); }
 check('below: rock closes the shaft all round at its top', ring.every(([x, y]) => v.shapeAt(x as number, y as number, topZ) > 0), `${ring.length} tiles round it`);
@@ -87,11 +88,13 @@ const c = generateChunk(land, Math.floor(s.cx / CHUNK_SIZE), Math.floor(s.cy / C
 const kindAt = (x: number, y: number): number => (c.kind[(y - c.cy * CHUNK_SIZE) * CHUNK_SIZE + x - c.cx * CHUNK_SIZE] ?? -1);
 const inChunk = tiles.filter((t) => Math.floor(t.x / CHUNK_SIZE) === c.cx && Math.floor(t.y / CHUNK_SIZE) === c.cy);
 check('above: the same tiles are a sinkhole and fissures on the land', inChunk.length > 0 && inChunk.every((t) => kindAt(t.x, t.y) === tileCode(t.o === 1 ? S.hole : S.crack)), `${inChunk.length} tiles`);
-check('above: no one walks into the hole', TILES[tileCode(S.hole)]?.solid === true && TILES[tileCode(S.crack)]?.solid !== true);
+check('above: walkers keep off the hole, but it has no floor', TILES[tileCode(S.hole)]?.solid === true && TILES[tileCode(S.hole)]?.drops === true && TILES[tileCode(S.crack)]?.solid !== true);
 const W = CHUNK_SIZE + 1;
 const hAt = (x: number, y: number): number => c.height[(y - c.cy * CHUNK_SIZE) * W + x - c.cx * CHUNK_SIZE] ?? 0;
 const mx = Math.floor(s.cx), my = Math.floor(s.cy);
 check('above: the ground sinks into it, and the drawn land sinks the same', skySink(seed, mx, my) > 2 && Math.abs(land.sample(mx, my, 1).ground - hAt(mx, my)) < 0.6, `${land.sample(mx, my, 1).ground.toFixed(2)} vs ${hAt(mx, my).toFixed(2)}`);
+
+fallHole(seed, s);
 
 // ---- the light down the shaft: sun by day, the moon by night, nothing far from any hole -------------------------------
 const { sim, me } = world(seed);
