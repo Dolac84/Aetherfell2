@@ -16,7 +16,7 @@ const F = N * 2; // fine cells a side
  * fine (0.5 m) size its decks and hull are built at. Each cell keeps its true shape (`shapeBlocks`), so a surface never
  * shades itself or its neighbours (a coarse 1 m block over a half-cell deck did: speckles and streaks all over the ship).
  * A cell is (shape byte, coarse): a coarse shaped cell is tested at its own 1 m size. A frame coming into or going out of
- * the few that shade (`uFrameB.w` < 1) lets some rays by, told apart by where they enter its box.
+ * the few that shade (`uFrameB.w` < 1) dims rays speck by speck (`softShare`), told apart by where they enter its box.
  */
 export const FRAME_SHADER = `
 uniform highp sampler3D uFrameCells; uniform int uFrameN;
@@ -36,7 +36,8 @@ bool frameBlocks(vec3 o, vec3 d, float len){
     float a = max(max(tn.x, tn.y), max(tn.z, 0.0)), b = min(min(tf.x, tf.y), min(tf.z, 2.0 * len));
     if (a >= b) continue;
     vec3 p = lo + ld * a;
-    if (B.w < 1.0 && frameDither(ivec3(floor(p * 8.0 + 0.5))) >= B.w) continue;
+    float s = B.w < 1.0 ? softShare(B.w, frameDither(ivec3(floor(p * 8.0 + 0.5)))) : 1.0; if (s <= 0.0) continue;
+    bool met = false;
     ivec3 cell = clamp(ivec3(floor(p)), ivec3(0), ivec3(${F - 1})); vec3 st = sign(ld); vec3 ad = max(abs(ld), vec3(1e-5));
     vec3 tMax = (st * (vec3(cell) + 0.5 - lo) + 0.5) / ad; vec3 tDelta = 1.0 / ad; float t = a;
     for (int i = 0; i < ${F * 3}; i++){
@@ -47,14 +48,15 @@ bool frameBlocks(vec3 o, vec3 d, float len){
         int sh = int(v.r * 255.0 + 0.5);
         if (sh != 0){
           // A whole cell blocks unless the ray starts inside it (the surface it leaves); a shaped one only where the ray really crosses it.
-          if ((sh & 63) == ${SHAPE_CUBE}){ if (i > 0 || a > 0.0) { gFrameT = t * 0.5; return true; } }
-          else if (v.g > 0.5){ vec3 cc = floor(vec3(cell) * 0.5); if (shapeBlocks(sh, lo * 0.5 - cc, ld, min(tn2, b) * 0.5)) { gFrameT = t * 0.5; return true; } }
-          else if (shapeBlocks(sh, lo - vec3(cell), ld, min(tn2, b))) { gFrameT = t * 0.5; return true; }
+          if ((sh & 63) == ${SHAPE_CUBE}){ if (i > 0 || a > 0.0) { gFrameT = t * 0.5; met = true; break; } }
+          else if (v.g > 0.5){ vec3 cc = floor(vec3(cell) * 0.5); if (shapeBlocks(sh, lo * 0.5 - cc, ld, min(tn2, b) * 0.5)) { gFrameT = t * 0.5; met = true; break; } }
+          else if (shapeBlocks(sh, lo - vec3(cell), ld, min(tn2, b))) { gFrameT = t * 0.5; met = true; break; }
         }
       }
       if (tMax.x == tn2){ cell.x += int(st.x); tMax.x += tDelta.x; } else if (tMax.y == tn2){ cell.y += int(st.y); tMax.y += tDelta.y; } else { cell.z += int(st.z); tMax.z += tDelta.z; }
       t = tn2;
     }
+    if (met){ if (s >= 1.0) return true; gThrough = min(gThrough, 1.0 - s); }
   }
   return false;
 }`;

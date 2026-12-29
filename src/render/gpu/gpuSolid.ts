@@ -13,6 +13,7 @@ import { DOOR_PIECES, DoorSwings, groundTurn } from '../doorSwings';
 import { loc, makeTexture } from './glUtil';
 import { GPU_TILE_BLOCKS } from './gpuTileBlocks';
 import { FRAME_SHADER, GpuFrameShade } from './gpuFrameShade';
+import { SHAPE_TOUCH } from './gpuSolidTouch';
 import { fillWater } from './gpuSolidWater';
 
 export const GPU_SOLID = { size: 96, height: 48, step: 8, rebuildEvery: 12, waterEvery: 8 } as const;
@@ -97,23 +98,26 @@ bool pieceSpan(int pc, vec3 o, vec3 d, out float t0, out float t1, out vec3 nn){
   }
   return t0 <= t1;
 }
-/** Does the ray o + d*t, t in 0..len, pass through the shape for more than a hair (so a surface never shades itself)? */
+/** Does the ray o + d*t, t in 0..len, pass through the shape? By more than a hair near its start, so a surface never shades itself; by any sliver farther on. */
 bool shapeBlocks(int byte, vec3 o, vec3 d, float len){
   ivec2 of = shapeOf(byte); int n = of.y, s = of.x;
   for (int k = 0; k < 4; k++){ if (k >= n) break; float t0, t1; vec3 nn;
-    if (pieceSpan(s + k, o, d, t0, t1, nn) && min(t1, len) - max(t0, 0.0) > 0.03) return true; }
+    if (pieceSpan(s + k, o, d, t0, t1, nn) && min(t1, len) - max(t0, 0.0) > (t0 > ${SHAPE_TOUCH.near} ? ${SHAPE_TOUCH.far} : ${SHAPE_TOUCH.hair})) return true; }
   return false;
 }`;
 
 /** GLSL uniforms of the field; put them before CASTER_SHADER (gpuCasters.ts) and SOLID_SHADER. */
 export const SOLID_UNIFORMS = `
+float gThrough = 1.0; // how much light the fading shadows a ray met on its way let by
+// How much a speck of a fading shadow blocks: each comes in or goes at its own moment (dither 0..1), softly over half the fade.
+float softShare(float share, float dither){ return clamp(share * 2.0 - dither, 0.0, 1.0); }
 uniform highp sampler3D uSolid; uniform highp sampler2D uGround; uniform ivec3 uSolid0; uniform float uSkyZ;
 ${SHAPE_SHADER}
 ${FRAME_SHADER}`;
 
 /**
  * GLSL: `solidShape(cell)` (0 empty, 255 whole block, else the 3D layer's shape byte), `groundAt(xy)` and
- * `shadowRay(from, dir, length, steps, sprites, selfSprite)` (1 = reaches, 0 = blocked), and `skyRay` (the same for sun or
+ * `shadowRay(from, dir, length, steps, sprites, selfSprite)` (1 = reaches, 0 = blocked, between = through a shadow that is fading), and `skyRay` (the same for sun or
  * moon, which under rock must climb out up a skylight's shaft). Shaped cells (roofs, slopes, slabs)
  * block only where the ray really passes through their pieces, so they shade by their true shape, themselves included.
  */
@@ -125,7 +129,7 @@ float groundAt(vec2 p){
 }
 // How far along the ray the first blocker is (-1: nothing in the way). Reflections use it to know what they mirror.
 float rayHit(vec3 o, vec3 d, float len, int steps, bool sprites, int self){
-  gCastK = -1;
+  gCastK = -1; gThrough = 1.0;
   if (uFrameN > 0 && frameBlocks(o, d, len)) return 0.0; // a moving frame (an airship) in the way
   ivec3 held = ivec3(-9); ivec3 cell = ivec3(floor(o)); vec3 st = sign(d); vec3 ad = max(abs(d), vec3(1e-5));
   vec3 tMax = (st * (vec3(cell) + 0.5 - o) + 0.5) / ad; vec3 tDelta = 1.0 / ad; float t = 0.0; vec3 e = o + d * len;
@@ -164,7 +168,7 @@ float rayHit(vec3 o, vec3 d, float len, int steps, bool sprites, int self){
   }
   return -1.0;
 }
-float shadowRay(vec3 o, vec3 d, float len, int steps, bool sprites, int self){ return rayHit(o, d, len, steps, sprites, self) < 0.0 ? 1.0 : 0.0; }
+float shadowRay(vec3 o, vec3 d, float len, int steps, bool sprites, int self){ return rayHit(o, d, len, steps, sprites, self) < 0.0 ? gThrough : 0.0; }
 // The sun or moon under rock (uSkyZ, the top of the skylight shafts near; below -1e8 on open land, where it is shadowRay):
 // lit only by a ray that climbs clear to that height, so a walk that runs out of steps in a big cave is dark, not lit.
 bool skyReach(vec3 o, vec3 d, int steps, inout float len){

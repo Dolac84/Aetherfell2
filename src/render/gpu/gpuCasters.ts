@@ -3,8 +3,7 @@
  * Each billboard the sprite pass drew last frame is filed under the 1 m columns of the solid field it covers (`perColumn`
  * whole ones a column: creatures, then the tallest plants, never by the view, or a turn of the head would swap them); a shadow ray crossing a column meets the sprite as a card turned toward the ray and is blocked where the
  * picture is solid. A caster around the ray's start or end (the pixel's own sprite, the hand holding the torch) is skipped.
- * A fading caster (`shade` < 1) blocks only some of its picture's texels, so its shadow dissolves or comes in instead of
- * popping; in a full column the least of the casters gives way by just as much.
+ * A fading caster (`shade` < 1) dissolves texel by texel, each softly (`softShare` in gpuSolid.ts), never popping; in a full column the least of the casters gives way by just as much.
  */
 import { loc, makeTexture } from './glUtil';
 import { GPU_SOLID } from './gpuSolid';
@@ -47,7 +46,11 @@ bool castBlocks(uint slot, vec3 o, vec3 d, float len, vec3 e, int self){
   vec4 b = castT(k, 1);
   ivec2 tx = ivec2(b.xy) + clamp(ivec2(vec2(u, 1.0 - v) * b.zw), ivec2(0), ivec2(b.zw) - 1);
   if (texelFetch(uAtlas, tx, 0).a <= 0.5) return false;
-  uint share = slot >> 16; if (share < 0xffffu && castDither(tx) * 65535.0 >= float(share)) return false;
+  uint share = slot >> 16;
+  if (share < 0xffffu){
+    float s = softShare(float(share) / 65535.0, castDither(tx));
+    if (s < 1.0){ gThrough = min(gThrough, 1.0 - s); return false; } // the least, not the product: a wide sprite is met in several columns
+  }
   gCastK = k; gCastTx = tx; return true;
 }
 vec2 castBand(uint w){ return vec2(float(w & 0xffffu), float(w >> 16)) / 16.0 - 2048.0; }

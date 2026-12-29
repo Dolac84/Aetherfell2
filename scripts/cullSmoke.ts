@@ -3,7 +3,7 @@ import { artPaintBudget } from '../src/render/entities/assembler';
 import { SpriteRenderer } from '../src/render/entities/spriteRenderer';
 import { CULL_FADE } from '../src/render/entities/cullFade';
 import { GPU_CASTERS, GpuCasters } from '../src/render/gpu/gpuCasters';
-import { GPU_SOLID } from '../src/render/gpu/gpuSolid';
+import { GPU_SOLID, SOLID_UNIFORMS } from '../src/render/gpu/gpuSolid';
 import { project, type Camera } from '../src/render/raycaster/camera';
 import { tileCode } from '../src/content/tiles';
 import { spawner, world } from './smokeKit';
@@ -89,6 +89,21 @@ function check(name: string, ok: boolean, detail = ''): void {
   }
   check('in a thick wood a taller tree coming into view takes over a bush\'s shadow little by little', jump < 0.11 && was.map(Math.round).join() === '0,1,1', `${was.map((s) => s.toFixed(2)).join(' ')}, most at once ${jump.toFixed(2)}`);
   check('a creature keeps its shadow under the trees, wherever it is in the list', (shares([[12, 1, 1], [8, 1, 1], [1.8, 1, 0]])[2] ?? 0) === 1);
+}
+
+{
+  // The shader's own line for one speck of a fading shadow, run here: over the whole fade at 60 frames a second.
+  const body = /float softShare\(float share, float dither\)\{ return (.*?); \}/.exec(SOLID_UNIFORMS)?.[1] ?? 'NaN';
+  const soft = new Function('share', 'dither', 'clamp', `return ${body}`) as (s: number, d: number, clamp: (v: number, a: number, b: number) => number) => number;
+  const at = (s: number, d: number): number => soft(s, d, (v, a, b) => Math.min(b, Math.max(a, v)));
+  let snap = 0;
+  let ends = true;
+  for (let d = 0; d < 1; d += 1 / 16) {
+    ends &&= at(0, d) === 0 && at(1, d) === 1;
+    for (let k = 0, step = 1 / 60 / CULL_FADE.time; k < 1; k += step) snap = Math.max(snap, at(k + step, d) - at(k, d));
+  }
+  check('each speck of a fading shadow comes in softly, none snaps', ends && snap < 0.1, `at most ${snap.toFixed(2)} a frame`);
+  check('and not all at once', at(0.4, 0.05) > 0.7 && at(0.4, 0.95) === 0);
 }
 
 if (failed) throw new Error(`${failed} cull check(s) failed`);
