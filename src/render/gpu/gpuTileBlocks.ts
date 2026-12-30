@@ -20,26 +20,31 @@ import { MOSS_SHADER, type MossRings } from './gpuMoss';
 
 /** All numbers live here. */
 export const GPU_TILE_BLOCKS = { range: 56, rebuildEvery: 4, max: 12000, sink: 0.6 } as const;
-/** Box (x, y, z, height), material + turn + pin, footprint in the tile (x, y, wide, deep), slide (x, y, z), height of its ring over its foot (0 = none). */
-const STRIDE = 16;
+/** Box (x, y, z, height), material + turn + pin, footprint in the tile (x, y, wide, deep), slide (x, y, z), height of its ring over its foot (0 = none), then how far up its north, south, west and east sides the next block hides them (m). */
+const STRIDE = 20;
+const HID = 16;
+/** Tiles across all that can be in range, with an empty rim. */
+const WIDE = GPU_TILE_BLOCKS.range * 2 + 4;
 /** Block i's states sit at texel (i % ST_W, i / ST_W) of the state texture. */
 const ST_W = 256;
 const ST_H = Math.ceil(GPU_TILE_BLOCKS.max / ST_W);
 
-const CORNERS = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1]);
-// Counter-clockwise seen from outside.
-const INDICES = new Uint8Array([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]);
+/** Six corners a side (down, up, north, south, west, east), counter-clockwise seen from outside. A corner's bits: 1 east, 2 south, 4 up. */
+const SIDES = [[0, 2, 1, 1, 2, 3], [4, 5, 6, 5, 7, 6], [0, 1, 4, 1, 5, 4], [2, 6, 3, 3, 6, 7], [0, 4, 2, 2, 4, 6], [1, 3, 5, 3, 7, 5]] as const;
+const CORNERS = new Float32Array(SIDES.flatMap((side, i) => side.flatMap((c) => [c & 1, (c >> 1) & 1, c >> 2, i])));
 
 const VS = `#version 300 es
 uniform mat4 uVP;
-in vec3 aCorner; in vec4 aBox; in vec4 aMat; in vec4 aFoot; in vec4 aSlide;
-out vec3 vPos, vRest, vLeaf; flat out float fMat; flat out int vInst;
+in vec4 aCorner; in vec4 aBox; in vec4 aMat; in vec4 aFoot; in vec4 aSlide; in vec4 aHid;
+out vec3 vPos, vRest, vLeaf; flat out vec3 fShut, fFacing; flat out float fMat; flat out int vInst;
 void main(){
-  vInst = gl_InstanceID;
+  vInst = gl_InstanceID; int side = int(aCorner.w);
+  float up = aCorner.z > 0.5 ? aBox.w : min(side == 2 ? aHid.x : side == 3 ? aHid.y : side == 4 ? aHid.z : side == 5 ? aHid.w : 0.0, aBox.w); // a side starts where the next block stops hiding it: one drawn behind it flashed through where they meet
   vec2 f = aFoot.xy + aCorner.xy * aFoot.zw, q = f - aMat.zw; float c = cos(aMat.y), s = sin(aMat.y);
-  vRest = aBox.xyz + vec3(f, aCorner.z * aBox.w); // shut: what its boards and stones are laid by
-  vLeaf = vec3(f, aSlide.w > 0.0 ? aCorner.z * aBox.w - aSlide.w : -9.0);
-  vec3 p = aBox.xyz + vec3(aMat.zw + vec2(c * q.x - s * q.y, s * q.x + c * q.y), aCorner.z * aBox.w) + aSlide.xyz;
+  float way = (side & 1) == 1 ? 1.0 : -1.0; vec3 m = side < 2 ? vec3(0.0, 0.0, way) : side < 4 ? vec3(0.0, way, 0.0) : vec3(way, 0.0, 0.0); fShut = m; fFacing = vec3(c * m.x - s * m.y, s * m.x + c * m.y, m.z);
+  vRest = aBox.xyz + vec3(f, up); // shut: what its boards and stones are laid by
+  vLeaf = vec3(f, aSlide.w > 0.0 ? up - aSlide.w : -9.0);
+  vec3 p = aBox.xyz + vec3(aMat.zw + vec2(c * q.x - s * q.y, s * q.x + c * q.y), up) + aSlide.xyz;
   vPos = p; fMat = aMat.x; gl_Position = uVP * vec4(p, 1.0);
 }`;
 const FS = `#version 300 es
@@ -51,10 +56,10 @@ ${DOOR_SHADER}
 ${SURFACE_OUT}
 ${MOSS_SHADER}
 uniform vec3 uEye, uFog; uniform float uFogDist, uRainWet, uTime, uStAny;
-in vec3 vPos, vRest, vLeaf; flat in float fMat; flat in int vInst; layout(location = 0) out vec4 o;
+in vec3 vPos, vRest, vLeaf; flat in vec3 fShut, fFacing; flat in float fMat; flat in int vInst; layout(location = 0) out vec4 o;
 void main(){
-  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))), m = normalize(cross(dFdx(vRest), dFdy(vRest))), d = vPos - uEye; float far = length(d); d /= far;
-  if (dot(n, d) > 0.0) { n = -n; m = -m; }
+  // The side's own facing, never the slope of vPos: that trembles up close, and the whole wall's texture and light with it.
+  vec3 n = fFacing, m = fShut, d = vPos - uEye; float far = length(d); d /= far;
   float texels = max(max(fwidth(vPos.x), fwidth(vPos.y)), fwidth(vPos.z)) * 16.0; surfLodFrom(vec2(texels)); surfLand = yrLand(vPos.z);
   // Laid by where it stands shut, seen the way it has swung (turned from m to n).
   bool wall = abs(n.z) <= 0.6; vec3 rest = wall ? vRest : vPos; ivec3 o0 = ivec3(floor(rest)); ivec2 at; vec2 uv; vec3 T, B; int key; sheetFace(wall ? m : n, o0, rest - vec3(o0), at, uv, T, B, key);
@@ -78,6 +83,8 @@ export class GpuTileBlocks {
   private readonly buf: WebGLBuffer;
   private data = new Float32Array(STRIDE * 1024);
   private count = 0;
+  /** Which block stands on each tile round the eye, counted from 1 (0 = none). */
+  private readonly at = new Int32Array(WIDE * WIDE);
   private readonly stTex: WebGLTexture;
   private readonly st = new Uint8Array(ST_W * ST_H * 4 * STATE_LAYERS);
   /** Some block carried a state at the last upload (so a clean list is sent once more to clear it). */
@@ -94,13 +101,10 @@ export class GpuTileBlocks {
     gl.bufferData(gl.ARRAY_BUFFER, CORNERS, gl.STATIC_DRAW);
     const aC = attrib(this.prog, 'aCorner');
     gl.enableVertexAttribArray(aC);
-    gl.vertexAttribPointer(aC, 3, gl.FLOAT, false, 0, 0);
-    const ib = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, INDICES, gl.STATIC_DRAW);
+    gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 0, 0);
     this.buf = gl.createBuffer() as WebGLBuffer;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    for (const [i, name] of ['aBox', 'aMat', 'aFoot', 'aSlide'].entries()) {
+    for (const [i, name] of ['aBox', 'aMat', 'aFoot', 'aSlide', 'aHid'].entries()) {
       const a = attrib(this.prog, name);
       gl.enableVertexAttribArray(a);
       gl.vertexAttribPointer(a, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
@@ -113,6 +117,8 @@ export class GpuTileBlocks {
     const R = GPU_TILE_BLOCKS.range;
     let n = 0;
     let any = false;
+    this.at.fill(0);
+    const [left, top] = [Math.floor(ex) - R - 1, Math.floor(ey) - R - 1];
     for (const ch of tiles.loadedChunks()) {
       const x0 = ch.cx * CHUNK_SIZE;
       const y0 = ch.cy * CHUNK_SIZE;
@@ -136,12 +142,13 @@ export class GpuTileBlocks {
               bigger.set(this.data);
               this.data = bigger;
             }
-            this.data.set([x0 + i, y0 + j, z, h, code, turn, px, py, fx, fy, w, d, sx, sy, sz, ring], n * STRIDE);
+            this.data.set([x0 + i, y0 + j, z, h, code, turn, px, py, fx, fy, w, d, sx, sy, sz, ring, 0, 0, 0, 0], n * STRIDE);
             if (packStates(ch, k, this.st, n, ST_W * ST_H)) any = true;
             n++;
           };
           if (info.shape === 'block') {
             box(g, high, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0);
+            this.at[(y0 + j - top) * WIDE + x0 + i - left] = n;
             continue;
           }
           const p = doors.openness(x0 + i, y0 + j, (ch.door[k] ?? 0) >= 128);
@@ -157,12 +164,28 @@ export class GpuTileBlocks {
       }
     }
     this.count = n;
+    this.hide();
     if (!any && !this.stAny) return;
     this.stAny = any;
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.stTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, ST_W, ST_H, STATE_LAYERS, gl.RGBA, gl.UNSIGNED_BYTE, this.st);
+  }
+
+  /** Marks how much of each block's sides the blocks beside it hide. */
+  private hide(): void {
+    const { at, data } = this;
+    for (let c = WIDE; c < at.length - WIDE; c++) {
+      const i = ((at[c] ?? 0) - 1) * STRIDE;
+      if (i < 0) continue;
+      const z = data[i + 2] ?? 0;
+      for (let side = 0; side < 4; side++) {
+        const b = side < 2 ? c + (side * 2 - 1) * WIDE : c + side * 2 - 5;
+        const o = ((at[b] ?? 0) - 1) * STRIDE;
+        if (o >= 0) data[i + HID + side] = Math.max(0, (data[o + 2] ?? 0) + (data[o + 3] ?? 0) - z);
+      }
+    }
   }
 
   draw(vp: Float32Array, eye: { x: number; y: number; z: number }, env: Env, tiles: ReadonlyTiles, time: number, moss: MossRings, doors: DoorSwings): void {
@@ -193,7 +216,7 @@ export class GpuTileBlocks {
     gl.enable(gl.CULL_FACE);
     // The view maps the world mirrored (x east, y south, z up), so faces wound counter-clockwise from outside show clockwise: cull FRONT, or every wall is drawn by its far face a metre too deep.
     gl.cullFace(gl.FRONT);
-    gl.drawElementsInstanced(gl.TRIANGLES, INDICES.length, gl.UNSIGNED_BYTE, 0, this.count);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, CORNERS.length / 4, this.count);
     gl.disable(gl.CULL_FACE);
   }
 }
