@@ -8,6 +8,7 @@
 import type { Billboard } from '../entities/spriteRenderer';
 import { type BodyPoints, POINT_BYTES, WAYS } from '../entities/bodyPoints';
 import type { Env } from '../lighting';
+import type { Still } from '../raycaster/stillness';
 import { COVERED, type Drawn, GpuCover } from './gpuCover';
 import { compile, FAR, loc, NEAR } from './glUtil';
 import type { CamBasis } from './glUtil';
@@ -25,8 +26,8 @@ import { MELT, SPRITE_COLOUR, SPRITE_FADE, SPRITE_GLOW } from './gpuSpritesShade
  * A set not drawn for `rest` frames is let go.
  */
 const POINTS = { max: 1024, size: 1.58, whole: 0.72, slope: 1, deep: 3, away: [0, -0.3], clear: [0.5, 2.2], grain: 4.2, least: 0.45, ease: 0.15, few: 1200, wisp: [320, 0.08, 1.12], flat: 4, lots: [6, 11], rest: 1800 } as const;
-/** Place and colours' row; tint and scale; heat, flash, fade, sway; turn (cos, sin), how much of it shows, billboard number; lean x, y, height, distance (squared) from the eye. */
-const STRIDE = 20;
+/** Place and colours' row; tint and scale; heat, flash, fade, sway; turn (cos, sin), how much of it shows, billboard number; lean x, y, height, distance (squared) from the eye; which way its own right lies (-1: mirrored), hangs. */
+const STRIDE = 22;
 
 const f = (v: number): string => v.toFixed(3);
 const VS = `#version 300 es
@@ -51,7 +52,9 @@ void main(){
     if ((aWays[round >> 5] >> (round & 31) & 1u) == 0u) return;
   }
   float up1 = clamp(q.y / uHow.x, 0.0, 1.0);
-  vec4 at = uM * vec4(c, 1.0) + uBend * (up1 * up1) + uLean * (up1 * mix(1.0, up1, 0.4));
+  // What hangs swings at its foot.
+  float free = uFx.w > 0.5 ? 1.0 - up1 : up1;
+  vec4 at = uM * vec4(c, 1.0) + uBend * (up1 * up1) + uLean * (free * mix(1.0, free, 0.4));
   if (at.w < 0.05) return;
   int kind = int(aOut.w * 127.0 + 0.5);
   bool leaf = (kind & 1) == 1;
@@ -75,7 +78,8 @@ void main(){
   gl_PointSize = min(uMost, 2.0 * (h - max(off.x, off.y)));
 #endif
   gl_Position = vec4((c1 / uView * 2.0 - 1.0) * at.w, at.z, at.w);
-  vec3 n = vec3(uTurn.x * aOut.x - uTurn.y * aOut.z, uTurn.y * aOut.x + uTurn.x * aOut.z, aOut.y);
+  float side = aOut.z * uTurn.z;
+  vec3 n = vec3(uTurn.x * aOut.x - uTurn.y * side, uTurn.y * aOut.x + uTurn.x * side, aOut.y);
   vec3 alb = spriteColour(aInk, int(uTint.w));
   float snow = fract(max(uTint.w, 0.0));
   if (snow > 0.0) alb = mix(alb, vec3(0.88, 0.91, 0.96), snow * smoothstep(0.15, 0.55, n.z));
@@ -166,11 +170,11 @@ export class GpuBodyPoints {
     return h;
   }
 
-  /** Billboard `b`, number `id` in the list, its colours in row `pal` (with its snow) and its picture `tall` m high; false when there is no room. */
-  add(b: Billboard, set: BodyPoints, id: number, pal: number, tall: number, turn: { x: number; y: number }, share: number): boolean {
+  /** Billboard `b` standing as `s`, number `id` in the list, its colours in row `pal` (with its snow) and its picture `tall` m high; false when there is no room. */
+  add(b: Billboard, set: BodyPoints, id: number, pal: number, tall: number, s: Still, share: number): boolean {
     if (this.count >= POINTS.max) return false;
     this.of[this.count] = set;
-    this.data.set([b.x, b.y, b.z, pal, b.tr, b.tg, b.tb, b.scale, b.heat, b.flash, b.fade, b.sway ?? 0, turn.x, turn.y, share, id, b.leanX ?? 0, b.leanY ?? 0, tall, 0], this.count++ * STRIDE);
+    this.data.set([b.x, b.y, b.z, pal, b.tr, b.tg, b.tb, b.scale, b.heat, b.flash, b.fade, b.sway ?? 0, s.turn.x, s.turn.y, share, id, b.leanX ?? 0, b.leanY ?? 0, tall, 0, s.mirrored ? -1 : 1, b.hung ? 1 : 0], this.count++ * STRIDE);
     return true;
   }
 
@@ -243,15 +247,16 @@ export class GpuBodyPoints {
         gl.bindVertexArray(h.vao);
       }
       // Its own space (cells: forward, up, side) onto the screen.
-      const [x, y, z, c, s] = [v(0), v(1), v(2), v(12), v(13)];
+      const [x, y, z, c, s, side] = [v(0), v(1), v(2), v(12), v(13), v(20)];
+      const right = set.at[2] * side;
       const k = set.cell * scale;
       const { m } = this;
-      const o = [x + (c * set.at[0] - s * set.at[2]) * scale, y + (s * set.at[0] + c * set.at[2]) * scale, z + set.at[1] * scale] as const;
+      const o = [x + (c * set.at[0] - s * right) * scale, y + (s * set.at[0] + c * right) * scale, z + set.at[1] * scale] as const;
       for (let r = 0; r < 4; r++) {
         const [a, b, d, e] = [vp[r] as number, vp[4 + r] as number, vp[8 + r] as number, vp[12 + r] as number];
         m[r] = (a * c + b * s) * k;
         m[4 + r] = d * k;
-        m[8 + r] = (b * c - a * s) * k;
+        m[8 + r] = (b * c - a * s) * k * side;
         m[12 + r] = a * o[0] + b * o[1] + d * o[2] + e;
       }
       gl.uniformMatrix4fv(u.uM, false, m);
@@ -260,11 +265,11 @@ export class GpuBodyPoints {
       gl.uniform4f(u.uLean, ...across(vp, v(16), v(17)));
       gl.uniform4f(u.uGrid, set.at[0], set.at[1], set.at[2], set.cell);
       const [ex, ey] = [eye.x - x, eye.y - y];
-      gl.uniform4f(u.uE, (c * ex + s * ey) / scale, (eye.z - z) / scale, (c * ey - s * ex) / scale, off > set.reach * scale ? 1 : 0);
+      gl.uniform4f(u.uE, (c * ex + s * ey) / scale, (eye.z - z) / scale, ((c * ey - s * ex) / scale) * side, off > set.reach * scale ? 1 : 0);
       gl.uniform4f(u.uHow, v(18) / scale, Math.min(1, Math.max(0, (z + v(18) - eye.z) * 2 + 0.5)), scale, v(14));
       gl.uniform4f(u.uTint, v(4), v(5), v(6), v(3));
-      gl.uniform4f(u.uFx, v(8), v(9), v(10), 0);
-      gl.uniform4f(u.uTurn, c, s, 0, (FAR * NEAR) / (FAR - NEAR));
+      gl.uniform4f(u.uFx, v(8), v(9), v(10), v(21));
+      gl.uniform4f(u.uTurn, c, s, side, (FAR * NEAR) / (FAR - NEAR));
       gl.uniform1f(u.uId, v(15));
       const fine = Math.min(1, Math.max(POINTS.least, leaf / POINTS.grain, Math.cbrt(POINTS.few / Math.max(1, set.n - set.wood))));
       const share = fine ** 3;

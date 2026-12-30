@@ -9,7 +9,8 @@ import type { DrawnBody } from '../vfx/crumble';
 import { ArtBank, artVariants, NOT_YET, artPaintNear, assemble, thinned } from '../entities/assembler';
 import { viewBand } from '../entities/bodyPaint';
 import { artColours } from '../entities/artGrow';
-import { type Still, STILL, crowdOf, fineness, nearShare, newStill, nextSide } from './stillness';
+import { keepStill, turnedBy } from '../entities/keepStill';
+import { type Still, STILL, crowdOf, fineness, newStill } from './stillness';
 import { type FloraYear, yearLook, yearStep } from './floraYear';
 
 /** Trees and rocks are drawn as pictures out to this distance (m)... */
@@ -55,10 +56,8 @@ export interface TileBillboard {
   band: number;
   /** Side and view of `sprite` (side × 8 + band), or -1: while they stay the same the picture is not looked up again. */
   shown: number;
-  /** How it stands, for a form that keeps still as you walk round it (null: it turns to face the eye), and which pictures `next` and `cast` are (as `shown`). */
+  /** How it stands, for a form that keeps still as you walk round it (null: it turns to face the eye). */
   still: Still | null;
-  nextShown: number;
-  castShown: number;
 }
 
 interface ChunkFlora {
@@ -76,15 +75,6 @@ const NO_FLORA: Pick<ChunkFlora, 'items'> = { items: [] };
 /** How far a thing of this height is worth drawing: small plants up close, trees and tall stones to the full range. */
 function rangeFor(height: number): number {
   return Math.min(FLORA_RANGE, 26 + height * 22);
-}
-
-/** Which side (in sides, not rounded) of a thing set down at `yaw` is seen looking along (vx, vy); `turn`: which way the screen's right lies. */
-function turnedBy(yaw: number, vx: number, vy: number, turn: number, sides: number): number {
-  const ox = turn > 0 ? -vy : vy;
-  const oy = turn > 0 ? vx : -vx;
-  const ca = Math.cos(yaw);
-  const sa = Math.sin(yaw);
-  return (Math.atan2(-ox * sa + oy * ca, ox * ca + oy * sa) / (Math.PI * 2)) * sides;
 }
 
 /**
@@ -144,40 +134,17 @@ export class TileBillboards {
       t.colours = look?.colours ?? t.own;
       t.snow = year ? tiles.shown('snow', x, y) / 255 : 0;
       const bank = this.bank(id, form, t.variant, look?.keep ?? null);
-      if (bank !== t.bank) (t.bank = bank), (t.shown = t.nextShown = t.castShown = -1);
+      if (bank !== t.bank) (t.bank = bank), ((t.shown = -1), t.still && (t.still.nextShown = t.still.castShown = -1));
       t.range = this.ranges.get(id) ?? FLORA_RANGE;
     }
   }
 
-  /** How `t` keeps still seen from `d` m off: its solid pixels near, the side its card melts to far off, and the side its shadow is cast by. */
-  private keepStill(t: TileBillboard, s: Still, turned: number, side: number, band: number, d: number, turn: number): void {
-    const { bank } = t;
-    if (!bank) return;
+  /** How `t` keeps still seen from `d` m off (entities/keepStill.ts), counted among those that crowd the view. */
+  private stand(t: TileBillboard, s: Still, bank: ArtBank, turned: number, side: number, band: number, d: number, turn: number): void {
     artPaintNear(d);
-    const off = d * fineness(bank.asm.ppm);
-    s.near = nearShare(off, this.crowd || 1);
-    if (off < STILL.far) this.stills += Math.min(1, (s.points?.n ?? 0) / STILL.full);
-    s.turn.x = Math.cos(t.yaw);
-    s.turn.y = Math.sin(t.yaw);
-    // As the year thins it the last ones stay until the new are made.
-    if (off < STILL.ask) s.points = bank.points() ?? s.points;
-    /** Its picture from there, or null while that is still being painted. */
-    const ask = (a: number, b: number): Sprite | null => {
-      const p = bank.sprite('idle', 0, a, 0, b);
-      return bank.stoodIn || p === NOT_YET ? null : p;
-    };
-    const next = nextSide(turned, bank.nviews);
-    s.odd = side % 2 === 1;
-    // A stand-in from another side melts into nothing: it is whole until its own picture comes.
-    s.share = s.near < 1 && t.shown >= 0 ? next.share : 0;
-    if (s.share <= 0) s.next = null;
-    else if (next.side * 8 + band !== t.nextShown || !s.next) (s.next = ask(next.side, band)), (t.nextShown = next.side * 8 + band);
-    // Its shadow keeps still too: it is the shadow of the side the light sees, wherever you stand.
-    const lit = Math.round(turnedBy(t.yaw, -this.light.x, -this.light.y, turn, bank.nviews));
-    if (lit * 8 + band !== t.castShown || !s.cast) {
-      const cast = ask(lit, band);
-      if (cast) (s.cast = cast), (t.castShown = lit * 8 + band), (s.castAlong = Math.atan2(-this.light.y, -this.light.x));
-    }
+    const lit = turnedBy(t.yaw, -this.light.x, -this.light.y, turn, bank.nviews);
+    keepStill(s, bank, { yaw: t.yaw, turned, side, band, d, crowd: this.crowd || 1, most: 1, light: this.light, lit, own: t.shown >= 0 });
+    if (d * fineness(bank.asm.ppm) < STILL.far) this.stills += Math.min(1, (s.points?.n ?? 0) / STILL.full);
   }
 
   private chunkFlora(tiles: ReadonlyTiles, cx: number, cy: number, year: FloraYear | null): Pick<ChunkFlora, 'items'> {
@@ -217,7 +184,7 @@ export class TileBillboards {
         } else sprite = missingSprite();
         // Each one a touch warmer, cooler, lighter or darker than its neighbours.
         const tint = { r: 255 - rhash(x, y, 6) * 26, g: 255 - rhash(x, y, 7) * 18, b: 255 - rhash(x, y, 8) * 30 };
-        const it: TileBillboard = { kind: c.kind[idx] ?? 0, x: x + 0.5 + jx, y: y + 0.5 + jy, z: tiles.ground(x + 0.5, y + 0.5), sprite, scale, chunk: c, idx, bank: null, yaw: rhash(x, y, 5) * Math.PI * 2, colours, own: colours, variant, snow: 0, tint, range: FLORA_RANGE, sway: info.sway ?? 0, band: -1, shown: -1, still: form?.still ? (prev?.get(idx)?.still ?? newStill()) : null, nextShown: -1, castShown: -1 };
+        const it: TileBillboard = { kind: c.kind[idx] ?? 0, x: x + 0.5 + jx, y: y + 0.5 + jy, z: tiles.ground(x + 0.5, y + 0.5), sprite, scale, chunk: c, idx, bank: null, yaw: rhash(x, y, 5) * Math.PI * 2, colours, own: colours, variant, snow: 0, tint, range: FLORA_RANGE, sway: info.sway ?? 0, band: -1, shown: -1, still: form?.still ? (prev?.get(idx)?.still ?? newStill()) : null };
         const old = prev?.get(idx);
         items.push(old && old.kind === it.kind ? Object.assign(old, it) : it);
       }
@@ -293,7 +260,7 @@ export class TileBillboards {
               if (made !== NOT_YET) t.sprite = made;
               t.shown = t.bank.stoodIn ? -1 : shown;
             }
-            if (t.still && t.sprite !== NOT_YET) this.keepStill(t, t.still, turned, side, band, d, turn);
+            if (t.still && t.sprite !== NOT_YET) this.stand(t, t.still, t.bank, turned, side, band, d, turn);
           }
           if (t.sprite === NOT_YET) continue;
           fn(t, fade, (t.chunk.fire[t.idx] ?? 0) > 0);

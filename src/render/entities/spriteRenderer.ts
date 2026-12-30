@@ -106,16 +106,19 @@ export class SpriteRenderer {
   private list: Billboard[] = [];
   private cull = new CullFade();
   private pool: Billboard[] = [];
-  private art = new ArtSprites();
+  private art = Object.assign(new ArtSprites(), { light: this.flora.light });
 
-  private add(x: number, y: number, z: number, sprite: Sprite, p: Projection, flip = false, heat = 0, flash = 0, scale = 1, tint: { r: number; g: number; b: number } | null = null, fade = 1, colours: Uint32Array | null = null): Billboard | null {
+  private add(x: number, y: number, z: number, sprite: Sprite, p: Projection, flip = false, heat = 0, flash = 0, scale = 1, tint: { r: number; g: number; b: number } | null = null, fade = 1, colours: Uint32Array | null = null, still: Still | null = null): Billboard | null {
     const dx = x - p.cam.x;
     const dy = y - p.cam.y;
     const fwd = dx * p.FX + dy * p.FY;
-    if (fwd < 0.25) return null;
+    // Its near side may be before you when its middle is not; a flat picture there is not seen.
+    if (fwd < (still?.points ? -still.points.reach * scale : 0.25)) return null;
     const right = dx * p.RX + dy * p.RY;
     if (Math.abs(right) > fwd * 2 + 4) return null;
-    return this.make(x, y, z, sprite, fwd, flip, heat, flash, scale, tint, fade, colours);
+    const b = this.make(x, y, z, sprite, fwd, flip, heat, flash, scale, tint, fade, colours);
+    b.still = still;
+    return b;
   }
 
   private make(x: number, y: number, z: number, sprite: Sprite, depth: number, flip: boolean, heat: number, flash: number, scale: number, tint: { r: number; g: number; b: number } | null, fade: number, colours: Uint32Array | null): Billboard {
@@ -247,12 +250,11 @@ export class SpriteRenderer {
     this.fleets.each(state, alphaOf, p.cam.x, p.cam.y, (e, def, x, y, z, d) => this.entity(e, def, x, y, z, d, p, state, alphaOf, time, hitFlash, world, true));
     // Flora after: when a dense forest passes the GPU's billboard cap, trees drop out, never creatures or items.
     this.flora.each(tiles, p.cam.x, p.cam.y, p.cam.z, p.FX, p.FY, p.RX, p.RY, floraYear(state.weather, state.realm), (t, fade, burning) => {
-      const b = this.add(t.x, t.y, t.z, t.sprite, p, false, burning ? 0.3 : 0, 0, t.scale, t.tint, fade, t.colours);
+      const b = this.add(t.x, t.y, t.z, t.sprite, p, false, burning ? 0.3 : 0, 0, t.scale, t.tint, fade, t.colours, t.still);
       if (b) {
         b.sway = t.sway;
         b.snow = t.snow;
         b.rooted = true;
-        b.still = t.still;
         b.shade = this.cull.drawn(t, -1, fade);
       }
     });
@@ -310,6 +312,7 @@ export class SpriteRenderer {
     let scale = 1;
     let sink = 0;
     let colours: Uint32Array | null = null;
+    let still: Still | null = null;
     const artId = def.sprite === null ? undefined : stateArt(def, e, def.sprite, this.spun(state, e, def, time));
     const art = artId !== undefined ? CONTENT.art[artId] : undefined;
     if (art && artId !== undefined) {
@@ -318,6 +321,7 @@ export class SpriteRenderer {
       s = c.sprite;
       scale = c.scale * grownBy(CONTENT, state.tick, e);
       colours = c.colours;
+      still = c.still ?? null;
     } else {
       s = this.spriteFor(e);
       // Face the way it moves, as seen from where the camera stands. Items never turn: each has
@@ -329,7 +333,7 @@ export class SpriteRenderer {
     }
     if (!s || s === NOT_YET) return;
     const as = this.awaited.size && !e.actor ? this.awaited.get(e.id)?.b : undefined;
-    if (as) (s = as.sprite), (scale = as.scale), (colours = as.colours);
+    if (as) (s = as.sprite), (scale = as.scale), (colours = as.colours), (still = null);
     const flash = hitFlash.get(e.id) ?? 0;
     // Glowing statuses (burning) make the sprite glow; the others tint it.
     let tint: { r: number; g: number; b: number } | null = null;
@@ -345,6 +349,7 @@ export class SpriteRenderer {
     if (bed) {
       const a = alphaOf(bed);
       const [bx, by, bz] = [lerp(bed.prev.x, bed.pos.x, a), lerp(bed.prev.y, bed.pos.y, a), lerp(bed.prevZ, bed.z, a)];
+      this.art.lieIn(bed.id, time);
       const lean = this.art.leanOn(bed.id);
       const [deep, right] = [(x - bx) * p.FX + (y - by) * p.FY, (x - bx) * p.RX + (y - by) * p.RY];
       const off = deep * 0.05 - 0.05;
@@ -352,14 +357,14 @@ export class SpriteRenderer {
       y = by + p.RY * right + p.FY * off;
       z = bz + (z - bz) * Math.cos(lean) + deep * Math.sin(lean);
     }
-    const b = this.add(x, y, z - sink, s, p, facing, glow, flash, scale, tint, fade, colours);
+    const b = this.add(x, y, z - sink, s, p, facing, glow, flash, scale, tint, fade, colours, still);
     this.remember(e, x, y, z - sink, s, scale, facing, colours, time);
     if (b && !def.actor && !e.item) {
       const l = this.rocks.lean(e, def, state.weather.wind, () => state.volume.openSky(e.pos.x, e.pos.y, e.z + def.body.height), time);
       if (l) (b.leanX = l.x), (b.leanY = l.y), (b.hung = l.hung);
     }
     const rec = this.drawn.get(e.id);
-    if (b && rec) b.shade = this.cull.drawn(rec, e.id, fade);
+    if (b && rec) (rec.still = still), (b.shade = this.cull.drawn(rec, e.id, fade));
   }
 
   /** A chain from its tie aboard down to the ring of the thing at (x, y, z): links every 0.15 m, sagging a little when slack. */

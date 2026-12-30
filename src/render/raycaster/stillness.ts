@@ -26,9 +26,14 @@ export interface Still {
   /** The side its shadow is cast by, the one the sun or moon sees (null: not painted yet), and the way (radians) it is seen along. */
   cast: Sprite | null;
   castAlong: number;
+  /** Which pictures `next` and `cast` are (side × 8 + look-down view; -1: none). */
+  nextShown: number;
+  castShown: number;
+  /** Its own right lies the other way round in the world (art of placed things is built that way). */
+  mirrored: boolean;
 }
 
-export const newStill = (): Still => ({ points: null, turn: { x: 1, y: 0 }, near: 0, next: null, share: 0, odd: false, cast: null, castAlong: 0 });
+export const newStill = (mirrored = false): Still => ({ points: null, turn: { x: 1, y: 0 }, near: 0, next: null, share: 0, odd: false, cast: null, castAlong: 0, nextShown: -1, castShown: -1, mirrored });
 
 /** How many times nearer than a tree a thing of `ppm` pixels to a metre does all this. */
 export const fineness = (ppm: number): number => Math.max(1, ppm / STILL.ppm);

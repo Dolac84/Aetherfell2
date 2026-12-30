@@ -65,7 +65,8 @@ const wrong: string[] = [];
 let most = 0;
 let kinds = 0;
 for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
-  if (!form.still) continue;
+  // Of a gauge's many frames (`fuelTank3`) one speaks for all.
+  if (!form.still || (/[1-9]$/.test(id) && CONTENT.art[id.slice(0, -1)])) continue;
   kinds++;
   for (let v = 0; v < Math.min(4, form.variants ?? 1); v++) {
     const asm = assemble(id, form, v);
@@ -74,7 +75,7 @@ for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
     if (asm.solids.some((s) => s.card) || p.n < 12 || p.n > 14000) wrong.push(`${id} ${v}: ${p.n} pixels`);
   }
 }
-check('so does every other tree, plant and rock, whole and cheap enough', kinds > 20 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
+check('so does every other tree, plant, rock and placed thing, whole and cheap enough', kinds > 100 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
 
 // Between near and far the card is whole before the first pixel goes, and nothing jumps.
 let bare = 0;

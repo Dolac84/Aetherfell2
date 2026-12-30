@@ -2,6 +2,7 @@
 import { CONTENT } from '../src/content';
 import { ArtBank, assemble } from '../src/render/entities/assembler';
 import { LOW_VIEW, lowViewLean, paintSolids } from '../src/render/entities/bodyPaint';
+import { paintPoints } from '../src/render/entities/bodyPoints';
 import { poseSolids } from '../src/render/entities/posing';
 import { itemCard } from '../src/render/entities/itemCard';
 import type { Sprite } from '../src/render/entities/sprites';
@@ -33,7 +34,9 @@ for (const t of Object.values(CONTENT.things)) {
   const bank = new ArtBank(asm, 1, itemCard, true);
   for (let d = 0; d < bank.nviews; d++) for (let band = 0; band < LOW_VIEW.bands.length; band++) {
     const s = bank.sprite('idle', 0, d, 0, band);
-    const big = paintSolids(solids, asm.ppm, (d / bank.nviews) * Math.PI * 2, 1, s.worldW, s.worldH * 2, undefined, s.lean ?? 0);
+    const turn = (d / bank.nviews) * Math.PI * 2;
+    // One that keeps still is painted from its pixels.
+    const big = def.still ? paintPoints(asm, turn, 1, s.worldW, s.worldH * 2, s.lean ?? 0) : paintSolids(solids, asm.ppm, turn, 1, s.worldW, s.worldH * 2, undefined, s.lean ?? 0);
     if (filled(big) !== filled(s)) cropped.push(`${id} side ${d} (${filled(s)} of ${filled(big)} px)`);
     // Rows below the foot line are those past h - foot·ppm.
     if (lowest(s) >= s.h - Math.round((s.foot ?? 0) * asm.ppm)) footShown++;

@@ -22,7 +22,7 @@ import type { Sprite } from './sprites';
  * `inner`: a leaf seen from less than this share of all ways is one of the last to be drawn.
  * `least`: a thinned crown is only this deep (cells), or every leaf inside it would be drawn.
  */
-const POINTS = { thin: 0.62, carve: 0.5, hollow: 0.42, gaps: 0.3, share: 0.34, slim: [1.6, 4], boughs: 0.45, eave: [2, 7, 0.65], turned: [0.6, 0.35, 0.3, 0.45], near: 2, wide: 5, over: [8, 15], dark: [0.55, 0.4, 0.4], least: 3, inner: 0.35, most: 250 } as const;
+const POINTS = { thin: 0.62, pole: 0.72, faces: 0.3, carve: 0.5, hollow: 0.42, gaps: 0.3, share: 0.34, slim: [1.6, 4], boughs: 0.45, eave: [2, 7, 0.65], turned: [0.6, 0.35, 0.3, 0.45], near: 2, wide: 5, over: [8, 15], dark: [0.55, 0.4, 0.4], least: 3, inner: 0.35, most: 250 } as const;
 
 /** Bytes a pixel takes: its cell (x forward, y up, z side) and openness; its colour (spriteInk.ts code, or plain with alpha 255); its facing (-127..127), and 1 for a leaf, plus 2 for one seen from behind too (nothing backs it: a twig, a lone leaf, a thinned crown); and the ways it can be seen from at all (`WAYS`), a bit each: the lower two heights, then the upper. */
 export const POINT_BYTES = 20;
@@ -70,11 +70,12 @@ function soft(x: number, y: number, z: number, s: number): number {
 }
 
 /** The solid as marked in cells: long parts are never finer than their pixels. */
-function sized(s: Solid, cell: number): Solid {
+function sized(s: Solid, cell: number, bare: boolean): Solid {
   const [a, b, c] = s.size;
   const pole = s.shape === 'cone' || s.shape === 'drum';
   if ((pole ? b : Math.max(a, b, c)) < cell) return s;
-  const least = POINTS.thin * cell;
+  // A pole between four cells must reach their middles, or it is gone.
+  const least = (bare && s.shape !== 'box' ? POINTS.pole : POINTS.thin) * cell;
   return { ...s, size: [Math.max(a, least), pole ? b : Math.max(b, least), Math.max(c, least)] };
 }
 
@@ -188,16 +189,20 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
   const solids = all.filter((s) => !s.card);
   const box = solidBox(solids);
   const cell = Math.max(1 / ppm, ...[0, 1, 2].map((k) => ((box.max[k] as number) - (box.min[k] as number)) / POINTS.most));
+  const leafy = solids.map((s) => s.surface === 'leaves');
+  // Made things have a cell on their middle line: a post there is one pixel thick, not two.
+  const bare = !leafy.includes(true);
   const lo = box.min.map((v) => Math.floor(v / cell) - 1);
-  const [nx, ny, nz] = box.max.map((v, k) => Math.ceil(v / cell) + 1 - (lo[k] as number)) as [number, number, number];
-  const at = lo.map((v) => (v + 0.5) * cell) as [number, number, number];
+  const [nx, ny, nz] = box.max.map((v, k) => Math.ceil(v / cell) + 2 - (lo[k] as number)) as [number, number, number];
+  const at = lo.map((v, k) => (v + (bare && k !== 1 ? 0 : 0.5)) * cell) as [number, number, number];
   const count = nx * ny * nz;
   // Which solid each cell is deepest in, and how deep; wood shows through leaves, never the other way.
   const owner = new Uint16Array(count);
   const deep = new Float32Array(count);
-  const leafy = solids.map((s) => s.surface === 'leaves');
-  const parts = solids.map((s) => sized(s, cell));
+  const parts = solids.map((s) => sized(s, cell, bare));
   const halves = parts.map((s) => Math.min(...s.size));
+  // Cells two solids share: what shows there is the one that lies outermost, found once it is known which sides are open.
+  const shared = new Uint8Array(count);
   const order = [...parts.keys()].sort((a, b) => Number(leafy[b]) - Number(leafy[a]));
   for (const i of order) {
     const s = parts[i] as Solid;
@@ -211,6 +216,7 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
           if (d <= 0) continue;
           const o = x + nx * (y + ny * z);
           const had = owner[o] as number;
+          if (had) shared[o] = 1;
           if (had && !(leafy[had - 1] && !leafy[i]) && (deep[o] as number) >= d) continue;
           owner[o] = i + 1;
           deep[o] = d;
@@ -292,6 +298,21 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
     outside.push(o);
     if (full[o] === 1) (leaves++), (mid[0]! += x), (mid[1]! += y), (mid[2]! += z);
   }
+  if (bare) for (const o of outside) {
+    if (!shared[o]) continue;
+    const c = [at[0] + (o % nx) * cell, at[1] + (Math.floor(o / nx) % ny) * cell, at[2] + Math.floor(o / (nx * ny)) * cell] as const;
+    const into = (s: Solid, k: number, by: number): number =>
+      depthIn(s, toUnit(s, c[0] + (k === 0 ? by : 0) - s.c[0], c[1] + (k === 1 ? by : 0) - s.c[1], c[2] + (k === 2 ? by : 0) - s.c[2]), cell);
+    let best = -Infinity;
+    parts.forEach((s, i) => {
+      if (into(s, 0, 0) <= 0) return;
+      for (let k = 0; k < 3; k++) for (const way of [-1, 1]) {
+        if (full[o + (step[k] as number) * way]) continue;
+        const d = into(solids[i] as Solid, k, way * cell);
+        if (d > best) (best = d), (owner[o] = i + 1);
+      }
+    });
+  }
   const n = outside.length;
   const data = new Uint8Array(n * POINT_BYTES);
   const ints = new Uint32Array(data.buffer);
@@ -330,6 +351,14 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
       const cl = Math.hypot(c[0]!, c[1]!, c[2]!) || 1;
       for (let k = 0; k < 3; k++) f[k] = f[k]! * POINTS.turned[0] + (c[k]! / cl) * POINTS.turned[1] + (rhash(o, k, 215) - 0.5) * 2 * POINTS.turned[2];
       f[1] += POINTS.turned[3];
+    }
+    // A thin layer laid on another (a blanket) shows its outer face even where its middle is nearer the hidden one.
+    if (bare) {
+      const out = (k: number, way: number): boolean => !full[o + (step[k] as number) * way];
+      if (![0, 1, 2].some((k) => Math.abs(f[k] as number) > POINTS.faces && out(k, Math.sign(f[k] as number)))) {
+        const k = [1, 0, 2].find((k) => out(k, 1) || out(k, -1));
+        if (k !== undefined) (f[0] = f[1] = f[2] = 0), (f[k] = out(k, 1) ? 1 : -1);
+      }
     }
     const fl = Math.hypot(f[0], f[1], f[2]) || 1;
     // Half full is a flat side; fuller is a hollow.
