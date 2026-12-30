@@ -6,7 +6,7 @@ import { isPartyMessage } from './party/partyMessages';
 import { RealmRun, type RunOrder } from './party/realmRun';
 import { GuestGround, Simulation } from './sim';
 import { allResting } from './sim/rest';
-import type { Command, InputSnapshot, Making, SimEvent, SimState } from './types';
+import { type Command, GROUND_Z, type InputSnapshot, type Making, type SimEvent, type SimState } from './types';
 import { NetSession } from './net';
 
 /** What the front end does with what co-op gives it (the checks pass their own). */
@@ -114,6 +114,9 @@ export class CoopPlay {
       shared: (log) => {
         if (mine()) applySharedLog(this.sim.state, log);
       },
+      beforeSnapshot: () => {
+        if (mine()) this.view.before(this.sim.state, performance.now());
+      },
       snapshot: (snap) => {
         if (mine()) this.view.adopt(this.sim, this.localPlayerId, snap, performance.now());
       },
@@ -124,8 +127,14 @@ export class CoopPlay {
         if (!mine()) return;
         for (const e of events) {
           if (e.type === 'realmChanged') this.sim.followRealm(e.realm);
-          else if (e.type === 'tileChanged') this.sim.tiles.setCell(e.x, e.y, e.cell);
-          else if (e.type === 'volumeChanged') this.sim.state.volume.importBrick(e.brick);
+          else if (e.type === 'tileChanged') {
+            this.sim.tiles.setCell(e.x, e.y, e.cell);
+            this.view.changed(this.sim, (x, y, z) => z === GROUND_Z && x === e.x && y === e.y);
+          } else if (e.type === 'volumeChanged') {
+            const b = e.brick;
+            this.sim.state.volume.importBrick(b);
+            this.view.changed(this.sim, (x, y, z) => z !== GROUND_Z && x >> 4 === b.bx && y >> 4 === b.by && z >> 4 === b.bz);
+          }
         }
         this.hooks.react(this.view.events(events, performance.now()));
       },
@@ -153,7 +162,7 @@ export class CoopPlay {
   tick(input: InputSnapshot, fast = false): void {
     if (this.guest) {
       this.net.sendInput(input);
-      this.hooks.react(this.view.tick(this.sim, this.localPlayerId, input));
+      this.hooks.react(this.view.tick(this.sim, this.localPlayerId, input, performance.now()));
       this.ground.ready(this.sim, this.localPlayerId);
       return;
     }

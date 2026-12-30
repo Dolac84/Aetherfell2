@@ -20,7 +20,7 @@ const AREAS = {
   rpg: ['stanceSmoke', 'wardSmoke', 'sceneSmoke', 'campSmoke', 'giftSmoke', 'graveSmoke', 'lookSmoke', 'taleSmoke', 'shopSmoke', 'captiveSmoke', 'actSmoke', 'familySmoke', 'gatherSmoke', 'makingSmoke', 'footingSmoke', 'stationSmoke', 'orderSmoke', 'scrollSmoke', 'buildSmoke', 'pieceSmoke', 'fightSmoke', 'townSmoke', 'barkSmoke', 'partySmoke', 'climbSmoke', 'saveSlotSmoke', 'mechanicsSmoke', 'simSmoke', 'cheatsSmoke', 'dataSmoke', 'gearSmoke', 'outfitSmoke', 'senseSmoke', 'stealthSmoke', 'handsSmoke', 'glideSmoke', 'wilesSmoke', 'fleeSmoke', 'peopleSmoke', 'lifeSmoke', 'wildSmoke', 'tradeSmoke', 'questSmoke', 'creditSmoke', 'companionSmoke', 'nightLightSmoke', 'downedSmoke', 'raidSmoke', 'homeRaidSmoke', 'placeSmoke', 'goodsSmoke', 'rackSmoke', 'healerSmoke', 'bereftSmoke', 'eventQuestSmoke', 'homesSmoke', 'jobSmoke', 'bandSmoke', 'bandLiveSmoke', 'lawSmoke', 'deedSmoke', 'aftermathSmoke', 'needsSmoke', 'restSmoke', 'mineSmoke', 'travellerLiveSmoke', 'fieldSmoke', 'herdSmoke', 'paceSmoke', 'snowSmoke', 'readSmoke', 'scoreSmoke', 'comingSmoke', 'rideSmoke', 'fareSmoke', 'sleepSmoke', 'steedSmoke'],
   content: ['dataSmoke', 'mechanicsSmoke'],
   audio: ['soundSmoke', 'foleySmoke', 'mechanicsSmoke', 'musicSmoke', 'harmonySmoke', 'timeSmoke', 'melodySmoke', 'orchestraSmoke', 'ensembleSmoke', 'roomSmoke', 'vibeSmoke'],
-  multiplayer: ['coopSmoke', 'giveSmoke', 'netSmoke', 'crowdSmoke', 'authoritySmoke', 'realmPackSmoke', 'sessionSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke'],
+  multiplayer: ['coopSmoke', 'coopFeelSmoke', 'giveSmoke', 'netSmoke', 'crowdSmoke', 'authoritySmoke', 'realmPackSmoke', 'sessionSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke'],
   ui: [],
 };
 

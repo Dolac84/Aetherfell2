@@ -7,6 +7,9 @@ const TICK_MS = TICK_DT * 1000;
 const KEEP = 12;
 /** A step bigger than this (metres) between two updates is a leap (a respawn, a door to elsewhere): drawn at once. */
 const LEAP = 4;
+/** Most the picture runs faster or slower than the clock while it finds its place, and how far off (ticks) it gives up and leaps. */
+const PACE = 0.2;
+const LOST = 30;
 /** Ticks past the newest update things may still be drawn moving on, when updates stop for a moment. */
 const COAST = 2;
 
@@ -27,8 +30,10 @@ interface Frame {
 
 export class Timeline {
   private frames: Frame[] = [];
-  /** The host's tick less ours (in ticks of the real clock), as best known: rises at once, falls slowly. */
-  private lead: number | null = null;
+  /** The host's tick less ours (in ticks of the real clock), by each of the last updates: the most of them is the best known. */
+  private leads: number[] = [];
+  /** The tick drawn last and when (ms): the picture runs on from it, a little faster or slower to where it should be, never in leaps. */
+  private head: { tick: number; now: number } | null = null;
   /** How unevenly updates arrive (ticks), smoothed. */
   private wobble = 0;
   private lastArrive: { tick: number; now: number } | null = null;
@@ -36,7 +41,8 @@ export class Timeline {
 
   reset(): void {
     this.frames = [];
-    this.lead = null;
+    this.leads = [];
+    this.head = null;
     this.wobble = 0;
     this.lastArrive = null;
     this.waiting = [];
@@ -44,8 +50,8 @@ export class Timeline {
 
   /** A host update arrived at `now` (ms): learn the host's clock from it and keep where everything was. */
   heard(tick: number, entities: Iterable<Entity>, now: number): void {
-    const off = tick - now / TICK_MS;
-    this.lead = this.lead === null || off > this.lead ? off : this.lead + (off - this.lead) * 0.02;
+    this.leads.push(tick - now / TICK_MS);
+    if (this.leads.length > KEEP) this.leads.shift();
     if (this.lastArrive) {
       const late = Math.abs((now - this.lastArrive.now) / TICK_MS - (tick - this.lastArrive.tick));
       this.wobble += (Math.min(10, late) - this.wobble) * 0.1;
@@ -60,12 +66,20 @@ export class Timeline {
     if (this.frames.length > KEEP) this.frames.shift();
   }
 
-  /** The host tick drawn now: `behind` ticks (more on a wobbly line) back from where the host is by now. */
+  /** The host tick drawn now: about `behind` ticks (more on a wobbly line) back from where the host is by now. */
   drawnTick(now: number, behind: number): number {
     const newest = this.frames[this.frames.length - 1];
-    if (!newest || this.lead === null) return 0;
-    const t = now / TICK_MS + this.lead - behind - this.wobble * 1.5;
-    return Math.max(this.frames[0]?.tick ?? newest.tick, Math.min(newest.tick + COAST, t));
+    if (!newest) return 0;
+    const want = now / TICK_MS + Math.max(...this.leads) - behind - this.wobble * 1.5;
+    const h = this.head;
+    let t = want;
+    if (h && Math.abs(want - h.tick) < LOST) {
+      const ran = Math.max(0, (now - h.now) / TICK_MS);
+      t = h.tick + ran * (1 + Math.max(-PACE, Math.min(PACE, (want - h.tick - ran) * 0.1)));
+    }
+    t = Math.max(this.frames[0]?.tick ?? newest.tick, Math.min(newest.tick + COAST, t));
+    this.head = { tick: t, now: Math.max(now, h?.now ?? now) };
+    return t;
   }
 
   /** Places everything `skip` does not exclude where the host had it at the drawn tick, its blows and wind-ups timed to it. */
@@ -118,7 +132,10 @@ export class Timeline {
 
   /** Others' events wait until the moment they belong to is drawn, so a blow is heard as it is seen. */
   later(ev: SimEvent, now: number, behind: number): void {
-    this.waiting.push({ due: now + (behind + this.wobble * 1.5) * TICK_MS, ev });
+    const newest = this.frames[this.frames.length - 1];
+    const host = this.leads.length ? now / TICK_MS + Math.max(...this.leads) : 0;
+    const lag = this.head && newest ? Math.max(0, Math.min(host, newest.tick + COAST) - this.head.tick) : behind + this.wobble * 1.5;
+    this.waiting.push({ due: Math.max(now + lag * TICK_MS, this.waiting[this.waiting.length - 1]?.due ?? 0), ev });
   }
 
   due(now: number): SimEvent[] {

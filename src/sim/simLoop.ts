@@ -32,7 +32,7 @@ import { rpgSystem } from './rpg';
 import { craftSystem, seaWay, skyWay } from './craft';
 import { groundWay, placeSystem } from './places';
 import { groupSystem } from './groupSystem';
-import { foresee } from './foresight';
+import { type Foreseeing, foresee } from './foresight';
 import { barkSystem, newsSystem, sceneStep, scoreSystem, socialSystem, talk, tuneSystem } from './social';
 import { statusSystem } from './statuses';
 import { pressTrails } from './trails';
@@ -341,13 +341,11 @@ export class Simulation {
   }
 
   /**
-   * A guest moving its own traveller straight away instead of waiting for the host: one tick of
-   * walking, jumping, gliding and bumping into things, using exactly the host's rules but touching
-   * nothing else (no creatures, no events, no shared randomness). The host's answer replaces it
-   * when it arrives; main.ts then replays the inputs the host has not seen yet.
+   * A guest playing its own keys straight away instead of waiting for the host (sim/foresight.ts). The host's answer
+   * replaces it when it arrives; the guest's view (net/prediction.ts) then plays the inputs the host has not seen again.
    */
-  predict(playerId: string, input: InputSnapshot): SimEvent[] {
-    return foresee(this.ctx, this.state, playerId, input);
+  predict(playerId: string, input: InputSnapshot, how: Foreseeing): SimEvent[] {
+    return foresee(this.ctx, this.state, playerId, input, how);
   }
 
   /** A guest's copy of the world: forget untouched land far from us (the host does this in its world system). */

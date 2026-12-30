@@ -3,6 +3,10 @@ import { type InputSnapshot, PRESSES, PRESS_KEYS, hasPress } from '../types';
 
 /** More waiting inputs than this and the oldest are folded together. */
 export const MAX_WAITING_INPUTS = 3;
+/** Ticks over which a backlog is watched: this many in a row with inputs to spare, and the spare one is folded away (else a hitch of the host's leaves every key late for good). */
+const SPARE_FOR = 20;
+/** Inputs left waiting after a tick's own that uneven arrival may need. */
+const SPARE = 1;
 /** A friend who has fallen this far behind (about two seconds) loses the oldest inputs. */
 export const MAX_QUEUED_INPUTS = 40;
 
@@ -32,6 +36,8 @@ export class InputQueues {
   private seen = new Map<string, Set<number>>();
   /** Ticks in a row a player was kept walking with no input from them (see `play`). */
   private gaps = new Map<string, number>();
+  /** Ticks in a row more than SPARE inputs were left waiting, per player. */
+  private spare = new Map<string, number>();
   /** The newest input that really came from each player (played or not): its held keys are the freshest we know. */
   private latest = new Map<string, InputSnapshot>();
 
@@ -44,6 +50,7 @@ export class InputQueues {
     this.queues.delete(playerId);
     this.seen.delete(playerId);
     this.gaps.delete(playerId);
+    this.spare.delete(playerId);
     this.latest.delete(playerId);
   }
 
@@ -51,6 +58,7 @@ export class InputQueues {
     this.queues.clear();
     this.seen.clear();
     this.gaps.clear();
+    this.spare.clear();
     this.latest.clear();
   }
 
@@ -98,7 +106,10 @@ export class InputQueues {
       queue.unshift(...dropped.filter(hasPress));
     }
     let next = queue?.shift();
-    while (queue && next && queue.length > MAX_WAITING_INPUTS) {
+    const spare = (queue?.length ?? 0) > SPARE ? (this.spare.get(playerId) ?? 0) + 1 : 0;
+    this.spare.set(playerId, spare % SPARE_FOR);
+    const most = spare === SPARE_FOR ? Math.max(SPARE, (queue?.length ?? 0) - 1) : MAX_WAITING_INPUTS;
+    while (queue && next && queue.length > most) {
       const after = queue[0];
       if (!after || !canFold(next, after)) break;
       queue.shift();

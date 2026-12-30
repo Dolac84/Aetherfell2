@@ -23,40 +23,15 @@ import { handle } from '../handling';
  */
 export const rpgSystem: SimSystem = (ctx: SimContext) => {
   const { state } = ctx;
-
-  // Pick up loose items.
-  for (const u of state.queues.use) {
-    if (u.entity === null) continue;
-    const it = state.entities.get(u.entity);
-    const pl = state.entities.get(u.player);
-    if (!it?.item || it.dead || !pl?.player) continue;
-    handle(ctx, pl, 'take', { x: it.pos.x, y: it.pos.y, z: it.z + 0.06 }, { item: it.item.id, thing: it.id });
-    addItem(bagOf(pl), it.item.id, it.item.count);
-    it.dead = true;
-    ctx.emit({ type: 'pickup', player: pl.id, item: it.item.id, count: it.item.count });
-    tookFrom(ctx, pl, it, it.item.id, it.item.count);
-  }
-
-  // Everyone lifts and heaves big things the same way (players' keys and creatures' brains ask alike).
-  for (const e of ctx.query.lively()) {
-    const a = e.actor;
-    if (!a || e.dead) continue;
-    if (a.holding !== null && ctx.state.entities.get(a.holding)?.dead !== false) a.holding = null;
-    if (a.wantHeave) heave(ctx, e, a.wantHeave);
-    else if (a.wantLift != null) lift(ctx, e, a.wantLift);
-    a.wantHeave = null;
-    a.wantLift = null;
-    if (a.towing != null) tow(ctx, e);
-    if (a.wantRide != null || e.seat !== undefined || e.rider !== undefined) ride(ctx, e);
-  }
+  takeUsed(ctx);
+  liftAll(ctx);
 
   // Creatures pick up and throw with the same hands players use (their brain asks via wantPick / wantThrow); a loosed launcher asks the same for anyone.
   for (const e of ctx.query.lively()) {
     const a = e.actor;
     if (e.dead && e.npc) ordersDie(ctx, e);
     if (!a || e.dead) continue;
-    if (a.wantThrow) throwFromBag(ctx, e, a.wantThrow);
-    a.wantThrow = null;
+    throwFor(ctx, e);
     if (e.player) continue;
     const pick = a.wantPick ?? null;
     if (pick !== null) pickFromView(ctx, e, pick);
@@ -77,42 +52,13 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
       touchBag(ctx, e);
       watchCrafters(ctx, e);
     }
-    if (p.input.useItem) useItem(ctx, e, p, p.input.useItem);
-    handlePiece(ctx, e, p);
-    if (p.input.dropItem && removeItem(bagOf(e), p.input.dropItem, 1)) {
-      const z = e.z + 1;
-      handle(ctx, e, 'toss', { x: e.pos.x, y: e.pos.y, z });
-      const at = outFrom(ctx, e, Math.cos(e.angle), Math.sin(e.angle), 0.8, z);
-      ctx.spawn('looseItem', at.x, at.y, {
-        z,
-        prevZ: z,
-        vel: { x: Math.cos(e.angle) * 2, y: Math.sin(e.angle) * 2 },
-        vz: 1.5,
-        item: { id: p.input.dropItem, count: 1 },
-        gift: e.id,
-      });
-    }
-    if (p.input.throwItem) throwFromBag(ctx, e, p.input.throwItem);
-    if (p.input.throwHeld) throwHeld(ctx, e, p);
-    if (p.input.sheathe && p.downed <= 0) sheathe(ctx, e);
-    if (p.input.pickUp !== null) pickFromView(ctx, e, p.input.pickUp);
-    if (p.input.wear) changeClothes(ctx, e, p, p.input.wear);
-    if (p.input.stow) stow(ctx, e, p.input.stow);
+    handsOfPlayer(ctx, e, p);
     // Skill growth from what the player has been doing.
     const moved = Math.hypot(e.pos.x - e.prev.x, e.pos.y - e.prev.y);
     if (p.input.sprint && moved > 0.1 && e.actor) e.actor.sheet.skills.athletics.xp += 0.05;
   }
 
-  // Eating, drinking, reading (any item with a channel): hurt or down, it is broken off; done, it is used.
-  for (const e of ctx.query.lively()) {
-    const u = e.actor?.using;
-    if (!u) continue;
-    const def = itemDef(ctx.content, u.item);
-    if (!def?.channel || e.dead || e.hp < u.hp || (e.player?.downed ?? 0) > 0 || isDisabled(ctx.content, e.status) || countItem(bagOf(e), u.item) < 1) {
-      delete e.actor?.using;
-      if (e.player) ctx.emit({ type: 'notice', player: e.id, text: `Your ${doing(ctx, def)} is broken off.` });
-    } else if (++u.t >= def.channel) consume(ctx, e, u.item, true);
-  }
+  channels(ctx);
 
   // Everyone's sheet: rune stones teach, skills grow by doing, and stamina comes back (players' in sim/player, with sprinting).
   for (const e of ctx.query.lively()) {
@@ -142,6 +88,82 @@ export const rpgSystem: SimSystem = (ctx: SimContext) => {
   }
   for (const ev of ctx.heard) if (ev.type === 'beaten' && behind(ctx, ev.by)) questCount(ctx, ev.def, ev.entity, ev);
 };
+
+/** Loose items a hand reached for go into the bag. */
+export function takeUsed(ctx: SimContext): void {
+  const { state } = ctx;
+  for (const u of state.queues.use) {
+    if (u.entity === null) continue;
+    const it = state.entities.get(u.entity);
+    const pl = state.entities.get(u.player);
+    if (!it?.item || it.dead || !pl?.player) continue;
+    handle(ctx, pl, 'take', { x: it.pos.x, y: it.pos.y, z: it.z + 0.06 }, { item: it.item.id, thing: it.id });
+    addItem(bagOf(pl), it.item.id, it.item.count);
+    it.dead = true;
+    ctx.emit({ type: 'pickup', player: pl.id, item: it.item.id, count: it.item.count });
+    tookFrom(ctx, pl, it, it.item.id, it.item.count);
+  }
+}
+
+/** Everyone lifts and heaves big things the same way (players' keys and creatures' brains ask alike). */
+export function liftAll(ctx: SimContext): void {
+  for (const e of ctx.query.lively()) {
+    const a = e.actor;
+    if (!a || e.dead) continue;
+    if (a.holding !== null && ctx.state.entities.get(a.holding)?.dead !== false) a.holding = null;
+    if (a.wantHeave) heave(ctx, e, a.wantHeave);
+    else if (a.wantLift != null) lift(ctx, e, a.wantLift);
+    a.wantHeave = null;
+    a.wantLift = null;
+    if (a.towing != null) tow(ctx, e);
+    if (a.wantRide != null || e.seat !== undefined || e.rider !== undefined) ride(ctx, e);
+  }
+}
+
+/** Throws or looses what this one's hands (or its bow) asked for. */
+export function throwFor(ctx: SimContext, e: Entity): void {
+  const a = e.actor;
+  if (a?.wantThrow) throwFromBag(ctx, e, a.wantThrow);
+  if (a) a.wantThrow = null;
+}
+
+/** What a player's own hands do with their things this tick: use, place, drop, throw, sheathe, pick up, dress, stow. */
+export function handsOfPlayer(ctx: SimContext, e: Entity, p: PlayerData): void {
+  if (p.input.useItem) useItem(ctx, e, p, p.input.useItem);
+  handlePiece(ctx, e, p);
+  if (p.input.dropItem && removeItem(bagOf(e), p.input.dropItem, 1)) {
+    const z = e.z + 1;
+    handle(ctx, e, 'toss', { x: e.pos.x, y: e.pos.y, z });
+    const at = outFrom(ctx, e, Math.cos(e.angle), Math.sin(e.angle), 0.8, z);
+    ctx.spawn('looseItem', at.x, at.y, {
+      z,
+      prevZ: z,
+      vel: { x: Math.cos(e.angle) * 2, y: Math.sin(e.angle) * 2 },
+      vz: 1.5,
+      item: { id: p.input.dropItem, count: 1 },
+      gift: e.id,
+    });
+  }
+  if (p.input.throwItem) throwFromBag(ctx, e, p.input.throwItem);
+  if (p.input.throwHeld) throwHeld(ctx, e, p);
+  if (p.input.sheathe && p.downed <= 0) sheathe(ctx, e);
+  if (p.input.pickUp !== null) pickFromView(ctx, e, p.input.pickUp);
+  if (p.input.wear) changeClothes(ctx, e, p, p.input.wear);
+  if (p.input.stow) stow(ctx, e, p.input.stow);
+}
+
+/** Eating, drinking, reading (any item with a channel): hurt or down, it is broken off; done, it is used. */
+export function channels(ctx: SimContext): void {
+  for (const e of ctx.query.lively()) {
+    const u = e.actor?.using;
+    if (!u) continue;
+    const def = itemDef(ctx.content, u.item);
+    if (!def?.channel || e.dead || e.hp < u.hp || (e.player?.downed ?? 0) > 0 || isDisabled(ctx.content, e.status) || countItem(bagOf(e), u.item) < 1) {
+      delete e.actor?.using;
+      if (e.player) ctx.emit({ type: 'notice', player: e.id, text: `Your ${doing(ctx, def)} is broken off.` });
+    } else if (++u.t >= def.channel) consume(ctx, e, u.item, true);
+  }
+}
 
 /**
  * Using an item does whatever its definition says: drink or eat it (effects on you), throw it

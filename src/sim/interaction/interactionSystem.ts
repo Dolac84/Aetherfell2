@@ -197,7 +197,12 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     }
   }
 
-  // Interactions aimed at things and tiles.
+  useThings(ctx);
+};
+
+/** What hands asked for this tick, aimed at things and tiles (a guest's foresight runs this part alone). */
+export function useThings(ctx: SimContext): void {
+  const { state, tiles, rng, content } = ctx;
   for (const u of state.queues.use) {
     const pl = state.entities.get(u.player);
     if (u.entity !== null) {
@@ -366,7 +371,7 @@ export const interactionSystem: SimSystem = (ctx: SimContext) => {
     // A keeper who opens a kept door holds it a moment, so the other keepers leave it be while they pass through.
     if (!open && keeper && pl?.npc) pl.npc.letThrough = Math.max(pl.npc.letThrough ?? 0, state.tick + content.talk.watch.pass * TICK_RATE);
   }
-};
+}
 
 /**
  * A seep lets a drop go from the roof over it now and then (oftener while rain soaks the land above), only near someone.

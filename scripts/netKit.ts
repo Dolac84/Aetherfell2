@@ -41,6 +41,8 @@ class Listeners {
 class MemRoad implements Road {
   open = false;
   other: MemRoad | null = null;
+  /** When the last message on the sure road to this end arrives. */
+  lastSure = 0;
   private readonly ears = new Listeners();
 
   constructor(
@@ -140,6 +142,8 @@ export class MemoryNet {
   delay = 1;
   /** Share of fast-road messages lost (0..1). */
   fastLoss = 0;
+  /** Up to this many steps more a message may take, each its own (the fast road then also reorders; the sure one keeps its order). */
+  jitter = 0;
   /** Fast roads open at all (false: as if the second channel never came up). */
   fastRoads = true;
   private step = 0;
@@ -213,6 +217,15 @@ export class MemoryNet {
     this.waiting.push({ at: this.step + this.delay, fn });
   }
 
+  /** When a message sent now arrives: on the sure road never before the one ahead of it, and a lost one is sent again a round trip later. */
+  private arrival(to: MemRoad, fast: boolean): number {
+    let at = this.step + this.delay + (this.jitter > 0 ? Math.floor(this.random() * (this.jitter + 1)) : 0);
+    if (fast) return at;
+    if (this.jitter > 0 && this.random() < this.fastLoss) at += this.delay * 2;
+    to.lastSure = at = Math.max(at, to.lastSure);
+    return at;
+  }
+
   forget(st: MemStation): void {
     if (this.stations.get(st.id) === st) this.stations.delete(st.id);
   }
@@ -254,8 +267,11 @@ export class MemoryNet {
     this.flows.set(key, f);
     if (fast && this.random() < this.fastLoss) return;
     const copy = structuredClone(msg);
-    this.later(() => {
-      if (to.open && to.other === from) to.emit('data', copy);
+    this.waiting.push({
+      at: this.arrival(to, fast),
+      fn: () => {
+        if (to.open && to.other === from) to.emit('data', copy);
+      },
     });
   }
 

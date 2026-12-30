@@ -19,7 +19,7 @@ export const FFLATE_KIT = {
 export const SAME_DICE = 'Math.random=(()=>{let a=0x9e3779b9;return()=>{a=(a+0x6d2b79f5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};})();';
 
 /** Smokes with checks on how many ms a step takes. */
-export const TIMED = new Set(['citySmoke', 'heartSmoke', 'simSmoke', 'crowdSmoke', 'sessionSmoke', 'realmPackSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke', 'causticsSmoke']);
+export const TIMED = new Set(['citySmoke', 'heartSmoke', 'simSmoke', 'crowdSmoke', 'sessionSmoke', 'coopFeelSmoke', 'realmPackSmoke', 'splitSmoke', 'travelSmoke', 'failSmoke', 'causticsSmoke']);
 
 export const OUTDIR = 'node_modules/.cache/check';
 export const print = (...parts) => {

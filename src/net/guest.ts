@@ -30,6 +30,8 @@ export interface CoopTimes {
 
 export interface GuestHandlers {
   welcome(playerId: string, save: Uint8Array): void;
+  /** An update came and is about to be built (it may put our live copies of things back where the host has them). */
+  beforeSnapshot?(): void;
   snapshot(snap: EntitySnapshot): void;
   events(events: SimEvent[]): void;
   /** The party's journal, quests, places and faction feelings changed. */
@@ -115,8 +117,9 @@ export class GuestLink {
   }
 
   /**
-   * Presses go by the sure road, plain movement by the fast one, which may lose a message: each carries the three
-   * before it again, so the host still plays every step we foresaw unless four in a row are lost.
+   * Every input goes by the fast road, which may lose a message: each carries the three before it again, so the host
+   * still plays every step we foresaw unless four in a row are lost. One that presses something goes by the sure road
+   * too: whichever comes first is played, in its place among the steps (the sure road alone can hold a press back).
    */
   sendInput(input: InputSnapshot): void {
     if (!this.host?.open) return;
@@ -124,8 +127,7 @@ export class GuestLink {
     this.recent.push(input);
     if (this.recent.length > 3) this.recent.shift();
     const ack = this.feed.newest;
-    // Presses go by the sure road; plain movement by the fast one.
-    if (!hasPress(input) && this.host.sendFast(packFast({ t: 'input', input, earlier, ack }))) return;
+    if (this.host.sendFast(packFast({ t: 'input', input, earlier, ack })) && !hasPress(input)) return;
     const msg: GuestMessage = { t: 'input', input, ack };
     this.host.send(msg);
   }
@@ -220,6 +222,7 @@ export class GuestLink {
       // A message that passed the checks yet still breaks on the way in is let go, not left to stop the game.
       try {
         if (raw.t === 'snap') {
+          h.beforeSnapshot?.();
           const snap = this.feed.take(raw.snap, this.playerId);
           if (snap) h.snapshot(snap);
         } else if (raw.t === 'shared') h.shared(raw.log);

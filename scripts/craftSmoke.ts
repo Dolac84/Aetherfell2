@@ -145,7 +145,7 @@ check('no fuel is used while it hangs still', fuel1 === tank.control?.v);
 if (throttle.control) throttle.control.v = 1;
 run(sim, 20);
 const before = { x: me.pos.x, sx: ship.pos.x };
-sim.predict('local', emptyInput(999, 0));
+sim.predict('local', emptyInput(999, 0), { tick: sim.state.tick + 1, near: new Set(), again: false, door: () => {} });
 check("a guest's foresight moves deck and rider together", Math.abs(me.pos.x - before.x - (ship.pos.x - before.sx)) < 0.05 && ship.pos.x > before.sx);
 const rel = (): { x: number; y: number } => ({ x: me.pos.x - ship.pos.x, y: me.pos.y - ship.pos.y });
 const r0 = rel();

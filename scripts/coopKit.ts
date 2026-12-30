@@ -95,15 +95,20 @@ export interface Session {
   friends: Player[];
 }
 
+/** Moves the test clock on `ms`, running the game's timers that fall due. */
+export function pass(ms: number): void {
+  clock += ms;
+  runTimers();
+}
+
 /** Lets work the game does off its main thread (squeezing copies) finish, as it would between frames. */
-const yieldNow = (): Promise<void> => new Promise((r) => realTimeout(r, 0));
+export const yieldNow = (): Promise<void> => new Promise((r) => realTimeout(r, 0));
 
 /** One tick for every game: the network moves, then each plays its keys and draws a frame. */
 export async function tick(s: Session, n = 1): Promise<void> {
   for (let k = 0; k < n; k++) {
     await yieldNow();
-    clock += 50;
-    runTimers();
+    pass(50);
     s.net.advance();
     for (const p of [s.host, ...s.friends]) {
       if (p !== s.host && !p.joined) continue;

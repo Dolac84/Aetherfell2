@@ -1,6 +1,6 @@
 // Guest: rebuilds the host's world from updates that carry only changes, and says which one it has (the next is built on it)
 import type { Entity, EntitySnapshot, SnapDelta, WireThing } from '../types';
-import { craftOf, foreseen } from '../sim/foresight';
+import { stirred } from '../sim/foresight';
 import { applyPatch, thingFrom } from './wire';
 import { placeAboard } from './riders';
 
@@ -49,18 +49,16 @@ export class GuestFeed {
 
   /**
    * Live things for the game. One the host did not change keeps our same copy (no copying thousands of still things
-   * each update), put back where the host has it, unless our own foresight moves it (we, what we hold, our craft and
-   * all aboard): those are made afresh, since foresight has moved our copy since.
+   * each update), put back where the host has it, unless our own foresight has stirred it since: that is made afresh.
    */
   private live(things: Map<number, WireThing>, d: SnapDelta, playerId: string): Entity[] {
     const me = d.players[playerId];
-    const craft = craftOf(me !== undefined ? this.made.get(me)?.e : undefined);
     const out: Entity[] = [];
     const made = new Map<number, Made>();
     for (const [id, w] of things) {
       const m = this.made.get(id);
       let e: Entity;
-      if (m && m.wire === w && id !== me && (me === undefined || m.e.heldBy !== me) && !foreseen(m.e, craft)) {
+      if (m && m.wire === w && id !== me && !stirred.has(m.e)) {
         e = m.e;
         unpresent(e, w);
         e.age = d.tick - w.born;
