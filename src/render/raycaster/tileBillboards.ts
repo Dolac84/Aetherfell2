@@ -9,7 +9,7 @@ import type { DrawnBody } from '../vfx/crumble';
 import { ArtBank, artVariants, NOT_YET, artPaintNear, assemble, thinned } from '../entities/assembler';
 import { viewBand } from '../entities/bodyPaint';
 import { artColours } from '../entities/artGrow';
-import { type Still, STILL, crowdOf, nearShare, newStill, nextSide } from './stillness';
+import { type Still, STILL, crowdOf, fineness, nearShare, newStill, nextSide } from './stillness';
 import { type FloraYear, yearLook, yearStep } from './floraYear';
 
 /** Trees and rocks are drawn as pictures out to this distance (m)... */
@@ -154,12 +154,13 @@ export class TileBillboards {
     const { bank } = t;
     if (!bank) return;
     artPaintNear(d);
-    s.near = nearShare(d, this.crowd || 1);
-    if (d < STILL.far) this.stills++;
+    const off = d * fineness(bank.asm.ppm);
+    s.near = nearShare(off, this.crowd || 1);
+    if (off < STILL.far) this.stills += Math.min(1, (s.points?.n ?? 0) / STILL.full);
     s.turn.x = Math.cos(t.yaw);
     s.turn.y = Math.sin(t.yaw);
     // As the year thins it the last ones stay until the new are made.
-    if (d < STILL.ask) s.points = bank.points() ?? s.points;
+    if (off < STILL.ask) s.points = bank.points() ?? s.points;
     /** Its picture from there, or null while that is still being painted. */
     const ask = (a: number, b: number): Sprite | null => {
       const p = bank.sprite('idle', 0, a, 0, b);

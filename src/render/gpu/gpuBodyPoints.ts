@@ -19,20 +19,20 @@ import { MELT, SPRITE_COLOUR, SPRITE_FADE, SPRITE_GLOW } from './gpuSpritesShade
  * `max` things at once (past that the rest stay cards). `size`: a square against its cell, so the steps of a slope close up. In depth it falls by
  * `slope` cells from its middle to its edge; past `whole` of the way there it drops off to `deep`, so that rim only shuts gaps and covers no leaf. `away`: how far
  * turned from the eye a square of wood starts to shrink and is gone (a leaf shows both its faces). `clear`: leaves this near the eye (m) shrink, so a low
- * crown never walls you in. `grain`: once a leaf is under this many pixels of the screen, fewer and bigger ones stand for all (`least` share of them), the last `ease` of those
- * drawn growing in. `flat`: a thing whose leaves are smaller than this (pixels) needs no pyramids: plain squares, which the card can skip behind what is nearer.
+ * crown never walls you in (not on what stays under your eye: a fern at your feet). `grain`: once a leaf is under this many pixels of the screen, fewer and bigger ones stand for all (`least` share of them), the last `ease` of those
+ * drawn growing in; a thing of no more leaves than `few` keeps them all, and one of under `wisp` pixels this fine (m), all stalks and blades, has them the third size. `flat`: a thing whose leaves are smaller than this (pixels) needs no pyramids: plain squares, which the card can skip behind what is nearer.
  * `lots`: things are drawn near to far in lots parted at these distances (m); of each next lot, what those before hide whole is dropped before it is drawn.
  * A set not drawn for `rest` frames is let go.
  */
-const POINTS = { max: 1024, size: 1.58, whole: 0.72, slope: 1, deep: 3, away: [0, -0.3], clear: [0.5, 2.2], grain: 4.2, least: 0.45, ease: 0.15, flat: 4, lots: [6, 11], rest: 1800 } as const;
+const POINTS = { max: 1024, size: 1.58, whole: 0.72, slope: 1, deep: 3, away: [0, -0.3], clear: [0.5, 2.2], grain: 4.2, least: 0.45, ease: 0.15, few: 1200, wisp: [320, 0.08, 1.12], flat: 4, lots: [6, 11], rest: 1800 } as const;
 /** Place and colours' row; tint and scale; heat, flash, fade, sway; turn (cos, sin), how much of it shows, billboard number; lean x, y, height, distance (squared) from the eye. */
 const STRIDE = 20;
 
 const f = (v: number): string => v.toFixed(3);
 const VS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-// uM: from its own space (cells) onto the screen; uBend, uLean: what the wind and a push do there to its top; uE: the eye in its own space (m), uHow: its height, nothing, its scale, how much of it shows.
-uniform mat4 uM; uniform vec4 uBend, uLean, uGrid, uE, uHow, uTint, uFx, uTurn; uniform vec3 uFog, uLeaf; uniform float uFogDist, uFpx, uMost, uId, uAfter; uniform vec2 uView; uniform sampler2D uPal;
+// uM: from its own space (cells) onto the screen; uBend, uLean: what the wind and a push do there to its top; uE: the eye in its own space (m), uHow: its height, how far it reaches over your eye (0..1), its scale, how much of it shows.
+uniform mat4 uM; uniform vec4 uBend, uLean, uGrid, uE, uHow, uTint, uFx, uTurn; uniform vec3 uFog; uniform vec4 uLeaf; uniform float uFogDist, uFpx, uMost, uId, uAfter; uniform vec2 uView; uniform sampler2D uPal;
 in uvec4 aCell; in vec4 aInk; in vec4 aOut; in uvec2 aWays;
 flat out uvec4 fOut;
 #ifdef PYRAMID
@@ -55,11 +55,11 @@ void main(){
   if (at.w < 0.05) return;
   int kind = int(aOut.w * 127.0 + 0.5);
   bool leaf = (kind & 1) == 1;
-  float scale = uHow.z, cell = uGrid.w * scale, h = max(cell * (leaf ? uLeaf.x : ${f(POINTS.size)}) * uFpx / at.w, 1.0) * 0.5;
+  float scale = uHow.z, cell = uGrid.w * scale, h = max(cell * (leaf ? uLeaf.x : uLeaf.w) * uFpx / at.w, 1.0) * 0.5;
   vec2 c0 = (at.xy / at.w * 0.5 + 0.5) * uView;
   if (any(lessThan(c0, vec2(-h))) || any(greaterThan(c0, uView + h))) return;
   float own = length(e), len = max(own * scale, 1e-3), whole = kind > 0 ? 1.0 : smoothstep(${f(POINTS.away[1])}, ${f(POINTS.away[0])}, dot(aOut.xyz, e) / own);
-  if (leaf) whole *= smoothstep(${f(POINTS.clear[0])}, ${f(POINTS.clear[1])}, len) * clamp((uLeaf.y - float(gl_VertexID)) * uLeaf.z, 0.0, 1.0);
+  if (leaf) whole *= mix(1.0, smoothstep(${f(POINTS.clear[0])}, ${f(POINTS.clear[1])}, len), uHow.y) * clamp((uLeaf.y - float(gl_VertexID)) * uLeaf.z, 0.0, 1.0);
   if (uHow.w < 1.0) whole *= clamp((uHow.w * 1.3 - melts(ivec2(int(aCell.x) + int(aCell.z) * 157, int(aCell.y)))) / 0.3, 0.0, 1.0);
   if (whole <= 0.02) return;
   h *= whole;
@@ -261,15 +261,16 @@ export class GpuBodyPoints {
       gl.uniform4f(u.uGrid, set.at[0], set.at[1], set.at[2], set.cell);
       const [ex, ey] = [eye.x - x, eye.y - y];
       gl.uniform4f(u.uE, (c * ex + s * ey) / scale, (eye.z - z) / scale, (c * ey - s * ex) / scale, off > set.reach * scale ? 1 : 0);
-      gl.uniform4f(u.uHow, v(18) / scale, 0, scale, v(14));
+      gl.uniform4f(u.uHow, v(18) / scale, Math.min(1, Math.max(0, (z + v(18) - eye.z) * 2 + 0.5)), scale, v(14));
       gl.uniform4f(u.uTint, v(4), v(5), v(6), v(3));
       gl.uniform4f(u.uFx, v(8), v(9), v(10), 0);
       gl.uniform4f(u.uTurn, c, s, 0, (FAR * NEAR) / (FAR - NEAR));
       gl.uniform1f(u.uId, v(15));
-      const fine = Math.min(1, Math.max(POINTS.least, leaf / POINTS.grain));
+      const fine = Math.min(1, Math.max(POINTS.least, leaf / POINTS.grain, Math.cbrt(POINTS.few / Math.max(1, set.n - set.wood))));
       const share = fine ** 3;
       const n = set.wood + Math.ceil((set.n - set.wood) * share);
-      gl.uniform3f(u.uLeaf, POINTS.size / fine, share < 1 ? n : 1e9, 1 / ((n - set.wood) * POINTS.ease + 1));
+      const size = set.n < POINTS.wisp[0] && set.cell < POINTS.wisp[1] ? POINTS.wisp[2] : POINTS.size;
+      gl.uniform4f(u.uLeaf, size / fine, share < 1 ? n : 1e9, 1 / ((n - set.wood) * POINTS.ease + 1), size);
       gl.drawArrays(gl.POINTS, 0, n);
       this.drawn += n;
     }

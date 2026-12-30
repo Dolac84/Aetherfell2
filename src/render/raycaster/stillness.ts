@@ -5,10 +5,11 @@ import type { Sprite } from '../entities/sprites';
 /**
  * `near`..`far` (m): up to `near` a still thing is its solid set of pixels; by `far` only its card is left. Between, the card
  * comes in among the pixels first and they go after, so nothing shows through. `ask`: from here its pixels are worked out ahead.
- * `most`: with more of them than this before you (a thick wood) both draw in, up to `crowded` times nearer and by `ease` of the way a frame.
+ * All of that is for a thing of `ppm` pixels to a metre; one of finer pixels does it as much nearer as they are smaller (`fineness`).
+ * `most`: with more of them than this before you (a thick wood; one of `full` pixels counts as one, a flower as next to nothing) both draw in, up to `crowded` times nearer and by `ease` of the way a frame.
  * `melt`: over how much of the way to the next side (0.5 = from the middle of one to the middle of the other) the card's next side melts in.
  */
-export const STILL = { near: 22, far: 32, ask: 48, melt: 0.3, most: 28, crowded: 1.75, ease: 0.01 } as const;
+export const STILL = { near: 22, far: 32, ask: 48, ppm: 8, full: 8000, melt: 0.3, most: 28, crowded: 1.75, ease: 0.01 } as const;
 
 /** How a still thing stands this frame (kept on the thing and refilled, never made anew). */
 export interface Still {
@@ -29,7 +30,9 @@ export interface Still {
 
 export const newStill = (): Still => ({ points: null, turn: { x: 1, y: 0 }, near: 0, next: null, share: 0, odd: false, cast: null, castAlong: 0 });
 
-/** How much of a still thing `d` m off is its solid self: 1 near, easing to 0. `crowd`: how thick they stand (below). */
+/** How many times nearer than a tree a thing of `ppm` pixels to a metre does all this. */
+export const fineness = (ppm: number): number => Math.max(1, ppm / STILL.ppm);
+/** How much of a still thing `d` m off (times its `fineness`) is its solid self: 1 near, easing to 0. `crowd`: how thick they stand (below). */
 export const nearShare = (d: number, crowd = 1): number => Math.min(1, Math.max(0, (STILL.far - d * crowd) / (STILL.far - STILL.near)));
 /** How many times nearer than usual they turn to cards when `n` of them stand before you within `far`; `was`: the last frame's (0: none yet). */
 export function crowdOf(n: number, was: number): number {

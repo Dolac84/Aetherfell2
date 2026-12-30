@@ -14,13 +14,15 @@ import type { Sprite } from './sprites';
 /**
  * `thin`: the least half width (cells) of a long part, so twigs never break up. Leaves: a clump's outside is eaten into by up to
  * `carve` (m) in hollows about `hollow` m across, and `gaps` of its outermost leaves are missing, so its edge is ragged from every
- * side and shows darker leaves behind. `turned`: how far a leaf's facing follows its clump, its whole crown, its own way, and the sky.
+ * side and shows darker leaves behind; both less on a small clump (`carve` is at most `share` of its half width) and hardly at all on a blade or a frond, under `slim` cells. `boughs`: how much of that a cone of needles
+ * loses, so its rim stays; `eave`: from and to how many cells above a rim darkens the boughs under it, and how much.
+ * `turned`: how far a leaf's facing follows its clump, its whole crown, its own way, and the sky.
  * `near`, `wide`: the two spans (cells each way) round a pixel whose fullness says how shut in it is, `over`: how
  * far above it (cells) the wide one is looked at again, for what hangs over it; `dark`: how much each darkens it.
  * `inner`: a leaf seen from less than this share of all ways is one of the last to be drawn.
  * `least`: a thinned crown is only this deep (cells), or every leaf inside it would be drawn.
  */
-const POINTS = { thin: 0.62, carve: 0.5, hollow: 0.42, gaps: 0.3, turned: [0.6, 0.35, 0.3, 0.45], near: 2, wide: 5, over: [8, 15], dark: [0.55, 0.4, 0.4], least: 3, inner: 0.35, most: 250 } as const;
+const POINTS = { thin: 0.62, carve: 0.5, hollow: 0.42, gaps: 0.3, share: 0.34, slim: [1.6, 4], boughs: 0.45, eave: [2, 7, 0.65], turned: [0.6, 0.35, 0.3, 0.45], near: 2, wide: 5, over: [8, 15], dark: [0.55, 0.4, 0.4], least: 3, inner: 0.35, most: 250 } as const;
 
 /** Bytes a pixel takes: its cell (x forward, y up, z side) and openness; its colour (spriteInk.ts code, or plain with alpha 255); its facing (-127..127), and 1 for a leaf, plus 2 for one seen from behind too (nothing backs it: a twig, a lone leaf, a thinned crown); and the ways it can be seen from at all (`WAYS`), a bit each: the lower two heights, then the upper. */
 export const POINT_BYTES = 20;
@@ -195,6 +197,7 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
   const deep = new Float32Array(count);
   const leafy = solids.map((s) => s.surface === 'leaves');
   const parts = solids.map((s) => sized(s, cell));
+  const halves = parts.map((s) => Math.min(...s.size));
   const order = [...parts.keys()].sort((a, b) => Number(leafy[b]) - Number(leafy[a]));
   for (const i of order) {
     const s = parts[i] as Solid;
@@ -229,8 +232,11 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
     const d = deep[o] as number;
     const k = cell / POINTS.hollow;
     const n = soft(x * k, y * k, z * k, 211) * 0.65 + soft(x * k * 2.3, y * k * 2.3, z * k * 2.3, 212) * 0.35;
-    const eaten = POINTS.carve * Math.max(0, (n - 0.38) * 2.4);
-    if (d > eaten && !(d - eaten < cell * 1.2 && h2(x, y, z, 213) < POINTS.gaps)) full[o] = 1;
+    const half = halves[own - 1] as number;
+    const stout = Math.min(1, Math.max(0, (half / cell - POINTS.slim[0]) / (POINTS.slim[1] - POINTS.slim[0])));
+    const eaten = Math.min(POINTS.carve, half * POINTS.share) * Math.max(0, (n - 0.38) * 2.4) * stout * (parts[own - 1]?.shape === 'cone' ? POINTS.boughs : 1);
+    const gaps = POINTS.gaps * stout;
+    if (d > eaten && !(d - eaten < cell * 1.2 && h2(x, y, z, 213) < gaps)) full[o] = 1;
   }
   const step = [1, nx, nx * ny];
   // Where one length of wood tapers out and the next begins, a nick one cell deep would show what is behind: filled in as the wood beside it.
@@ -248,12 +254,13 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
     if (between && beside > 2) nicks.push(o, owner[o + between] as number);
   }
   for (let i = 0; i < nicks.length; i += 2) (full[nicks[i] as number] = 2), (owner[nicks[i] as number] = nicks[i + 1] as number);
-  // A leaf that hangs on nothing falls: only what is joined to the wood stays.
+  // A leaf that hangs on nothing falls: only what is joined to the wood or the ground stays.
   if (wood) {
     const held = new Uint8Array(count);
     const todo = new Int32Array(count);
     let n = 0;
-    for (let o = 0; o < count; o++) if (full[o] === 2) (held[o] = 1), (todo[n++] = o);
+    const low = 1 - at[1] / cell;
+    for (let o = 0; o < count; o++) if (full[o] === 2 || (full[o] && Math.floor(o / nx) % ny <= low)) (held[o] = 1), (todo[n++] = o);
     while (n > 0) {
       const o = todo[--n] as number;
       for (let k = 0; k < 27; k++) {
@@ -329,9 +336,12 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
     const shut = Math.min(1, Math.max(0, ((near[o] as number) - 0.5) * 2)) * POINTS.dark[0] + Math.min(1, Math.max(0, ((wide[o] as number) - 0.42) * 2)) * POINTS.dark[1];
     const roof = POINTS.over.reduce((sum, up) => sum + (y + up < ny ? (wide[o + up * nx] as number) : 0), 0) / POINTS.over.length;
     const open = Math.max(0.1, (1 - shut) * (1 - POINTS.dark[2] * Math.min(1, roof * 1.5)));
+    // Right under the rim of the boughs above: the dark between a pine's layers.
+    let eave = 0;
+    if (leaf && s.shape === 'cone') for (let up = POINTS.eave[0]; up < POINTS.eave[1]; up++) if (y + up < ny && full[o + up * nx]) eave += POINTS.eave[2] / (POINTS.eave[1] - POINTS.eave[0]);
     const g = grown[p] as Grown;
     const ground = Math.min(1, 0.7 + (0.3 * Math.max(0, q[1])) / aoH);
-    const k = (g.look.glows ? 1.15 : (SCENE_BAKED.fill + SCENE_BAKED.face * 0.75) * ground * spot.tone * (1 - 0.25 * g.look.shine)) * s.tone;
+    const k = (g.look.glows ? 1.15 : (SCENE_BAKED.fill + SCENE_BAKED.face * 0.75) * ground * spot.tone * (1 - 0.25 * g.look.shine)) * s.tone * (1 - eave);
     const row = rows[p] as Uint32Array;
     px[i] = inked(row[1] ?? 0, row[1 + INK.regions] ?? 0, row[1 + INK.regions * 2] ?? 0, k, spot.patch, spot.grime);
     const b = i * POINT_BYTES;

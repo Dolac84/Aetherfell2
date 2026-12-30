@@ -4,7 +4,9 @@ import { tileCode, TILES } from '../src/content/tiles';
 import type { ArtDef } from '../src/types';
 import { TileBillboards, type TileBillboard } from '../src/render/raycaster/tileBillboards';
 import { cardShare, nearShare, nextSide, pointShare, STILL } from '../src/render/raycaster/stillness';
+import { assemble } from '../src/render/entities/assembler';
 import { POINT_BYTES } from '../src/render/entities/bodyPoints';
+import { makePoints } from '../src/render/entities/paintJob';
 import { check, failures, world } from './smokeKit';
 
 const { sim, me } = world();
@@ -57,6 +59,22 @@ if (still?.points) {
   check('  ... and no leaf lies about under the crown', low * still.points.cell + still.points.at[1] > 0.5, `lowest ${(low * still.points.cell + still.points.at[1]).toFixed(2)} m`);
   check(`by ${STILL.far} m it is the plain card`, seen(0.3, STILL.far + 3)?.still?.near === 0);
 }
+
+// Everything else that keeps still can be drawn so: grown of solids alone, something of it left once its leaves are thinned, and few enough pixels.
+const wrong: string[] = [];
+let most = 0;
+let kinds = 0;
+for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
+  if (!form.still) continue;
+  kinds++;
+  for (let v = 0; v < Math.min(4, form.variants ?? 1); v++) {
+    const asm = assemble(id, form, v);
+    const p = makePoints({ asm });
+    most = Math.max(most, p.n);
+    if (asm.solids.some((s) => s.card) || p.n < 12 || p.n > 14000) wrong.push(`${id} ${v}: ${p.n} pixels`);
+  }
+}
+check('so does every other tree, plant and rock, whole and cheap enough', kinds > 20 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
 
 // Between near and far the card is whole before the first pixel goes, and nothing jumps.
 let bare = 0;

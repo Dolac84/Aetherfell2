@@ -158,6 +158,7 @@ export const DEEP_ART: Record<ArtId, ArtDef> = {
   },
   /** Where something bled: thin stems, tall pointed caps that give a cold green light of their own. */
   graveCaps: {
+    still: true,
     ppm: 18,
     colors: { cap: ['#7ae0a8', '#8ae8c0', '#68cc90'], stem: ['#c8d8c8', '#b4c8ba'], gill: ['#2e4a3c'] },
     views: 1,

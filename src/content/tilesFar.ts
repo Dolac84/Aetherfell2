@@ -17,6 +17,7 @@ const ROUND = { vary: 0.15, views: 8 } as const;
 
 export const FAR_FORMS: Record<ArtId, ArtDef> = {
   snowBoulder: {
+    still: true,
     ppm: 12,
     colors: { stone: ['#7c8088', '#6e737c', '#888c92'], snow: SNOW },
     variants: 6,
@@ -28,6 +29,7 @@ export const FAR_FORMS: Record<ArtId, ArtDef> = {
   },
   /** Flat-topped and spiny: more shade than leaf. */
   thornTree: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#5a4634', '#664f3a'], leaf: ['#7a8050', '#6e7446', '#868a5a'] },
     turns: { leaf: 'needle' },
@@ -38,6 +40,7 @@ export const FAR_FORMS: Record<ArtId, ArtDef> = {
     ] }),
   },
   dryBones: {
+    still: true,
     ppm: 14,
     colors: { bone: ['#e4dcc8', '#d8cfb8'] },
     vary: 0.15,
@@ -48,6 +51,7 @@ export const FAR_FORMS: Record<ArtId, ArtDef> = {
     ],
   },
   redOutcrop: {
+    still: true,
     ppm: 12,
     colors: { stone: ['#a08468', '#927458'], ore: ['#b03a20', '#c85030', '#8a2c1c'] },
     variants: 6,

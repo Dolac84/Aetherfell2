@@ -90,6 +90,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** Fir: a short bare trunk under a stack of shrinking needle tiers. */
   pine: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#4a3524', '#56402a'], needle: ['#2f5a3e', '#2a5238', '#355f44', '#2c4f3a', '#3a6046'] },
     turns: { needle: 'needle' },
@@ -112,6 +113,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** Birch: a slender pale trunk with dark marks and small, light leaf clumps up high. */
   birch: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#ddd8cc', '#e8e4da', '#cfc9bc'], leaf: ['#7aa040', '#86a84a', '#6e9a3e', '#a8a83a'] },
     turns: { leaf: 'paleleaf' },
@@ -142,6 +144,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** Willow: a thick, short trunk under a wide crown whose long strands hang down to the water. */
   willow: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#5a4a36', '#4e4232'], leaf: ['#6e9a48', '#7aa452', '#648e44'] },
     turns: { leaf: 'willow' },
@@ -164,6 +167,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** What fire leaves of a tree: a blackened trunk and a few stubby limbs. */
   charredTrunk: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#2a2422', '#332a26', '#241f1e'] },
     variants: 5,
@@ -180,6 +184,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** A dead, silvered tree with bare forking branches. */
   deadTree: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#8a8278', '#7a7268', '#958c80'] },
     variants: 6,
