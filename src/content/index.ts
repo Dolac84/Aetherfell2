@@ -56,6 +56,7 @@ import { DEEP_FOLK, DEEP_FOLK_BRAINS, DEEP_FOLK_LOOT, DEEP_GROUPS, DEEP_JOURNEYS
 import { DEEP_FOLK_ART } from './deepFolkArt';
 import { SEA_ART, SEA_BRAINS, SEA_CREATURES, SEA_HABITATS, SEA_ITEMS, SEA_LOOT, SEA_RECIPES } from './sealife';
 import { SITES } from './sites';
+import { standing } from './standing';
 import { NAME_STYLES } from './names';
 import { SCORES } from './scores';
 import { SCENES } from './scenes';
@@ -191,7 +192,7 @@ export const CONTENT: Content = {
   making: MAKING,
   gear: GEAR,
   // One table of pictures built from parts: creatures (looks.ts), trees, rocks and plants (forms.ts, smallForms.ts), props (props.ts), item pieces (itemGearArt.ts, itemGoodsArt.ts).
-  art: { ...LOOKS, ...WILD_LOOKS, ...FAR_LOOKS, ...FORMS, ...FAR_FORMS, ...SMALL_FORMS, ...PROPS, ...SHIP_PROPS, ...SHIP_DECK_ART, ...BELL_ART, ...BOAT_PROPS, ...FISH_ART, ...SEA_ART, ...DEEP_ART, ...DEEP_FOLK_ART, ...UNDER_PROPS, ...WONDER_ART, ...ITEM_GEAR_ART, ...ITEM_WEAPON_ART, ...ITEM_WORN_ART, ...ITEM_GOODS_ART, ...ITEM_RAW_ART, ...ITEM_WILD_ART, ...MADE_ART, ...STATION_ART, ...pieceArt(ALL_RECIPES, TILES), ...runeArt(RUNES, ITEM_GOODS_ART['item.stone'] as ArtDef) },
+  art: standing({ ...LOOKS, ...WILD_LOOKS, ...FAR_LOOKS, ...FORMS, ...FAR_FORMS, ...SMALL_FORMS, ...PROPS, ...SHIP_PROPS, ...SHIP_DECK_ART, ...BELL_ART, ...BOAT_PROPS, ...FISH_ART, ...SEA_ART, ...DEEP_ART, ...DEEP_FOLK_ART, ...UNDER_PROPS, ...WONDER_ART, ...ITEM_GEAR_ART, ...ITEM_WEAPON_ART, ...ITEM_WORN_ART, ...ITEM_GOODS_ART, ...ITEM_RAW_ART, ...ITEM_WILD_ART, ...MADE_ART, ...STATION_ART, ...pieceArt(ALL_RECIPES, TILES), ...runeArt(RUNES, ITEM_GOODS_ART['item.stone'] as ArtDef) }, ALL_THINGS),
   palettes: PALETTES,
   realms: REALMS,
   sky: SKY,

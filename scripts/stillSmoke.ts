@@ -6,6 +6,8 @@ import { TileBillboards, type TileBillboard } from '../src/render/raycaster/tile
 import { cardShare, nearShare, nextSide, pointShare, STILL } from '../src/render/raycaster/stillness';
 import { assemble } from '../src/render/entities/assembler';
 import { POINT_BYTES } from '../src/render/entities/bodyPoints';
+import { lyingItem } from '../src/render/entities/itemLying';
+import { solidBox } from '../src/render/entities/posing';
 import { makePoints } from '../src/render/entities/paintJob';
 import { check, failures, world } from './smokeKit';
 
@@ -65,7 +67,8 @@ const wrong: string[] = [];
 let most = 0;
 let kinds = 0;
 for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
-  if (!form.still) continue;
+  // Of a gauge's many frames (`fuelTank3`) one speaks for all.
+  if (!form.still || (/[1-9]$/.test(id) && CONTENT.art[id.slice(0, -1)])) continue;
   kinds++;
   for (let v = 0; v < Math.min(4, form.variants ?? 1); v++) {
     const asm = assemble(id, form, v);
@@ -74,7 +77,17 @@ for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
     if (asm.solids.some((s) => s.card) || p.n < 12 || p.n > 14000) wrong.push(`${id} ${v}: ${p.n} pixels`);
   }
 }
-check('so does every other tree, plant and rock, whole and cheap enough', kinds > 20 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
+check('so does every other tree, plant, rock and placed thing, whole and cheap enough', kinds > 100 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
+
+// Every item lies on the ground as itself, of pixels of its own.
+const unlaid: string[] = [];
+for (const id of [...Object.keys(CONTENT.items), 'gear:sword:iron:common', 'gear:cuirass:steel:fine', 'gear:bow:yew:common']) {
+  const asm = lyingItem(id);
+  const p = asm?.solids.length ? makePoints({ asm }) : null;
+  const low = asm ? solidBox(asm.solids).min[1] : 1;
+  if (!p || p.n < 6 || p.n > 6000 || Math.abs(low) > 0.01) unlaid.push(`${id}: ${p?.n ?? 0} pixels, ${low.toFixed(2)} m up`);
+}
+check('every item lies on the ground as a solid thing', !unlaid.length, unlaid.join(', ') || `${Object.keys(CONTENT.items).length} kinds`);
 
 // Between near and far the card is whole before the first pixel goes, and nothing jumps.
 let bare = 0;

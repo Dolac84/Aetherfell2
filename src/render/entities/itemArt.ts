@@ -3,7 +3,7 @@ import type { ArtDef, ArtPart, DressDef, ItemDef, Span, Vec3 } from '../../types
 import { CONTENT } from '../../content';
 import { pack } from '../color';
 import { paintSolids } from './bodyPaint';
-import { artColours, buildArt } from './artGrow';
+import { type Solid, artColours, buildArt } from './artGrow';
 import { poseSolids, solidBox } from './posing';
 import { type Look, type Rgb, clamp, mix, resolveLook, seedOf } from './itemLook';
 import { scarPicture, wearSolids, wornShare } from './itemWear';
@@ -15,7 +15,7 @@ import { scarPicture, wearSolids, wornShare } from './itemWear';
  * tint give the colours, quality a gilded guard and a gem, an enchantment a glowing rune, wear
  * rust, reach and damage stretch it longer and heavier. Nothing here names an item id.
  *
- * Every item has exactly one picture: the bag, the ground and the hand all use it, never mirrored,
+ * Every item has exactly one picture: the bag and the hand use it (on the ground it lies as a solid thing, itemLying.ts), never mirrored,
  * so the edge (painted on the left) stays on the left.
  */
 
@@ -160,14 +160,7 @@ export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false, 
   const whole = posed(dress);
   const solids = bare ? posed({ ...dress, without: [...(dress.without ?? []), 'lit'], features: [...(dress.features ?? []), ...(upright ?? [])] }) : whole;
   const worn = def ? wornShare(def) : 0;
-  wearSolids(solids, art, worn, seed);
-  for (const s of solids) {
-    if (s.region <= 0) continue;
-    const c = colours[s.region] ?? 0;
-    const k = s.tone;
-    s.color = pack((c & 255) * k, ((c >>> 8) & 255) * k, ((c >>> 16) & 255) * k);
-    s.region = 0;
-  }
+  bake(solids, art, colours, worn, seed);
   if (!solids.length) return out;
   // Fit the picture: the middle of what was built goes to the middle. Stretched things (weapons) keep
   // their length, shrunk only if they would not fit; everything else fills the picture by its size.
@@ -175,7 +168,7 @@ export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false, 
   // A thing shown as itself stands turned a little, so its front and its side both show.
   const turn = L?.form.startsWith('@') ? -0.75 : 0;
   const span = turn ? Math.max(0.01, box.max[1] - box.min[1], (box.max[0] - box.min[0]) * Math.cos(turn) - (box.max[2] - box.min[2]) * Math.sin(turn)) : spanOf(whole);
-  const k = dress.stretch ? Math.min(1, FILL / span) : Math.min(0.95, 0.82 * (L?.size ?? 1)) / span;
+  const k = fitOf(dress, span, L?.size);
   const cx = (box.max[0] + box.min[0]) / 2;
   const cy = (box.max[1] + box.min[1]) / 2;
   const cz = turn ? (box.max[2] + box.min[2]) / 2 : 0;
@@ -191,6 +184,37 @@ export function paintItem(def: ItemDef | undefined, n = ITEM_ART, bare = false, 
   for (let y = 0; y < Math.min(n, pic.h); y++) for (let x = 0; x < Math.min(n, pic.w); x++) out[y * n + x] = pic.px[y * pic.w + x] ?? 0;
   if (!upright) ring(out, n);
   return out;
+}
+
+/** Wear on its pieces, and their colours painted in. */
+function bake(solids: Solid[], art: ArtDef, colours: Uint32Array, worn: number, seed: number): void {
+  wearSolids(solids, art, worn, seed);
+  for (const s of solids) {
+    if (s.region <= 0) continue;
+    const c = colours[s.region] ?? 0;
+    const k = s.tone;
+    s.color = pack((c & 255) * k, ((c >>> 8) & 255) * k, ((c >>> 16) & 255) * k);
+    s.region = 0;
+  }
+}
+
+/** How much smaller its pieces are drawn in a picture 1 across, `span` being their longest side. */
+const fitOf = (dress: DressDef, span: number, size = 1): number => (dress.stretch ? Math.min(1, FILL / span) : Math.min(0.95, 0.82 * size) / span);
+
+/** The pieces of an item, straight up, in its own colours and as big as its picture shows them lying in the world (itemLying.ts). */
+export function itemSolids(def: ItemDef): Solid[] {
+  const r = itemRecipe(def);
+  const seed = seedOf(def);
+  const art: ArtDef = { ...r.art, tilt: 0 };
+  const solids = poseSolids({ ...buildArt(art, seed, r.dress), def: art }, 'idle', 0);
+  if (!solids.length) return solids;
+  const k = fitOf(r.dress, spanOf(solids), resolveLook(def).size) * itemWorldSize(def);
+  bake(solids, art, r.colours, wornShare(def), seed);
+  for (const s of solids) {
+    s.c = [s.c[0] * k, s.c[1] * k, s.c[2] * k];
+    s.size = [s.size[0] * k, s.size[1] * k, s.size[2] * k];
+  }
+  return solids;
 }
 
 /** Share of the picture a long item may fill; a picture is 1 m across unless the item is longer. */

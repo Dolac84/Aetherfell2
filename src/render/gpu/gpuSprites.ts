@@ -261,7 +261,7 @@ export class GpuSprites {
     const cast = like(s.cast);
     if (cast) (d[o + 28] = cast.x), (d[o + 29] = cast.y), (d[o + 30] = 10 + s.castAlong);
     const { points } = s;
-    if (points && s.near > 0 && this.points.add(b, points, o / STRIDE, d[o + 3] ?? -1, d[o + 17] ?? 1, s.turn, pointShare(s.near))) d[o + 27] = 1 - cardShare(s.near);
+    if (points && s.near > 0 && this.points.add(b, points, o / STRIDE, d[o + 3] ?? -1, d[o + 17] ?? 1, s, pointShare(s.near))) d[o + 27] = 1 - cardShare(s.near);
   }
 
   /** Writes this frame's cards, and draws those near ones that are solid sets of pixels: before the land, so none of it is painted behind them. */

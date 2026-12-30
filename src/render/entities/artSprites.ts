@@ -5,12 +5,14 @@ import { CONTENT, isFloored, looseTime, motionOf, thingDef } from '../../content
 import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { lowLean, viewBand } from './bodyPaint';
-import { ArtBank, BODY_STEPS, MOVE_FRAMES, artVariants, NOT_YET, assemble, poseFrames, variantSeed, type Pose } from './assembler';
+import { ArtBank, type Assembled, BODY_STEPS, MOVE_FRAMES, artVariants, NOT_YET, assemble, poseFrames, variantSeed, type Pose } from './assembler';
 import { liesFlat, movingLegFrames } from './posing';
 import { airFor, bodyCues, postureFor, postureFrame, type CueWorld } from './bodyCues';
 import { artColours, artFeatures } from './artGrow';
 import { dressed, outfitted } from './gearArt';
 import { limbAlone } from './limbArt';
+import { keepStill, turnedBy } from './keepStill';
+import { type Still, newStill } from '../raycaster/stillness';
 import { isMirrored, mirrorDir, mirrorLost, mirrorSide, mirrorSprite } from './spriteMirror';
 import { itemCard } from './itemCard';
 import { type BodyTurn, turnBody } from './bodyTurn';
@@ -36,6 +38,14 @@ export function moveFrame(e: Entity, threwAt: number | undefined, time: number):
   const u = Number.isNaN(threwAt) ? 0 : (time - threwAt) / (CONTENT.moves.throw.time ?? 0.5);
   if (u >= 1) return null;
   return ['throw', u < 0.15 ? 3 : u < 0.55 ? 4 : 5];
+}
+
+/** What is drawn of an entity this frame. */
+interface Picked {
+  sprite: Sprite;
+  scale: number;
+  colours: Uint32Array;
+  still?: Still | null;
 }
 
 interface Tracked {
@@ -71,7 +81,12 @@ interface Tracked {
   band: number;
   last: number;
   /** The picture shown last (held while frozen). */
-  held?: { sprite: Sprite; scale: number; colours: Uint32Array };
+  held?: Picked;
+  /** How it stands, for a thing that keeps still as you walk round it. */
+  still: Still | null;
+  /** How much of it may be its solid self now (someone lying in it: none), and until when it is lain in. */
+  solid: number;
+  lainIn: number;
   /** Until when that picture stands unasked (FAR_LOOK). */
   until: number;
 }
@@ -134,6 +149,8 @@ const FINE_NEAR = 16;
  * longer. It still glides every frame; blows, and pictures standing in for one being painted, are asked for every frame.
  */
 const FAR_LOOK = 0.05;
+/** A bed being got into turns to its picture (which the sleeper is laid on) in this long (s), and back. */
+const LIE_DOWN = 0.4;
 
 /**
  * Every entity with an art recipe goes through here. Things with a gait face where they go and
@@ -149,6 +166,8 @@ export class ArtSprites {
   private readonly dressedNow = new Map<number, Dressed>();
   private stills = new Map<ArtId, Uint32Array>();
   private lastPrune = 0;
+  /** The way to the sun or moon (raycaster/tileBillboards.ts keeps it). */
+  light: { readonly x: number; readonly y: number } = { x: 0, y: 0 };
   /** When each thrower let go (NaN until its next picture takes the time). */
   private throws = new Map<number, number>();
   /** The spell each caster has just let go, and when (as `throws`). */
@@ -207,8 +226,14 @@ export class ArtSprites {
     return lowLean(this.tracked.get(id)?.band ?? 0);
   }
 
-  /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). */
-  pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld): { sprite: Sprite; scale: number; colours: Uint32Array } {
+  /** Someone lies in it: until they are out it is a picture, that they are laid on. */
+  lieIn(id: number, time: number): void {
+    const bed = this.tracked.get(id);
+    if (bed) bed.lainIn = time + LIE_DOWN;
+  }
+
+  /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). `made`: built already (an item, itemLying.ts). */
+  pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld, made?: Assembled): Picked {
     let tr = this.tracked.get(e.id);
     if (tr?.held && time < tr.until && time >= tr.last && tr.bare === bare && !e.actor?.swing && !e.actor?.charge && 'cam' in p && (e.pos.x - p.cam.x) ** 2 + (e.pos.y - p.cam.y) ** 2 > FINE_NEAR * FINE_NEAR) return tr.held;
     // What it wears and holds is drawn on it (gearArt.ts); the individual underneath stays the same.
@@ -242,7 +267,7 @@ export class ArtSprites {
         def,
         variant,
         key: `${dn.outfitId ?? id}|${variant}|${features.join(',')}${look ? `|${look.tall},${look.wide}` : ''}`,
-        colours: artColours(def, e.id * 31 + 7, dress),
+        colours: made?.colours ?? artColours(def, e.id * 31 + 7, dress),
         scale: 1 + (rhash(e.id, 3, 55) - 0.5) * 2 * (def.vary ?? 0),
         phase: rhash(e.id, 4, 55),
         walked: 0,
@@ -255,6 +280,10 @@ export class ArtSprites {
         band: -1,
         last: time,
         until: 0,
+        // Opened or turned, it stands as it did until its new pixels are made.
+        still: def.still && !def.gait && this.detail === 1 && this.scene ? { ...(tr?.still ?? newStill(true)), nextShown: -1, castShown: -1 } : null,
+        solid: tr?.solid ?? 1,
+        lainIn: tr?.lainIn ?? 0,
       };
       this.tracked.set(e.id, tr);
     }
@@ -266,7 +295,7 @@ export class ArtSprites {
         const old = [...this.banks].sort((a, b) => a[1].used - b[1].used);
         for (let i = 0; i < BANKS / 4; i++) this.banks.delete(old[i]?.[0] ?? '');
       }
-      const asm = assemble(id, def, tr.variant, dress);
+      const asm = made ?? assemble(id, def, tr.variant, dress);
       held = { bank: new ArtBank(this.detail === 1 ? asm : { ...asm, ppm: asm.ppm * this.detail }, 1, itemCard, !thingDef(CONTENT, e.def).craft, this.scene, this.scene), used: time };
       this.banks.set(tr.key, held);
     }
@@ -352,6 +381,7 @@ export class ArtSprites {
 
     // Which side of it the camera sees.
     let dir = 0;
+    let turnedTo = 0;
     if ('dir' in p) dir = p.dir;
     else if (bank.nviews > 1) {
       const a = facing;
@@ -363,9 +393,10 @@ export class ArtSprites {
       // A blow is over in moments: it keeps to whole sides (its pictures are many and each is seen only briefly).
       const k = bank.fine && !act && (e.pos.x - p.cam.x) ** 2 + (e.pos.y - p.cam.y) ** 2 < FINE_NEAR * FINE_NEAR ? BODY_STEPS : 1;
       const v = (Math.atan2(rs, rf) / (Math.PI * 2)) * n;
+      turnedTo = -v;
       let off = v - tr.dir;
       off -= Math.round(off / n) * n;
-      if (tr.dir < 0 || Math.abs(off) > (0.5 + SIDE_STICK) / k || (k === 1 && tr.dir % 1 !== 0)) tr.dir = ((((Math.round(v * k) / k) % n) + n) % n);
+      if (tr.dir < 0 || tr.still || Math.abs(off) > (0.5 + SIDE_STICK) / k || (k === 1 && tr.dir % 1 !== 0)) tr.dir = ((((Math.round(v * k) / k) % n) + n) % n);
       dir = tr.dir;
     }
     // How steeply the eye looks down on a still thing (to its middle) picks how far down it is painted from.
@@ -389,7 +420,14 @@ export class ArtSprites {
     const side = flip && bank.nviews > 1 ? mirrorSide(dir, bank.nviews) : dir;
     const twist = turned && flip ? Object.fromEntries(Object.entries(turned.twist).map(([r, a]) => [r, -a])) : turned?.twist;
     const seen = near && turned && twist ? bank.sprite(pose, frame, side, air, band, twist, flip && turned.key ? `${turned.key}~` : turned.key) : bank.sprite(pose, frame, side, air, band);
-    tr.held = { sprite: flip && seen !== NOT_YET ? mirrorSprite(seen) : seen, scale: tr.scale, colours: tr.colours };
+    if (tr.still && seen !== NOT_YET && 'cam' in p) {
+      tr.solid = Math.min(1, Math.max(0, tr.solid + (time < tr.lainIn ? -dt : dt) / LIE_DOWN));
+      const { light } = this;
+      const lit = -turnedBy(facing, -light.x, -light.y, 1, bank.nviews);
+      const d = Math.hypot(e.pos.x - p.cam.x, e.pos.y - p.cam.y);
+      keepStill(tr.still, bank, { yaw: facing, turned: turnedTo, side: dir, band, d, crowd: 1, most: tr.solid, light, lit, own: !bank.stoodIn });
+    }
+    tr.held = { sprite: flip && seen !== NOT_YET ? mirrorSprite(seen) : seen, scale: tr.scale, colours: tr.colours, still: tr.still };
     // Each on its own beat, so a crowd never asks all at once.
     tr.until = act || bank.stoodIn || seen === NOT_YET ? 0 : time + FAR_LOOK * (0.6 + 0.4 * seed);
     return tr.held;
