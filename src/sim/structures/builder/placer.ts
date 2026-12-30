@@ -11,6 +11,7 @@ export const RIDGE = shapeId('ridge');
 export const STAIR = shapeId('stair');
 export const HIP = shapeId('hip');
 export const CAP = shapeId('cap');
+export const SPIRE = shapeId('spire');
 export const BRACKET = shapeId('bracket');
 export const SLOPE_PLANK = shapeId('slopePlank');
 export const WINDOW = shapeId('window');
@@ -84,6 +85,12 @@ export class Placer {
 
   has(lx: number, ly: number, lz: number): boolean {
     return this.cells.has(key(lx, ly, lz));
+  }
+
+  /** Empties a cell when written (clears whatever stands there: a twin raised into rock). */
+  clear(lx: number, ly: number, lz: number): void {
+    const [x, y] = this.world(lx, ly);
+    this.cells.set(key(lx, ly, lz), { x, y, z: this.site.z + lz, lx, ly, lz, shape: 0, mat: 0 });
   }
 
   remove(lx: number, ly: number, lz: number): void {

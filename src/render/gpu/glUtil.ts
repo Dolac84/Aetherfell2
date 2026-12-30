@@ -1,19 +1,7 @@
 /** Small WebGL2 helpers shared by the GPU passes (shaders, textures, camera maths). Render-only. */
-export function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
-  const prog = gl.createProgram();
-  if (!prog) throw new Error('gl program');
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-    const s = gl.createShader(type);
-    if (!s) throw new Error('gl shader');
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
-    gl.attachShader(prog, s);
-  }
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? 'link');
-  return prog;
-}
+import type { Lie, VolumeFrame } from '../../types';
+import { turned, turnOf } from '../../types';
+export { attrib, compile } from './gpuPrograms';
 
 /** A NEAREST-filtered 2D texture (the retro look never blends texels). */
 export function makeTexture(gl: WebGL2RenderingContext, internal: number, w: number, h: number, fmt: number, type: number): WebGLTexture {
@@ -40,6 +28,10 @@ export function makeTextureArray(gl: WebGL2RenderingContext, internal: number, w
   gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, internal, w, h, layers, 0, fmt, type, null);
   return t;
 }
+
+/** The view's nearest and farthest depth (m). */
+export const NEAR = 0.3;
+export const FAR = 60000;
 
 export interface CamBasis {
   fwd: [number, number, number];
@@ -91,6 +83,33 @@ export function viewProj(e: { x: number; y: number; z: number }, b: CamBasis, ne
   return new Float32Array([fa * rx, f * ux, A * -fx, fx, fa * ry, f * uy, A * -fy, fy, fa * rz, f * uz, A * -fz, fz, fa * tx, f * ty, -A * tz + B, tz]);
 }
 
+const LOCS = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+
+/** A uniform's place in a program, looked up once and kept (asking every frame made garbage for hundreds of uniforms). */
 export function loc(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): WebGLUniformLocation | null {
-  return gl.getUniformLocation(p, name);
+  let m = LOCS.get(p);
+  if (!m) LOCS.set(p, (m = new Map()));
+  let l = m.get(name);
+  if (l === undefined) m.set(name, (l = gl.getUniformLocation(p, name)));
+  return l;
+}
+
+/**
+ * A moving frame's (an airship's) own point of view: the eye and camera turned into its cells, and the view that carries
+ * its cells back to the world (turn about the pivot, move to the world spot, then the camera's own projection).
+ */
+export function frameView(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, f: VolumeFrame): { vp: Float32Array; cam: CamBasis; eye: { x: number; y: number; z: number }; lie: Lie } {
+  const m = turnOf(f.yaw, f.bow, f.side);
+  const into = (x: number, y: number, z: number): [number, number, number] => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+  const turn = (v: readonly number[]): [number, number, number] => into(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
+  const o = turned(m, -f.px, -f.py, -f.z0);
+  const w = [m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, f.wx + o.x, f.wy + o.y, f.wz + o.z, 1];
+  const lvp = new Float32Array(16);
+  for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
+    let sum = 0;
+    for (let k = 0; k < 4; k++) sum += (vp[k * 4 + row] ?? 0) * (w[col * 4 + k] ?? 0);
+    lvp[col * 4 + row] = sum;
+  }
+  const at = into(eye.x - f.wx, eye.y - f.wy, eye.z - f.wz);
+  return { vp: lvp, cam: { ...cam, fwd: turn(cam.fwd), right: turn(cam.right), up: turn(cam.up) }, eye: { x: f.px + at[0], y: f.py + at[1], z: f.z0 + at[2] }, lie: m };
 }

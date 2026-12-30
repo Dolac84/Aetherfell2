@@ -15,7 +15,9 @@
  *   top its far end (a cone's tip, the top of a ball or box). Grown parts move with the joint they
  *   grow from.
  */
+import type { DamageKind } from './effects';
 import type { SwingDir } from './input';
+import type { DeliveryType } from './defs/magic';
 
 export type ArtId = string;
 
@@ -29,10 +31,9 @@ export type PartShape = 'ball' | 'box' | 'cone' | 'drum';
 
 /**
  * Surface texture and shine. 'glow' ignores shading (eyes, embers). 'leaves' has ragged, see-through
- * edges (foliage, needles, reeds); 'bark' runs in streaks along the piece; 'stone' is mottled;
- * 'thatch' runs in bands; 'wood' shows rings and grain.
+ * edges (foliage, needles, reeds); the rest solid. What each looks like close up: content/spriteLooks.ts.
  */
-export type Surface = 'smooth' | 'skin' | 'fur' | 'cloth' | 'scales' | 'shell' | 'metal' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
+export type Surface = 'smooth' | 'skin' | 'hair' | 'fur' | 'hide' | 'feather' | 'cloth' | 'leather' | 'scales' | 'shell' | 'bone' | 'metal' | 'glass' | 'clay' | 'glow' | 'leaves' | 'bark' | 'stone' | 'thatch' | 'wood';
 
 export interface ArtPart {
   shape: PartShape;
@@ -43,9 +44,16 @@ export interface ArtPart {
   size: readonly [Span, Span, Span];
   /** The colour region it belongs to ('coat', 'bark'), filled from the def's `colors`, or a fixed '#rrggbb'. */
   color: string;
+  /**
+   * A drum's radius at its foot, middle and top, as shares of `size`, in one smooth curve (a cylinder without it): a calf, a
+   * waist, a bell of a skirt, a beard. Whatever is worn over it takes the same curve.
+   */
+  curve?: Vec3;
   surface?: Surface;
-  /** Only on individuals with this feature ('beard'); '!hat' = only on those without. */
-  feature?: string;
+  /** Wounds: this share (0..1) of its surface is smeared in packed colour `color` (blood on a hurt limb, set when drawn). */
+  stain?: { share: number; color: number };
+  /** Only on individuals with this feature ('beard'); '!hat' = only on those without. A list: only when all of it holds. */
+  feature?: string | readonly string[];
   /** Each copy is lighter or darker by up to this share (0.1 = ±10%). */
   shade?: number;
   /**
@@ -54,6 +62,8 @@ export interface ArtPart {
    * held item is drawn at the 'hand' part. Any creature with these marks shows its gear.
    */
   wear?: string;
+  /** Covered by what is worn on its region, but without the piece's own bands, plates and trims: those lie on its other parts. */
+  plain?: boolean;
   /**
    * Drawn as this item's flat picture (its bag picture, always facing the viewer) instead of a solid:
    * gripped at this spot and pointing along the part's up axis, so it swings with its joint.
@@ -71,8 +81,10 @@ export interface ArtPart {
   yaw?: number;
   /** Degrees about the forward axis; positive leans the top to the left. */
   roll?: number;
-  /** Also add a copy on the other side (side, yaw and roll mirrored; half a stride out of step). */
-  mirror?: boolean;
+  /** Also add a copy on the other side (side, yaw and roll mirrored; half a stride out of step); 'only' that copy, not this one. */
+  mirror?: boolean | 'only';
+  /** Hangs or stands plumb from its pivot whatever the limb holding it does (a walking stick, a robe's skirt). */
+  plumb?: boolean;
 
   // --- Joints (fixed parts of things that move) ---
   /** Name so other parts can hang from it. */
@@ -85,8 +97,9 @@ export interface ArtPart {
    * Swings while walking: degrees each way, and where in the stride (0..1) it is furthest forward.
    * `lift` (metres) raises it while it swings forward, so a step shows from the front and back too.
    * `fold`: it only bends one way, folding back by `swing` when furthest forward (a knee, an elbow).
+   * `roll`: it beats about the forward axis instead, from rest out to twice `swing` and back (a wing).
    */
-  stride?: { swing: number; phase: number; lift?: number; fold?: boolean };
+  stride?: { swing: number; phase: number; lift?: number; fold?: boolean; roll?: boolean };
   /**
    * Its role in body moves (content/moves.ts): 'arm' (the limb that strikes or throws), 'fore' (its
    * far half), 'off' and 'offFore' (the other arm), 'torso', 'head', 'neck' (a beast that bites).
@@ -94,6 +107,14 @@ export interface ArtPart {
   act?: string;
   /** Swing (degrees) while resting: a wagging tail, a breathing chest. */
   idle?: number;
+  /** Rises this many metres (with what hangs from it) once each cycle of whatever the body is doing: breathing. */
+  breath?: number;
+  /**
+   * Cloth or hair the air moves (the wind and the body's own motion through it, render/entities/bodyCues.ts): it leans
+   * `drag` degrees downwind per m/s of air past it (at most `most`) and flutters `flutter` degrees per m/s round each cycle.
+   * `fore`: how far (degrees) it can blow forward, where it hangs behind the body and the body stops it (default `most`).
+   */
+  flow?: { drag: number; flutter: number; most: number; fore?: number };
 
   // --- Growth (parts without `at`) ---
   /** How many copies grow (default 1). */
@@ -139,6 +160,8 @@ export interface GaitDef {
 }
 
 export interface ArtDef {
+  /** Item pieces drawn in their own units: the thing's true longest side in metres (its loose sprite on the ground is drawn that big). */
+  metres?: number;
   /** Pixels per metre (default 10). Higher is finer (trees ≈ 8, creatures ≈ 18, small things ≈ 16). */
   ppm?: number;
   /**
@@ -146,13 +169,24 @@ export interface ArtDef {
    * Every individual or placed copy picks its own, laid over the shared picture when drawn.
    */
   colors: Readonly<Record<string, readonly string[]>>;
+  /** Colour slots that turn with the year, each by a row of content/year.ts TURNS (its colour, and the share of it that is there at all). */
+  turns?: Readonly<Record<string, string>>;
   /** Optional features and the chance (0..1) an individual has one. */
   features?: Readonly<Record<string, number>>;
+  /**
+   * Styles, one of each group per individual, by weight, as the feature `<group>.<style>` (hair.long). A group named as a feature
+   * is only picked by those who have it (beard.full by the bearded); any style a dress names is kept instead.
+   */
+  styles?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   parts: readonly ArtPart[];
   /** How many different shapes are built (default 6). Each placed thing is one of them, in its own colours. */
   variants?: number;
-  /** Sides it is drawn from: 8 (default), or 1 for things that look the same from everywhere. */
+  /** Sides it is drawn from (1..16): default 8, or 16 for a still thing standing in the world; 1 for things that look the same from everywhere. */
   views?: number;
+  /** Still things standing in the world: how many of the look-down views (LOW_VIEW.bands, 1..4, default all) it has; 1 keeps it level. */
+  above?: number;
+  /** Stands still as you walk round it: near the eye it is one solid set of pixels, each at its own place, not a picture (render/entities/bodyPoints.ts, raycaster/stillness.ts). */
+  still?: boolean;
   /** Each placed one is this much bigger or smaller at most (0.15 = ±15%). */
   vary?: number;
   /** It walks: animated walk/rest/attack poses, and it faces where it goes. */
@@ -163,6 +197,20 @@ export interface ArtDef {
   build?: { tall: Span; wide: Span };
   /** The whole thing tips its top forward by this many degrees: a sword lying corner to corner in its picture. */
   tilt?: number;
+  /** How an item's picture shows its wear (blows taken over its durability), so you can see when it is about to break. */
+  worn?: WornLook;
+}
+
+/**
+ * Wear marks on an item picture, each by colour slot and growing from `from` (share of durability used) to fully worn:
+ * `rust` blotches (stain colour), `nicks` bitten out of the slot's outline, `cracks` dark jagged lines running `across`
+ * the piece from its outline or `along` it, `bend` turns everything in the slots beyond `at` (share of its length) by up to `deg`.
+ */
+export interface WornLook {
+  rust?: { slots: readonly string[]; color: string; share: number; from: number };
+  nicks?: { slots: readonly string[]; share: number; from: number };
+  cracks?: readonly { slots: readonly string[]; count: number; length: number; way: 'across' | 'along'; from: number }[];
+  bend?: { slots: readonly string[]; at: number; deg: number; from: number };
 }
 
 /** A joint's turn in degrees: [tilt, yaw, roll] as on ArtPart. */
@@ -170,6 +218,57 @@ export type Turn = readonly [number, number, number];
 
 /** Every body move: the four swings and the throw. */
 export type MoveId = SwingDir | 'throw';
+
+/** What a body is doing that its picture can show, read from its own state (render/entities/bodyCues.ts): any body, player or not. */
+export type BodyCue = 'moving' | 'airborne' | 'swimming' | 'gliding' | 'climbing' | 'casting' | 'working' | 'sidestep' | 'fighting' | 'manning' | 'reeling' | 'crouching' | 'yielding' | 'bound' | 'laden' | 'riding' | 'sleeping' | 'aged' | 'lame' | 'winded' | 'doubting' | 'cowed' | 'shouting';
+
+/**
+ * A body state seen from outside (content/postures.ts). It shows on a body carrying every role it lists, when every cue in
+ * `when` holds; the first such row wins (a swing, a throw or being knocked down win over all). Each role's joint passes
+ * through `roles` turns spread evenly round one cycle, blended between; joints with no role listed keep their walking
+ * swing times `stride`. `over`: it turns only its own roles, laid over whatever the rest of the body is doing.
+ */
+export interface PostureDef {
+  when: readonly BodyCue[];
+  /** Not while any of these hold. */
+  unless?: readonly BodyCue[];
+  over?: boolean;
+  /** Shown only by a body manning a fitting whose `stance` (or its post's) is this (cue 'manning'). */
+  stance?: string;
+  /** Shown only while gathering or letting go a spell of this form; `big`: of a spell with a big way about it. */
+  cast?: { form: DeliveryType; phase: 'gather' | 'loose'; big: boolean };
+  /** Pictures round one cycle. */
+  frames: number;
+  /**
+   * What moves it round its cycle, `pace` of it per cycle: seconds ('time'), metres walked ('ground') or climbed
+   * ('height'); 'cast': how far the spell in hand is gathered or let go (no loop); 'rise': vertical speed, `pace` m/s rising at the first picture to `pace` falling at the last (no loop).
+   */
+  drive: 'time' | 'ground' | 'height' | 'rise' | 'cast';
+  pace: number;
+  roles: Readonly<Record<string, readonly Turn[]>>;
+  stride?: number;
+  /** The whole body tipped forward (degrees) about `at` of its height, and raised (metres), per key like the roles. Lowered, it comes down no further than onto the ground, unless its feet hang (`hangs`: on a mount). */
+  tilt?: readonly number[];
+  at?: number;
+  rise?: readonly number[];
+  hangs?: boolean;
+  /** The stroke of its cycle, heard and seen. A row with one keeps time from when the act (or sleep) began, so all three agree. */
+  beat?: BeatDef;
+}
+
+/** Falls once a cycle (or every `every`), `at` of the way through it; only `share` of bodies are heard (a snorer). */
+export interface BeatDef {
+  at: number;
+  every?: number;
+  share?: number;
+  /** A knock of this stuff (the act's own `of` wins), as a blow of `weapon` would. */
+  sound?: { hit: string; strength: number; mass: number; weapon?: DamageKind };
+  /** A cry in its own voice. */
+  voice?: VoicedBeat;
+  /** A burst (content/effects.ts) `ahead` and `up` metres from its feet; tinted to `of`. */
+  motes?: { burst: string; ahead: number; up: number };
+}
+export type VoicedBeat = 'effort' | 'sob' | 'laugh' | 'snore' | 'yawn' | 'wail' | 'gasp';
 
 /**
  * A body move. Each joint with an `act` role passes through three key turns: wound up (and held

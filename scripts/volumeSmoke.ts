@@ -87,7 +87,7 @@ function build(id: string, seed: number, x = 0, y = 0, z = 0, rot = 0, into = ne
 }
 const signature = (v: VolumeStore): string => {
   let h = 0;
-  for (const b of v.bricks.values()) for (let i = 0; i < b.shape.length; i++) h = (Math.imul(h, 31) + (b.shape[i] ?? 0) * 7 + (b.mat[i] ?? 0) + b.bx * 3 + b.by * 5 + b.bz * 11) | 0;
+  for (const b of v.bricks.values()) for (let i = 0; i < 4096; i++) h = (Math.imul(h, 31) + b.cells.shapeAt(i) * 7 + b.cells.matAt(i) + b.bx * 3 + b.by * 5 + b.bz * 11) | 0;
   return `${v.bricks.size}:${h}`;
 };
 {
@@ -98,13 +98,36 @@ const signature = (v: VolumeStore): string => {
     check(`'${id}' is the same every time from the same seed`, signature(v) === signature(again.v));
   }
   const cottage = build('cottage', 5, 0, 0, 0, 0);
-  check('a cottage has a doorway with a shut door in it', !cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 0.5, 0.1, 1.9) && cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 1.5, 0.1, 1.9) && !cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 2.5, 0.1, 1.9));
+  check('a cottage has a doorway with a shut door in it', !cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 0.5, 0.1, 1.9) && cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 1.1, 0.1, 1.9) && !cottage.v.solidBetween(cottage.r.doorX + 0.5, cottage.r.doorY + 2.5, 0.1, 1.9));
   const rots = [0, 1, 2, 3].map((r) => build('hall', 3, 0, 0, 0, r).r);
   check('turning a building swaps its footprint', rots[0] !== undefined && rots[1] !== undefined && rots[0].width === rots[1]?.width && (rots[0].x1 - rots[0].x0) === (rots[2]?.x1 ?? 0) - (rots[2]?.x0 ?? 0) && (rots[0].x1 - rots[0].x0) === (rots[1].y1 - rots[1].y0));
   const dry = build('cottage', 5, 0, 0, 0, 0);
   const cx = dry.r.x0 + (dry.r.width >> 1);
   const cy = dry.r.y0 + (dry.r.depth >> 1);
   check('rain stops at a cottage roof but not outside', !dry.v.openSky(cx + 0.5, cy + 0.5, 1) && dry.v.openSky(cx + 0.5, dry.r.y0 - 3, 1));
+  // Eaves reach out over flat ground, but where the ground rises past the walls they stop short of head height.
+  const hung = (rise: number): { low: number; all: number } => {
+    const def = CONTENT.structures['cottage'];
+    if (!def) throw new Error('no cottage');
+    const v = new VolumeStore();
+    const W = 6;
+    const D = 5;
+    const inside = (x: number, y: number): boolean => x >= 0 && x < W && y >= 0 && y < D;
+    const ground = (x: number, y: number): number => (inside(Math.floor(x), Math.floor(y)) ? 0 : rise);
+    buildStructure(def, v, { x: 0, y: 0, z: 0, rot: 0, size: [W, D], ground }, rngOf(5));
+    let low = 0;
+    let all = 0;
+    for (let x = -3; x < W + 3; x++) for (let y = -3; y < D + 3; y++) for (let z = 1; z < 8; z++) {
+      if (inside(x, y) || v.shapeAt(x, y, z) === 0 || v.shapeAt(x, y, z - 1) !== 0) continue;
+      all++;
+      if (z < rise + 1.75) low++;
+    }
+    return { low, all };
+  };
+  const flatEaves = hung(0);
+  const slopeEaves = hung(1.4);
+  check('a cottage roof overhangs its walls on flat ground', flatEaves.all > 0, `${flatEaves.all} overhanging cells`);
+  check('on ground rising past its walls, no eave hangs at head height', slopeEaves.low === 0, `${slopeEaves.low} low of ${slopeEaves.all}`);
   const ruin = build('ruinedKeep', 9, 0, 0, 0, 0).r;
   const keep = CONTENT.structures.ruinedKeep;
   check('a ruin has lost height against a whole building', keep !== undefined && ruin.cells > 100 && ruin.z1 < 3 * (keep.storeys?.[1] ?? 3) + 2);
@@ -118,8 +141,7 @@ function world(): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = 0;
-  sim.state.weather.rainTarget = 0;
+  sim.state.weather.hold = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }

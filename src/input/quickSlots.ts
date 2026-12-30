@@ -1,6 +1,6 @@
 import type { ItemId } from '../types';
 
-const STORE = 'aetherfell2.quick';
+const STORE = 'no-grave-but-the-road.quick';
 export const QUICK_SLOTS = 4;
 
 /**

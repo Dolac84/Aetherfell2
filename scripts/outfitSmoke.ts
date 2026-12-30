@@ -5,7 +5,7 @@ import type { Entity } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { shapeByte } from '../src/types';
-import { check, failures, hit, spawner, world } from './smokeKit';
+import { check, failures, hearOut, hit, spawner, world } from './smokeKit';
 
 // Creatures wear armour through the same rule, and may drop it.
 {
@@ -49,7 +49,8 @@ import { check, failures, hit, spawner, world } from './smokeKit';
     hit(sim, r, 50);
   }
   sim.step();
-  for (const e of sim.state.entities.values()) if (e.item?.id === 'gear:cuirass:iron:common') drops++;
+  // A dropped piece may carry its wear in its id (`@`), so match the piece itself.
+  for (const e of sim.state.entities.values()) if (e.item?.id.split('@')[0] === 'gear:cuirass:iron:common') drops++;
   check('what a fallen creature wore can be found on it', drops > 3 && drops < 20, `${drops}/20`);
 }
 
@@ -61,7 +62,7 @@ import { check, failures, hit, spawner, world } from './smokeKit';
   check('raiders are found holding real weapons', held.every((id) => !!id && !!itemWeapon(CONTENT, id)), held.join(','));
   check('most raiders carry an axe, the rest something else', held.filter((id) => id?.startsWith('gear:axe')).length > 15 && held.some((id) => !id?.startsWith('gear:axe')));
   const hexer = spawner(sim).spawn('hexer', me.pos.x + 25, me.pos.y - 25, { z: me.z, prevZ: me.z });
-  check('hexers carry a wooden staff', !!hexer.actor?.weapon?.startsWith('gear:staff:oak'), hexer.actor?.weapon ?? 'none');
+  check('hexers carry a wooden staff', !!hexer.actor?.weapon?.startsWith('gear:staff:') && CONTENT.gear.materials[hexer.actor.weapon.split(':')[2] ?? '']?.family === 'wood', hexer.actor?.weapon ?? 'none');
   const r = raiders[0] as Entity;
   check('a creature swings what it holds by the item\'s own numbers', weaponStats(CONTENT, thingDef(CONTENT, r.def), r.actor?.weapon ?? null) === itemWeapon(CONTENT, r.actor?.weapon ?? ''));
   if (r.actor) r.actor.weapon = null;
@@ -80,6 +81,7 @@ for (const raised of [false, true]) {
   if (r.actor) r.actor.weapon = 'gear:sword:iron:common';
   for (let i = 0; i < 300 && me.hp > 0; i++) {
     sim.step();
+    hearOut(sim);
     me.hp = Math.max(me.hp, 30);
   }
   const w = r.actor?.weapon ?? '';

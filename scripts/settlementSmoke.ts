@@ -4,6 +4,10 @@
 import { CONTENT, hauntNow, validateContent } from '../src/content';
 import type { Entity } from '../src/types';
 import { siteInRegion } from '../src/sim/world/sites';
+import { isWater } from '../src/sim/world/water';
+import { tileCode } from '../src/content/tiles';
+import { landOf } from '../src/sim/world/terrain';
+import { streetBridges } from '../src/sim/world/streetBridges';
 import type { SiteLayout } from '../src/sim/world/sites';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -46,7 +50,18 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
       if (sim.state.volume.solidBetween(e.pos.x, e.pos.y, e.z + 0.05, e.z + 0.6)) stuck++;
     }
     check('furniture stands clear of walls and floors', stuck === 0, `${stuck} stuck`);
-    // Press use in front of a bed: it heals and then needs a rest; a cupboard opens and spills its contents.
+    // A hearth has a chimney: a stack from a metre over it up through the roof, open sky over its top (where its smoke leaves).
+    const vol = sim.state.volume;
+    const hearths = things.filter((e) => e.def === 'hearth');
+    const flues = hearths.filter((e) => {
+      const top = vol.worldTop(e.pos.x, e.pos.y);
+      const roof = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => vol.worldTop(e.pos.x + (a ?? 0), e.pos.y + (b ?? 0))));
+      return vol.solidBetween(e.pos.x, e.pos.y, e.z + 1.2, top - 0.2) && top >= roof + 1 && vol.openSky(e.pos.x, e.pos.y, top + 0.1);
+    });
+    check('a hearth has a chimney through the roof, open to the sky', hearths.length > 0 && flues.length === hearths.length, `${flues.length}/${hearths.length}`);
+    const camp = CONTENT.things['campfire']?.smoke;
+    check('smoke out in the open still rises from the fire itself', !!camp && vol.openSky(-500, -500, camp.rise));
+    // Press use in front of a bed: you sleep in it and the hours heal; a cupboard opens and spills its contents.
     {
       const bed = things.find((e) => e.def === 'bed');
       if (bed) {
@@ -57,7 +72,10 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
         me.hp = 40;
         run(sim, 2, (i) => (i === 0 ? { interact: true, yaw: me.angle } : {}));
         run(sim, 4);
-        check('using a bed heals you, then it needs time before the next', me.hp > 40 && bed.cooldown > 0, `hp ${me.hp}, bed rests ${bed.cooldown}`);
+        const lay = me.player?.rest?.bed === bed.id;
+        run(sim, Math.round((CONTENT.rules.day.minutes * 60 * 20) / 24) + 2);
+        check('using a bed lies you down in it, and an hour asleep heals you', lay && me.hp > 40, `hp ${me.hp}, lay ${lay}`);
+        run(sim, 1, () => ({ rest: true }));
       } else check('using a bed heals you', false, 'no bed');
     }
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === loc?.id);
@@ -91,18 +109,27 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
       const r = e.npc?.door?.room;
       return !!r && e.pos.x >= r.x0 && e.pos.x < r.x1 + 1 && e.pos.y >= r.y0 && e.pos.y < r.y1 + 1;
     };
-    const home = folk.filter(inRoom).length;
-    check('villagers walk home through their doors at night', home >= Math.ceil(folk.length * 0.8), `${home}/${folk.length} indoors`);
+    // A guard keeping the night watch or a trader off on a journey has somewhere else to be.
+    const homing = folk.filter((e) => !e.errand && e.ai?.doing !== 'tend');
+    const home = homing.filter(inRoom).length;
+    check('villagers walk home through their doors at night', home >= Math.ceil(homing.length * 0.8), `${home}/${homing.length} indoors (${folk.length - homing.length} on watch or away)`);
     check('villagers never end up inside a wall', wallTicks === 0, `${wallTicks} wall ticks`);
     // In the morning each goes to the place their job names (the smithy, the square, the fields...), round houses and through doors.
     sim.state.weather.time = 0.35;
-    run(sim, 20 * 90);
-    const there = folk.filter((e) => {
-      const spot = e.npc?.haunts[hauntNow(CONTENT, sim.state.weather, e)];
-      return !!spot && Math.hypot(spot.x - e.pos.x, spot.y - e.pos.y) < 6;
-    });
-    const places = new Set(folk.map((e) => hauntNow(CONTENT, sim.state.weather, e)));
-    check('in the morning they reach their own work places', there.length >= Math.ceil(folk.length * 0.8), `${there.length}/${folk.length} there, places ${[...places].join(',')}`);
+    // Each must get there at some point; once there a body may still step off to the store for food or stock.
+    const reached = new Set<Entity>();
+    for (let t = 0; t < 20 * 120; t += 20) {
+      run(sim, 20);
+      for (const e of folk) {
+        const spot = e.npc?.haunts[hauntNow(CONTENT, sim.state, e)];
+        if (spot && Math.hypot(spot.x - e.pos.x, spot.y - e.pos.y) < 6) reached.add(e);
+      }
+    }
+    // Those gone off on an errand or a journey are elsewhere for good reason.
+    const home2 = folk.filter((e) => !e.errand);
+    const there = home2.filter((e) => reached.has(e));
+    const places = new Set(folk.map((e) => hauntNow(CONTENT, sim.state, e)));
+    check('in the morning they reach their own work places', there.length >= Math.ceil(home2.length * 0.8), `${there.length}/${home2.length} there, places ${[...places].join(',')}`);
     check('and those are not all the same place', places.size > 1);
   }
 }
@@ -163,13 +190,21 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
     const key = (x: number, y: number): number => (x + 20000) * 40000 + (y + 20000);
     const seen = new Set<number>();
     const stack: [number, number][] = [[c.cx, c.cy], ...(c.mouths ?? []).map((m): [number, number] => [m.x, m.y])];
+    // A district's river bank (mud) is not paving, but it is ground the walk goes on over, like the water.
+    const bankAt = (x: number, y: number): boolean => {
+      const bank = c.districtAt?.(x, y)?.river?.bank?.tile;
+      return bank !== undefined && c.paint?.(x, y) === tileCode(bank);
+    };
+    // Open grounds (parks, commons) are walked across too; their paths, trees and hedges are not streets.
+    const inGround = (x: number, y: number): boolean => (c.grounds ?? []).some((g) => x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1);
     const paved = (x: number, y: number): boolean => {
       const t = c.paint?.(x, y);
-      return t !== null && t !== undefined && t !== ground;
+      return t !== null && t !== undefined && t !== ground && !bankAt(x, y) && !inGround(x, y);
     };
     while (stack.length > 0) {
       const [x, y] = stack.pop()!;
-      if (seen.has(key(x, y)) || !paved(x, y)) continue;
+      // Streets cross rivers on bridges, so the walk goes on over water.
+      if (seen.has(key(x, y)) || !(paved(x, y) || bankAt(x, y) || inGround(x, y) || (Math.abs(x - c.cx) <= r && Math.abs(y - c.cy) <= r && isWater(4321, x, y)))) continue;
       seen.add(key(x, y));
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
@@ -178,6 +213,36 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
   }
   check('city streets never leave stray fragments', cities > 0 && stray === 0, `${stray} stray tiles in ${cities} cities`);
   check('no wall loop inside a city', inner === 0, `${inner} inner wall pieces`);
+}
+
+// ---- Water round places: never over the sea; a river runs through a town and its streets bridge it ----
+{
+  const land = landOf(1);
+  let sea = 0;
+  let overSea = 0;
+  for (let y = -1600; y < 1600; y += 9) for (let x = -1600; x < 1600; x += 9) {
+    if (land.rawGround(x, y, 6) >= 0) continue;
+    sea++;
+    if (land.waterSpotAt(x, y)) overSea++;
+  }
+  check('no river or lake lies over the sea', sea > 100 && overSea === 0, `${overSea} of ${sea} sea points`);
+  // Seed 1 has a city with a river through it near (6016, 2640).
+  const town = land.sitesNear(6016, 2640).find((s) => s.layout.shape === 'city');
+  let wet = 0;
+  let off = 0;
+  if (town) {
+    const flat = land.flatOf(town);
+    for (let y = town.cy - town.radius; y < town.cy + town.radius; y += 3) for (let x = town.cx - town.radius; x < town.cx + town.radius; x += 3) {
+      if (Math.hypot(x - town.cx, y - town.cy) > town.radius - 10) continue;
+      const w = land.streamLevelAt(x, y);
+      if (Number.isNaN(w)) continue;
+      wet++;
+      off = Math.max(off, Math.abs(w - (flat - CONTENT.world.water.town.sink)));
+    }
+  }
+  check('a river runs through a town just under its levelled ground', wet > 20 && off < 0.6, `${wet} wet points, off by ${off.toFixed(2)} m`);
+  const bridges = town ? streetBridges(land, town) : [];
+  check('its streets cross the river on bridges', bridges.length >= 2, `${bridges.length} bridges`);
 }
 
 // ---- Ruins (dungeon entrances) ---------------------------------------------------------------
@@ -190,8 +255,59 @@ check('content validates', validateContent(CONTENT).length === 0, validateConten
     run(sim, 80);
     const loc = sim.state.locations.find((l) => l.kind === 'ruin' && l.pos.x === r.cx && l.pos.y === r.cy);
     check('the ruin goes up and is populated', !!loc && (loc.built ?? 0) >= r.plan.length && loc.populated, `${loc?.built}/${r.plan.length}`);
-    const way = [...sim.state.entities.values()].find((e) => e.site === loc?.id && e.def === 'descent');
-    check('the stair down stands free of the walls', !!way && sim.state.volume.topAt(way.pos.x, way.pos.y) <= sim.tiles.ground(way.pos.x, way.pos.y) + 0.05);
+    // The way down, raised as a barrow, stands on its hallway floor, under the ground.
+    const way = [...sim.state.entities.values()].find((e) => e.site === loc?.id && e.def === 'wayDown');
+    const free = !!way && Math.abs(sim.state.volume.floorBelow(way.pos.x, way.pos.y, way.z + 1) - way.z) < 0.05;
+    check('the stair down stands free of the walls', free);
+  }
+}
+
+// Arriving at a run: the work of a place is spread over steps, yet it stands and is lived in before the party reaches it.
+{
+  const { sim, me } = world(77);
+  for (const kind of ['village', 'city']) {
+    const s = find(sim, kind);
+    if (!s) continue;
+    let ready = false;
+    for (let d = 600; d > s.radius; d -= 0.35) {
+      me.pos.x = s.cx + 0.5;
+      me.pos.y = s.cy - d;
+      me.vel.x = me.vel.y = 0;
+      run(sim, 1);
+    }
+    const loc = sim.state.locations.find((l) => l.name === s.name);
+    ready = !!loc?.populated && (loc.built ?? 0) >= s.plan.length;
+    const folk = [...sim.state.entities.values()].filter((e) => e.npc?.locationId === loc?.id).length;
+    check(`a ${kind} walked to at a run is built and peopled before you reach it`, ready && folk > 0, `${loc?.built ?? 0}/${s.plan.length} built, ${folk} folk`);
+  }
+}
+
+// ---- Far places sleep, and wake as they were --------------------------------------------------
+{
+  const { sim, me } = world();
+  const v = find(sim, 'village');
+  if (v) {
+    visit(sim, me, v);
+    run(sim, 80);
+    const loc = sim.state.locations.find((l) => l.name === v.name);
+    const ground = (e: Entity): number => e.z - sim.tiles.ground(e.pos.x, e.pos.y);
+    const folk = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && e.actor);
+    const things = [...sim.state.entities.values()].filter((e) => e.site === loc?.id && !e.actor).sort((p, q) => ground(q) - ground(p));
+    const who = folk[0];
+    const up = things[0];
+    if (who) who.hp -= 1;
+    const was = { hp: who?.hp, z: up?.z, x: up?.pos.x };
+    const before = sim.state.entities.size;
+    for (let d = 60; d <= 700; d += 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const away = [...sim.state.entities.values()].filter((e) => e.site === loc?.id).length;
+    check('a place nobody is near sleeps: its people and things leave the live world', !!who && !!up && away === 0 && sim.state.entities.size < before, `${before} -> ${sim.state.entities.size} things, ${away} of the place awake`);
+    for (let d = 700; d >= 0; d -= 40) ((me.pos.x = v.cx + d), (me.vel.x = me.vel.y = 0), run(sim, 1));
+    run(sim, 40);
+    const back = who ? sim.state.entities.get(who.id) : undefined;
+    const thing = up ? sim.state.entities.get(up.id) : undefined;
+    check('coming back wakes them caught up on the time away (a wound has begun to mend)', !!back && back.hp > (was.hp ?? Infinity), `hp ${back?.hp} (was ${was.hp})`);
+    check('a thing up on a 3D floor wakes where it stood', !!thing && thing.z === was.z && thing.pos.x === was.x && !!up && ground(up) > 0.5, `z ${thing?.z} (was ${was.z}), ${up ? ground(up).toFixed(1) : '-'} m up`);
   }
 }
 

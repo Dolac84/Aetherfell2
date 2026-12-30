@@ -1,5 +1,6 @@
 // Airship fittings as art: wheel, levers and aether tank in pictures that show their state (gauge frames), propeller, lantern, windsock, anchor, chain, ladder
 import type { ArtDef, ArtId, ArtPart } from '../types';
+import { SHIP_FAR } from './shipFar';
 
 const COLORS = {
   wood: ['@plank'],
@@ -22,7 +23,7 @@ export const PROP_FRAMES = 9;
 const RAD = Math.PI / 180;
 
 function prop(parts: ArtPart[], views?: number): ArtDef {
-  return { ppm: 36, variants: 1, colors: COLORS, parts, ...(views ? { views } : {}) };
+  return { ppm: 24, variants: 1, colors: COLORS, parts, ...(views ? { views } : {}) };
 }
 
 /**
@@ -44,7 +45,7 @@ function wheel(turn: number): ArtDef {
     { shape: 'box', at: [-0.08, 0.3, 0], size: [0.13, 0.025, 0.13], color: 'iron', surface: 'metal' },
     { shape: 'box', at: [-0.08, 0.85, 0], size: [0.13, 0.025, 0.13], color: 'iron', surface: 'metal' },
     { shape: 'drum', at: [-0.12, 1.02, 0], size: [0.1, 0.04, 0.1], color: 'brass', surface: 'metal' },
-    { shape: 'ball', at: [-0.12, 1.07, 0], size: [0.08, 0.04, 0.08], color: 'glass', surface: 'smooth' },
+    { shape: 'ball', at: [-0.12, 1.07, 0], size: [0.08, 0.04, 0.08], color: 'glass', surface: 'glass' },
     { shape: 'drum', at: [0.03, C[1], 0], size: [0.035, 0.1, 0.035], tilt: 90, color: 'iron', surface: 'metal' },
     ...rim,
     ...spokes,
@@ -91,7 +92,7 @@ function tank(full: number): ArtDef {
     { shape: 'drum', at: [0, 0.17, 0], size: [0.3, 0.05, 0.3], color: 'brass', surface: 'metal' },
     { shape: 'drum', at: [0, 0.65, 0], size: [0.25, 0.44, 0.25], color: 'empty', surface: 'smooth' },
     ...(full > 0 ? [{ shape: 'drum', at: [0, 0.23 + h, 0], size: [0.245, h, 0.245], color: 'aether', surface: 'glow' } as ArtPart] : []),
-    { shape: 'drum', at: [0, 0.65, 0], size: [0.26, 0.44, 0.26], color: 'glass', surface: 'smooth', shade: 0 },
+    { shape: 'drum', at: [0, 0.65, 0], size: [0.26, 0.44, 0.26], color: 'glass', surface: 'glass', shade: 0 },
     ...straps,
     { shape: 'drum', at: [0, 0.45, 0], size: [0.275, 0.02, 0.275], color: 'brass', surface: 'metal' },
     { shape: 'drum', at: [0, 0.85, 0], size: [0.275, 0.02, 0.275], color: 'brass', surface: 'metal' },
@@ -117,6 +118,9 @@ const LANTERN: ArtDef = prop([
   { shape: 'box', at: [0, 0.55, 0], size: [0.01, 0.06, 0.01], color: 'iron', surface: 'metal' },
   { shape: 'box', at: [-0.2, 0.61, 0], size: [0.2, 0.012, 0.012], color: 'iron', surface: 'metal' },
 ]);
+
+/** The same with its shutters closed over the glass. */
+const LANTERN_SHUT: ArtDef = { ...LANTERN, parts: LANTERN.parts.filter((p) => p.surface !== 'glow').concat({ shape: 'box', at: [0, 0.2, 0], size: [0.088, 0.15, 0.088], color: 'iron', surface: 'metal' }) };
 
 /** A windsock on a pole: a striped cloth cone streaming forward (downwind), stirring in the breeze. */
 const WINDSOCK: ArtDef = prop([
@@ -153,6 +157,9 @@ const ANCHOR: ArtDef = prop([
 /** One link of chain (drawn many times along a chain), the same from every side. */
 const CHAIN_LINK: ArtDef = { ...prop([{ shape: 'drum', at: [0, 0.08, 0], size: [0.05, 0.016, 0.08], tilt: 90, color: 'iron', surface: 'metal' }], 1), ppm: 40 };
 
+/** A twist of rope, drawn every 0.12 m down a rope let over an edge. */
+const ROPE_TWIST: ArtDef = { ...prop([{ shape: 'drum', at: [0, 0.06, 0], size: [0.025, 0.07, 0.025], color: 'rope', surface: 'cloth' }], 1), ppm: 40 };
+
 /** A rope ladder's rung (drawn every 0.3 m along it): a wooden step with its two ropes. */
 const LADDER_RUNG: ArtDef = {
   ...prop([
@@ -177,27 +184,7 @@ function propeller(turn: number): ArtDef {
 }
 
 /** Every picture: `<name><frame>` for frame 0 (the low end) to PROP_FRAMES - 1, and the bare name for the middle (or empty tank). */
-/**
- * The whole airship as one picture, seen from afar where its cells fade out (content/crafts.ts measures): hull bowl, rail
- * and quarterdeck, rope stays, the envelope and its tail fins. Its origin is the craft's pivot at the keel.
- */
-const AIRSHIP_FAR: ArtDef = {
-  ppm: 3,
-  variants: 1,
-  colors: { ...COLORS, canvas: ['#c8b48c'] },
-  parts: [
-    { shape: 'ball', at: [0, 3.5, 0], size: [11, 3, 4.5], color: 'wood', surface: 'wood' },
-    { shape: 'box', at: [0, 5.6, 0], size: [9.5, 0.6, 4.3], color: 'dark', surface: 'wood' },
-    { shape: 'box', at: [-7.5, 6.8, 0], size: [2.5, 1.2, 4], color: 'wood', surface: 'wood' },
-    { shape: 'box', at: [12.5, 5, 0], size: [1.8, 0.2, 0.2], color: 'dark', surface: 'wood' },
-    ...[-3, 2, 5].flatMap((f): ArtPart[] => [-3.5, 3.5].map((y): ArtPart => ({ shape: 'drum', at: [f, 9.5, y], size: [0.12, 3.5, 0.12], color: 'dark', surface: 'wood' }))),
-    { shape: 'ball', at: [1, 18, 0], size: [14.5, 6, 7], color: 'canvas', surface: 'cloth' },
-    { shape: 'box', at: [-13, 18, 0], size: [1.5, 3, 0.2], color: 'canvas', surface: 'cloth' },
-    { shape: 'box', at: [-13, 18, 0], size: [1.5, 0.2, 3], color: 'canvas', surface: 'cloth' },
-  ],
-};
-
-export const SHIP_PROPS: Record<ArtId, ArtDef> = { airshipFar: AIRSHIP_FAR, shipLamp: LANTERN, windsock: WINDSOCK, shipAnchor: ANCHOR, chainLink: CHAIN_LINK, ladderRung: LADDER_RUNG };
+export const SHIP_PROPS: Record<ArtId, ArtDef> = { ...SHIP_FAR, shipLamp: LANTERN, shipLampShut: LANTERN_SHUT, windsock: WINDSOCK, shipAnchor: ANCHOR, chainLink: CHAIN_LINK, ladderRung: LADDER_RUNG, ropeTwist: ROPE_TWIST };
 for (let i = 0; i < SPIN_FRAMES; i++) SHIP_PROPS[`shipPropeller${i}`] = propeller((i * 120) / SPIN_FRAMES);
 for (let i = 0; i < PROP_FRAMES; i++) {
   const t = i / (PROP_FRAMES - 1);

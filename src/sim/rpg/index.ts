@@ -1,1 +1,1 @@
-export { rpgSystem } from './rpgSystem';
+export { rpgSystem, channels, handsOfPlayer, liftAll, takeUsed, throwFor } from './rpgSystem';

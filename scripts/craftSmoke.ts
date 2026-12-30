@@ -1,11 +1,12 @@
 // CRAFTS: the airship is cells of the 3D layer flown as one frame: decks hold you up and carry you, stations, fuel, wind, thin air, plank, hold, horn
 import { check, failures, world } from './matterKit';
-import { aboard } from '../src/sim/craft/craftMotion';
+import { aboard } from '../src/sim/hullRoom';
 import { CONTENT, thingDef } from '../src/content';
 import type { Entity, InputSnapshot, SimEvent } from '../src/types';
-import { countItem, emptyInput, shapeByte } from '../src/types';
+import { addItem, countItem, emptyInput, shapeByte, unbound } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
+import { RideTurn } from '../src/render/rideTurn';
 
 const { sim, me } = world();
 let seq = 0;
@@ -20,13 +21,25 @@ function run(_: unknown, ticks: number, input?: (i: number) => Partial<InputSnap
 }
 const s = sim.state;
 const bag = (): { id: string; count: number }[] => me.actor?.inventory ?? [];
-check('a sky horn is in the starting bag', countItem(bag(), 'skyHorn') === 1);
+check('nobody starts with a sky horn: a ship is built to order', countItem(bag(), 'skyHorn') === 0);
+check('a carpenter builds an airship to order from planks, cloth, iron and leather', (CONTENT.roles.carpenter?.trade?.make?.recipes ?? []).includes('airship') && CONTENT.recipes.airship?.makes.item === 'skyHorn' && (CONTENT.recipes.airship?.takes.length ?? 0) >= 4);
+addItem(bag(), 'skyHorn', 1);
 run(sim, 1, () => ({ useItem: 'skyHorn' }));
 const ship = [...s.entities.values()].find((e) => e.craft);
-check('blowing the horn calls (makes) an airship heading for you', !!ship?.craft?.goal);
+const marked = bag().find((x) => unbound(x.id) === 'skyHorn')?.id ?? '';
+check('a new horn calls its ship from the builder\'s yard, out of sight, and takes its mark', !!ship?.craft?.goal && !!ship.craft.deed && marked.includes(`#${ship.craft.deed}`) && Math.hypot(ship.pos.x - me.pos.x, ship.pos.y - me.pos.y) > 300, marked);
+// Its marked horn calls only that ship; with the ship gone it is silent, and no new one is made.
+{
+  const keep = s.entities.get(ship?.id ?? -1);
+  if (keep) s.entities.delete(keep.id);
+  const said = run(sim, 2, (i) => (i === 0 ? { useItem: marked } : {}));
+  check('a horn whose ship is gone is silent: no ship is made in its place', ![...s.entities.values()].some((e) => e.craft) && said.some((e) => e.type === 'notice' && /no ship answers/.test(e.text)));
+  if (keep) s.entities.set(keep.id, keep);
+}
 if (!ship?.craft) throw new Error('no ship');
 const cd = thingDef(CONTENT, ship.def).craft;
-if (!cd) throw new Error('no craft def');
+if (!cd?.flight) throw new Error('no craft def');
+const { air } = cd.flight;
 const fit = (thing: string): Entity => {
   const f = [...s.entities.values()].find((e) => e.def === thing && e.ride?.craft === ship.id);
   if (!f) throw new Error(`no ${thing}`);
@@ -132,7 +145,7 @@ check('no fuel is used while it hangs still', fuel1 === tank.control?.v);
 if (throttle.control) throttle.control.v = 1;
 run(sim, 20);
 const before = { x: me.pos.x, sx: ship.pos.x };
-sim.predict('local', emptyInput(999, 0));
+sim.predict('local', emptyInput(999, 0), { tick: sim.state.tick + 1, near: new Set(), again: false, door: () => {} });
 check("a guest's foresight moves deck and rider together", Math.abs(me.pos.x - before.x - (ship.pos.x - before.sx)) < 0.05 && ship.pos.x > before.sx);
 const rel = (): { x: number; y: number } => ({ x: me.pos.x - ship.pos.x, y: me.pos.y - ship.pos.y });
 const r0 = rel();
@@ -154,14 +167,14 @@ const speedAt = (z: number): number => {
   return Math.hypot(ship.craft?.vel.x ?? 0, ship.craft?.vel.y ?? 0);
 };
 const low = speedAt(ground + 10);
-const high = speedAt(cd.air.base + cd.air.span);
+const high = speedAt(air.base + air.span);
 check('it flies faster in the thin air up high', high > low * 1.3, `${low.toFixed(1)} vs ${high.toFixed(1)} m/s`);
 s.weather.wind = { x: 6, y: 0 };
 s.weather.windTarget = { x: 6, y: 0 };
 park(ground + 30);
 run(sim, 100);
 const drift = ship.craft.vel.x;
-park(cd.air.base + cd.air.span);
+park(air.base + air.span);
 run(sim, 100);
 const driftHigh = ship.craft.vel.x;
 check('the wind carries it, less in the thin air', drift > 2 && driftHigh < drift * 0.5, `${drift.toFixed(1)} vs ${driftHigh.toFixed(1)} m/s`);
@@ -172,7 +185,8 @@ const wg = Math.floor(sim.tiles.ground(me.pos.x, me.pos.y));
 const wx = Math.floor(me.pos.x) + 30;
 for (let y = -20; y <= 20; y++) for (let z = wg - 2; z < wg + 40; z++) s.volume.set(wx, Math.floor(me.pos.y) + y, z, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
 park(sim.tiles.ground(me.pos.x, me.pos.y) + 3);
-if (throttle.control) throttle.control.v = 1;
+// Gently: past `crash.speed` it would batter its bow on the stone (wreckSmoke).
+if (throttle.control) throttle.control.v = 0.4;
 run(sim, 300);
 if (throttle.control) throttle.control.v = 0;
 const bow = aboard(ship, cd, cd.size[0], cd.pivot[1]).x;
@@ -187,16 +201,16 @@ check('without fuel it sinks to the ground and rests there, moored against the w
 s.weather.wind = { x: 0, y: 0 };
 s.weather.windTarget = { x: 0, y: 0 };
 
-// The fuel tank drinks a rune shard from the bag.
+// The fuel tank drinks an aether crystal from the bag.
 park(ground + 40);
 if (tank.control) tank.control.v = 0;
 use(tank);
 run(sim, 1);
-check('with no shard the tank stays empty', (tank.control?.v ?? 1) === 0);
-bag().push({ id: 'runeShard', count: 2 });
+check('with no crystal the tank stays empty', (tank.control?.v ?? 1) === 0);
+bag().push({ id: 'aetherCrystal', count: 2 });
 use(tank);
 run(sim, 1);
-check('E at the tank feeds it one shard: five minutes of flight', (tank.control?.v ?? 0) === 300 && countItem(bag(), 'runeShard') === 1);
+check('E at the tank feeds it one crystal: fifteen minutes of flight', (tank.control?.v ?? 0) === 900 && countItem(bag(), 'aetherCrystal') === 1);
 
 // The plank flings a jumper out and up.
 stand(12, 12.5, 4.5);
@@ -248,6 +262,25 @@ for (let i = 0; i < 600 && !spread; i++) {
   spread = [1, -1].some((dx) => s.volume.cellGet('fire', cell.x + dx, cell.y, cell.z) > 0);
 }
 check('fire on a ship spreads to the timbers beside it', spread);
+
+{
+  // The game's view follows the deck: each frame the craft's turn is added to the mouse's look, as main.ts does.
+  stand(10, 5, 4.5);
+  if (wheel.control) wheel.control.v = 0.6;
+  run(sim, 10);
+  const view = new RideTurn();
+  let look = me.angle;
+  const from = ship.angle;
+  const lookFrom = me.angle;
+  for (let i = 0; i < 20; i++) {
+    look += view.follow(s, me.id, 0.5);
+    run(sim, 1, () => ({ yaw: look }));
+  }
+  look += view.follow(s, me.id, 1);
+  const shipTurn = Math.atan2(Math.sin(ship.angle - from), Math.cos(ship.angle - from));
+  const viewTurn = Math.atan2(Math.sin(look - lookFrom), Math.cos(look - lookFrom));
+  check('a rider\'s view turns with the ship under them', Math.abs(shipTurn) > 0.05 && Math.abs(viewTurn - shipTurn) < 0.01 && Math.abs(me.angle - look) < Math.abs(shipTurn), `ship ${shipTurn.toFixed(3)} view ${viewTurn.toFixed(3)} rad`);
+}
 
 console.log(failures() === 0 ? 'craft checks passed' : `${failures()} craft checks FAILED`);
 if (failures() > 0) throw new Error('craft checks failed');

@@ -1,2 +1,2 @@
 export { NetSession } from './net';
-export type { GuestHandlers } from './net';
+export type { CoopTimes, GuestHandlers, HostDoor } from './net';

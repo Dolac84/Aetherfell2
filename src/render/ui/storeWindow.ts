@@ -9,7 +9,8 @@ import { makeMovable } from './movable';
 
 /**
  * A store is a bag that stays where it is: the same leather area, pictures and dragging as your own bag. Opening it
- * opens your bag beside it; drag a thing from one to the other to put it in or take it out.
+ * opens your bag beside it; drag a thing from one to the other to put it in or take it out, or
+ * shift-click it to send the whole stack across.
  */
 export class StoreWindow {
   private readonly el: HTMLDivElement;
@@ -28,17 +29,18 @@ export class StoreWindow {
   ) {
     this.el = document.createElement('div');
     this.el.className = 'panel bag store hidden';
-    this.el.style.cssText = 'left:16px;right:auto;top:44px';
-    this.el.innerHTML = `<div class="bag-title"><h2></h2><button data-close title="Close">×</button></div><div class="hint">Drag things between this and your bag to stow them or take them out</div>`;
+    this.el.style.cssText = 'right:16px;top:44px';
+    this.el.innerHTML = `<div class="bag-title grip"><h2></h2><button data-close>×</button></div>`;
     host.appendChild(this.el);
     const title = this.el.querySelector<HTMLElement>('.bag-title');
     const h2 = this.el.querySelector<HTMLElement>('h2');
     if (!title || !h2) throw new Error('store markup');
     this.title = h2;
-    this.area = new BagArea(host, this.el, this.spots, {});
-    this.el.insertBefore(this.area.el, this.el.querySelector('.hint'));
+    this.area = new BagArea(host, this.el, this.spots, { inHand: (x, y) => this.bag.inHand(x, y) });
+    this.el.appendChild(this.area.el);
     this.el.querySelector('button[data-close]')?.addEventListener('click', () => this.toggle(null));
-    makeMovable(this.el, title, null, () => {});
+    makeMovable(this.el, 'store');
+    this.bag.others.push(this.area);
     // Out of the store into the bag, and from the bag into the store.
     this.area.targets.push({
       tag: (_id, x, y) => (this.bag.open && this.bag.area.contains(x, y) ? 'take' : null),
@@ -48,6 +50,12 @@ export class StoreWindow {
         this.area.sent(id);
         this.bag.area.landAt(id, x, y);
       },
+      send: (id) => {
+        if (this.entity === null || !this.bag.open) return false;
+        this.stow(this.entity, id, false);
+        this.area.sent(id);
+        return true;
+      },
     });
     this.bag.area.targets.unshift({
       tag: (_id, x, y) => (this.entity !== null && this.area.contains(x, y) ? 'stow' : null),
@@ -56,6 +64,12 @@ export class StoreWindow {
         this.stow(this.entity, id, true);
         this.bag.area.sent(id);
         this.area.landAt(id, x, y);
+      },
+      send: (id) => {
+        if (this.entity === null) return false;
+        this.stow(this.entity, id, true);
+        this.bag.area.sent(id);
+        return true;
       },
     });
   }

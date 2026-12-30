@@ -1,6 +1,6 @@
 import type { BodyRegionId, Entity, ItemId, PlayerData, SimContext, WearRequest } from '../../types';
-import { bagOf, addItem, HAND_SLOT, removeItem } from '../../types';
-import { isFollower, itemDef, thingDef } from '../../content';
+import { bareKind, bagOf, addItem, HAND_SLOT, removeItem } from '../../types';
+import { canHold, handsOf, isFollower, itemDef, thingDef } from '../../content';
 import { pickFromView } from './throwing';
 
 /** Putting armour on, taking it off, or putting on what lies in the world: one rule for every body that wears things. */
@@ -12,6 +12,7 @@ export function changeClothes(ctx: SimContext, e: Entity, p: PlayerData, req: We
   if (req.do === 'wear' && body !== e && !bagOf(body).some((s) => s.id === req.item)) {
     if (!removeItem(bagOf(e), req.item, 1)) return;
     addItem(bagOf(body), req.item, 1);
+    noteLent(body, req.item, 1, true);
   }
   if (req.do === 'wear') {
     if (req.slot === HAND_SLOT) hold(ctx, body, req.item);
@@ -25,6 +26,20 @@ export function changeClothes(ctx: SimContext, e: Entity, p: PlayerData, req: We
   }
 }
 
+/** Which of the things a hired hand came with a traveller has off them now. */
+export function noteLent(mate: Entity, item: ItemId, n: number, back: boolean): void {
+  const h = mate.npc?.hired;
+  const kind = bareKind(item);
+  if (!h?.own?.includes(kind)) return;
+  const took = (h.took ??= []);
+  const most = h.own.filter((id) => id === kind).length;
+  for (let i = 0; i < n; i++) {
+    const at = took.indexOf(kind);
+    if (back && at >= 0) took.splice(at, 1);
+    else if (!back && took.filter((id) => id === kind).length < most) took.push(kind);
+  }
+}
+
 /** A party member within arm's reach of this traveller (their bag and body can be seen to), if `id` is one. */
 export function followerNear(ctx: SimContext, e: Entity, id: number): Entity | undefined {
   const t = ctx.state.entities.get(id);
@@ -32,15 +47,34 @@ export function followerNear(ctx: SimContext, e: Entity, id: number): Entity | u
   return t;
 }
 
+/** Whether the hands left can hold this; whoever has not enough of them is told. */
+function handed(ctx: SimContext, e: Entity, id: ItemId): boolean {
+  if (canHold(ctx.content, e, id)) return true;
+  ctx.emit({ type: 'notice', player: e.id, text: handsOf(ctx.content, e) ? `The ${(itemDef(ctx.content, id)?.name ?? 'thing').toLowerCase()} takes two hands.` : 'You have no hand left to hold anything.' });
+  return false;
+}
+
 /** Takes any item from the pack into the hands (the hand slot); what was held goes into the pack. */
 export function hold(ctx: SimContext, e: Entity, id: ItemId): void {
   const a = e.actor;
   const def = itemDef(ctx.content, id);
-  if (!a || !def || !removeItem(bagOf(e), id, 1)) return;
+  if (!a || !def || !handed(ctx, e, id) || !removeItem(bagOf(e), id, 1)) return;
   if (a.weapon) addItem(bagOf(e), a.weapon, 1);
   a.weapon = id;
   ctx.emit({ type: 'equip', entity: e.id, item: id });
   ctx.emit({ type: 'notice', player: e.id, text: `You take the ${def.name.toLowerCase()} in hand.` });
+}
+
+/** R: puts what is in the hands away at the hip, or draws what is there (the two swap). Not mid-swing. */
+export function sheathe(ctx: SimContext, e: Entity): void {
+  const a = e.actor;
+  if (!a || a.swing || (!a.weapon && !a.sheathed)) return;
+  const drawn = a.sheathed ?? null;
+  if (drawn && !handed(ctx, e, drawn)) return;
+  a.sheathed = a.weapon;
+  a.weapon = drawn;
+  a.charge = null;
+  ctx.emit({ type: 'equip', entity: e.id, item: drawn, sheathe: drawn ? 'out' : 'in' });
 }
 
 /** Puts what is in the hands back in the pack. */

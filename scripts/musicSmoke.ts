@@ -11,12 +11,18 @@ import { INSTRUMENTS } from '../src/audio/music/instruments';
 import type { InstrumentId } from '../src/audio/music/instruments';
 import { METERS, STYLES, STYLE_IDS, bestStyle } from '../src/audio/music/styles';
 import { AMBIENT_SOUNDS } from '../src/audio/ambientSounds';
+import { speciesVoice } from '../src/audio/sfx/voices';
+import { CONTENT, thingDef } from '../src/content';
 import { MoodTracker, emptySignals } from '../src/audio/music/signals';
 import { compose } from '../src/audio/music/composer';
 import { MusicRng } from '../src/audio/music/theory';
+import { MODELS, MODEL_RATE, renderModel as renderPluck, type ModelId } from '../src/audio/music/models';
+import { develop } from '../src/audio/music/phrasing';
 import type { Band, BarPlan, Beat } from '../src/audio/music/band';
 import type { Channel } from '../src/audio/music/mixer';
 import type { SimEvent } from '../src/types';
+import { Simulation, createState } from '../src/sim';
+import { landProbe } from '../src/audio/music/signalProbes';
 
 // --- Grid --------------------------------------------------------------------------------------
 const four: GridClock = { now: 10, next: 10.1, step: 3, stepDur: 0.1, meter: METERS.four };
@@ -69,7 +75,7 @@ const capped = new MusicRng(3);
 let misses = 0;
 for (let k = 0; k < 4000; k++) if (!capped.chance(1)) misses++;
 check('nothing in the music is ever certain', misses > 10 && misses < 200, `${misses}`);
-const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.map((l) => l.instrument)));
+const used = new Set<string>(STYLE_IDS.flatMap((id) => STYLES[id].layers.flatMap((l) => [l.instrument, ...(l.or ?? [])])));
 for (const c of Object.values(CUE_TABLE)) for (const n of [...c.notes, ...(c.forms ?? []).flat()]) used.add(n.voice);
 for (const id of STYLE_IDS) for (const l of STYLES[id].leads ?? []) used.add(l);
 const unused = (Object.keys(INSTRUMENTS) as InstrumentId[]).filter((i) => !used.has(i));
@@ -99,37 +105,43 @@ const beat: Beat = { sec, plan, bar: 0, step: 3, channel: () => ({ input: null, 
 const clock: GridClock = { now: 10, next: 10.1, step: 3, stepDur: 0.1, meter: sec.meter };
 const scale = new Set(sec.mode.map((s) => (s + sec.key) % 12));
 player.play('parry', beat, clock, []);
-check('a parry sounds right away', notes.length > 0 && Math.min(...notes.map((n) => n.t)) >= 10 && Math.min(...notes.map((n) => n.t)) < 10.2);
+const parried = player.swayAt(10.15);
+check('a parry bends the band itself right away (its lead lifts an octave, louder)', parried !== null && parried.gain('melody') > 1 && parried.oct('melody') === 1);
+check('a parry plays nothing over the band but its own voices', notes.every((n) => n.inst === 'harp' || (STYLES.battle.leads ?? []).includes(n.inst as InstrumentId)));
+notes.length = 0;
+player.play('unlock', beat, clock, []);
 const tones = notes.filter((n) => INSTRUMENTS[n.inst as InstrumentId].kind === 'tone');
 check('its notes are in the key', tones.length > 0 && tones.every((n) => scale.has(((n.midi % 12) + 12) % 12)));
-check('the parry answers in one of the battle leads', notes.some((n) => (STYLES.battle.leads ?? []).includes(n.inst as InstrumentId)));
 check('the battle base leaves the lead to the reactions (no melody or horn of its own)', STYLES.battle.layers.every((l) => l.role !== 'melody' && (l.role !== 'stab' || l.enter > 1)));
 check('the same cue cools down', !player.play('parry', beat, clock, []));
-// A player whose random picks all land on 'as written', so only the tension moves the pitch.
+const bends: number[][] = [];
+const hurtBy = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, steady, (tone, level) => void bends.push([tone, level]));
+hurtBy.play('hurt', beat, clock, []);
+check('getting hurt hushes and muffles the whole band', (bends[0]?.[0] ?? 0) < 0 && (bends[0]?.[1] ?? 1) < 1);
+// A player whose random picks all land on 'as written', so only the tension moves the bend.
 const tenser = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, new (class extends MusicRng {
   override next(): number {
     return 0.05;
   }
 })(1));
-const top = (id: string, now: number): number => {
-  notes.length = 0;
+const push = (id: string, now: number): number => {
   tenser.play(id, beat, { ...clock, now }, []);
-  return notes[notes.length - 1]?.midi ?? 0; // the melody note that tops the answer
+  return tenser.swayAt(now + 0.15)?.gain('perc') ?? 1;
 };
-const first = top('strike', 20.6);
-const second = top('block', 20.8);
-const third = top('strike', 21);
+const first = push('strike', 20.6);
+push('block', 20.8);
+const third = push('strike', 21);
 const peak = tenser.tensionAt(21);
-check('any reactions close together raise the tension and climb higher', third > first && peak > 1.5, `${first} ${second} ${third} ${peak}`);
+check('reactions close together raise the tension and bend the band harder', third > first && peak > 1.5, `${first} ${third} ${peak}`);
 const half = tenser.tensionAt(22.5);
 check('tension falls in a straight line back to normal within 3 s', Math.abs(half - peak / 2) < 0.01 && tenser.tensionAt(24.01) === 0, `${peak} ${half}`);
-// With real randomness (forms, chords, voices), every rising reaction still sounds above the one before it.
+// With real randomness (forms, chords, voices), every rising answer that has notes still sounds above the one before it.
 const wild = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, new MusicRng(11));
 const pitchOf = (id: string, now: number): number | null => {
   notes.length = 0;
   if (!wild.play(id, beat, { ...clock, now }, [])) return null;
   const ts = notes.filter((n) => INSTRUMENTS[n.inst as InstrumentId].kind === 'tone');
-  return ts.reduce((a, n) => a + n.midi, 0) / Math.max(1, ts.length);
+  return ts.length ? ts.reduce((a, n) => a + n.midi, 0) / ts.length : null;
 };
 let falls = 0;
 let heard = 0;
@@ -138,29 +150,30 @@ for (let k = 0; k < 40; k++) {
   let prev = { p: 0, lv: 0 };
   for (let j = 0; j < 5; j++) {
     const lv = wild.tensionAt(start + j * 0.45);
-    const p = pitchOf(['strike', 'block', 'hurt', 'parry', 'kill'][j] ?? 'strike', start + j * 0.45);
+    const p = pitchOf(['unlock', 'kill', 'parry', 'skill', 'kill'][j] ?? 'kill', start + j * 0.45);
     if (p === null) continue;
     heard++;
     if (j > 0 && lv > 0.5 && lv > prev.lv + 0.2 && p <= prev.p) falls++;
     prev = { p, lv };
   }
 }
-check('a rising flurry never steps down in pitch', falls === 0 && heard > 60, `${falls} falls in ${heard}`);
+check('a rising flurry never steps down in pitch', falls === 0 && heard > 40, `${falls} falls in ${heard}`);
+const turns = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, steady);
 notes.length = 0;
-player.play('strike', beat, { ...clock, now: 21 }, []);
-check('the band steps aside while a reaction plays its part', player.quiet('melody', Math.max(...notes.map((n) => n.t))));
+turns.play('unlock', beat, { ...clock, now: 21 }, []);
+const unlockAt = Math.max(...notes.map((n) => n.t));
+check('the band steps aside while a reaction plays its part', turns.quiet('melody', unlockAt));
 notes.length = 0;
-player.play('block', beat, { ...clock, now: 21.01 }, []);
-const strikeEnd = 21.1 + 0.3;
-check('reactions take turns instead of piling up', notes.length > 0 && Math.min(...notes.map((n) => n.t)) >= strikeEnd - 0.11, `${notes.map((n) => n.t).join(' ')}`);
+turns.play('skill', beat, { ...clock, now: 21.01 }, []);
+check('reactions take turns instead of piling up', notes.length > 0 && Math.min(...notes.map((n) => n.t)) >= unlockAt, `${notes.map((n) => n.t).join(' ')}`);
 const varied = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, new MusicRng(11));
 const takes = new Set<string>();
 for (let k = 0; k < 12; k++) {
   notes.length = 0;
-  varied.play('strike', beat, { ...clock, now: 100 + k * 10 }, []);
+  varied.play('skill', beat, { ...clock, now: 100 + k * 10 }, []);
   takes.add(notes.map((n) => `${n.inst}${n.midi}@${Math.round((n.t % 10) * 100)}`).join(','));
 }
-check('spaced-out hits never sound quite the same', takes.size >= 6, `${takes.size}`);
+check('spaced-out answers never sound quite the same', takes.size >= 6, `${takes.size}`);
 notes.length = 0;
 const fresh = new CuePlayer(fakeBand, { input: null, target: 1, echo: null } as unknown as Channel, mood, steady);
 fresh.play('relief', beat, clock, []);
@@ -179,10 +192,113 @@ check('plenty of ambient sounds up top and below', kinds.filter((a) => a.where =
 check('wandering styles can fall fully quiet for a while', STYLE_IDS.filter((id) => STYLES[id].silence >= 0.5).length >= 5);
 
 {
+  // Each biome lends its own mood (BiomeDef.mood): the steppe plays its open-plains music, the highlands their moor, the marsh the fen.
+  const sim = new Simulation(createState(4242));
+  sim.enqueue({ type: 'join', playerId: 'local', name: 'Tester' });
+  sim.step();
+  const me = sim.state.entities.get(sim.state.players['local'] ?? -1);
+  if (!me) throw new Error('no player');
+  const heard = (biome: string): string => {
+    for (let k = 0; k < 4000; k++) {
+      const x = ((k * 7919) % 200) * 300 - 30000, y = Math.floor(k / 200) * 300 - 3000;
+      if (![[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]].every(([dx, dy]) => sim.tiles.biome(x + (dx ?? 0), y + (dy ?? 0)) === biome)) continue;
+      me.pos.x = x;
+      me.pos.y = y;
+      const o = emptySignals();
+      landProbe({ state: sim.state, tiles: sim.tiles, me }, o);
+      return bestStyle(o, new Map(), 'wander');
+    }
+    return 'no such land';
+  };
+  check('out on the steppe the open-plains music plays', heard('steppe') === 'steppe', heard('steppe'));
+  check('up in the highlands the moor music plays', heard('highland') === 'moor', heard('highland'));
+  check('in the marsh the fen music plays', heard('marsh') === 'fen', heard('marsh'));
+  check('a plain meadow keeps the wandering music', heard('meadow') === 'wander', heard('meadow'));
+}
+
+{
   // Aboard the airship high over open country the voyage theme plays; a fight still takes over.
   const sky = { ...emptySignals(), voyage: 1, soaring: 1, altitude: 0.8, vista: 1, wind: 0.5 };
   check('aboard a craft the music turns to the voyage theme', bestStyle(sky, new Map(), 'wander') === 'voyage', bestStyle(sky, new Map(), 'wander'));
   check('a fight aboard still brings the battle music', bestStyle({ ...sky, combat: 1, danger: 1 }, new Map(), 'voyage') === 'battle');
+}
+
+{
+  // Arrangement twists: sections of one mood differ, but the style's lead and drums always stay its own.
+  const r = new MusicRng(21);
+  const seen = new Set<string>();
+  let coreKept = true;
+  let prev = null as ReturnType<typeof compose> | null;
+  for (let k = 0; k < 120; k++) {
+    const style = STYLE_IDS[k % STYLE_IDS.length] ?? 'wander';
+    const def = STYLES[style];
+    const s = compose(r, { style, def, kind: 'main', prev, theme: [] });
+    for (const t of s.twists ?? []) seen.add(t);
+    def.layers.forEach((l, i) => {
+      const lead = def.layers.findIndex((x) => x.role === 'melody');
+      if ((l.role === 'perc' || i === (lead >= 0 ? lead : 0)) && s.def.layers[i]?.instrument !== l.instrument) coreKept = false;
+    });
+    prev = s;
+  }
+  check('sections of a mood get varied by many kinds of twist', seen.size >= 7, [...seen].join(' '));
+  check("a twist never changes a style's lead or drums", coreKept);
+  check('the mid-section turn has its own fill cue', CUE_TABLE.turn !== undefined);
+}
+
+{
+  // Creature voices come from data: every voiced thing gets a profile, flyers sing by day, a squealer never calls.
+  const voiced = Object.keys(CONTENT.things).filter((id) => thingDef(CONTENT, id).voice);
+  const profiles = voiced.map((id) => [id, speciesVoice(CONTENT, id, thingDef(CONTENT, id))] as const);
+  check('every creature with a voice word has a voice', profiles.every(([, v]) => v !== null), profiles.filter(([, v]) => !v).map(([id]) => id).join(' '));
+  const flyers = profiles.filter(([id]) => thingDef(CONTENT, id).actor?.fly);
+  check('flying creatures call by day and chatter more', flyers.length > 0 && flyers.every(([, v]) => v?.calls === 'day' && v.chatty > 1));
+  check('a squealing voice never calls out', profiles.every(([, v]) => v?.gesture !== 'squeal' || v.calls === 'never'));
+}
+
+{
+  // Modelled instruments: every model renders a clean note, and strings sound at the pitch asked (within 5 cents).
+  const ids = Object.keys(MODELS) as ModelId[];
+  const renderModel = (id: ModelId, f: number, bright: number): Float32Array => renderPluck(id, f, bright, MODEL_RATE).data[0] ?? new Float32Array(1);
+  const clean = ids.filter((id) => {
+    const a = renderModel(id, 220, 0.5);
+    let peak = 0;
+    for (const v of a) {
+      if (!Number.isFinite(v)) return false;
+      peak = Math.max(peak, Math.abs(v));
+    }
+    return a.length > MODEL_RATE * 0.05 && peak > 0.99 && peak <= 1.0001;
+  });
+  check('every modelled instrument renders a clean, normalised note', clean.length === ids.length, ids.filter((i) => !clean.includes(i)).join(' '));
+  const cents = (id: ModelId, f: number): number => {
+    const a = renderModel(id, f, 0.5);
+    const from = Math.round(MODEL_RATE * 0.1);
+    const n = Math.round(MODEL_RATE * 0.1);
+    const lag = MODEL_RATE / f;
+    let best = 0, bestR = -Infinity;
+    for (let L = Math.floor(lag * 0.9); L <= Math.ceil(lag * 1.1); L++) {
+      let r = 0;
+      for (let i = from; i < from + n; i++) r += (a[i] ?? 0) * (a[i + L] ?? 0);
+      if (r > bestR) { bestR = r; best = L; }
+    }
+    const r0 = (L: number): number => { let r = 0; for (let i = from; i < from + n; i++) r += (a[i] ?? 0) * (a[i + L] ?? 0); return r; };
+    const y0 = r0(best - 1), y2 = r0(best + 1);
+    const peakL = best + (0.5 * (y0 - y2)) / (y0 - 2 * bestR + y2 || 1);
+    return 1200 * Math.log2((MODEL_RATE / peakL) / f);
+  };
+  const tuning = [['harp', 110], ['harp', 880], ['lute', 330], ['pluckBass', 65], ['psaltery', 1320]] as const;
+  const off = tuning.map(([id, f]) => [id, f, cents(id, f)] as const).filter(([, , c]) => Math.abs(c) > 5);
+  check('modelled strings are in tune', off.length === 0, off.map(([id, f, c]) => `${id}@${f}:${c.toFixed(1)}c`).join(' '));
+  // Development reworks a motif but keeps it inside its two bars.
+  const r = new MusicRng(5);
+  const motif = [{ step: 0, len: 4, deg: 0 }, { step: 4, len: 2, deg: 2 }, { step: 6, len: 6, deg: 4 }, { step: 12, len: 4, deg: 3 }];
+  let inside = true, changed = false;
+  for (let k = 0; k < 200; k++) {
+    const d = develop(motif, r, 16, false);
+    inside &&= d.every((n) => n.step >= 0 && n.len > 0 && n.step + n.len <= 16);
+    changed ||= JSON.stringify(d) !== JSON.stringify(motif);
+  }
+  check('motif development stays in its phrase and varies the tune', inside && changed);
+  check('a section opens on its plain motif', JSON.stringify(develop(motif, r, 16, true)) === JSON.stringify(motif));
 }
 
 if (failures()) throw new Error(`${failures()} music check(s) failed`);

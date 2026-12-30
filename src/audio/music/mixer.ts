@@ -3,17 +3,35 @@
  * channel per layer, a shared hall, a long dark cavern reverb and a tempo-synced echo.
  */
 import type { StyleId } from './styles';
+import { EchoNet, type EchoShape } from '../echoNet';
+import { kRate } from '../kRate';
+
+/**
+ * Glides a send or level to `v`; one going to nothing lands on exactly 0 after seven time constants (-61 dB), since a
+ * glide alone never gets there and an unused style's whisper would keep every node after it working.
+ */
+function settle(p: AudioParam, v: number, t: number, tau: number): void {
+  p.cancelScheduledValues(t);
+  p.setTargetAtTime(v, t, tau);
+  if (v === 0) p.setValueAtTime(0, t + tau * 7);
+}
 
 export interface Channel {
   input: GainNode;
   /** The level we last asked for (gain params can't be read back mid-ramp). */
   target: number;
   echo: GainNode;
+  pan?: StereoPannerNode;
+  /** Where it was last asked to sit. */
+  seat?: number;
 }
 
 interface StyleBus {
   input: GainNode;
   tone: BiquadFilterNode;
+  /** A reaction's bend on the whole style: brighter/duller (high shelf) and swelled/hushed (gain). */
+  shelf: BiquadFilterNode;
+  swell: GainNode;
   hall: GainNode;
   cave: GainNode;
   echo: GainNode;
@@ -21,30 +39,29 @@ interface StyleBus {
   target: number;
 }
 
-function impulse(ctx: BaseAudioContext, seconds: number, darkness: number, predelay: number): AudioBuffer {
-  const n = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, n, ctx.sampleRate);
-  const pre = Math.floor(ctx.sampleRate * predelay);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = pre; i < n; i++) {
-      const t = (i - pre) / (n - pre);
-      const k = Math.max(0.02, (1 - darkness) * (1 - t * 0.9));
-      lp += (Math.random() * 2 - 1 - lp) * k;
-      const fadeIn = i - pre < 600 ? (i - pre) / 600 : 1;
-      d[i] = lp * Math.pow(1 - t, 2.2) * fadeIn * 0.5;
-    }
-  }
-  return buf;
+interface Hall extends EchoShape {
+  /** Seconds before the echo answers; how dark what it hears is (Hz); its loudness; seconds its lows and highs ring. */
+  pre: number;
+  tone: number;
+  level: number;
+  t60: number;
+  t60High: number;
 }
+
+/** The music's two spaces, set against the long convolved echoes they replaced: within a few dB in every octave as they fade. */
+const HALLS: Record<'hall' | 'cave', Hall> = {
+  hall: { lines: [0.0311, 0.0397, 0.0473, 0.0541, 0.0613, 0.0709, 0.0797, 0.0887], diffuse: 0.09, split: 2500, pre: 0.02, tone: 12000, level: 0.3 * 0.55, t60: 4.6, t60High: 4.2 },
+  cave: { lines: [0.0731, 0.0859, 0.0977, 0.1093, 0.1213, 0.1361, 0.1493, 0.1657], diffuse: 0.16, split: 1500, pre: 0.06, tone: 3500, level: 0.66 * 0.6, t60: 10.5, t60High: 9.5 },
+};
 
 export class MusicMixer {
   readonly out: GainNode;
+  /** The music volume, after the glue compressor. */
+  readonly vol: GainNode;
   /** Stingers and transitions: not tied to any style bus. */
   readonly fx: GainNode;
-  private hall: ConvolverNode;
-  private cave: ConvolverNode;
+  private hall: AudioNode;
+  private cave: AudioNode;
   private delay: DelayNode;
   private delayIn: GainNode;
   private buses = new Map<StyleId, StyleBus>();
@@ -62,22 +79,14 @@ export class MusicMixer {
     comp.ratio.value = 3;
     comp.attack.value = 0.02;
     comp.release.value = 0.3;
+    // The volume comes after the glue: before it, the compressor would undo a turned-down slider.
+    this.vol = ctx.createGain();
     this.out.connect(comp);
-    comp.connect(destination);
+    comp.connect(this.vol);
+    this.vol.connect(destination);
 
-    this.hall = ctx.createConvolver();
-    this.hall.buffer = impulse(ctx, 3.2, 0.35, 0.02);
-    const hallOut = ctx.createGain();
-    hallOut.gain.value = 0.55;
-    this.hall.connect(hallOut);
-    hallOut.connect(this.out);
-
-    this.cave = ctx.createConvolver();
-    this.cave.buffer = impulse(ctx, 6.5, 0.7, 0.06);
-    const caveOut = ctx.createGain();
-    caveOut.gain.value = 0.6;
-    this.cave.connect(caveOut);
-    caveOut.connect(this.out);
+    this.hall = this.space(HALLS.hall);
+    this.cave = this.space(HALLS.cave);
 
     this.delayIn = ctx.createGain();
     this.delay = ctx.createDelay(2);
@@ -109,6 +118,22 @@ export class MusicMixer {
     fxHall.connect(this.hall);
   }
 
+  /** One of the music's spaces, playing into the mix; returns where to send to it. */
+  private space(h: Hall): AudioNode {
+    const ctx = this.ctx;
+    const input = ctx.createGain();
+    input.gain.value = h.level;
+    const pre = ctx.createDelay(0.2);
+    pre.delayTime.value = h.pre;
+    const lp = ctx.createBiquadFilter();
+    lp.frequency.value = h.tone;
+    lp.Q.value = 0.5;
+    input.connect(pre);
+    pre.connect(lp);
+    new EchoNet(ctx, h, lp, this.out).ring(h.t60, h.t60High, 0, 0);
+    return input;
+  }
+
   /** Echo time follows the tempo (a dotted eighth). */
   setTempo(bpm: number, t: number): void {
     this.delay.delayTime.setTargetAtTime(Math.min(1.5, (60 / bpm) * 0.75), t, 0.2);
@@ -120,21 +145,27 @@ export class MusicMixer {
     const ctx = this.ctx;
     const input = ctx.createGain();
     input.gain.value = 0;
-    const tone = ctx.createBiquadFilter();
+    const tone = kRate(ctx.createBiquadFilter());
     tone.type = 'lowpass';
     tone.frequency.value = 9000;
     tone.Q.value = 0.5;
+    const shelf = kRate(ctx.createBiquadFilter());
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 2200;
+    const swell = ctx.createGain();
     input.connect(tone);
-    tone.connect(this.out);
+    tone.connect(shelf);
+    shelf.connect(swell);
+    swell.connect(this.out);
     const hall = ctx.createGain();
     const cave = ctx.createGain();
     const echo = ctx.createGain();
-    tone.connect(hall);
+    swell.connect(hall);
     hall.connect(this.hall);
-    tone.connect(cave);
+    swell.connect(cave);
     cave.connect(this.cave);
     echo.connect(this.delayIn);
-    b = { input, tone, hall, cave, echo, channels: new Map(), target: 0 };
+    b = { input, tone, shelf, swell, hall, cave, echo, channels: new Map(), target: 0 };
     this.buses.set(style, b);
     return b;
   }
@@ -143,16 +174,29 @@ export class MusicMixer {
   setStyle(style: StyleId, level: number, mix: { hall: number; cave: number; echo: number; tone: number }, t: number, fade: number): void {
     const b = this.bus(style);
     b.target = level;
-    b.input.gain.setTargetAtTime(level, t, Math.max(0.02, fade / 3));
+    settle(b.input.gain, level, t, Math.max(0.02, fade / 3));
     b.tone.frequency.setTargetAtTime(mix.tone, t, 0.8);
-    b.hall.gain.setTargetAtTime(mix.hall, t, 0.8);
-    b.cave.gain.setTargetAtTime(mix.cave, t, 0.8);
-    b.echo.gain.setTargetAtTime(mix.echo, t, 0.8);
+    settle(b.hall.gain, mix.hall, t, 0.8);
+    settle(b.cave.gain, mix.cave, t, 0.8);
+    settle(b.echo.gain, mix.echo, t, 0.8);
   }
 
   /** Tone filter on one bus moved by the moment (e.g. muffled when hurt). */
   shade(style: StyleId, hz: number, t: number): void {
     this.bus(style).tone.frequency.setTargetAtTime(hz, t, 0.6);
+  }
+
+  /** A reaction bends the whole style: `tone` -1 muffled .. 1 bright, `level` its loudness, easing back after `secs`. */
+  sway(style: StyleId, tone: number, level: number, t: number, secs: number): void {
+    const b = this.bus(style);
+    const sh = b.shelf.gain;
+    const sw = b.swell.gain;
+    sh.cancelScheduledValues(t);
+    sw.cancelScheduledValues(t);
+    sh.setTargetAtTime(Math.max(-1, Math.min(1, tone)) * 9, t, 0.05);
+    sw.setTargetAtTime(level, t, 0.08);
+    sh.setTargetAtTime(0, t + secs * 0.66, secs * 0.15);
+    sw.setTargetAtTime(1, t + secs * 0.66, secs * 0.15);
   }
 
   styleLevel(style: StyleId): number {
@@ -163,7 +207,11 @@ export class MusicMixer {
   channel(style: StyleId, layer: number, pan: number, echo: number): Channel {
     const b = this.bus(style);
     let c = b.channels.get(layer);
-    if (c) return c;
+    if (c) {
+      // Someone else has the part: the sound moves over to their chair.
+      if (c.pan && c.seat !== pan) c.pan.pan.setTargetAtTime((c.seat = pan), this.ctx.currentTime, 0.3);
+      return c;
+    }
     const ctx = this.ctx;
     const input = ctx.createGain();
     input.gain.value = 0;
@@ -175,7 +223,7 @@ export class MusicMixer {
     e.gain.value = echo;
     p.connect(e);
     e.connect(b.echo);
-    c = { input, target: 0, echo: e };
+    c = { input, target: 0, echo: e, pan: p, seat: pan };
     b.channels.set(layer, c);
     return c;
   }

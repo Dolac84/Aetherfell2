@@ -1,14 +1,23 @@
 // Thing definitions: every entity archetype (creatures from creatures.ts, plus props, fixtures, items, missiles)
 import type { ThingDef, ThingId } from '../types';
+import { FAR_CREATURES } from './creaturesFar';
 import { CREATURES } from './creatures';
-import { AIRSHIP } from './crafts';
+import { PEOPLE } from './people';
+import { SKY_PEOPLE } from './crews';
+import { SHIP_THINGS } from './thingsShips';
+import { UNDER_THINGS } from './thingsUnder';
+import { WONDER_THINGS } from './thingsWonders';
+import { LOOSE_THINGS } from './thingsLoose';
 
 /**
  * Entity archetypes built from traits. Systems act on the traits, never on the id, so a new
  * creature or prop is a new entry here or in creatures.ts (plus a sprite name the renderer knows).
  */
 export const THINGS: Record<ThingId, ThingDef> = {
+  ...FAR_CREATURES,
   ...CREATURES,
+  ...PEOPLE,
+  ...SKY_PEOPLE,
   barrel: {
     name: 'barrel',
     body: { radius: 0.35, height: 1, mass: 40, solid: true },
@@ -43,11 +52,21 @@ export const THINGS: Record<ThingId, ThingDef> = {
     container: { loot: 'chest' },
     sprite: 'chest',
   },
+  /** A raider band's strongbox at its camp (content/bands.ts): what they took on their raids. */
+  stash: {
+    name: 'strongbox',
+    body: { radius: 0.45, height: 0.7, mass: 90, solid: true },
+    material: 'wood',
+    health: { hp: 80, armor: 3 },
+    container: { loot: 'stash' },
+    sprite: 'chest',
+  },
   bed: {
     name: 'bed',
     body: { radius: 0.5, height: 0.5, mass: 200, solid: true, anchored: true },
     material: 'wood',
-    use: { effects: [{ type: 'heal', amount: 25 }, { type: 'restore', stat: 'stamina', amount: 100 }], text: 'You lie down for a while and feel better for it.', cooldown: 400 },
+    sleep: { hourly: [{ type: 'sate', need: 'rest', amount: 0.17 }, { type: 'heal', amount: 10 }, { type: 'knit', share: 0.12 }, { type: 'restore', stat: 'stamina', amount: 100 }], text: 'You lie down in the bed and close your eyes.', holds: 2, lie: { up: 0.4, along: 0.47 } },
+    claims: 12,
     sprite: 'bed',
   },
   table: {
@@ -69,9 +88,24 @@ export const THINGS: Record<ThingId, ThingDef> = {
     name: 'hearth',
     body: { radius: 0.5, height: 0.8, mass: 400, solid: true, anchored: true },
     material: 'stone',
-    light: { r: 1, g: 0.55, b: 0.2, radius: 8, flicker: 0.3 },
-    smoke: { rise: 3.6, rate: 2.5 },
+    light: { r: 1, g: 0.55, b: 0.2, radius: 8, flicker: 0.3, at: 0.6 },
+    smoke: { rise: 0.9, rate: 2.5 },
+    // In a house it raises a stone stack up through the roof; its smoke leaves from the top.
+    chimney: { tile: 'stoneWall', above: 1.5 },
+    hot: true,
+    claims: 12,
     sprite: 'hearth',
+    feeds: { tag: 'wood', out: 'coldHearth', text: 'Lay a log on the fire' },
+  },
+  /** One nobody has fed: no light, no smoke, no warmth, till wood is laid on it. */
+  coldHearth: {
+    name: 'cold hearth',
+    body: { radius: 0.5, height: 0.8, mass: 400, solid: true, anchored: true },
+    material: 'stone',
+    chimney: { tile: 'stoneWall', above: 1.5 },
+    claims: 12,
+    sprite: 'coldHearth',
+    feeds: { tag: 'wood', lit: 'hearth', text: 'Light it with a log' },
   },
   ruinChest: {
     name: 'iron-bound chest',
@@ -143,7 +177,45 @@ export const THINGS: Record<ThingId, ThingDef> = {
     light: { r: 1, g: 0.55, b: 0.2, radius: 11, flicker: 0.35 },
     smoke: { rise: 1.2, rate: 3 },
     contact: { minMass: 1, cooldown: 12, reach: 0.55, radius: 0.5, effects: [{ type: 'heat', amount: 1 }, { type: 'damage', amount: 3, kind: 'fire' }] },
+    feeds: { tag: 'wood', out: 'deadCampfire', as: { low: 'lowCampfire', full: 'campfire' }, start: 2, hours: 3, text: 'Lay a log on the fire' },
     sprite: 'campfire',
+  },
+  /** Down to its last log: half the light, seen half as far, and holding less off. */
+  lowCampfire: {
+    name: 'campfire burning low',
+    body: { radius: 0.5, height: 0.5, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    light: { r: 1, g: 0.55, b: 0.15, radius: 6, flicker: 0.5 },
+    smoke: { rise: 1.2, rate: 1.5 },
+    contact: { minMass: 1, cooldown: 12, reach: 0.55, radius: 0.5, effects: [{ type: 'heat', amount: 1 }, { type: 'damage', amount: 3, kind: 'fire' }] },
+    feeds: { tag: 'wood', out: 'deadCampfire', as: { low: 'lowCampfire', full: 'campfire' }, start: 2, hours: 3, text: 'Lay a log on the fire: it is burning low' },
+    sprite: 'lowCampfire',
+  },
+  /** Burnt out, or doused: wood laid on it catches again from the ash. */
+  deadCampfire: {
+    name: 'burnt-out campfire',
+    body: { radius: 0.5, height: 0.15, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    feeds: { tag: 'wood', lit: 'lowCampfire', as: { low: 'lowCampfire', full: 'campfire' }, text: 'Light it with a log' },
+    sprite: 'coldAsh',
+  },
+  /** A dweller's fire by the door, ringed with stones: it warms and lights, and burns nobody who steps by (folk don't look where they walk). */
+  firePit: {
+    name: 'fire pit',
+    body: { radius: 0.5, height: 0.5, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    light: { r: 1, g: 0.55, b: 0.2, radius: 11, flicker: 0.35 },
+    smoke: { rise: 1.2, rate: 3 },
+    hot: true,
+    sprite: 'campfire',
+  },
+  /** Where someone camped and moved on (its label says how long ago). */
+  coldAsh: {
+    name: 'cold campfire',
+    body: { radius: 0.5, height: 0.15, mass: 300, solid: false, anchored: true },
+    material: 'stone',
+    use: { effects: [], text: 'The ash is cold. Whoever camped here has moved on.', cooldown: 0 },
+    sprite: 'coldAsh',
   },
   fireTrap: {
     name: 'pressure plate',
@@ -153,133 +225,23 @@ export const THINGS: Record<ThingId, ThingDef> = {
     contact: { minMass: 15, cooldown: 60, reach: 0.6, radius: 2.4, effects: [{ type: 'heat', amount: 1 }, { type: 'damage', amount: 9, kind: 'fire' }] },
     sprite: 'plate',
   },
-  /** A way down: a stair mouth in the ground. The whole party goes together, if all are near. */
-  descent: {
-    name: 'stair down',
-    body: { radius: 0.7, height: 0.2, mass: 900, solid: false, anchored: true },
+  /** Mid-way through a barrow's hallway: walking past it takes the party on into the underworld (the same hallway goes on there). */
+  wayDown: {
+    name: 'the way down',
+    body: { radius: 0.3, height: 0.1, mass: 900, solid: false, anchored: true },
     material: 'stone',
-    portal: { to: 'underworld', text: 'You go down the worn steps into the dark…' },
-    light: { r: 0.3, g: 0.2, b: 0.5, radius: 4, flicker: 0.1 },
-    sprite: 'stairDown',
-  },
-  /** The way back up, where you came down. */
-  ascent: {
-    name: 'stair up',
-    body: { radius: 0.7, height: 0.2, mass: 900, solid: false, anchored: true },
-    material: 'stone',
-    portal: { to: 'overworld', text: 'You climb the steps up into the light…' },
-    light: { r: 0.55, g: 0.55, b: 0.7, radius: 9, flicker: 0.05 },
-    sprite: 'stairUp',
-  },
-  /** A rune-driven airship: its hull is cells of the 3D layer flown as one frame (content/crafts.ts). A horn calls it. */
-  airship: {
-    name: 'airship',
-    body: { radius: 1, height: 1, mass: 5000, solid: false, ghost: true },
-    material: 'wood',
-    craft: AIRSHIP,
-    sprite: 'airshipFar',
-    far: 1500,
-  },
-  shipWheel: {
-    name: 'ship\'s wheel',
-    body: { radius: 0.45, height: 1.4, mass: 120, solid: false, anchored: true },
-    material: 'wood',
-    station: { channel: 'helm', axis: 'strafe', rate: 1.2, decay: 1.4, seat: [-0.9, 0], text: 'Take the wheel', gauge: 9 },
-    sprite: 'shipWheel',
-  },
-  throttleLever: {
-    name: 'throttle',
-    body: { radius: 0.35, height: 1.2, mass: 60, solid: false, anchored: true },
-    material: 'wood',
-    station: { channel: 'throttle', axis: 'forward', rate: 0.8, decay: 0.6, seat: [0.9, 0], text: 'Work the throttle', gauge: 9 },
-    sprite: 'throttleLever',
-  },
-  altitudeLever: {
-    name: 'altitude lever',
-    body: { radius: 0.35, height: 1.2, mass: 60, solid: false, anchored: true },
-    material: 'wood',
-    station: { channel: 'lift', axis: 'forward', rate: 1, decay: 1.4, seat: [0.9, 0], text: 'Work the altitude lever', gauge: 9 },
-    sprite: 'altitudeLever',
-  },
-  anchorWinch: {
-    name: 'anchor winch',
-    body: { radius: 0.35, height: 1.2, mass: 60, solid: false, anchored: true },
-    material: 'wood',
-    station: { channel: 'weigh', axis: 'forward', rate: 1, decay: 2, seat: [0.9, 0], text: 'Work the anchor winch (forward hauls it in)', gauge: 9 },
-    sprite: 'anchorWinch',
-  },
-  fuelTank: {
-    name: 'aether tank',
-    body: { radius: 0.45, height: 1.3, mass: 200, solid: false, anchored: true },
-    material: 'metal',
-    station: { channel: 'fuel', text: 'Feed it a rune shard', feed: { item: 'runeShard', amount: 300, max: 1500 }, gauge: 9 },
-    light: { r: 0.4, g: 0.9, b: 0.85, radius: 4, flicker: 0.05, flame: false, at: 0.9 },
-    sprite: 'fuelTank',
-  },
-  shipHold: {
-    name: 'ship\'s hold',
-    body: { radius: 0.5, height: 0.8, mass: 150, solid: false, anchored: true },
-    material: 'wood',
-    store: { slots: 24 },
-    sprite: 'chest',
-  },
-  shipLamp: {
-    name: 'ship\'s lantern',
-    body: { radius: 0.15, height: 0.5, mass: 3, solid: false, anchored: true },
-    material: 'metal',
-    light: { r: 1, g: 0.72, b: 0.38, radius: 8, flicker: 0.04, flame: false, at: 0.25 },
-    sprite: 'shipLamp',
-  },
-  windsock: {
-    name: 'windsock',
-    body: { radius: 0.2, height: 2.4, mass: 4, solid: false, anchored: true },
-    material: 'cloth',
-    vane: true,
-    sprite: 'windsock',
-  },
-  shipAnchor: {
-    name: 'anchor',
-    body: { radius: 0.4, height: 0.9, mass: 55, solid: false },
-    material: 'metal',
-    // Carry it (G) and throw it over the side: lying on the ground it holds the ship; its chain can be climbed. A horn call hauls it back aboard.
-    carry: true,
-    chain: 40,
-    sprite: 'shipAnchor',
-  },
-  /** A rope ladder over the side, made fast to the deck: climbed like any hanging chain, its rungs drawn along it. */
-  ropeLadder: {
-    name: 'rope ladder',
-    body: { radius: 0.3, height: 0.3, mass: 8, solid: false, anchored: true },
-    material: 'wood',
-    chain: 8,
-    links: { art: 'ladderRung', every: 0.3 },
+    portal: { to: 'underworld', text: 'The air turns cold and still. The land is above you now.', walk: 0.9 },
     sprite: null,
   },
-  /** Turns as the ship flies, faster the faster it goes, and leaves a trail of aether behind. */
-  shipPropeller: {
-    name: 'propeller',
-    body: { radius: 0.4, height: 6, mass: 90, solid: false, anchored: true },
-    material: 'wood',
-    spin: { frames: 6, turn: 3 },
-    smoke: { rise: 3, rate: 60, fx: 'propWake', pace: 6, spread: 2.2, seen: 1500 },
-    sprite: 'shipPropeller',
-  },
-  launchPlank: {
-    name: 'plank',
-    body: { radius: 1.6, height: 0.1, mass: 80, solid: false, anchored: true },
-    material: 'wood',
-    // Jump from it to be flung out along it and up (open a glider to sail down).
-    onJump: [{ type: 'push', force: 10, lift: 9 }],
+  /** The same spot in the barrow's twin below: walking past it takes the party up to the surface. */
+  wayUp: {
+    name: 'the way up',
+    body: { radius: 0.3, height: 0.1, mass: 900, solid: false, anchored: true },
+    material: 'stone',
+    portal: { to: 'overworld', text: 'A breath of open air comes down the steps.', walk: 0.9 },
     sprite: null,
   },
-  looseItem: {
-    name: 'item',
-    body: { radius: 0.18, height: 0.25, mass: 0.5, solid: false },
-    material: 'glass',
-    carry: true,
-    despawn: 260,
-    sprite: 'item',
-  },
+  ...SHIP_THINGS,
   bolt: {
     name: 'rune bolt',
     body: { radius: 0.2, height: 0.3, mass: 0.2, solid: false, ghost: true },
@@ -295,4 +257,7 @@ export const THINGS: Record<ThingId, ThingDef> = {
     despawn: 140,
     sprite: null,
   },
+  ...UNDER_THINGS,
+  ...WONDER_THINGS,
+  ...LOOSE_THINGS,
 };

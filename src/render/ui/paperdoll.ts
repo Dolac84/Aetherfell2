@@ -1,8 +1,11 @@
-import type { BodyRegionId, DollBox, Entity, ItemId } from '../../types';
-import { HAND_SLOT } from '../../types';
-import { CONTENT, itemDef, skillXp } from '../../content';
-import { describe, iconUrl } from './bagParts';
-import { dollStats, esc } from './paperdollStats';
+// The "you" window (C): your own figure, big and turnable, with what you wear on it; point at a part to see it, drag gear on or off it.
+import type { BodyRegionId, Entity, ItemId } from '../../types';
+import { bagOf, HAND_SLOT } from '../../types';
+import { CONTENT, itemDef, skillXp, stackWeight } from '../../content';
+import { describe, iconUrl, titleOf } from './bagParts';
+import { makeMovable } from './movable';
+import { toUi } from './uiScale';
+import { dollStats } from './paperdollStats';
 import { DollFigure } from './paperdollFigure';
 
 export interface PaperdollCallbacks {
@@ -11,26 +14,28 @@ export interface PaperdollCallbacks {
 }
 
 /** The figure is painted at this many pixels and shown 2× as big. */
-const FIG_W = 76;
-const FIG_H = 112;
-const SHOW = 2;
+const FIG_W = 300;
+const FIG_H = 420;
+const SHOW = 1;
+/** Pixels of sideways drag on empty space that turn the figure one step. */
+const TURN_PX = 28;
 
 interface Drag {
-  region: BodyRegionId;
+  /** The part grabbed, or null: dragging empty space turns the figure. */
+  region: BodyRegionId | null;
   pointer: number;
   sx: number;
   sy: number;
-  el: HTMLElement;
+  turned: number;
   ghost: HTMLElement | null;
 }
 
 /**
- * The "you" window (C): a figure with a place for every part of the body that can wear armour, and
- * beside it everything about you: health, stamina and aether, how well you are protected, your
- * stats, skills, what you are afflicted with and what is in your hand. Pieces go on by double-clicking
- * them in the bag or dragging them here (from the bag, or from the ground); dragging one off or
- * double-clicking it takes it off again. All of it is read from the sim; the only thing sent back
- * is the request to take something off.
+ * The "you" window: your figure stands in the middle, as big as the window allows, in exactly what
+ * you wear and hold. Point at a part of it to see what is worn there (it lights up); double-click
+ * it or drag it off to take it off; drop a piece from the bag onto the part that should wear it.
+ * Wheel or drag the empty space beside it to turn it. Your numbers sit on the page beside it.
+ * All of it is read from the sim; the only thing sent back is the request to take something off.
  */
 export class PaperdollWindow {
   readonly el: HTMLElement;
@@ -39,17 +44,15 @@ export class PaperdollWindow {
   who: number | undefined;
   private readonly heading: HTMLElement;
   private readonly host: HTMLElement;
-  private readonly fig: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly figure: DollFigure;
   private readonly side: HTMLElement;
-  private readonly note: HTMLElement;
-  private readonly slots: { region: BodyRegionId; el: HTMLElement; img: HTMLImageElement }[] = [];
   private key = '';
   private figKey = '';
+  private tipKey = '';
   private drag: Drag | null = null;
   private lastClick = { region: '', at: 0 };
-  private noteUntil = 0;
+  private lastWorn: Readonly<Record<BodyRegionId, ItemId>> | undefined;
 
   constructor(
     host: HTMLElement,
@@ -58,58 +61,35 @@ export class PaperdollWindow {
     this.host = host;
     this.el = document.createElement('div');
     this.el.className = 'panel doll hidden';
-    this.el.innerHTML = `<div class="doll-title"><h2>You</h2><button data-close title="Close (C)">×</button></div>
-      <div class="doll-body"><div class="doll-fig"><canvas></canvas></div><div class="doll-side"></div></div>
-      <div class="doll-note dim"></div>
-      <div class="hint">Double-click armour in the bag, or drag it here from the bag or from the ground, to wear it · drag anything onto the hands to hold it · double-click a worn piece, or drag it off, to take it off · scroll over the figure to turn it</div>`;
+    this.el.innerHTML = `<div class="doll-title grip"><h2>You</h2><button data-close>×</button></div>
+      <div class="doll-body"><div class="doll-stage"><canvas></canvas></div><div class="page doll-side"></div></div>`;
     host.appendChild(this.el);
-    const fig = this.el.querySelector<HTMLElement>('.doll-fig');
+    makeMovable(this.el, 'doll', true);
     const canvas = this.el.querySelector<HTMLCanvasElement>('canvas');
     const side = this.el.querySelector<HTMLElement>('.doll-side');
-    const note = this.el.querySelector<HTMLElement>('.doll-note');
     const heading = this.el.querySelector<HTMLElement>('h2');
-    if (!fig || !canvas || !side || !note || !heading) throw new Error('paperdoll markup');
+    if (!canvas || !side || !heading) throw new Error('paperdoll markup');
     this.heading = heading;
-    this.fig = fig;
     this.canvas = canvas;
     this.side = side;
-    this.note = note;
-    this.canvas.width = FIG_W;
-    this.canvas.height = FIG_H;
+    canvas.width = FIG_W;
+    canvas.height = FIG_H;
+    canvas.style.width = `${FIG_W * SHOW}px`;
+    canvas.style.height = `${FIG_H * SHOW}px`;
     this.figure = new DollFigure(canvas);
-    // The wheel over the figure turns it round, to see it from every side.
-    this.fig.addEventListener('wheel', (ev) => {
+    canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.figure.turn(ev.deltaY > 0 ? 1 : -1);
     }, { passive: false });
-    this.fig.style.width = `${FIG_W * SHOW}px`;
-    this.fig.style.height = `${FIG_H * SHOW}px`;
+    canvas.addEventListener('pointerdown', (ev) => this.down(ev));
+    canvas.addEventListener('pointermove', (ev) => this.move(ev));
+    canvas.addEventListener('pointerup', (ev) => this.up(ev));
+    canvas.addEventListener('pointercancel', () => this.cancelDrag());
+    canvas.addEventListener('pointerleave', () => {
+      if (!this.drag) this.point(null);
+    });
     this.el.querySelector('button[data-close]')?.addEventListener('click', () => this.toggle(false));
-    // One slot over every box of every body part the content names, and one for the hands.
-    const places: [string, { name: string; at: readonly DollBox[] }][] = [...Object.entries(CONTENT.gear.regions), [HAND_SLOT, CONTENT.gear.hand]];
-    for (const [region, def] of places) {
-      for (const b of def.at) {
-        const el = document.createElement('div');
-        el.className = region === HAND_SLOT ? 'doll-slot doll-hand' : 'doll-slot';
-        el.dataset.region = region;
-        el.title = def.name;
-        el.style.left = `${b.x * 100}%`;
-        el.style.top = `${b.y * 100}%`;
-        el.style.width = `${b.w * 100}%`;
-        el.style.height = `${b.h * 100}%`;
-        const img = document.createElement('img');
-        img.alt = '';
-        img.draggable = false;
-        el.appendChild(img);
-        this.fig.appendChild(el);
-        this.slots.push({ region, el, img });
-        el.addEventListener('pointerdown', (ev) => this.down(ev, region, el));
-        el.addEventListener('pointermove', (ev) => this.move(ev));
-        el.addEventListener('pointerup', (ev) => this.up(ev));
-        el.addEventListener('pointercancel', () => this.cancelDrag());
-      }
-    }
   }
 
   toggle(force?: boolean): void {
@@ -119,6 +99,7 @@ export class PaperdollWindow {
     this.key = '';
     this.figKey = '';
     this.figure.reset();
+    this.figure.hover = null;
   }
 
   /** Is this screen point over the open window? (The bag asks, to know where things are being dropped.) */
@@ -145,24 +126,10 @@ export class PaperdollWindow {
     const wornKey = Object.entries(worn).map(([r, id]) => `${r}=${id}`).join(',');
     if (wornKey !== this.figKey) {
       this.figKey = wornKey;
-      for (const s of this.slots) {
-        const id = worn[s.region];
-        s.el.classList.toggle('full', !!id);
-        if (id) {
-          s.img.src = iconUrl(id);
-          s.el.title = itemDef(CONTENT, id)?.name ?? s.region;
-        } else {
-          s.img.style.display = 'none';
-          s.el.title = this.slotName(s.region);
-        }
-      }
+      this.tipKey = '';
     }
     this.figure.paint(e);
-    if (this.noteUntil && performance.now() > this.noteUntil) {
-      this.note.textContent = '';
-      this.noteUntil = 0;
-    }
-    const p = e.player;
+    const p = e.player ? e.actor?.sheet : undefined;
     if (!p) return;
     const a = e.actor;
     const key = [
@@ -170,6 +137,8 @@ export class PaperdollWindow {
       Object.entries(p.skills).map(([k, v]) => `${k}${v.level}.${Math.floor((v.xp * 20) / skillXp(v.level))}`).join(','),
       Object.entries(e.status).filter(([, t]) => t > 0).map(([k, t]) => `${k}${Math.ceil(t / 20)}`).join(','),
       a?.weapon ?? '', p.stats.might, p.stats.grace, p.stats.will,
+      // The load line: picking something up must show, even standing still with full flasks.
+      stackWeight(bagOf(e)).toFixed(1),
     ].join('|');
     if (key === this.key) return;
     this.key = key;
@@ -177,18 +146,47 @@ export class PaperdollWindow {
   }
 
   // -------------------------------------------------------------------------------------------
-  // Worn pieces: click to look, double-click or drag off to take off.
+  // Pointing at the figure: look, double-click or drag a piece off, drag empty space to turn.
 
-  private down(ev: PointerEvent, region: BodyRegionId, el: HTMLElement): void {
+  /** Lights up a part and says what is worn there (hover tip and the line under the figure). */
+  private point(region: string | null): void {
+    this.figure.hover = region;
+    const key = `${region ?? ''}|${this.figKey}`;
+    if (key === this.tipKey) return;
+    this.tipKey = key;
+    if (!region) {
+      delete this.canvas.dataset.tip;
+      this.canvas.style.cursor = '';
+      return;
+    }
+    const id = this.wornId(region);
+    const def = id ? itemDef(CONTENT, id) : undefined;
+    this.canvas.dataset.tip = def ? [`${this.slotName(region)}: ${titleOf(id ?? '', def)}`, ...describe(def, id ?? undefined)].join('\n') : `${this.slotName(region)}\n${region === HAND_SLOT ? 'Empty. Drag anything here to hold it.' : 'Nothing worn. Drag armour here to wear it.'}`;
+    this.canvas.style.cursor = id ? 'grab' : '';
+  }
+
+  private down(ev: PointerEvent): void {
     if (ev.button !== 0 || this.drag) return;
     ev.preventDefault();
-    el.setPointerCapture(ev.pointerId);
-    this.drag = { region, pointer: ev.pointerId, sx: ev.clientX, sy: ev.clientY, el, ghost: null };
+    this.canvas.setPointerCapture(ev.pointerId);
+    this.drag = { region: this.figure.partAt(ev.clientX, ev.clientY), pointer: ev.pointerId, sx: ev.clientX, sy: ev.clientY, turned: 0, ghost: null };
   }
 
   private move(ev: PointerEvent): void {
     const d = this.drag;
-    if (!d || d.pointer !== ev.pointerId) return;
+    if (!d || d.pointer !== ev.pointerId) {
+      if (!d) this.point(this.figure.partAt(ev.clientX, ev.clientY));
+      return;
+    }
+    if (!d.region) {
+      // Turning: every TURN_PX across is one step round.
+      const steps = Math.trunc((ev.clientX - d.sx) / TURN_PX);
+      if (steps !== d.turned) {
+        this.figure.turn(steps - d.turned);
+        d.turned = steps;
+      }
+      return;
+    }
     if (!d.ghost) {
       if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 4) return;
       const id = this.wornId(d.region);
@@ -199,10 +197,9 @@ export class PaperdollWindow {
       g.innerHTML = `<img alt="" src="${iconUrl(id)}"><span class="tag">take off</span>`;
       this.host.appendChild(g);
       d.ghost = g;
-      d.el.classList.add('lifted');
     }
-    d.ghost.style.left = `${ev.clientX - 20}px`;
-    d.ghost.style.top = `${ev.clientY - 20}px`;
+    d.ghost.style.left = `${toUi(ev.clientX) - 20}px`;
+    d.ghost.style.top = `${toUi(ev.clientY) - 20}px`;
     const t = d.ghost.querySelector<HTMLElement>('.tag');
     const text = this.contains(ev.clientX, ev.clientY) ? '' : 'take off';
     if (t && t.textContent !== text) t.textContent = text;
@@ -212,22 +209,18 @@ export class PaperdollWindow {
     const d = this.drag;
     if (!d || d.pointer !== ev.pointerId) return;
     const region = d.region;
-    if (!d.ghost) {
-      this.cancelDrag();
-      this.click(region);
-      return;
-    }
-    const inside = this.contains(ev.clientX, ev.clientY);
+    const ghost = d.ghost;
     this.cancelDrag();
-    if (!inside) this.cb.remove(region);
+    if (!region) return;
+    if (!ghost) this.click(region);
+    else if (!this.contains(ev.clientX, ev.clientY)) this.cb.remove(region);
   }
 
   private cancelDrag(): void {
     const d = this.drag;
     if (!d) return;
     d.ghost?.remove();
-    d.el.classList.remove('lifted');
-    if (d.el.hasPointerCapture(d.pointer)) d.el.releasePointerCapture(d.pointer);
+    if (this.canvas.hasPointerCapture(d.pointer)) this.canvas.releasePointerCapture(d.pointer);
     this.drag = null;
   }
 
@@ -235,19 +228,16 @@ export class PaperdollWindow {
     return this.lastWorn?.[region];
   }
 
-  private lastWorn: Readonly<Record<BodyRegionId, ItemId>> | undefined;
-
   private slotName(region: string): string {
     return region === HAND_SLOT ? CONTENT.gear.hand.name : (CONTENT.gear.regions[region]?.name ?? region);
   }
 
-  /** The slot (body part or hands) under this screen point, if any (the bag asks where a piece is dropped). */
+  /** The body part (or hands) under this screen point, if any; lights it up (the bag asks while a piece is dragged over). */
   slotAt(x: number, y: number): string | null {
-    for (const s of this.slots) {
-      const r = s.el.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return s.region;
-    }
-    return null;
+    if (!this.open) return null;
+    const r = this.figure.partAt(x, y);
+    this.figure.hover = r;
+    return r;
   }
 
   private click(region: BodyRegionId): void {
@@ -258,9 +248,5 @@ export class PaperdollWindow {
       return;
     }
     this.lastClick = { region, at: now };
-    const id = this.wornId(region);
-    const def = id ? itemDef(CONTENT, id) : undefined;
-    this.note.innerHTML = def ? `<b>${esc(def.name)}</b> — ${describe(def).map(esc).join(' ')}` : esc(`${this.slotName(region)}: ${region === HAND_SLOT ? 'empty' : 'nothing worn'}.`);
-    this.noteUntil = now + 6000;
   }
 }

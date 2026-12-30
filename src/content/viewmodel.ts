@@ -1,36 +1,201 @@
 // First-person held item: rest and guard poses, the path of every swing, and how it moves and reacts.
-import type { ArcKey, HandPose, SwingArcDef, ViewmodelDef } from '../types';
+import type { ArcKey, BowPose, HandPose, ViewmodelDef } from '../types';
 
 const pose = (x: number, y: number, z: number, lean: number, pitch: number, roll: number, reach = 1): HandPose => ({ x, y, z, lean, pitch, roll, reach });
-const key = (at: [number, number, number], d: [number, number, number], roll: number): ArcKey => ({ at, d, roll });
-const arc = (pivot: [number, number, number], from: ArcKey, hit: ArcKey, to: ArcKey): SwingArcDef => ({ pivot, from, hit, to });
+const bow = (x: number, y: number, z: number, toX: number, toY: number, cant: number, tip = 0): BowPose => ({ x, y, z, toX, toY, cant, tip });
+const key = (at: [number, number, number], d: [number, number, number]): ArcKey => ({ at, d });
 
 /**
- * The item in your hand, in the first-person view. Each way of swinging is a path (see SwingArcDef):
- * the hand turns about a pivot while the blade turns from drawn back, through the hit, to the end of
- * its follow-through. One row per way of swinging, so a new swing is a new row here and in
- * content/rules.ts. The drawing code (render/entities/viewModel.ts) warps the item's own flat picture
+ * The item in your hand, in the first-person view. Each swing is a path (see SwingArcDef): the hand turns about a
+ * pivot while the blade turns from drawn back, through the hit, to the end of its follow-through. Cuts are made from
+ * one recipe at any analog angle (`cut`); the thrust has its own path. The drawing code (render/entities/viewModel.ts) warps the item's own flat picture
  * to the pose (tilt, foreshorten, slant, taper) for every held item alike.
  */
 export const VIEWMODEL: ViewmodelDef = {
   focal: 1.0,
-  warp: { side: 0.36, flat: 0.3, shear: 0.35, taper: 0.5 },
-  rest: pose(0.28, -0.28, 0.52, -0.3, 0.42, 0.5),
-  guard: pose(0.1, -0.2, 0.55, -1.45, 0.5, 0.2),
-  arcs: {
-    // Sweep to the left: a level cut. Hand and blade stay at one height; drawn back out to the right, across the front, out to the left.
-    left: arc([0.02, -0.08, 0.15], key([0.2, -0.08, 0.48], [0.75, 0.02, 0.6], 1.4), key([0.02, -0.08, 0.6], [-0.7, -0.04, 0.7], 1.4), key([-0.2, -0.08, 0.5], [-0.95, -0.06, 0.3], 1.4)),
-    // Backhand to the right: the same level cut, mirrored.
-    right: arc([0.0, -0.08, 0.15], key([-0.18, -0.08, 0.48], [-0.75, 0.02, 0.6], -1.4), key([0.02, -0.08, 0.6], [0.7, -0.04, 0.7], -1.4), key([0.22, -0.08, 0.5], [0.95, -0.06, 0.3], -1.4)),
-    // Thrust: pulled back low and pointing ahead, driven straight out, held there.
-    thrust: arc([0.2, -0.3, -2], key([0.17, -0.23, 0.42], [-0.2, 0.6, 0.75], 0.4), key([0.07, -0.15, 0.62], [-0.1, 0.55, 0.83], 0.3), key([0.07, -0.16, 0.66], [-0.1, 0.52, 0.85], 0.3)),
-    // Chop: raised high over the right shoulder, brought down across the front, ends low on the left.
-    overhead: arc([0.08, -0.4, 0.3], key([0.16, 0.0, 0.45], [0.45, 0.8, -0.3], 0.5), key([0.04, -0.13, 0.62], [-0.25, 0.45, 0.85], 0.35), key([-0.04, -0.2, 0.52], [-0.6, -0.6, 0.5], 0.3)),
+  warp: { side: 0.45, flat: 0.45, taper: 0.5, long: 0.6 },
+  rest: pose(0.375, -0.29, 0.5, -0.42, 1.06, 0),
+  hangs: pose(0.38, -0.36, 0.6, -0.2, 0.25, 0),
+  guard: pose(0.13, -0.17, 0.52, -1.25, 0.45, 0),
+  guardSide: { x: 0.2, y: 0.16, roll: 0.55 },
+  edge: { rest: [-0.35, -0.5, 0.8], guard: [0, 0.4, 0.9], thrust: [0.1, -1, 0] },
+  // Drawn back by the ribs with the point already on the mark, then the whole arm goes out along that line.
+  thrust: { from: key([0.2, -0.2, 0.34], [-0.1, 0.11, 0.47]), hit: key([0.13, -0.19, 0.62], [-0.1, 0.14, 0.46]), to: key([0.09, -0.145, 0.78], [-0.09, 0.12, 0.47]) },
+  // Wound up it stands near the edge it comes from; at the hit the blade is foreshortened on the crosshair; meeting nothing it sails out past the far edge.
+  cut: {
+    at: [0.16, -0.34],
+    rise: 0.2,
+    aside: 0.24,
+    lean: 0,
+    from: { hand: [0.62, 0.05, 0.42], z: 0.48, tip: [0.82, 0.46, 0.44], far: 0.75 },
+    hit: { z: 0.5, far: 0.95 },
+    to: { hand: [1.6, 0.9, 1.2], z: 0.46, tip: [1.9, 1.3, 1.4], far: 0.6 },
   },
-  motion: { aim: 11, home: 7, draw: 0.3, lag: 0.35, through: 0.45, tapWind: 0.45 },
-  carry: { y: -0.12 },
-  sway: { walk: 0.012, breath: 0.004, turn: 0.35, follow: 9 },
+  // The knuckles go first and the forearm drives behind them: a jab ahead, a hook across, an uppercut, an overhand from above.
+  punch: {
+    thrust: { from: key([0.17, -0.13, 0.32], [-0.25, 0.3, 0.92]), hit: key([0.02, -0.04, 0.64], [-0.06, 0.05, 1]), to: key([0, -0.02, 0.8], [-0.05, 0.04, 1]) },
+    cut: {
+      at: [0.02, -0.08],
+      rise: 0,
+      aside: 0,
+      lean: 0.35,
+      from: { hand: [0.62, 0.3, 0.42], z: 0.38, far: 1, way: [0.55, 0.1, 0.75] },
+      hit: { z: 0.56, far: 1, way: [0.92, 0, 0.4] },
+      to: { hand: [1.5, 0.72, 1], z: 0.46, far: 1, way: [1, 0, 0.1] },
+    },
+    rest: key([0.37, -0.255, 0.5], [-0.25, 0.25, 0.9]),
+    guard: key([0.12, -0.09, 0.46], [-0.35, 0.6, 0.7]),
+    low: key([0.2, -0.6, 0.42], [-0.3, 0.35, 0.88]),
+    over: 0.3,
+    back: 0.1,
+    up: [0.25, 0.8, -0.5],
+    roll: [0, 0, 2.2],
+    behind: 0.85,
+  },
+  motion: { aim: { rate: 22, bounce: 0.95 }, home: { rate: 11, bounce: 0.75 }, rest: { rate: 12, bounce: 0.85 }, hand: 2.2, blade: 3.2, drift: 0.15, run: 1.2, settle: 0.13, tap: 0.1, tapWind: 0.5, draw: 0.12, through: 0.45, past: 0.22, windReach: 0.25, under: 0.6, bare: 0.2, homeward: 0.55, turn: 13, wrist: 25, tremble: 0.0016 },
+  sway: { walk: 0.012, breath: 0.004, turn: 0.35, follow: 9, winded: { from: 0.5, depth: 2.5, rate: 1.3, ease: 0.8 } },
+  inertia: { side: 0.15, up: 0.1, ahead: 0.12, stiff: 120, damp: 16, most: 0.06, tilt: 2, reset: 2 },
+  bobFade: 10,
+  work: { place: { x: -0.07, y: -0.03, z: 0.04 }, lift: 0.12, back: 0.045, tip: 0.6, rise: 0.56, ring: 0.35, stir: 0.035, ease: 9, pause: 0.25, hang: 0.72, bounce: 0.16, nod: { up: -0.22, pitch: -0.14 }, piece: { size: 0.13, lean: 0.35, give: 0.022, turn: 0.5, shows: 0.6 } },
+  hands: {
+    size: 0.045,
+    arm: { shoulder: { x: 0.19, y: -0.26, z: -0.02 }, upper: 0.3, fore: 0.27, elbowAt: { x: 0.24, y: -0.4, z: 0.05 }, bend: { x: 0.5, y: -1, z: -0.2 }, wrist: 0.033, elbow: 0.045, inHand: 0, near: 0.14, ulnar: 0.6, radial: 0.3, fade: { from: 0.12, to: 0.48 }, held: { ulnar: 0.4, radial: 0.25, level: 0.05 }, sleeve: 'sleeve', glove: { rgb: 0xa47e56, surface: 'leather' }, cuff: 0.3, steps: 20, curls: 4, pixel: 0.75, tones: [0.42, 0.6, 0.78, 0.96, 1.16], region: 'arms' },
+    work: { x: -0.17, y: -0.2, z: 0.52 },
+    cast: { follow: 46, shape: 26, glow: 0.5, swell: 0.75, flare: 2.6, ball: 1.25, tip: 2.1, motes: 1, pull: 9, judder: 0.012, fizzle: 0.4 },
+    away: { x: -0.3, y: -0.75, z: 0.5 },
+    climb: { x: 0.012, y: -0.1, z: 0.42, reach: 0.09, grip: 0.45 },
+    book: { from: { x: -0.12, y: -0.5, z: 0.2 }, to: { x: -0.235, y: -0.105, z: 0.46 }, size: 0.27, lean: 0.5, tip: -0.62 },
+    read: { x: 0, y: 0, z: 0.3, size: 0.375, lean: 0, taper: 0.06 },
+    shapes: {
+      fist: { curl: [1, 1, 1, 1], spread: 0, thumb: 1 },
+      grip: { curl: [0.9, 0.93, 0.95, 0.97], spread: 0, thumb: 0.9 },
+      open: { curl: [0.05, 0.04, 0.06, 0.1], spread: 0.9, thumb: 0.1 },
+      rest: { curl: [0.35, 0.45, 0.52, 0.6], spread: 0.25, thumb: 0.35 },
+      claw: { curl: [0.55, 0.55, 0.58, 0.62], spread: 1, thumb: 0.25 },
+      hook: { curl: [0.6, 0.6, 0.62, 0.8], spread: 0, thumb: 0.45 },
+      point: { curl: [0.06, 0.8, 0.9, 0.95], spread: 0, thumb: 0.8 },
+      cup: { curl: [0.45, 0.48, 0.5, 0.55], spread: 0.1, thumb: 0.55 },
+      flat: { curl: [0.08, 0.05, 0.07, 0.12], spread: 0.45, thumb: 0.2 },
+      press: { curl: [0.1, 0.12, 0.16, 0.24], spread: 0.3, thumb: 0.15 },
+      pinch: { curl: [0.62, 0.66, 0.85, 0.92], spread: 0, thumb: 0.75 },
+    },
+    shapeRate: 14,
+    hold: { y: 0.2, z: -0.66 },
+    grips: {
+      default: { slant: 1, bend: 0.35, shape: 'grip' },
+      bow: { slant: 0.5, bend: 0.6, shape: 'grip' },
+      dagger: { slant: 0.8, bend: 0.35, shape: 'grip' },
+      spear: { slant: 0.9, bend: 0.35, shape: 'grip' },
+      halberd: { slant: 0.9, bend: 0.35, shape: 'grip' },
+      staff: { slant: 0.9, bend: 0.35, shape: 'grip' },
+    },
+    gestures: {
+      guard: { fingers: { x: -0.35, y: 0.55, z: 0.75 }, back: { x: 0.25, y: 0.6, z: -0.6 }, shape: 'fist' },
+      rest: { fingers: { x: -0.35, y: 0.2, z: 0.9 }, back: { x: 0.45, y: 0.85, z: 0.05 }, shape: 'rest' },
+      fizzle: { fingers: { x: -0.15, y: 0.95, z: 0.2 }, back: { x: 0.1, y: -0.2, z: -0.97 }, shape: 'claw' },
+      work: { fingers: { x: -0.55, y: 0.15, z: 0.8 }, back: { x: 0.3, y: 0.95, z: 0.1 }, shape: 'grip' },
+      reach: { fingers: { x: -0.2, y: 0, z: 0.98 }, back: { x: 0.05, y: 1, z: 0 }, shape: 'open' },
+      draw: { fingers: { x: -0.35, y: 0.5, z: 0.8 }, back: { x: 0.35, y: 0.75, z: -0.55 }, shape: 'point' },
+      hold: { fingers: { x: -0.5, y: 0.5, z: 0.7 }, back: { x: 0.5, y: 0.5, z: -0.7 }, shape: 'cup' },
+      push: { fingers: { x: -0.2, y: 0.8, z: 0.55 }, back: { x: 0.1, y: 0.5, z: -0.85 }, shape: 'flat' },
+      haul: { fingers: { x: -0.35, y: 0.25, z: 0.9 }, back: { x: 0.7, y: 0.7, z: -0.1 }, shape: 'grip' },
+      side: { fingers: { x: -0.22, y: 0.72, z: 0.65 }, back: { x: 0.95, y: 0.25, z: 0.05 }, shape: 'press' },
+      lift: { fingers: { x: -0.25, y: 0.15, z: 0.95 }, back: { x: 0.3, y: -0.9, z: 0.15 }, shape: 'hook' },
+      pinch: { fingers: { x: -0.3, y: 0.15, z: 0.94 }, back: { x: 0.75, y: 0.65, z: 0.1 }, shape: 'pinch' },
+      offer: { fingers: { x: -0.25, y: 0.1, z: 0.96 }, back: { x: 0.2, y: -0.95, z: 0.1 }, shape: 'cup' },
+    },
+    follow: 15,
+  },
   kick: { stiff: 260, damp: 14, push: 0.07, twist: 0.35 },
-  trail: { frames: 9, from: 1.1, strength: 0.5 },
+  place: { push: 0.06, dip: 0.045 },
+  // A caught blow pushes the guard the way it travelled: a sweep to the attacker's left comes from your left and shoves right, a chop drives it down, a thrust back at you.
+  // Diagonals left out are the mix of their neighbours, read at the blow's analog angle.
+  block: {
+    dirs: {
+      left: { x: 1.3, y: -0.2, z: -0.3, roll: 4 },
+      right: { x: -1.3, y: -0.2, z: -0.3, roll: -4 },
+      overhead: { x: 0.1, y: -1.5, z: -0.2, roll: 1.5 },
+      thrust: { x: 0.15, y: 0.1, z: -1.6, roll: 0.5 },
+    },
+    base: 0.6,
+    charge: 1.1,
+    damage: 12,
+    cap: 0.8,
+    shove: 0.12,
+    parry: 0.45,
+    flash: 0.8,
+    parryFlash: 1.6,
+  },
+  fling: { x: -0.16, y: 0.16, z: 0.45, pitch: -0.5, time: 0.11 },
+  swim: { low: 0.1, ease: 4, up: 18 },
+  stow: { time: 0.55, pose: pose(0.36, -0.78, 0.45, 0.5, 1.0, 0) },
+  // The arrow is the line that leads to the mark: it runs up from the lower right to the crosshair, the bow leaning off right so the middle stays clear.
+  shoot: {
+    size: 0.6,
+    thick: 1.35,
+    arrow: 1.15,
+    cells: 180,
+    string: 0.006,
+    rest: bow(-0.39, -0.31, 0.56, -1.0, 0.1, 0.6),
+    drawn: bow(0.085, -0.115, 0.7, -0.1, 0.09, 0.3),
+    nock: bow(-0.05, -0.16, 0.56, 0.05, 0.12, 0.8),
+    guard: bow(-0.02, -0.08, 0.5, -0.5, 0.1, 1.3),
+    lower: { x: 0.1, y: 0.6, cant: 0.5 },
+    pull: 0.33,
+    stack: 1.7,
+    follow: 26,
+    gather: { y: 0.03, z: 0.035, cant: 0.12 },
+    strain: 0.0025,
+    jump: bow(-0.1, 0.1, 0.9, 0, 0, -0.8, 5),
+    spring: { raise: { stiff: 110, damp: 17 }, jump: { stiff: 190, damp: 15 }, home: { stiff: 70, damp: 14 } },
+    ring: { decay: 34, hz: 9, wide: 0.016, hum: 17, fade: 9 },
+    beats: { seat: 0.78, rise: 0.6, back: 0.4 },
+    away: 0.34,
+    shelf: { up: 0.03, side: 0.012 },
+    hand: {
+      recoil: { x: 0.05, y: -0.015, z: -0.01 },
+      over: { x: 0.3, y: -0.16, z: 0.36 },
+      up: { x: 0.24, y: -0.16, z: 0.4 },
+      quiver: { x: 0.42, y: -0.95, z: 0.4 },
+      carry: { x: -0.45, y: 0.75, z: 0.5 },
+      back: { x: 1, y: 0.35, z: 0 },
+      fore: { x: 0.45, y: -0.6, z: -0.65 },
+      hook: { y: -0.45, z: -0.5 },
+      flick: 0.35,
+      drop: 0.5,
+    },
+  },
+  trail: { time: 0.16, from: 1.1, strength: 0.55, root: 0.62, tail: 0.12, fade: 1.6, body: 0.55, edge: { width: 0.12, strength: 1.5 }, bend: 0.025, pieces: 6, smear: 0.85, linger: 2.5 },
+  glint: { time: 0.12, size: 0.035, strength: 0.75 },
   impact: { flash: 0.16, sparks: 7, fly: 0.35, gravity: 1.6 },
+  bite: {
+    drive: 0.12,
+    flesh: { colour: 0x6e1210, smear: 1, time: 0.4, drops: 7, sparks: 0, sink: 0.03, shake: 0.003, drag: 0.82, keep: 0.24, ring: 0.7 },
+    soft: { colour: null, smear: 0.85, time: 0.28, drops: 4, sparks: 0, sink: 0.018, shake: 0.004, drag: 0.85, keep: 0.2, ring: 0.85 },
+    hard: { colour: null, smear: 0, time: 0, drops: 0, sparks: 6, sink: 0.004, shake: 0.009, drag: 0.4, keep: -0.22, ring: 1.35 },
+    body: { shake: 0.045, hz: 29 },
+  },
+  flame: {
+    height: 30,
+    width: 10,
+    flicker: 0.07,
+    sway: { hz: 0.9, amount: 0.08 },
+    drag: 0.045,
+    follow: 18,
+    most: 1.3,
+    stretch: 0.5,
+    thin: 0.2,
+    bend: 0.25,
+    lick: { waves: 1.6, speed: 9, depth: 0.45 },
+    fork: { from: 0.45, depth: 0.9, wobble: 3.3 },
+    cool: 0.55,
+    bands: [
+      { heat: 0.7, colour: 0xfff4d2, alpha: 1 },
+      { heat: 0.46, colour: 0xffd260, alpha: 1 },
+      { heat: 0.24, colour: 0xff8c2a, alpha: 0.95 },
+      { heat: 0.06, colour: 0xd04418, alpha: 0.7 },
+    ],
+    halo: { size: 26, strength: 0.22 },
+    cinders: { rate: 6, rise: 32, spread: 14, life: [0.5, 1.1] },
+  },
 };

@@ -1,3 +1,4 @@
+import { seeded, stable } from '../../content/speechPace';
 /**
  * Variation helpers for procedural sound effects. Audio lives outside the simulation, so it may use
  * Math.random(): nothing here ever feeds back into the game.
@@ -18,22 +19,7 @@ export function hashString(s: string): number {
   return h >>> 0;
 }
 
-/** Small seeded generator (mulberry32): the same seed always gives the same sequence. */
-export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** A stable value in [-1, 1] for a seed and a slot (different slots are independent). */
-export function stable(seed: number, slot: number): number {
-  return seeded((seed ^ Math.imul(slot + 1, 0x9e3779b1)) >>> 0)() * 2 - 1;
-}
+export { seeded, stable };
 
 /** Uniform random number in [a, b). */
 export function rnd(a: number, b: number): number {
@@ -74,6 +60,11 @@ export class Recent {
     if (this.last.size > 256) this.last.clear();
     return n;
   }
+}
+
+/** Whether a sound that can come from many spots at once (frost creeping over a pond) has only just been heard: the first is always played, the rest now and then. */
+export function crowded(a: { recent: Recent }, key: string, now: number): boolean {
+  return a.recent.hit(key, now, 0.4) > 0 && Math.random() > 0.15;
 }
 
 /** Level multiplier for the n-th rapid repeat: 1, 0.85, 0.74 … never below 0.45. */

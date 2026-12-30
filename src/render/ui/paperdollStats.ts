@@ -1,6 +1,6 @@
 import type { DamageKind, Entity } from '../../types';
 import { bagOf, DAMAGE_KINDS } from '../../types';
-import { CONTENT, gearCondition, gearEffect, itemDef, skillXp, stackWeight, thingDef, weaponStats, wornWeight } from '../../content';
+import { CONTENT, carryLimit, gearCondition, gearEffect, itemDef, skillXp, stackWeight, thingDef, weaponStats, wornWeight } from '../../content';
 
 /** The side of the "you" window: health, protection, stats, what is in your hands, skills, afflictions. */
 
@@ -10,7 +10,8 @@ export function esc(s: string): string {
 
 export function dollStats(e: Entity): string {
   const p = e.player;
-  if (!p) return '';
+  const sheet = e.actor?.sheet;
+  if (!p || !sheet) return '';
   const def = thingDef(CONTENT, e.def);
   const worn = e.worn ?? {};
   const bar = (cls: string, v: number, max: number, label: string): string => `<div class="doll-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, (100 * v) / Math.max(1, max)))}%"></i><span>${label} ${Math.ceil(v)} / ${Math.round(max)}</span></div>`;
@@ -31,22 +32,24 @@ export function dollStats(e: Entity): string {
   const wpn = e.actor ? weaponStats(CONTENT, def, e.actor.weapon) : null;
   const held = e.actor?.weapon ? itemDef(CONTENT, e.actor.weapon) : undefined;
   const hand = wpn ? `In hands: ${esc(wpn.name)} · ${wpn.damage} ${wpn.kind}${held ? ` · ${held.wear}/${held.durability} blows left` : ''}` : 'In hands: nothing (bare fists)';
-  const skills = Object.entries(p.skills)
+  const skills = Object.entries(sheet.skills)
     .map(([k, s]) => `<div class="doll-skill"><span>${esc(k)} ${s.level}</span><i><b style="width:${Math.min(100, (100 * s.xp) / skillXp(s.level))}%"></b></i></div>`)
     .join('');
   const afflictions = Object.entries(e.status)
     .filter(([, t]) => t > 0)
-    .map(([id, t]) => `<span class="doll-status">${esc(CONTENT.statuses[id]?.name ?? id)} <small>${Math.ceil(t / 20)}s</small></span>`)
+    .map(([id, t]) => `<span class="doll-status">${esc(CONTENT.statuses[id]?.name ?? id)}${CONTENT.statuses[id]?.lasting ? '' : ` <small>${Math.ceil(t / 20)}s</small>`}</span>`)
     .join('');
+  const scars = (p.scars ?? []).map((s) => `<div>${esc(CONTENT.gear.regions[s.part]?.name ?? s.part)} <small class="dim">${s.by ? `${esc(s.by)}, ` : ''}day ${s.day}</small></div>`).join('');
   const load = stackWeight(bagOf(e)) + wornWeight(CONTENT, e.worn);
-  const limit = 30 + p.stats.might * 4;
+  const limit = carryLimit(CONTENT, sheet);
   return `<div class="doll-name">${esc(p.name)}</div>
-    ${bar('hp', e.hp, e.maxHp, 'Health')}${bar('st', p.stamina, p.maxStamina, 'Stamina')}${bar('mp', p.mana, p.maxMana, 'Aether')}
+    ${bar('hp', e.hp, e.maxHp, 'Health')}${bar('st', sheet.stamina, sheet.maxStamina, 'Stamina')}${bar('mp', sheet.mana, sheet.maxMana, 'Aether')}
     <h3>Protection</h3><div class="doll-parts">${parts.join('')}</div>
     ${kinds.length ? `<div class="dim">Harm taken: ${esc(kinds.join(', '))}</div>` : ''}
-    <h3>Stats</h3><div>Might ${p.stats.might} · Grace ${p.stats.grace} · Will ${p.stats.will}</div>
+    <h3>Stats</h3><div>Might ${sheet.stats.might} · Grace ${sheet.stats.grace} · Will ${sheet.stats.will}</div>
     <div class="dim">${esc(hand)}</div>
     <div class="${load > limit ? 'heavy' : 'dim'}">Load ${load.toFixed(1)} / ${limit} kg</div>
     <h3>Skills</h3>${skills}
-    <h3>Afflictions</h3><div>${afflictions || '<span class="dim">none</span>'}</div>`;
+    <h3>Afflictions</h3><div>${afflictions || '<span class="dim">none</span>'}</div>${scars ? `
+    <h3>Scars</h3>${scars}` : ''}`;
 }

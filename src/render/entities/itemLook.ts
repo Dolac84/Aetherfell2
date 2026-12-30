@@ -60,7 +60,7 @@ export function defaultForm(def: ItemDef): string {
     case 'throwable':
       return 'vessel';
     case 'food':
-      return def.weight >= 0.8 ? 'haunch' : 'loaf';
+      return def.tags?.includes('meat') ? 'haunch' : 'loaf';
     case 'material':
       return def.weight >= 1 ? 'pelt' : 'shard';
     default:
@@ -69,7 +69,9 @@ export function defaultForm(def: ItemDef): string {
 }
 
 export function defaultBody(def: ItemDef): VesselBody {
-  if (def.category === 'potion') return def.weight <= 0.2 ? 'vial' : 'round';
+  // What it is for shows in the glass: mending in a round flask, a tonic in a tall bottle, a thing to throw in a net.
+  if (def.category === 'potion') return def.use?.[0]?.type === 'restore' ? 'tall' : 'round';
+  if (def.thrown) return 'flung';
   if (def.weight > 0.8) return 'pot';
   if (def.weight <= 0.35) return 'vial';
   return 'tall';

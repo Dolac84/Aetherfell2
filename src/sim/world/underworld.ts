@@ -1,11 +1,15 @@
-import type { Chunk, TileKind, Volume, WorldSample, WorldSampler } from '../../types';
+// The underworld's chunks: tiles, water and ground from `underAt`, a sealed rock roof as 3D cells, hall spots, far sampler
+import type { Chunk, SamplerSource, TileKind, Volume, WorldSample, WorldSampler } from '../../types';
 import { CHUNK_SIZE, shapeByte } from '../../types';
-import { CONTENT } from '../../content';
+import { CONTENT, latticeRealmDef } from '../../content';
 import { shapeId } from '../../content/shapes';
 import { tileCode, TILES } from '../../content/tiles';
 import { hash2 } from './noise';
 import { emptyChunk } from './chunkgen';
 import { hall, hasHall, underAt, underFloor } from './underSpot';
+import { roomOf, biomeOf } from './underBiome';
+import { shaftAt, skyOpening } from './skylights';
+import { tierLevels, upperLevels } from './underLevels';
 import type { Spot } from './underSpot';
 import { nodeKey, PITCH, planFor } from './underPlan';
 
@@ -33,19 +37,9 @@ export function latticeTile(seed: number, x: number, y: number): TileKind {
 }
 
 function latticeTileOf(seed: number, x: number, y: number, u: ReturnType<typeof underAt>): TileKind {
-  if (u.spot === 'rock') return tileCode('caveRock');
-  if (u.spot === 'water' || u.spot === 'bridge') return tileCode('water');
+  if (u.spot === 'rock') return u.tile ?? u.wall;
+  if (!Number.isNaN(u.level)) return tileCode('water');
   if (u.tile !== null) return u.tile;
-  if (u.spot === 'hall') {
-    const i = Math.floor(x / PITCH);
-    const j = Math.floor(y / PITCH);
-    const h = hall(seed, i, j);
-    const big = h.hx >= 4 && h.hy >= 4;
-    const dx = x - h.cx;
-    const dy = y - h.cy;
-    // Great halls hold rows of pillars, but never in the way of a doorway at the middle.
-    if (big && Math.abs(dx) % 3 === 0 && Math.abs(dy) % 3 === 0 && Math.abs(dx) >= 3 && Math.abs(dy) >= 3) return tileCode('ruinWall');
-  }
   if (u.spot !== 'shore' && hash2(seed + 4021, x, y) < 0.02) return tileCode('rubble');
   return tileCode(u.spot === 'shore' ? 'sand' : u.spot === 'cavern' ? 'caveFloor' : 'flagstone');
 }
@@ -83,15 +77,21 @@ export function generateLatticeChunk(seed: number, cx: number, cy: number): Chun
  * get above the rock. Decks over water are laid here too. Living rock itself is a tile wall far taller than any roof.
  */
 export function roofLatticeChunk(volume: Volume, seed: number, cx: number, cy: number): void {
-  const L = CONTENT.realms['underworld']?.lattice;
+  const L = latticeRealmDef(CONTENT)?.lattice;
   const floor = underFloor();
-  const mat = tileCode(L?.tile ?? 'caveRock');
   const solid = shapeByte(CUBE, 0);
   const W = CHUNK_SIZE + 2;
   const ceil = new Int16Array(W * W);
   const x0 = cx * CHUNK_SIZE - 1;
   const y0 = cy * CHUNK_SIZE - 1;
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) ceil[j * W + i] = Math.round(underAt(seed, x0 + i, y0 + j).ceil);
+  const sky = new Uint8Array(W * W);
+  const S = L?.skylights;
+  for (let j = 0; j < W; j++) {
+    for (let i = 0; i < W; i++) {
+      ceil[j * W + i] = Math.round(underAt(seed, x0 + i, y0 + j).ceil);
+      if (S) sky[j * W + i] = skyOpening(seed, x0 + i, y0 + j);
+    }
+  }
   for (let j = 1; j <= CHUNK_SIZE; j++) {
     for (let i = 1; i <= CHUNK_SIZE; i++) {
       const c = ceil[j * W + i] ?? 0;
@@ -100,15 +100,31 @@ export function roofLatticeChunk(volume: Volume, seed: number, cx: number, cy: n
       for (const n of [ceil[j * W + i - 1], ceil[j * W + i + 1], ceil[(j - 1) * W + i], ceil[(j + 1) * W + i]]) top = Math.max(top, n ?? 0);
       const x = x0 + i;
       const y = y0 + j;
-      for (let z = floor + c; z < floor + top + (L?.shell ?? 2); z++) volume.set(x, y, z, solid, mat);
+      const u = underAt(seed, x, y);
+      const mat = u.wall;
+      const shell = L?.shell ?? 2;
+      if (u.deck !== null) volume.set(x, y, floor - 1, solid, u.deck);
+      if (u.upper >= 0) upperLevels(volume, x, y, floor, u.upper, u.upperTile);
+      if (u.tier) tierLevels(volume, x, y, floor, u.tier, u.upperTile);
+      // Under a skylight the roof is open to the sky (skylights.ts); round it the rock rises on as a shaft lining,
+      // the shaft widening as it goes up.
+      if (sky[j * W + i]) continue;
+      let shaft = 0;
+      let open = Infinity;
+      if (S) {
+        const a = shaftAt(seed, x, y);
+        if (a.lining) shaft = S.chimney;
+        open = a.open;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (sky[(j + dj) * W + i + di]) shaft = S.chimney;
+      }
+      const end = Math.min(floor + top + shell + shaft, floor + c + Math.ceil(open));
+      for (let z = floor + c; z < end; z++) volume.set(x, y, z, solid, mat);
       // Vaulting: under a roof three metres up or more, the rock curves down into a wall beside it (a round arch
       // half springing from the wall: -x, +x, -y, +y walls take turns 0, 2, 1, 3).
       if (c >= 3) {
         const side = [ceil[j * W + i - 1], ceil[j * W + i + 1], ceil[(j - 1) * W + i], ceil[(j + 1) * W + i]].findIndex((n) => (n ?? 0) <= 0);
         if (side >= 0) volume.set(x, y, floor + c - 1, shapeByte(ARCH, [0, 2, 1, 3][side] ?? 0), mat);
       }
-      const u = underAt(seed, x, y);
-      if (u.deck !== null) volume.set(x, y, floor - 1, solid, u.deck);
     }
   }
 }
@@ -120,13 +136,23 @@ const NEAR_DETAIL = 4;
 export class LatticeSampler implements WorldSampler {
   constructor(private readonly seed: number) {}
 
+  /** Nothing costly is cached for the halls. */
+  prepare(): boolean {
+    return true;
+  }
+
+  source(): SamplerSource {
+    return { seed: this.seed, ground: 'lattice' };
+  }
+
   sample(x: number, y: number, detail: number): WorldSample {
     const floor = underFloor();
     // Beyond a few metres of detail it is all far past the fog: solid rock, and no need to work out the lattice
     // (doing so for the huge coarse blocks used to stall the renderer for a long while after the descent).
-    if (detail > NEAR_DETAIL) return { ground: floor, biome: 'meadow', trees: 0, road: 0, built: tileCode('caveRock') };
+    if (detail > NEAR_DETAIL) return { ground: floor, biome: 'meadow', heat: 0.5, trees: 0, road: 0, built: tileCode('caveRock') };
     const u = underAt(this.seed, Math.floor(x), Math.floor(y));
-    const s: WorldSample = { ground: u.spot === 'rock' ? floor : u.bed, biome: 'meadow', trees: 0, road: 0, built: u.spot === 'rock' ? tileCode('caveRock') : null };
+    const tile = latticeTileOf(this.seed, Math.floor(x), Math.floor(y), u);
+    const s: WorldSample = { ground: u.spot === 'rock' ? floor : u.bed, biome: 'meadow', heat: 0.5, trees: 0, road: 0, built: TILES[tile]?.solid ? tile : null, floor: tile, paved: 1 };
     if (!Number.isNaN(u.level)) s.water = u.level;
     return s;
   }
@@ -148,6 +174,9 @@ export interface HallSpot {
   site?: string;
   /** False when it opens into a cave or onto water: nothing hangs on walls that are not there. */
   walled: boolean;
+  /** Its biome (`lattice.biomes` key) and room (index in that biome's rooms). */
+  biome: string;
+  room: number;
 }
 
 /** The halls whose middle lies inside chunk (cx, cy). */
@@ -164,7 +193,8 @@ export function hallsInChunk(seed: number, cx: number, cy: number): HallSpot[] {
       const walled = underAt(seed, h.cx, h.cy).spot === 'hall';
       // A small hall swallowed by a cave or a river is no hall; the great hall under a place keeps its hoard even in a cave.
       if (!walled && site === undefined) continue;
-      out.push({ ...h, roll: hash2(seed + 4031, i, j), walled, ...(site !== undefined ? { site } : {}) });
+      const b = biomeOf(seed, i, j);
+      out.push({ ...h, roll: hash2(seed + 4031, i, j), walled, biome: b.id, room: roomOf(seed, i, j, b.def).index, ...(site !== undefined ? { site } : {}) });
     }
   }
   return out;

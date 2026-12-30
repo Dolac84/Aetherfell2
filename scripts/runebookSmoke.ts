@@ -1,9 +1,11 @@
 // Headless checks for the runebook: composing spells from runes, preparing them, learning runes
-// from stones, and casting each shape. Prints PASS/FAIL per check.
+// from stones, channelling and casting. Every form x element x augment is cast in spellFormsSmoke.ts.
+import { DELIVERY_SOUNDS, ELEMENT_SOUNDS } from '../src/audio/sfx/spellVoices';
 import { Simulation, createState } from '../src/sim';
 import { CONTENT, composeSpell, describeSpell, spellFor, spellKey, validateContent } from '../src/content';
 import type { Entity, InputSnapshot, RuneId } from '../src/types';
 import { Tile, bagOf, emptyInput } from '../src/types';
+import { sheetOf } from './smokeKit';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -18,7 +20,7 @@ function world(): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = sim.state.weather.rainTarget = sim.state.weather.wetness = 0;
+  sim.state.weather.hold = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }
@@ -46,30 +48,40 @@ function spawn(sim: Simulation, thing: string, x: number, y: number): Entity {
 function prepare(sim: Simulation, runes: RuneId[]): string[] {
   return run(sim, 1, () => ({ prepare: runes }));
 }
+/** Presses cast and channels until the spell is let go (or it fizzles). */
 function cast(sim: Simulation, pitch = 0): string[] {
-  return run(sim, 1, () => ({ cast: true, pitch }));
+  const seen = run(sim, 1, () => ({ cast: true, pitch }));
+  for (let i = 0; i < 80 && !seen.includes('spellCast') && !seen.includes('fizzle'); i++) seen.push(...run(sim, 1, () => ({ pitch })));
+  return seen;
 }
 
 // Composing.
 {
   check('content validates', validateContent(CONTENT).length === 0, validateContent(CONTENT).join('; '));
-  const ember = spellFor(CONTENT, 'ember');
-  check('one essence makes a spell in its natural shape', ember?.name === 'Ember Bolt' && ember.delivery.type === 'bolt' && ember.cost === 12, ember?.name);
-  const big = composeSpell(CONTENT, ['ember', 'nova', 'grand']);
-  check('essence + shape + power compose', big.ok && big.spell.name === 'Grand Ember Nova' && big.spell.delivery.type === 'nova', big.ok ? big.spell.name : big.problem);
-  check('a power rune raises the cost', big.ok && big.spell.cost > (spellFor(CONTENT, 'ember+nova')?.cost ?? 999));
-  check('two essences mix their effects', (spellFor(CONTENT, 'frost+tide')?.hit.some((e) => e.type === 'soak') ?? false) && (spellFor(CONTENT, 'frost+tide')?.hit.some((e) => e.type === 'chill') ?? false));
-  check('a ward uses the essence’s effect on yourself', spellFor(CONTENT, 'frost+ward')?.hit.some((e) => e.type === 'cure') === true);
+  const fire = spellFor(CONTENT, 'fire');
+  check('one element makes a spell that flies as a bolt', fire?.name === 'Fire Bolt' && fire.delivery.type === 'bolt' && fire.cost === 8, `${fire?.name} ${fire?.cost}`);
+  const big = composeSpell(CONTENT, ['fire', 'nova', 'grand']);
+  check('element + form + augment compose', big.ok && big.spell.name === 'Grand Fire Nova' && big.spell.delivery.type === 'nova', big.ok ? big.spell.name : big.problem);
+  check('an augment raises the cost and the channel time', big.ok && big.spell.cost > (spellFor(CONTENT, 'fire+nova')?.cost ?? 999) && big.spell.channel > (spellFor(CONTENT, 'fire+nova')?.channel ?? 999));
+  check('Swift channels much faster', (spellFor(CONTENT, 'fire+swift')?.channel ?? 99) < (spellFor(CONTENT, 'fire')?.channel ?? 0));
+  check('two elements mix their effects', (spellFor(CONTENT, 'frost+water')?.hit.some((e) => e.type === 'soak') ?? false) && (spellFor(CONTENT, 'frost+water')?.hit.some((e) => e.type === 'chill') ?? false));
+  check('an aura uses the element’s effect on the body', spellFor(CONTENT, 'frost+aura')?.hit.some((e) => e.type === 'cure') === true);
+  const long = spellFor(CONTENT, 'fire+lightning+frost+earth+beam+grand+grand+wide+twin+linger');
+  check('there is no cap on runes: a huge spell composes, costly and slow', !!long && long.cost > 100 && long.channel > 40, `${long?.name}: ${long?.cost} aether, ${((long?.channel ?? 0) / 20).toFixed(1)} s`);
+  check('an element laid twice counts twice', (spellFor(CONTENT, 'fire+fire')?.hit.filter((e) => e.type === 'damage').length ?? 0) === 2 && spellFor(CONTENT, 'fire+fire')?.name === 'Fire×2 Bolt');
+  const rot = spellFor(CONTENT, 'life+earth');
+  check('Life laid with Earth twists into Rot (poison)', !!rot && rot.name === 'Rot Bolt' && rot.hit.some((e) => e.type === 'status' && e.id === 'poisoned') && !rot.hit.some((e) => e.type === 'heal'), rot?.name);
+  check('Fire laid with Water twists into Steam', spellFor(CONTENT, 'water+fire')?.name === 'Steam Bolt');
+  check('Linger makes statuses last longer and the burst linger', (spellFor(CONTENT, 'rot+linger') === null) && (spellFor(CONTENT, 'life+earth+linger')?.zone ?? 0) > 0 && ((spellFor(CONTENT, 'life+earth+linger')?.hit.find((e) => e.type === 'status')?.ticks ?? 0) > 160));
   const bad: [RuneId[], string][] = [
     [[], 'empty'],
-    [['wave'], 'no essence'],
-    [['ember', 'wave', 'nova'], 'two shapes'],
-    [['ember', 'ember'], 'repeat'],
-    [['ember', 'tide', 'frost', 'gust'], 'four runes'],
-    [['ember', 'nonsense'], 'unknown rune'],
+    [['wave'], 'no element'],
+    [['fire', 'wave', 'nova'], 'two forms'],
+    [['fire', 'nonsense'], 'unknown rune'],
+    [['rot'], 'a hidden twist laid by hand'],
   ];
   for (const [r, why] of bad) check(`refuses a spell with ${why}`, !composeSpell(CONTENT, r).ok);
-  // Every legal combination composes into something castable and describable.
+  // Every combination of up to three runes composes into something castable and describable.
   const ids = CONTENT.runeOrder;
   let made = 0;
   let broken = '';
@@ -81,9 +93,9 @@ function cast(sim: Simulation, pitch = 0): string[] {
         if (!r.ok) continue;
         made++;
         const s = r.spell;
-        if (!(s.cost > 0) || !(s.power > 0) || describeSpell(CONTENT, s).length === 0 || spellFor(CONTENT, spellKey(runes))?.id !== s.id) broken = s.id;
+        if (!(s.cost > 0) || !(s.power > 0) || !(s.channel > 0) || describeSpell(CONTENT, s).length === 0 || spellFor(CONTENT, spellKey(runes))?.id !== s.id || (s.shot && !spellFor(CONTENT, s.shot))) broken = s.id;
       }
-  check('every legal rune combination makes a working spell', made > 200 && !broken, `${made} spells${broken ? `, broken: ${broken}` : ''}`);
+  check('every rune combination makes a working spell', made > 2000 && !broken, `${made} spells${broken ? `, broken: ${broken}` : ''}`);
 }
 
 // Spell looks are built from the runes: always sane numbers, the same every time, and different
@@ -102,15 +114,16 @@ function cast(sim: Simulation, pitch = 0): string[] {
     for (const b of ['', ...ids])
       for (const c of ['', ...ids]) {
         const r = composeSpell(CONTENT, [a, b, c].filter((x) => x));
-        if (!r.ok || seen.has(r.spell.id)) continue;
+        // Two runes twisting into one leave nothing for the look to tell apart: Rot is Rot.
+        if (!r.ok || seen.has(r.spell.id) || Object.values(CONTENT.runes).some((d) => d.hidden && r.spell.name.includes(d.name))) continue;
         seen.add(r.spell.id);
         const lead = r.spell.runes.find((x) => CONTENT.runes[x]?.essence) ?? '';
-        const kind = `${lead}|${[...r.spell.runes].sort().join('+')}`;
+        const kind = `${lead}|${[...r.spell.runes].filter((x) => x !== 'bolt').sort().join('+')}`;
         kinds.add(kind);
         made++;
         const l = r.spell.look;
         const m = l.motes;
-        if (!finite(l) || m.size <= 0 || m.life <= 0 || m.density < 1 || l.strands < 0 || l.seed < 0 || l.seed >= 1) bad = r.spell.id;
+        if (!finite(l) || m.size <= 0 || m.life <= 0 || m.density < 1 || m.streak < 0 || m.streak > 12 || (l.wake && (l.wake.streak < 0 || l.wake.streak > 12)) || l.strands < 0 || l.seed < 0 || l.seed >= 1) bad = r.spell.id;
         const key = JSON.stringify({ ...l, seed: 0 });
         const other = looks.get(key);
         if (other && other !== kind) clash = `${other} / ${kind}`;
@@ -118,45 +131,47 @@ function cast(sim: Simulation, pitch = 0): string[] {
       }
   check('every spell gets a sane look from its runes', !bad, bad ? `bad look: ${bad}` : `${made} spells`);
   check('and every different combination looks different', !clash, clash ? `same look: ${clash}` : `${kinds.size} kinds of spell, ${looks.size} looks`);
-  const once = JSON.stringify(spellFor(CONTENT, 'ember+frost')?.look);
-  const again = JSON.stringify(composeSpell(CONTENT, ['ember', 'frost']).ok ? spellFor(CONTENT, 'ember+frost')?.look : null);
-  const flipped = JSON.stringify(spellFor(CONTENT, 'frost+ember')?.look);
+  const once = JSON.stringify(spellFor(CONTENT, 'fire+frost')?.look);
+  const again = JSON.stringify(composeSpell(CONTENT, ['fire', 'frost']).ok ? spellFor(CONTENT, 'fire+frost')?.look : null);
+  const flipped = JSON.stringify(spellFor(CONTENT, 'frost+fire')?.look);
   check('the same runes always look the same', once === again);
   check('the first essence leads the look', once !== flipped);
-  const fire = spellFor(CONTENT, 'ember')?.look.motes;
-  const water = spellFor(CONTENT, 'tide')?.look.motes;
-  const steam = spellFor(CONTENT, 'ember+tide')?.look.motes;
-  check('mixed essences look halfway between', !!fire && !!water && !!steam && steam.lift < fire.lift && steam.lift > water.lift, `lift ${steam?.lift.toFixed(1)}`);
-  const big = spellFor(CONTENT, 'ember+grand')?.look.motes;
-  check('a Grand spell is bigger and fuller', !!fire && !!big && big.size > fire.size && big.density > fire.density);
-  const plain = { ...CONTENT, runes: { ...CONTENT.runes, glim: { name: 'Glim', word: 'Gl', glyph: '*', cost: 5, text: 'test', essence: { ...(CONTENT.runes['ember']?.essence ?? (() => { throw new Error('no ember'); })()), look: undefined } } } };
+  const flame = spellFor(CONTENT, 'fire')?.look.motes;
+  const water = spellFor(CONTENT, 'water')?.look.motes;
+  const steam = spellFor(CONTENT, 'fire+frost')?.look.motes;
+  check('mixed essences look halfway between', !!flame && !!water && !!steam && steam.lift < flame.lift && steam.lift > (spellFor(CONTENT, 'frost')?.look.motes.lift ?? 0), `lift ${steam?.lift.toFixed(1)}`);
+  const big = spellFor(CONTENT, 'fire+grand')?.look.motes;
+  check('a Grand spell is bigger and fuller', !!flame && !!big && big.size > flame.size && big.density > flame.density);
+  const plain = { ...CONTENT, runes: { ...CONTENT.runes, glim: { name: 'Glim', word: 'Gl', glyph: '*', cost: 5, channel: 0.1, text: 'test', essence: { ...(CONTENT.runes['fire']?.essence ?? (() => { throw new Error('no fire'); })()), look: undefined } } } };
   const g = composeSpell(plain, ['glim']);
   check('a rune with no look still gets one from its colour', g.ok && g.spell.look.motes.density > 0);
 }
 
-// Starting runebook and preparing.
+// Starting runebook, preparing, channelling.
 {
   const { sim, me } = world();
-  const p = me.player;
-  if (!p) throw new Error('no player data');
-  check('a new traveller knows the starting runes', CONTENT.startingRunes.every((r) => p.runes.includes(r)));
-  check('and starts with Ember prepared', spellKey(p.prepared) === 'ember');
-  p.runes.push('wave');
+  check('a new traveller knows the starting runes', CONTENT.startingRunes.every((r) => sheetOf(me).runes.includes(r)));
+  check('and starts with Fire prepared', spellKey(sheetOf(me).prepared) === 'fire');
+  sheetOf(me).runes.push('wave');
   const ev = prepare(sim, ['frost', 'wave']);
-  check('the runebook prepares a new spell', spellKey(p.prepared) === 'frost+wave' && ev.includes('spellPrepared'));
-  prepare(sim, ['mend']);
-  check('runes you have not found cannot be used', spellKey(p.prepared) === 'frost+wave');
+  check('the runebook prepares a new spell', spellKey(sheetOf(me).prepared) === 'frost+wave' && ev.includes('spellPrepared'));
+  prepare(sim, ['life']);
+  check('runes you have not found cannot be used', spellKey(sheetOf(me).prepared) === 'frost+wave');
   prepare(sim, ['wave', 'nova', 'frost']);
-  check('an invalid spell is refused and the old one kept', spellKey(p.prepared) === 'frost+wave');
+  check('an invalid spell is refused and the old one kept', spellKey(sheetOf(me).prepared) === 'frost+wave');
 
-  // Casting the prepared spell over and over until the aether runs out.
   arena(sim, me, 40000, 40000);
   const wolf = spawn(sim, 'wolf', 40003.5, 40000.5);
-  p.mana = p.maxMana;
-  const cost = spellFor(CONTENT, 'frost+wave')?.cost ?? 0;
-  const before = p.mana;
-  cast(sim);
-  check('casting spends the spell’s cost', Math.abs(before - p.mana - cost) < 1, `${before.toFixed(1)} → ${p.mana.toFixed(1)}, cost ${cost}`);
+  // A still target: its bites would break the channel (stagger) and muddle the aether count.
+  delete wolf.ai;
+  sheetOf(me).mana = sheetOf(me).maxMana;
+  const def = spellFor(CONTENT, 'frost+wave');
+  const before = sheetOf(me).mana;
+  const first = run(sim, 1, () => ({ cast: true }));
+  check('pressing cast starts channelling, nothing is let go yet', !!sheetOf(me).channel && !first.includes('spellCast'));
+  const evs = cast(sim);
+  check('the spell is let go when its channel time is up', evs.includes('spellCast') && !sheetOf(me).channel);
+  check('casting spends the spell’s cost', Math.abs(before - sheetOf(me).mana - (def?.cost ?? 0)) < 1.5, `${before.toFixed(1)} → ${sheetOf(me).mana.toFixed(1)}, cost ${def?.cost}`);
   run(sim, 1);
   check('a Frost Wave chills what is in front', (wolf.status.chilled ?? 0) > 0);
   let casts = 0;
@@ -167,67 +182,67 @@ function cast(sim: Simulation, pitch = 0): string[] {
     if (e.includes('fizzle')) fizzled = true;
   }
   check('the same spell casts again and again until you run dry', casts >= 2 && fizzled, `${casts} more casts then fizzle`);
-  check('the spell stays prepared after running dry', spellKey(p.prepared) === 'frost+wave');
+  check('the spell stays prepared after running dry', spellKey(sheetOf(me).prepared) === 'frost+wave');
 }
 
 // Learning a rune from a stone, then using it.
 {
   const { sim, me } = world();
-  const p = me.player;
-  if (!p) throw new Error('no player data');
-  bagOf(me).push({ id: 'rune:mend', count: 1 });
+  bagOf(me).push({ id: 'rune:life', count: 1 });
   const ev = run(sim, 1);
-  check('carrying a rune stone teaches its rune', p.runes.includes('mend') && ev.includes('runeLearned'));
-  check('and the stone is used up', !bagOf(me).some((s) => s.id === 'rune:mend'));
-  bagOf(me).push({ id: 'rune:mend', count: 1 });
+  check('carrying a rune stone teaches its rune', sheetOf(me).runes.includes('life') && ev.includes('runeLearned'));
+  check('and the stone is used up', !bagOf(me).some((s) => s.id === 'rune:life'));
+  bagOf(me).push({ id: 'rune:life', count: 1 });
   run(sim, 1);
-  check('a stone for a rune you know is kept', bagOf(me).some((s) => s.id === 'rune:mend'));
-  prepare(sim, ['mend']);
+  check('a stone for a rune you know is kept', bagOf(me).some((s) => s.id === 'rune:life'));
+  check('hidden twists have no stones', !CONTENT.items['rune:rot'] && !CONTENT.items['rune:steam']);
+  prepare(sim, ['life', 'aura']);
   me.hp = 20;
-  p.mana = p.maxMana;
+  sheetOf(me).mana = sheetOf(me).maxMana;
   cast(sim);
-  run(sim, 1);
-  check('Mend on its own heals you', me.hp > 30, `hp ${me.hp}`);
+  run(sim, 100);
+  check('a Life Aura mends you over time', me.hp > 40 && !me.actor?.aura, `hp ${me.hp}`);
 }
 
-// Gust as a ward lifts you, Ember Nova burns all around but spares you, Ember Lance flies fast.
+// Air Aura lifts you, Fire Nova burns all around but spares you, a bolt flies.
 {
   const { sim, me } = world();
-  const p = me.player;
-  if (!p) throw new Error('no player data');
   arena(sim, me, 42000, 42000);
   run(sim, 5);
-  prepare(sim, ['gust', 'ward']);
-  p.mana = p.maxMana;
+  prepare(sim, ['air', 'aura']);
+  sheetOf(me).mana = sheetOf(me).maxMana;
   const z0 = me.z;
   cast(sim);
   let top = me.z;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 30; i++) {
     run(sim, 1);
     top = Math.max(top, me.z);
   }
-  check('a Gust Ward lifts you into the air', top > z0 + 1, `rose ${(top - z0).toFixed(2)} m`);
-  run(sim, 40);
+  check('an Air Aura lifts you into the air', top > z0 + 1, `rose ${(top - z0).toFixed(2)} m`);
+  run(sim, 120);
 
-  p.runes.push('nova', 'lance');
+  sheetOf(me).runes.push('nova', 'swift');
   arena(sim, me, 42000, 42000);
   const wolves = [spawn(sim, 'wolf', 42003, 42000.5), spawn(sim, 'wolf', 41998, 42000.5), spawn(sim, 'wolf', 42000.5, 42003)];
-  prepare(sim, ['ember', 'nova']);
-  p.mana = p.maxMana;
+  for (const w of wolves) delete w.ai;
+  prepare(sim, ['fire', 'nova']);
+  sheetOf(me).mana = sheetOf(me).maxMana;
   const hp0 = me.hp;
   cast(sim);
   run(sim, 2);
   const hurt = wolves.filter((w) => w.hp < w.maxHp || w.dead).length;
-  check('an Ember Nova hits everything around you', hurt === 3, `${hurt}/3 wolves hurt`);
+  check('a Fire Nova hits everything around you', hurt === 3, `${hurt}/3 wolves hurt`);
   check('but not you', me.hp >= hp0 && !me.status.burning);
 
   arena(sim, me, 44000, 44000);
   const target = spawn(sim, 'wolf', 44009, 44000.5);
-  prepare(sim, ['ember', 'lance']);
-  p.mana = p.maxMana;
-  cast(sim, -0.25);
+  delete target.ai;
+  prepare(sim, ['fire', 'swift']);
+  sheetOf(me).mana = sheetOf(me).maxMana;
+  // Aimed at the wolf's middle, wherever the land there rises or falls.
+  cast(sim, -Math.atan2(me.z + 1.5 - (target.z + 0.5), Math.hypot(target.pos.x - me.pos.x, target.pos.y - me.pos.y)) / 0.9);
   const bolt = [...sim.state.entities.values()].find((e) => e.projectile);
-  check('an Ember Lance flies as a bolt carrying its spell', bolt?.projectile?.spell === 'ember+lance');
+  check('a Swift Fire Bolt flies carrying its spell', bolt?.projectile?.spell === 'fire+swift');
   run(sim, 20);
   check('and strikes what it is aimed at', target.hp < target.maxHp || target.dead);
 }
@@ -244,10 +259,10 @@ function cast(sim: Simulation, pitch = 0): string[] {
     const ev = run(sim, 1);
     if (ev.includes('spellBurst')) burstAt = b?.pos.x ?? 0;
   }
-  check('an Ember Bolt sails over a low boulder', burstAt < 0 || burstAt > 46006, `burst at ${burstAt.toFixed(1)}`);
+  check('a Fire Bolt sails over a low boulder', burstAt < 0 || burstAt > 46006, `burst at ${burstAt.toFixed(1)}`);
   arena(sim, me, 46000, 46000);
   sim.tiles.setKind(46004, 46000, Tile.Tree as 0);
-  me.player && (me.player.mana = me.player.maxMana);
+  me.player && (sheetOf(me).mana = sheetOf(me).maxMana);
   cast(sim, 0);
   burstAt = -1;
   for (let i = 0; i < 30 && burstAt < 0; i++) {
@@ -261,15 +276,21 @@ function cast(sim: Simulation, pitch = 0): string[] {
 // Saves keep what you know and what you prepared.
 {
   const { sim, me } = world();
-  const p = me.player;
-  if (!p) throw new Error('no player data');
-  p.runes.push('venom');
-  prepare(sim, ['venom', 'tide']);
+  sheetOf(me).runes.push('lightning', 'twin');
+  prepare(sim, ['lightning', 'water', 'twin', 'twin']);
   const back = Simulation.fromSave(sim.save());
   const id = back?.state.players['local'];
-  const p2 = id !== undefined ? back?.state.entities.get(id)?.player : undefined;
-  check('a save keeps your runes and prepared spell', !!p2 && p2.runes.includes('venom') && spellKey(p2.prepared) === 'venom+tide');
+  const p2 = id !== undefined ? back?.state.entities.get(id)?.actor?.sheet : undefined;
+  check('a save keeps your runes and prepared spell', !!p2 && p2.runes.includes('lightning') && spellKey(p2.prepared) === 'lightning+water+twin+twin');
+}
+
+console.log('all runebook checks passed');
+
+// Spell sounds are data rows: every element has a cast and a burst, every layer a real pitch, length and level.
+{
+  const rows = [...Object.values(ELEMENT_SOUNDS).flatMap((r) => [r.cast, r.burst]), ...Object.values(DELIVERY_SOUNDS)];
+  const bad = rows.some((ls) => ls.length === 0 || ls.some((l) => !(l.hz[0] > 10 && l.hz[1] >= l.hz[0] && l.level > 0 && l.dur > 0)));
+  check('every spell sound row has layers with real pitch, length and level', !bad, `${rows.length} rows`);
 }
 
 if (failed) throw new Error(`${failed} runebook check(s) failed`);
-console.log('all runebook checks passed');

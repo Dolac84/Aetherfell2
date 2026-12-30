@@ -3,7 +3,10 @@ import { applyToEntity } from './entityEffects';
 import { applyToSpot, mendWear, touchesMatter } from './spotEffects';
 import { settleTemperatures } from './temperature';
 import { touchBodies } from './touch';
-import { thingDef } from '../../content';
+import { throwVoice } from './voice';
+import { bearIce } from './iceLoad';
+import { bodyOf } from '../../content';
+import { shoveHulls } from '../shoved';
 
 
 /**
@@ -19,12 +22,16 @@ import { thingDef } from '../../content';
 export const effectsSystem: SimSystem = (ctx: SimContext) => {
   const { state } = ctx;
   touchBodies(ctx);
+  bearIce(ctx);
   // Applying effects can cause more (a barrel bursts into oil, a dying torch drops its flame).
   // Run a few rounds so chains land this tick; anything left over waits for the next one.
   for (let round = 0; round < 4 && state.queues.effects.length > 0; round++) {
     const list = state.queues.effects;
     state.queues.effects = [];
-    for (const r of list) apply(ctx, r);
+    for (const r of list) {
+      apply(ctx, r);
+      shoveHulls(ctx, r);
+    }
   }
   settleTemperatures(ctx);
   mendWear(ctx);
@@ -32,6 +39,7 @@ export const effectsSystem: SimSystem = (ctx: SimContext) => {
 
 function apply(ctx: SimContext, r: EffectRequest): void {
   const t = r.target;
+  throwVoice(ctx, r);
   if (t.kind === 'entity') {
     const e = ctx.state.entities.get(t.id);
     if (e) applyToEntity(ctx, e, r);
@@ -50,6 +58,9 @@ function apply(ctx: SimContext, r: EffectRequest): void {
           const dx = cx + i + 0.5 - t.x;
           const dy = cy + j + 0.5 - t.y;
           if (dx * dx + dy * dy > rad * rad + 0.5) continue;
+          // A ball up on a roof or a tower top does not reach the ground below that roof.
+          const top = ctx.state.volume.topAt(cx + i + 0.5, cy + j + 0.5);
+          if (top > ctx.tiles.ground(cx + i + 0.5, cy + j + 0.5) + rad && t.z >= top - 0.5) continue;
           applyToSpot(ctx, cx + i, cy + j, GROUND_Z, r);
         }
       }
@@ -79,8 +90,8 @@ function apply(ctx: SimContext, r: EffectRequest): void {
       }
     }
     for (const o of ctx.query.near(t.x, t.y, rad + 0.6)) {
-      if (Math.hypot(o.pos.x - t.x, o.pos.y - t.y) > rad + thingDef(ctx.content, o.def).body.radius) continue;
-      if (t.z < o.z - rad - 0.5 || t.z > o.z + thingDef(ctx.content, o.def).body.height + rad) continue;
+      if (Math.hypot(o.pos.x - t.x, o.pos.y - t.y) > rad + bodyOf(ctx.content, ctx.state.tick, o).radius) continue;
+      if (t.z < o.z - rad - 0.5 || t.z > o.z + bodyOf(ctx.content, ctx.state.tick, o).height + rad) continue;
       applyToEntity(ctx, o, r);
     }
   }

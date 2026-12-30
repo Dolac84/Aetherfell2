@@ -1,12 +1,12 @@
-// Party: townsfolk join for a fee, follow and fight with the travellers, and carry and wear what they are given (ground and 3D floor).
+// Party: townsfolk join for a wage, are paid at dawn and go home unpaid, follow and fight with the travellers, and carry and wear what they are given (ground and 3D floor).
 import { CUBE, STONE, check, failures, run, world } from './matterKit';
 import { spawner } from './smokeKit';
 import { CONTENT, thingDef } from '../src/content';
+import { tileCode } from '../src/content/tiles';
 import type { Entity } from '../src/types';
-import { addItem, bagOf, countItem } from '../src/types';
+import { HAND_SLOT, addItem, bagOf, countItem, removeItem } from '../src/types';
 
 const coin = CONTENT.rules.currency;
-const fee = CONTENT.rules.hireFee;
 const wears = thingDef(CONTENT, 'villager').wears ?? [];
 const armour = Object.entries(CONTENT.items).find(([, d]) => d.armour && wears.includes(d.armour.region))?.[0] ?? '';
 
@@ -37,12 +37,36 @@ for (const raised of [false, true]) {
   };
 
   bagOf(me).splice(0, bagOf(me).length);
-  addItem(bagOf(me), coin, fee - 1);
   talk('hire');
-  check(`without the fee they will not join${where}`, v.faction !== me.faction && countItem(bagOf(me), coin) === fee - 1);
-  addItem(bagOf(me), coin, 1);
+  check(`without the fee they will not join${where}`, v.faction !== me.faction);
+  addItem(bagOf(me), coin, 500);
   talk('hire');
-  check(`for the fee a townsperson joins the party${where}`, v.faction === me.faction && countItem(bagOf(me), coin) === 0, v.faction);
+  const fee = 500 - countItem(bagOf(me), coin);
+  const wage = v.npc?.hired?.wage ?? 0;
+  check(`for a few days' wage a townsperson joins the party${where}`, v.faction === me.faction && fee > 0 && wage > 0 && v.npc?.hired?.by === me.player?.peerId, `${v.faction} fee ${fee} wage ${wage}`);
+  // A skilled hand asks more than a raw one.
+  const raw = wage;
+  for (const sk of Object.values(v.actor?.sheet.skills ?? {})) sk.level += 2;
+  talk('gear');
+  check(`a hand's wage stays as agreed when hired${where}`, (v.npc?.hired?.wage ?? 0) === raw);
+  // Each dawn the wage leaves your purse.
+  const purse = countItem(bagOf(me), coin);
+  s.weather.day += 1;
+  calm(21);
+  check(`a hand is paid a day's wage at dawn${where}`, countItem(bagOf(me), coin) === purse - wage, `${purse} -> ${countItem(bagOf(me), coin)} (wage ${wage})`);
+  // One traveller can lead only a few.
+  const more: Entity[] = [];
+  for (let i = 0; i < CONTENT.rules.hire.most + 1; i++) {
+    const o = spawn('villager', me.pos.x - 1.5 - i, me.pos.y + 1, { ...at, npc: { name: `Hand${i}`, role: 'farmer', home: { x: me.pos.x, y: me.pos.y }, haunts: {}, locationId: 999, questId: null, stock: [] } });
+    s.queues.use.push({ player: me.id, tileX: 0, tileY: 0, z: 0, entity: o.id });
+    run(sim, 1);
+    const k = me.player?.dialogue?.options.findIndex((op) => op.action === 'hire') ?? -1;
+    run(sim, 1, () => ({ choice: k }));
+    more.push(o);
+  }
+  const led = [v, ...more].filter((o) => o.faction === me.faction).length;
+  check(`a traveller leads only so many hands${where}`, led === CONTENT.rules.hire.most, `${led} led, most ${CONTENT.rules.hire.most}`);
+  for (const o of more) s.entities.delete(o.id);
 
   // Gear: a piece from your bag goes onto them; bread goes into their bag and back out.
   addItem(bagOf(me), armour, 1);
@@ -62,6 +86,8 @@ for (const raised of [false, true]) {
   check(`a party member follows the traveller${where}`, d < 6 && (!raised || v.z > me.z - 0.5), `${d.toFixed(1)} m behind, z ${v.z.toFixed(1)}`);
 
   // Fight: a wolf coming at the party is set upon.
+  // Open ground for the fight: a wolf set down inside a tree or bush cannot move at all.
+  for (let j = -2; j <= 6; j++) for (let i = -2; i <= 9; i++) if (sim.tiles.blocked(me.pos.x + i, me.pos.y + j)) sim.tiles.setKind(Math.floor(me.pos.x + i), Math.floor(me.pos.y + j), CONTENT.tileIds.grass ?? 0);
   const w = spawn('wolf', me.pos.x + 6, me.pos.y + 3, { ...at, z: me.z, prevZ: me.z });
   let fought = false;
   for (let t = 0; t < 60 && !fought; t++) {
@@ -72,6 +98,8 @@ for (const raised of [false, true]) {
   s.entities.delete(w.id);
 
   // No friendly fire: a blast, a bolt of fire or a club from your side leaves a party member (and you) unhurt.
+  // Bare earth underfoot: grass the blast sets alight would rightly burn them, and that is not friendly fire.
+  for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) sim.tiles.setKind(Math.floor(v.pos.x) + i, Math.floor(v.pos.y) + j, tileCode('road'));
   const hp = v.hp;
   const myHp = me.hp;
   s.queues.effects.push({ target: { kind: 'area', x: v.pos.x, y: v.pos.y, z: v.z, radius: 3 }, effects: [{ type: 'damage', amount: 30, kind: 'fire' }, { type: 'heat', amount: 50 }, { type: 'push', force: 8 }], source: me.id, from: { x: me.pos.x, y: me.pos.y }, exclude: me.id });
@@ -91,6 +119,64 @@ for (const raised of [false, true]) {
   me.pos.y = me.prev.y = v.pos.y;
   talk('dismiss');
   check(`a party member can be let go${where}`, v.faction === CONTENT.rules.factions.folk, v.faction);
+
+  // What a hand came with goes home with them: out of your bag if you have it, as theft if you sold it; what broke is nobody's fault.
+  if (v.actor) v.actor.weapon = 'gear:sword:iron:common';
+  addItem(bagOf(me), coin, 500);
+  const strip = (): void => {
+    run(sim, 1, () => ({ wear: { do: 'remove', region: HAND_SLOT, on: v.id } }));
+    run(sim, 1, () => ({ stow: { entity: v.id, item: 'gear:sword:iron:common', put: false } }));
+  };
+  const parts = (): boolean => {
+    s.queues.use.push({ player: me.id, tileX: 0, tileY: 0, z: 0, entity: v.id });
+    run(sim, 1);
+    const i = me.player?.dialogue?.options.findIndex((o) => o.action === 'dismiss') ?? -1;
+    return run(sim, 1, () => ({ choice: i })).some((ev) => ev.type === 'took' && ev.entity === me.id);
+  };
+  v.site = 999;
+  talk('hire');
+  strip();
+  const had = countItem(bagOf(me), 'gear:sword:iron:common') === 1 && !v.actor?.weapon;
+  check(`a hand let go takes their own sword back from you${where}`, had && !parts() && v.actor?.weapon === 'gear:sword:iron:common' && countItem(bagOf(me), 'gear:sword:iron:common') === 0, `${had} ${v.actor?.weapon}`);
+  talk('hire');
+  strip();
+  removeItem(bagOf(me), 'gear:sword:iron:common', 1);
+  check(`a hand let go whose sword you sold calls it theft${where}`, parts());
+  if (v.actor) v.actor.weapon = 'gear:sword:iron:common';
+  talk('hire');
+  if (v.actor) v.actor.weapon = null;
+  check(`a hand whose sword broke blames nobody${where}`, !parts() && v.faction === CONTENT.rules.factions.folk);
+
+  // Unpaid, a hand grumbles and then goes home, and the story of it goes with them.
+  addItem(bagOf(me), coin, 500);
+  talk('hire');
+  bagOf(me).splice(0, bagOf(me).length);
+  let grumbled = false;
+  for (let d = 0; d < CONTENT.rules.hire.unpaid; d++) {
+    s.weather.day += 1;
+    for (const ev of run(sim, 21)) grumbled ||= ev.type === 'say' && ev.speaker === v.id;
+  }
+  check(`an unpaid hand grumbles, then leaves the party${where}`, grumbled && v.faction === CONTENT.rules.factions.folk && !v.npc?.hired, v.faction);
+  check(`they carry home the news that they were not paid${where}`, (v.ai?.news ?? []).some((n) => n.did === 'unpaid' && n.doer === me.id), JSON.stringify(v.ai?.news?.map((n) => n.did)));
+}
+
+// Two travellers in the underworld: the one who stays down too long comes to beside the friend still standing, not at
+// the surface waking spot (which down here is somewhere in the rock).
+{
+  const { sim, me } = world();
+  const s = sim.state;
+  sim.enqueue({ type: 'join', playerId: 'friend', name: 'Ada' });
+  run(sim, 1);
+  s.queues.travel.push({ to: 'underworld', x: me.pos.x + 600, y: me.pos.y + 600, by: me.id });
+  run(sim, 2);
+  const friend = s.entities.get(s.players['friend'] ?? -1);
+  me.hp = 1;
+  s.queues.effects.push({ target: { kind: 'entity', id: me.id }, effects: [{ type: 'damage', amount: 50, kind: 'blunt' }], source: null, from: null });
+  run(sim, 1);
+  const wasDown = (me.player?.downed ?? 0) > 0;
+  for (let i = 0; i < 20 * 31 && (me.player?.downed ?? 0) > 0; i++) run(sim, 1);
+  const gap = friend ? Math.hypot(friend.pos.x - me.pos.x, friend.pos.y - me.pos.y) : Infinity;
+  check('a traveller down too long in the underworld comes to beside a friend still standing', s.realm === 'underworld' && wasDown && (me.player?.downed ?? 1) === 0 && gap < 3 && Math.abs((friend?.z ?? 0) - me.z) < 1, `${s.realm} down ${wasDown} gap ${gap.toFixed(1)} m`);
 }
 
 console.log(failures() === 0 ? 'partySmoke: all passed' : `partySmoke: ${failures()} failed`);

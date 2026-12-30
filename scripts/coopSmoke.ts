@@ -7,7 +7,7 @@ import { REGION_SIZE, siteInRegion } from '../src/sim/world/sites';
 import { SharedLogTracker, applySharedLog, cleanFriendId, cleanInput, isGuestMessage, snapshotFor } from '../src/net/messages';
 import { GuestView } from '../src/net/prediction';
 import type { InputQueues } from '../src/sim/inputQueue';
-import type { EntitySnapshot } from '../src/types';
+import type { EntitySnapshot, ItemDef } from '../src/types';
 import type { Entity, InputSnapshot } from '../src/types';
 import { CHUNK_SIZE, Tile, emptyInput, packKey } from '../src/types';
 
@@ -45,33 +45,35 @@ function tick(sim: Simulation, friend: Partial<InputSnapshot>[] = []): void {
 
 // A friend's single press, then silence on the line: used once, not every tick.
 {
+  // These checks count presses, so they use a tonic drunk at once (drinking takes time in play: rules.items.channel).
+  (CONTENT.items as Record<string, ItemDef>).quickTonic = { ...CONTENT.items.manaTonic!, channel: 0 };
   const sim = party();
   const f = player(sim, 'friend');
-  f.actor?.inventory.push({ id: 'manaTonic', count: 10 });
-  const before = count(f, 'manaTonic');
-  tick(sim, [{ seq: 1, useItem: 'manaTonic' }]);
+  f.actor?.inventory.push({ id: 'quickTonic', count: 10 });
+  const before = count(f, 'quickTonic');
+  tick(sim, [{ seq: 1, useItem: 'quickTonic' }]);
   for (let i = 0; i < 10; i++) tick(sim);
-  check('a friend\'s press with no more messages is used once', count(f, 'manaTonic') === before - 1, `${before} → ${count(f, 'manaTonic')}`);
+  check('a friend\'s press with no more messages is used once', count(f, 'quickTonic') === before - 1, `${before} → ${count(f, 'quickTonic')}`);
 
   // Two presses arriving in the same tick: both happen (one per tick), none lost.
-  tick(sim, [{ seq: 2, useItem: 'manaTonic' }, { seq: 3, useItem: 'manaTonic' }]);
+  tick(sim, [{ seq: 2, useItem: 'quickTonic' }, { seq: 3, useItem: 'quickTonic' }]);
   tick(sim);
   tick(sim);
-  check('two presses arriving together both happen', count(f, 'manaTonic') === before - 3, `left ${count(f, 'manaTonic')}`);
+  check('two presses arriving together both happen', count(f, 'quickTonic') === before - 3, `left ${count(f, 'quickTonic')}`);
 
   // The same message twice, and an old one arriving late: ignored.
-  tick(sim, [{ seq: 4, useItem: 'manaTonic' }, { seq: 4, useItem: 'manaTonic' }]);
-  tick(sim, [{ seq: 3, useItem: 'manaTonic' }]);
+  tick(sim, [{ seq: 4, useItem: 'quickTonic' }, { seq: 4, useItem: 'quickTonic' }]);
+  tick(sim, [{ seq: 3, useItem: 'quickTonic' }]);
   tick(sim);
-  check('a repeated or late message is not played again', count(f, 'manaTonic') === before - 4, `left ${count(f, 'manaTonic')}`);
+  check('a repeated or late message is not played again', count(f, 'quickTonic') === before - 4, `left ${count(f, 'quickTonic')}`);
 
   // A press that went the slow, sure road and arrives after newer movement still happens, once.
   tick(sim, [{ seq: 41 }]);
-  tick(sim, [{ seq: 40, useItem: 'manaTonic' }]);
+  tick(sim, [{ seq: 40, useItem: 'quickTonic' }]);
   tick(sim);
-  tick(sim, [{ seq: 40, useItem: 'manaTonic' }]);
+  tick(sim, [{ seq: 40, useItem: 'quickTonic' }]);
   tick(sim);
-  check('a late press still happens, once', count(f, 'manaTonic') === before - 5, `left ${count(f, 'manaTonic')}`);
+  check('a late press still happens, once', count(f, 'quickTonic') === before - 5, `left ${count(f, 'quickTonic')}`);
 
   // Walking keeps going between messages (held keys carry on), presses do not.
   const x0 = f.pos.x;
@@ -83,10 +85,10 @@ function tick(sim: Simulation, friend: Partial<InputSnapshot>[] = []): void {
 
   // A burst after a stall: the friend catches up within a few ticks, and every press still happens.
   const burst: Partial<InputSnapshot>[] = [];
-  for (let s = 46; s < 56; s++) burst.push({ seq: s, forward: 0, useItem: s === 48 || s === 52 ? 'manaTonic' : null });
+  for (let s = 46; s < 56; s++) burst.push({ seq: s, forward: 0, useItem: s === 48 || s === 52 ? 'quickTonic' : null });
   tick(sim, burst);
   for (let i = 0; i < 12; i++) tick(sim);
-  check('a burst of inputs keeps every press', count(f, 'manaTonic') === before - 7, `left ${count(f, 'manaTonic')}`);
+  check('a burst of inputs keeps every press', count(f, 'quickTonic') === before - 7, `left ${count(f, 'quickTonic')}`);
   const waiting = (sim as unknown as { inputs: InputQueues }).inputs.waiting('friend');
   check('a burst of inputs is caught up on', waiting === 0, `${waiting} still waiting`);
 }
@@ -311,6 +313,13 @@ function tick(sim: Simulation, friend: Partial<InputSnapshot>[] = []): void {
   const changed = sim.state.chunks.has(packKey(Math.floor((30 * CHUNK_SIZE * 3) / CHUNK_SIZE), 0));
   check('a friend\'s far untouched land is forgotten', sim.state.chunks.size < before, `${before} → ${sim.state.chunks.size}`);
   check('changed land is kept', changed);
+  // Blood (and puddles) dry away; ground with nothing else changed is the seed's again, so it is let go too.
+  const far = (n: number) => sim.state.chunks.has(packKey(Math.floor((n * CHUNK_SIZE * 3) / CHUNK_SIZE), 0));
+  sim.tiles.setShown('blood', 31 * CHUNK_SIZE * 3, 5, 200);
+  sim.tiles.setShown('blood', 32 * CHUNK_SIZE * 3, 5, 200);
+  sim.tiles.setShown('blood', 32 * CHUNK_SIZE * 3, 5, 0);
+  sim.trimAround(0, 0);
+  check('far ground whose blood has dried is forgotten, ground still bloodied is kept', !far(32) && far(31) && far(30));
 }
 
 
@@ -362,7 +371,52 @@ function tick(sim: Simulation, friend: Partial<InputSnapshot>[] = []): void {
   check('the host moved the guest the same way', walked > 5, `${walked.toFixed(1)} m`);
   check('corrections while walking on a laggy line are small nudges', biggestFix < 0.35, `largest ${biggestFix.toFixed(2)} m`);
   check('after stopping, the guest is exactly where the host has them', !!g && Math.hypot(g.pos.x - hf.pos.x, g.pos.y - hf.pos.y) < 0.05, g ? `${Math.hypot(g.pos.x - hf.pos.x, g.pos.y - hf.pos.y).toFixed(3)} m apart` : 'missing');
+  const swingSeq = ++seq;
+  const charged = view.tick(guest, 'friend', { ...emptyInput(swingSeq, 0.7), attack: true });
+  const ga = guest.state.entities.get(gid)?.actor;
+  check('a guest\'s own blow winds up on the very tick they press, and is heard at once', !!ga?.charge && charged.some((e) => e.type === 'charge'), `charge ${!!ga?.charge}, heard ${charged.map((e) => e.type).join(',')}`);
+  view.tick(guest, 'friend', { ...emptyInput(++seq, 0.7), attack: false });
+  check('letting go swings at once', !!guest.state.entities.get(gid)?.actor?.swing);
   check('an older update arriving late is ignored', !view.adopt(guest, 'friend', { tick: 1, entities: [], weather: guest.state.weather, players: guest.state.players }));
+}
+
+// A guest mashing the attack button on a laggy line: their chained blows show at once and are the very blows the host swings.
+{
+  const host = party(9191);
+  for (let i = 0; i < 20; i++) tick(host);
+  const guest = Simulation.fromSave(host.save());
+  if (!guest) throw new Error('no guest copy');
+  const view = new GuestView();
+  const LAG = 3;
+  const toHost: { at: number; input: InputSnapshot }[] = [];
+  const toGuest: { at: number; snap: EntitySnapshot }[] = [];
+  const fid = player(host, 'friend').id;
+  const gid = guest.state.players['friend'] ?? -1;
+  const hostSwings: number[] = [];
+  const shownSwings: number[] = [];
+  let chainedShown = 0;
+  let seq = 0;
+  for (let t = 0; t < 90; t++) {
+    const input: InputSnapshot = { ...emptyInput(++seq, 0.7), attack: t < 60 && t % 3 === 0 };
+    for (const ev of view.tick(guest, 'friend', input)) if (ev.type === 'swing' && ev.entity === gid) {
+      shownSwings.push(t);
+      if ((guest.state.entities.get(gid)?.actor?.swing?.chain ?? 0) > 0) chainedShown++;
+    }
+    toHost.push({ at: t + LAG, input });
+    while (toHost[0] && toHost[0].at <= t) {
+      const m = toHost.shift();
+      if (m) host.enqueue({ type: 'input', playerId: 'friend', input: m.input });
+    }
+    host.enqueue({ type: 'input', playerId: 'local', input: emptyInput(++hostSeq) });
+    for (const ev of host.step()) if (ev.type === 'swing' && ev.entity === fid) hostSwings.push(t);
+    if (t % 2 === 0) toGuest.push({ at: t + LAG, snap: JSON.parse(JSON.stringify(snapshotFor(host.state, 'friend', 220))) as EntitySnapshot });
+    while (toGuest[0] && toGuest[0].at <= t) {
+      const m = toGuest.shift();
+      if (m) view.adopt(guest, 'friend', m.snap);
+    }
+  }
+  check('a guest\'s chained blows show at once on their own screen', chainedShown >= 3, `${chainedShown} chained of ${shownSwings.length} shown`);
+  check('the host swings the guest\'s chain blow for blow, just later', hostSwings.length === shownSwings.length && hostSwings.every((t, i) => t - (shownSwings[i] as number) === LAG), `host ${hostSwings.join(',')} / shown ${shownSwings.join(',')}`);
 }
 
 // Each friend is sent only what is near them (plus every traveller); friends keep a lasting id.

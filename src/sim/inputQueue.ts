@@ -1,49 +1,29 @@
 // Each player's waiting inputs: taken in from two network roads, played one per tick, never repeated or lost.
-import type { InputSnapshot } from '../types';
-
+import { type InputSnapshot, PRESSES, PRESS_KEYS, hasPress } from '../types';
 
 /** More waiting inputs than this and the oldest are folded together. */
 export const MAX_WAITING_INPUTS = 3;
+/** Ticks over which a backlog is watched: this many in a row with inputs to spare, and the spare one is folded away (else a hitch of the host's leaves every key late for good). */
+const SPARE_FOR = 20;
+/** Inputs left waiting after a tick's own that uneven arrival may need. */
+const SPARE = 1;
 /** A friend who has fallen this far behind (about two seconds) loses the oldest inputs. */
 export const MAX_QUEUED_INPUTS = 40;
 
 /** Two inputs can become one when they do not both press the same kind of thing (two potions stay two). */
 export function canFold(a: InputSnapshot, b: InputSnapshot): boolean {
-  const both = (x: unknown, y: unknown): boolean => x !== null && x !== false && y !== null && y !== false;
-  return !(
-    both(a.jump, b.jump) || both(a.interact, b.interact) || both(a.grab, b.grab) || both(a.cast, b.cast) ||
-    both(a.prepare, b.prepare) || both(a.useItem, b.useItem) || both(a.dropItem, b.dropItem) ||
-    both(a.throwItem, b.throwItem) || both(a.throwHeld, b.throwHeld) || both(a.pickUp, b.pickUp) || both(a.wear, b.wear) || both(a.stow, b.stow) || both(a.choice, b.choice)
-  );
+  return !PRESS_KEYS.some((k) => a[k] !== PRESSES[k] && b[k] !== PRESSES[k]);
 }
 
 /** Last tick's input with every one-off press taken out: held keys and look direction carry on. */
 export function holdInput(i: InputSnapshot): InputSnapshot {
-  return { ...i, jump: false, interact: false, grab: false, cast: false, prepare: null, useItem: null, dropItem: null, throwItem: null, throwHeld: false, pickUp: null, wear: null, choice: null, stow: null };
-}
-
-export function hasPress(i: InputSnapshot): boolean {
-  return i.jump || i.interact || i.grab || i.cast || i.prepare !== null || i.useItem !== null || i.dropItem !== null || i.throwItem !== null || i.throwHeld || i.pickUp !== null || i.wear !== null || i.stow !== null || i.choice !== null;
+  return { ...i, ...PRESSES };
 }
 
 /** Two inputs as one: the later one's held keys and look, and every press from either. */
 export function foldInputs(a: InputSnapshot, b: InputSnapshot): InputSnapshot {
-  return {
-    ...b,
-    jump: a.jump || b.jump,
-    interact: a.interact || b.interact,
-    grab: a.grab || b.grab,
-    cast: a.cast || b.cast,
-    prepare: b.prepare ?? a.prepare,
-    useItem: b.useItem ?? a.useItem,
-    dropItem: b.dropItem ?? a.dropItem,
-    throwItem: b.throwItem ?? a.throwItem,
-    throwHeld: a.throwHeld || b.throwHeld,
-    pickUp: b.pickUp ?? a.pickUp,
-    wear: b.wear ?? a.wear,
-    stow: b.stow ?? a.stow,
-    choice: b.choice ?? a.choice,
-  };
+  const early = Object.fromEntries(PRESS_KEYS.filter((k) => b[k] === PRESSES[k]).map((k) => [k, a[k]])) as Partial<InputSnapshot>;
+  return { ...b, ...early };
 }
 
 /**
@@ -56,6 +36,8 @@ export class InputQueues {
   private seen = new Map<string, Set<number>>();
   /** Ticks in a row a player was kept walking with no input from them (see `play`). */
   private gaps = new Map<string, number>();
+  /** Ticks in a row more than SPARE inputs were left waiting, per player. */
+  private spare = new Map<string, number>();
   /** The newest input that really came from each player (played or not): its held keys are the freshest we know. */
   private latest = new Map<string, InputSnapshot>();
 
@@ -68,6 +50,7 @@ export class InputQueues {
     this.queues.delete(playerId);
     this.seen.delete(playerId);
     this.gaps.delete(playerId);
+    this.spare.delete(playerId);
     this.latest.delete(playerId);
   }
 
@@ -75,6 +58,7 @@ export class InputQueues {
     this.queues.clear();
     this.seen.clear();
     this.gaps.clear();
+    this.spare.clear();
     this.latest.clear();
   }
 
@@ -122,7 +106,10 @@ export class InputQueues {
       queue.unshift(...dropped.filter(hasPress));
     }
     let next = queue?.shift();
-    while (queue && next && queue.length > MAX_WAITING_INPUTS) {
+    const spare = (queue?.length ?? 0) > SPARE ? (this.spare.get(playerId) ?? 0) + 1 : 0;
+    this.spare.set(playerId, spare % SPARE_FOR);
+    const most = spare === SPARE_FOR ? Math.max(SPARE, (queue?.length ?? 0) - 1) : MAX_WAITING_INPUTS;
+    while (queue && next && queue.length > most) {
       const after = queue[0];
       if (!after || !canFold(next, after)) break;
       queue.shift();

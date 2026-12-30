@@ -1,25 +1,31 @@
 /**
- * Aetherfell 2 — the single place where everything is wired together:
+ * No Grave but the Road — the single place where everything is wired together:
  *   input → sim (or a replica of the host's sim when you are a guest) → net / audio / render.
  */
 import { InputSystem } from './input';
-import { CONTENT, itemDef } from './content';
-import { applySharedLog } from './net/messages';
-import { GuestView } from './net/prediction';
+import { CONTENT, hasTool, itemDef, recentSpells, soakAt } from './content';
 import type { UiAction } from './input';
-import { Simulation, createState, loadFromBrowser, saveToBrowser } from './sim';
+import { Simulation, createState, previewTraveller } from './sim';
+import { CoopPlay } from './mainCoop';
+import { Autosave, openSave, saveSlots } from './mainSave';
 import { NetSession } from './net';
 import { GameAudio } from './audio';
-import { Renderer, GameUI } from './render';
+import { Arrival, type Journey } from './arrival';
+import { GpuCard, Renderer, GameUI } from './render';
+import { RideTurn } from './render/rideTurn';
+import { SceneLook } from './render/sceneLook';
 import type { MenuAction } from './render';
 import { SettingsStore } from './settings';
 import { SettingsLink } from './settingsLink';
-import type { BodyRegionId, CheatValue, Command, EntitySnapshot, ItemId, RuneId, SimEvent, ThrowAim } from './types';
-import { startTicker } from './clock';
+import type { BodyRegionId, CheatValue, Command, InputSnapshot, ItemId, ItemStack, Making, SimEvent, SimState, ThrowAim } from './types';
+import { Spread, TickClock, startTicker } from './clock';
+import { JobPool } from './jobs/jobPool';
+import { groundMaker } from './jobs/groundMaker';
+import JobWorker from './jobs/jobWorker?worker&inline';
+import { soundWork } from './audio/music/soundBank';
 import { TICK_DT } from './types';
 
 const TICK_MS = TICK_DT * 1000;
-const SNAP_MS = TICK_MS * 2;
 
 const canvas = document.getElementById('screen');
 const uiRoot = document.getElementById('ui');
@@ -32,39 +38,74 @@ const settings = new SettingsStore();
 
 /** The world we draw. Solo/host: the real sim. Guest: a replica updated from the host. */
 let sim = new Simulation(createState(Math.floor(Math.random() * 1e9)));
-let renderer = new Renderer(canvas, sim.sampler, sim.tiles);
-let localPlayerId = 'local';
+// The far land and towns are built on other CPU cores (src/jobs), the same pool for every world loaded.
+const jobs = new JobPool(() => new JobWorker());
+// The orchestra's sounds are made there too, so a new instrument never costs a frame.
+soundWork.maker = (key, ask, done) => jobs.workers > 0 && (jobs.ask('sound', key, ask, 0, 0, done), true);
+/** The graphics card's canvas and its built shaders, kept for the life of the page: a new world only brings a new view. */
+const card = new GpuCard(canvas);
+let renderer = new Renderer(canvas, card, sim.sampler, sim.tiles, jobs);
+sim.tiles.maker = groundMaker(jobs, sim.state.seed);
 let running = false;
-let guestSnapAt = 0;
-net.timeout = CONTENT.rules.coop.timeout;
-/** When the world was last saved by itself (ms). */
-let autosavedAt = performance.now();
-
+/** Guest: the friend's world we asked for is here. */
+let arrived = false;
+net.coop = CONTENT.rules.coop;
+/** Co-op: our player, and each tick as host or guest (mainCoop.ts). */
+const play = new CoopPlay(sim, net, {
+  replaced: (next) => {
+    sim = next;
+    renderer.dispose();
+    renderer = new Renderer(canvas, card, sim.sampler, sim.tiles, jobs);
+    sim.tiles.maker = groundMaker(jobs, sim.state.seed);
+    settingsLink.apply();
+  },
+  react: (events) => react(events),
+  guestCheat: (c) => guestCheat(c),
+  joined: () => {
+    // From the title page the cover lifts once their world is seen (arrival.ts); a runner coming back to the party plays on.
+    if (!arrival.covered) running = true;
+    arrived = true;
+  },
+});
+window.addEventListener('click', (ev) => {
+  const b = ev.target instanceof Element ? ev.target.closest('button') : null;
+  // Wares are heard by what they are made of, and shutting a window by the window.
+  if (b && !b.disabled && !b.matches('.ware, [data-close]')) audio.hands('press');
+}, { capture: true });
 const ui = new GameUI(
   uiRoot,
   {
-    use: (id: ItemId) => input.queueUse(id),
-    drop: (id: ItemId) => input.queueDrop(id),
+    use: (id: ItemId) => {
+      if (itemDef(CONTENT, id)?.writes) audio.hands('paper');
+      input.queueUse(id);
+    },
+    hands: (act, item) => audio.hands(act, item),
+    drop: (id: ItemId) => {
+      audio.hands('lay', id);
+      input.queueDrop(id);
+    },
     throwItem: (aim: ThrowAim) => input.queueThrow(aim),
     pickUp: (entity: number) => input.queuePickUp(entity),
     wear: (id: ItemId, slot?: string, on?: number) => input.queueWear(id, slot, on),
     wearFrom: (entity: number) => input.queueWearFrom(entity),
     remove: (region: BodyRegionId, on?: number) => input.queueRemove(region, on),
     choose: (i: number) => input.queueChoice(i),
-    stow: (entity: number, item: ItemId, put: boolean) => input.queueStow(entity, item, put),
-    prepare: (runes: readonly RuneId[]) => {
-      input.queuePrepare(runes);
-      ui.toggle('escape');
-      void canvas?.requestPointerLock();
+    stow: (entity: number, item: ItemId, put: boolean) => {
+      audio.hands('lay', item);
+      input.queueStow(entity, item, put);
     },
-    menu: (a: MenuAction, name: string, code: string) => startGame(a, name, code),
+    barter: (give: ItemStack[], take: ItemStack[]) => input.queueBarter(give, take),
+    craft: (recipe: string) => input.queueCraft(recipe),
+    menu: (a: MenuAction, name: string, code: string, making?: Making) => startGame(a, name, code, making),
+    preview: (m: Making) => previewTraveller(CONTENT, m),
     cheat: (id: string, value: CheatValue) => requestCheat(id, value),
   },
-  () => sim.terrain,
-  hasSave(),
+  saveSlots(),
   settings,
 );
-input.mouse.wantsLock = () => running && !ui.blocking;
+/** A window needs the pointer, or Left Alt is held for it. */
+const pointerFree = (): boolean => ui.blocking || input.pointerHeld;
+input.mouse.wantsLock = () => running && !pointerFree();
 /** Escape while the mouse is captured frees it in the browser: treat that as "open the settings". */
 let unlockedAt = -1e9;
 input.mouse.onUnlock = () => {
@@ -73,20 +114,11 @@ input.mouse.onUnlock = () => {
   ui.toggle('settings');
 };
 
-function hasSave(): boolean {
-  try {
-    return localStorage.getItem('aetherfell2.save') !== null;
-  } catch {
-    return false;
-  }
+function startInto(state: SimState): void {
+  play.replace(new Simulation(state));
+  sim.parkPlayers();
 }
-
-function replaceSim(next: Simulation): void {
-  sim = next;
-  renderer.dispose();
-  renderer = new Renderer(canvas as HTMLCanvasElement, sim.sampler, sim.tiles);
-  settingsLink.apply();
-}
+const autosave = new Autosave(settings, () => (running && play.keepsSave ? play.wholeWorld() : null), (l) => ui.line(l));
 
 const settingsLink = new SettingsLink(settings, audio, input, ui, () => renderer);
 settingsLink.apply();
@@ -97,11 +129,11 @@ settingsLink.apply();
  */
 function requestCheat(cheat: string, value: CheatValue): void {
   if (!running) return;
-  if (net.status.role === 'guest') {
-    ui.line(net.sendCheat(cheat, value) ? 'Asked the host. If nothing happens, they have not allowed cheats for friends.' : 'Not connected to the host.');
+  if (play.net.status.role === 'guest') {
+    ui.line(play.net.sendCheat(cheat, value) ? 'Asked the host. If nothing happens, they have not allowed cheats for friends.' : 'Not connected to the host.');
     return;
   }
-  sim.enqueue({ type: 'cheat', playerId: localPlayerId, cheat, value });
+  sim.enqueue({ type: 'cheat', playerId: play.localPlayerId, cheat, value });
 }
 
 /** Host: a friend asked for a cheat. */
@@ -110,63 +142,80 @@ function guestCheat(c: Extract<Command, { type: 'cheat' }>): void {
 }
 
 function localEntityId(): number | null {
-  return sim.state.players[localPlayerId] ?? null;
+  return sim.state.players[play.localPlayerId] ?? null;
 }
 
-function startGame(action: MenuAction, name: string, code: string): void {
+/** Keys as the world gets them: none of the title page's or a window's. */
+const keys = (): InputSnapshot => {
+  const i = input.snapshot((ui.blocking && !input.dialogueOpen) || arrival.covered, ui.menuOpen || ui.settings.open || arrival.covered);
+  // Use, pressed while you look at a beam on the open map, takes you there rather than working what stands behind it.
+  const go = ui.mapOpen ? renderer.miniMap.aimed : null;
+  return i.interact && go !== null ? { ...i, interact: false, mapGo: go } : i;
+};
+
+const arrival = new Arrival({
+  graphics: () => ({ ...renderer.built, failed: renderer.failed }),
+  here: () => localEntityId() !== null && (play.net.status.role !== 'guest' || arrived),
+  step: () => play.tick(keys()),
+  settled: () => renderer.settled,
+  mayEnter: () => input.mouse.locked || (navigator.userActivation?.isActive ?? true),
+  refused: () => play.net.status.role === 'solo' && play.net.status.message !== '',
+  open: () => {
+    running = true;
+    autosave.restart();
+    audio.setWorldHeard(true);
+    ui.closeMenu();
+    if (!input.mouse.locked) input.mouse.capture();
+  },
+  back: () => {
+    running = !ui.menuOpen;
+    audio.setWorldHeard(running);
+  },
+});
+
+/** Steps under the cover: a new traveller's first second puts the folk and the ground round them there; a saved place has them. */
+const FIRST_STEPS = { fresh: 20, saved: 3 } as const;
+
+/** Puts the cover up and sets out; the world runs once it can be seen. */
+function setOut(j: Journey): void {
+  running = false;
+  audio.setWorldHeard(false);
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  if (ui.settings.open) ui.settings.toggle(false);
+  arrival.setOut(j);
+}
+for (const ev of ['keydown', 'click'] as const) window.addEventListener(ev, (e) => {
+  // Escape does not let a page take the mouse.
+  if (arrival.covered && !(e instanceof KeyboardEvent && e.key === 'Escape')) arrival.press();
+});
+
+function startGame(action: MenuAction, name: string, code: string, making?: Making): void {
+  if (arrival.covered || (action === 'join' && !code)) return;
   audio.start();
   if (action === 'join') {
-    if (!code) return;
-    net.join(code, name, {
-      welcome: (playerId, save) => {
-        const s = Simulation.fromSave(save);
-        if (!s) return;
-        localPlayerId = playerId;
-        view.reset();
-        replaceSim(s);
-        running = true;
-      },
-      shared: (log) => applySharedLog(sim.state, log),
-      snapshot: (snap) => applySnapshot(snap),
-      events: (events) => {
-        for (const e of events) {
-          if (e.type === 'realmChanged') sim.followRealm(e.realm);
-          else if (e.type === 'tileChanged') sim.tiles.setCell(e.x, e.y, e.cell);
-          else if (e.type === 'volumeChanged') sim.state.volume.importBrick(e.brick);
-        }
-        react(events);
-      },
-    });
-    ui.closeMenu();
-    void canvas?.requestPointerLock();
+    arrived = false;
+    setOut({ friend: true, steps: 0, begin: () => (play.join(code, name, making), true) });
     return;
   }
-  if (action === 'continue') {
-    const s = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
-    if (s) {
-      replaceSim(new Simulation(s));
-      sim.parkPlayers();
-    }
-  }
-  localPlayerId = 'local';
-  autosavedAt = performance.now();
-  sim.enqueue({ type: 'join', playerId: 'local', name });
-  if (action === 'host') net.startHost((c) => sim.enqueue(c), () => sim.save(), guestCheat);
-  running = true;
-  ui.closeMenu();
-  void canvas?.requestPointerLock();
-}
-
-/** Guest: adopt the host's entities (and replay our own unanswered inputs on top). */
-function applySnapshot(snap: EntitySnapshot): void {
-  if (view.adopt(sim, localPlayerId, snap)) guestSnapAt = performance.now();
+  setOut({
+    steps: action === 'continue' ? FIRST_STEPS.saved : FIRST_STEPS.fresh,
+    begin: () => {
+      // A missing or damaged save keeps the player on the menu, told why, never in a fresh world they did not ask for.
+      if (action === 'continue' && !openSave(startInto, (l) => ui.line(l))) return false;
+      play.play(name, making, false);
+      return true;
+    },
+    opened: () => {
+      if (action === 'host') play.openGates();
+    },
+  });
 }
 
 function react(events: SimEvent[]): void {
   const me = localEntityId();
   for (const e of events) {
     renderer.onEvent(e, sim.state, me);
-    audio.onEvent(e, sim.state, me);
+    if (running) audio.onEvent(e, sim.state, me);
     ui.onEvent(e, me, sim.state);
   }
 }
@@ -174,20 +223,23 @@ function react(events: SimEvent[]): void {
 function handleUi(actions: UiAction[]): void {
   for (const a of actions) {
     if (a === 'save') {
-      if (net.status.role === 'guest') ui.line('Only the host can save the world.');
-      else ui.line(saveToBrowser(sim.state) ? 'World saved.' : 'Could not save.');
+      if (!play.keepsSave) ui.line('Only the host can save the world.');
+      else autosave.save(play.wholeWorld());
     } else if (a === 'load') {
-      if (net.status.role !== 'solo') {
+      if (play.net.status.role !== 'solo') {
         ui.line('Loading is only possible in solo play.');
         continue;
       }
-      const s = loadFromBrowser((seed, cx, cy, realm) => Simulation.regenChunk(seed, cx, cy, realm), () => Simulation.newVolume());
-      if (s) {
-        replaceSim(new Simulation(s));
-        sim.parkPlayers();
-        sim.enqueue({ type: 'join', playerId: localPlayerId, name: 'Wanderer' });
-        ui.line('World loaded.');
-      } else ui.line('No save found.');
+      setOut({
+        steps: FIRST_STEPS.saved,
+        begin: () => {
+          if (!openSave(startInto, (l) => ui.line(l))) return false;
+          sim.enqueue({ type: 'join', playerId: play.localPlayerId, name: 'Wanderer' });
+          return true;
+        },
+        opened: () => ui.line('World loaded.'),
+      });
+      return;
     } else if (a === 'host') {
       // reserved
     } else if (a === 'debug') {
@@ -196,67 +248,42 @@ function handleUi(actions: UiAction[]): void {
     } else if (a === 'escape' && performance.now() - unlockedAt < 400) {
       // This Escape already freed the mouse and opened the settings (see below).
     } else {
+      // The map comes out of the runebook: with none there is nothing to open.
+      if (a === 'map' && !ui.mapOpen && !input.runebook()) continue;
       ui.toggle(a);
-      if (ui.blocking) input.mouse.release();
     }
   }
 }
 
-/** Solo or host: save now and then, as the settings ask (never as a guest: the world is the host's). */
-function autosave(now: number): void {
-  if (!running || net.status.role === 'guest') return;
-  const minutes = Number(settings.str('autosave')) || 0;
-  if (minutes <= 0 || now - autosavedAt < minutes * 60_000) return;
-  autosavedAt = now;
-  if (saveToBrowser(sim.state)) ui.line('World saved.');
-  else ui.line('Could not save the world (browser storage may be full).');
-}
-// Closing or hiding the game saves too, so a closed tab never loses the session.
-window.addEventListener('pagehide', () => {
-  if (running && net.status.role !== 'guest' && (Number(settings.str('autosave')) || 0) > 0) saveToBrowser(sim.state);
-});
-
 let last = performance.now();
-let acc = 0;
 let fps = 60;
-/** The world's own clock: when it last advanced (ms), and when the latest tick ran (for smooth drawing). */
-let clockAt = performance.now();
-let tickedAt = performance.now();
-/** Guest: our own foreseen movement over the host's updates. */
-const view = new GuestView();
+/** The world's own clock: 50 ms steps by the real clock, and where a drawn frame falls between two of them. */
+const clock = new TickClock(TICK_MS, performance.now());
+/** The next step's thinking, done in the time frames leave over. */
+const spread = new Spread((more) => !running || play.ahead(more));
+const rideTurn = new RideTurn();
+const sceneLook = new SceneLook();
 
 /**
  * Advances the world in fixed 50 ms ticks by the real clock. Called by the background-proof ticker
  * and at the start of every drawn frame, so it neither waits for drawing nor stops in a hidden tab.
  * Solo/host: run the real sim. Guest: send the input and move ourselves straight away (predict).
  */
-function stepWorld(): void {
-  const now = performance.now();
-  const dtMs = Math.min(250, now - clockAt);
-  clockAt = now;
-  if (!running) return;
-  acc += dtMs;
-  let steps = 0;
-  while (acc >= TICK_MS && steps < 5) {
-    acc -= TICK_MS;
-    steps++;
-    tickedAt = now;
-    const snap = input.snapshot(ui.blocking && !input.dialogueOpen);
-    if (net.status.role === 'guest') {
-      net.sendInput(snap);
-      view.tick(sim, localPlayerId, snap);
-    } else {
-      sim.enqueue({ type: 'input', playerId: localPlayerId, input: snap });
-      const events = sim.step();
-      net.broadcast(sim.state, events);
-      react(events);
-    }
+function stepWorld(now = performance.now()): void {
+  // A frame runs only the steps due by its own time, so what it draws is never a step ahead of it.
+  const steps = clock.advance(now, running || arrival.waitedFor);
+  for (let i = 0; i < steps; i++) {
+    play.tick(keys());
+    spread.ran();
   }
-  if (acc > TICK_MS * 5) acc = 0;
+  // A party all lying down: the world runs on fast, every step a real one, as far as the frame's budget allows.
+  if (steps > 0 && play.restFast) {
+    const R = CONTENT.rules.rest;
+    const end = performance.now() + R.budget;
+    for (let n = steps; n < steps * R.speed && performance.now() < end && play.restFast; n++) play.tick(keys(), true);
+  }
 }
-startTicker(stepWorld);
-/** Guest: when we last forgot far-away land (ms). */
-let trimmedAt = 0;
+startTicker(() => stepWorld());
 
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -268,46 +295,79 @@ function frame(now: number): void {
     return id !== null && (sim.state.entities.get(id)?.player?.dialogue ?? null) !== null;
   })();
   const uiActions = input.poll();
+  const cover = arrival.frame(now);
   if (running) handleUi(uiActions);
+  ui.pointerHeld = input.pointerHeld;
+  if (running) input.mouse.follow(pointerFree());
+  if (running) input.turn(dt);
 
-  stepWorld();
+  stepWorld(now);
   if (running) {
-    autosave(now);
-    if (net.status.role === 'guest' && now - trimmedAt > 5000) {
-      trimmedAt = now;
-      const id = localEntityId();
-      const self = id !== null ? sim.state.entities.get(id) : undefined;
-      if (self) sim.trimAround(self.pos.x, self.pos.y);
-    }
+    autosave.tick(now);
+    play.frame(now);
   }
 
   const me = localEntityId();
   const meEntity = me !== null ? (sim.state.entities.get(me) ?? null) : null;
-  const guest = net.status.role === 'guest';
-  const sinceTick = Math.min(1, Math.max(0, (now - tickedAt) / TICK_MS));
-  const alpha = guest ? Math.min(1, (now - guestSnapAt) / SNAP_MS) : sinceTick;
+  const sinceTick = clock.alpha(now);
+  const alpha = sinceTick;
   const menuYaw = now * 0.00004;
-  renderer.render({ state: sim.state, tiles: sim.tiles, localId: me, alpha, selfAlpha: sinceTick, yaw: running ? input.mouse.yaw : menuYaw, pitch: running ? input.mouse.pitch : -0.05, dt });
-  audio.update(sim.state, sim.tiles, meEntity, dt);
+  if (running) {
+    input.mouse.yaw += rideTurn.follow(sim.state, me, alpha);
+    sceneLook.follow(sim.state, me, alpha, dt, input.mouse, renderer.options.fovDegrees);
+  }
+  ui.showCover(cover ?? (arrival.covered ? { kind: 'world' } : null), { ...renderer.built, failed: renderer.failed });
+  if (running && input.bookMap && ui.mapOpen) ui.toggle('map');
+  renderer.miniMap.open = ui.mapOpen;
+  renderer.render({ state: sim.state, tiles: sim.tiles, localId: me, alpha, selfAlpha: sinceTick, yaw: running ? input.mouse.yaw : menuYaw, pitch: running ? input.mouse.pitch : -0.05, dt, zoom: running ? sceneLook.zoom : 1, runes: running ? input.runeView() : null, pages: running ? input.pagesView() : null, bookMap: running && input.bookMap, bag: running ? ui.bagView() : null });
+  // The miniature folds away by itself when you walk off from where you opened it: the map key follows.
+  if (renderer.miniMap.folded) {
+    renderer.miniMap.folded = false;
+    if (ui.mapOpen) ui.toggle('map');
+  }
+  audio.readPages(running ? input.pagesView() : null);
+  input.pouring = running && renderer.miniMap.streaming;
+  audio.pourMap(running ? renderer.miniMap.pour : null, dt);
+  audio.readMap(running && input.bookMap, input.mouse.yaw, input.mouse.pitch);
+  audio.update(sim.state, sim.tiles, sim.matter, running ? meEntity : null, dt);
   const st = renderer.stats;
   ui.update({
     state: sim.state,
     local: meEntity,
-    net: net.status,
+    net: play.net.status,
     proj: renderer.lastProjection,
+    mapLabels: renderer.mapLabels,
+    bagPlace: renderer.bagPlace,
     quick: input.quick.slots,
     fps,
     debug: meEntity
-      ? `pos ${meEntity.pos.x.toFixed(1)}, ${meEntity.pos.y.toFixed(1)}  z ${meEntity.z.toFixed(1)}\ntick ${sim.state.tick}  entities ${sim.state.entities.size}\nchunks ${sim.state.chunks.size}  lod blocks ${renderer.lod.size}\nburning ${sim.state.burning.size}  wet ${sim.state.weather.wetness.toFixed(2)}\nframe ${st.totalMs.toFixed(1)}ms  gpu ${st.gpuMs.toFixed(1)}`
+      ? `pos ${meEntity.pos.x.toFixed(1)}, ${meEntity.pos.y.toFixed(1)}  z ${meEntity.z.toFixed(1)}\ntick ${sim.state.tick}  entities ${sim.state.entities.size}\nchunks ${sim.state.chunks.size}  lod blocks ${renderer.lod.size}\nburning ${sim.state.burning.size}  wet ${soakAt(sim.state.weather, meEntity.pos.x, meEntity.pos.y).toFixed(2)}\nframe ${st.totalMs.toFixed(1)}ms  gpu ${st.gpuMs.toFixed(1)}`
       : '',
   });
+  if (running) spread.frame(now);
   requestAnimationFrame(frame);
 }
 
 input.pickedItem = () => ui.pickedItem();
+input.recent = () => {
+  const id = localEntityId();
+  const sheet = id !== null ? sim.state.entities.get(id)?.actor?.sheet : undefined;
+  return sheet ? recentSpells(CONTENT, sheet) : [];
+};
+input.runebook = () => {
+  const id = localEntityId();
+  const me = id !== null ? sim.state.entities.get(id) : undefined;
+  if (!me?.actor) return null;
+  if (hasTool(CONTENT, me, 'runebook')) return me.actor.sheet.runes;
+  ui.toast('No runebook', 'you carry no book to open');
+  return null;
+};
+ui.spokenBy = (id) => audio.takeSpoken(id);
+input.onTalkKey = (k) => ui.talkKey(k);
+input.onQuickUse = (slot) => ui.quickUsed(slot);
 input.onQuickSet = (key, id) => ui.line(`Key ${key}: ${itemDef(CONTENT, id)?.name ?? id}`);
 
 // Expose a tiny handle for debugging in the console (read-only use).
-(window as unknown as { aetherfell: { sim: () => Simulation; input: InputSystem } }).aetherfell = { sim: () => sim, input };
+(window as unknown as { noGrave: { sim: () => Simulation; view: () => Renderer; input: InputSystem } }).noGrave = { sim: () => sim, view: () => renderer, input };
 
 requestAnimationFrame(frame);

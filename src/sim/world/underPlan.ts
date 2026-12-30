@@ -1,5 +1,6 @@
 import type { SiteLayout } from './sites';
-import { REGION_SIZE } from './sites';
+import { REGION_SIZE, siteInRegion } from './sites';
+import { type SiteShape, shapesNear } from './siteShape';
 import { CONTENT } from '../../content';
 import { landOf } from './terrain';
 
@@ -20,7 +21,8 @@ export interface Cavern {
   r: number;
   lo: number;
   hi: number;
-  site: SiteLayout;
+  /** Its streets' paint, read from the place's finished plan the first time ground in the cave is asked for. */
+  paint: () => SiteLayout['paint'];
   /** The place's own buildings stand in it, this far fallen. */
   ruin: number;
 }
@@ -70,11 +72,12 @@ export function regionPlan(seed: number, rx: number, ry: number): UnderPlan {
 }
 
 /** The places whose caverns or tunnels could reach region (rx, ry): two regions round it, as a megacity's cave is that wide. */
-function placesAround(seed: number, rx: number, ry: number): SiteLayout[] {
+function placesAround(seed: number, rx: number, ry: number): SiteShape[] {
   const land = landOf(seed);
-  const out: SiteLayout[] = [];
+  const out: SiteShape[] = [];
+  const probe = (x: number, y: number): number => land.rawGround(x, y, 3);
   for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    for (const s of land.sitesNear((rx + i) * REGION_SIZE, (ry + j) * REGION_SIZE)) if (!out.includes(s)) out.push(s);
+    for (const s of shapesNear(seed, (rx + i) * REGION_SIZE, (ry + j) * REGION_SIZE, probe)) if (!out.includes(s)) out.push(s);
   }
   return out;
 }
@@ -93,7 +96,7 @@ function buildPlan(seed: number, rx: number, ry: number): UnderPlan {
       const r = site.radius * u.cavern.size;
       const dx = Math.max(x0 - site.cx, 0, site.cx - (x0 + REGION_SIZE));
       const dy = Math.max(y0 - site.cy, 0, site.cy - (y0 + REGION_SIZE));
-      if (Math.hypot(dx, dy) < r * 1.2) plan.caverns.push({ cx: site.cx, cy: site.cy, r, lo: u.cavern.height[0], hi: u.cavern.height[1], site, ruin: u.ruin ?? 0 });
+      if (Math.hypot(dx, dy) < r * 1.2) plan.caverns.push({ cx: site.cx, cy: site.cy, r, lo: u.cavern.height[0], hi: u.cavern.height[1], paint: () => siteInRegion(seed, site.rx, site.ry, (x, y) => landOf(seed).rawGround(x, y, 3))?.paint, ruin: u.ruin ?? 0 });
     }
     // A great hall under the middle, a knot of tunnels round it.
     const ci = Math.floor(site.cx / PITCH);

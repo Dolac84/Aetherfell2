@@ -1,7 +1,8 @@
 // Holding on to a chain (an anchor's): touch one off the ground and you hold it; forward climbs the way you look, jump lets go
 import type { Entity, InputSnapshot, SimContext } from '../../types';
+import { handsOf } from '../../content';
 
-/** Metres a second up or down a chain. */
+/** Metres a second up or down a chain, hand over hand (half that with one). */
 const CLIMB = 2.6;
 /** How near the middle of your body a chain must pass to be caught. */
 const REACH = 0.7;
@@ -16,8 +17,8 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
   const p = e.player;
   if (!p) return false;
   const mid = { x: e.pos.x, y: e.pos.y, z: e.z + 0.9 };
-  let chain: { top: { x: number; y: number; z: number }; bot: { x: number; y: number; z: number } } | null = null;
-  for (const o of ctx.state.entities.values()) {
+  let chain: { top: { x: number; y: number; z: number }; bot: { x: number; y: number; z: number }; id: number } | null = null;
+  for (const o of ctx.query.tethered()) {
     const top = o.tether?.top;
     if (!top || o.dead || o.heldBy === e.id) continue;
     const bot = { x: o.pos.x, y: o.pos.y, z: o.z + 0.5 };
@@ -30,24 +31,27 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
     const l2 = vx * vx + vy * vy + vz * vz;
     const s = l2 > 0 ? Math.max(0, Math.min(1, ((mid.x - top.x) * vx + (mid.y - top.y) * vy + (mid.z - top.z) * vz) / l2)) : 0;
     if (Math.hypot(top.x + vx * s - mid.x, top.y + vy * s - mid.y, top.z + vz * s - mid.z) < REACH) {
-      chain = { top, bot };
+      chain = { top, bot, id: o.id };
       break;
     }
   }
-  if (!chain || (onGround && !p.climbing && input.forward <= 0.1)) {
+  if (!chain || handsOf(ctx.content, e) === 0 || (onGround && !p.climbing && input.forward <= 0.1)) {
     p.climbing = false;
+    delete e.clings;
     return false;
   }
   const cos = Math.cos(input.yaw);
   const sin = Math.sin(input.yaw);
   if (input.jump && p.climbing) {
     p.climbing = false;
+    delete e.clings;
     e.vel.x = -cos * 3;
     e.vel.y = -sin * 3;
     e.vz = 3;
     return false;
   }
   p.climbing = true;
+  e.clings = chain.id;
   p.gliding = false;
   const { top, bot } = chain;
   // Along the chain (however steep it hangs) toward its top, or its bottom while you look down.
@@ -55,7 +59,7 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
   const ly = top.y - bot.y;
   const lz = top.z - bot.z;
   const len = Math.hypot(lx, ly, lz) || 1;
-  const go = input.forward * (input.pitch < -0.35 ? -1 : 1) * CLIMB;
+  const go = input.forward * (input.pitch < -0.35 ? -1 : 1) * CLIMB * (handsOf(ctx.content, e) / 2);
   // Held to the chain where it passes nearest the middle of the body.
   const k = Math.max(0, Math.min(1, ((mid.x - bot.x) * lx + (mid.y - bot.y) * ly + (mid.z - bot.z) * lz) / (len * len)));
   const pull = (d: number): number => Math.max(-5, Math.min(5, (d / ctx.dt) * 0.3));
@@ -66,6 +70,7 @@ export function climbChain(ctx: SimContext, e: Entity, input: InputSnapshot, onG
   if (e.z + e.vz * ctx.dt > top.z) e.vz = Math.max(0, (top.z - e.z) / ctx.dt);
   if (onGround && e.vz <= 0) {
     p.climbing = false;
+    delete e.clings;
     return false;
   }
   // At the top, forward steps onto a floor ahead (the deck, or the beam the chain hangs from).

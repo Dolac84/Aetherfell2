@@ -1,1 +1,1 @@
-export { interactionSystem } from './interactionSystem';
+export { interactionSystem, useThings } from './interactionSystem';

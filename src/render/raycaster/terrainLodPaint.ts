@@ -31,6 +31,10 @@ export interface LodBlock {
   lift: Uint8Array;
   /** 0..255 fire glow from burning tiles. */
   glow: Uint8Array;
+  /** How the cell turns with the year: its ground's row of the year's picture + 16 x its trees' (gpu/gpuYear.ts). */
+  turn: Uint8Array;
+  /** The land's own warmth there, 0..1 (no season in it). */
+  heat: Float32Array;
   maxH: number;
   used: number;
   /** What the seed alone gives, kept so tile changes can be painted on and taken off again. */

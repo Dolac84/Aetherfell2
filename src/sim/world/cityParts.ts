@@ -1,27 +1,20 @@
-import { type CompassSide, type PlannedStructure, type StructureDef, type TileKind, houseGeometry, turnToward } from '../../types';
-import type { House, Pt, Rect } from './sites';
+// Shared parts of a city plan: wall piece sizes, the plan a city returns, and helpers to set buildings.
+import { type CompassSide, type DistrictDef, type PlannedStructure, type StructureDef, type TileKind, houseGeometry, turnToward } from '../../types';
+import type { GatherSpot, House, NamedRect, Pt, Rect, Signpost, StreetRun } from './sites';
 import { structureSize } from '../../content/structures';
+import { CONTENT } from '../../content';
 
 
 /**
- * Lays out a walled city as a plan of structures plus a function that paints its streets. Pure and
- * deterministic: everything comes from the seed, the region and the layout data (content/sites.ts),
- * so every machine plans the same city. Nothing here builds anything; the world system raises the
- * planned structures a few at a time (sim/world/worldSystem.ts).
- *
- * Shape: a rectangular wall (straight runs, towers at the corners and along it, a gate in the
- * middle of each side), a ring street just inside, main streets from the gates to a paved plaza,
- * side streets on a grid, and blocks between them filled by district. In the plaza stands the keep
- * (inside its own curtain wall) and landmarks such as the church.
+ * Shared parts of a city plan (sim/world/city.ts): wall piece sizes, the plan it returns, and helpers to set buildings.
+ * Pure and deterministic: everything comes from the seed, the region and the layout data (content/sites.ts).
  */
 
-/** Thickness of a wall run: three of stone and a row for the stairs on the inside. */
+/** Thickness of a wall run: merlons and a three-wide walkway (a run with a stair is one row deeper, inside). */
 export const WALL_D = 4;
 export const TOWER = 6;
 export const GATE_W = 9;
 export const GATE_D = 6;
-/** Where the ring street runs, in metres in from the wall's outer face (its middle). */
-export const RING_AT = 7;
 export const MAX_RUN = 14;
 
 export interface CityPlan {
@@ -30,11 +23,21 @@ export interface CityPlan {
   paint: (x: number, y: number) => TileKind | null;
   radius: number;
   square: { x: number; y: number };
+  /** The heart's plaza and each quarter's, as gathering places. */
+  gathers: GatherSpot[];
+  /** A common store at the edge of each of those plazas. */
+  stores: Pt[];
   /** Where the streets leave the gates: roads from the world meet the city here. */
   mouths: { x: number; y: number }[];
   /** The ground each ward covers (cells), and where its wall's gates open: for things that must fit round a city (water, ports). */
   footprint: Rect[];
   gates: Pt[];
+  /** A signpost on each ward's plaza, and every street run (for bridges). */
+  signs: Signpost[];
+  streets: StreetRun[];
+  districtAt: (x: number, y: number) => DistrictDef | undefined;
+  /** Open grounds among the houses (parks, commons, closes): their name and whole-cell box. */
+  grounds: NamedRect[];
 }
 
 export function planned(id: string, x: number, y: number, rot: number, w: number, d: number, seed: number): PlannedStructure {
@@ -73,24 +76,16 @@ export function weighted(w: Readonly<Record<string, number>>, roll: number): str
 }
 
 export const ROT_OUT: Record<CompassSide, number> = { n: 0, e: 1, s: 2, w: 3 };
-export const ROT_IN: Record<CompassSide, number> = { n: 2, e: 3, s: 0, w: 1 };
-
-/** A street line at `c`, `w` wide; a crooked one wanders up to `bend` metres off it (phase `ph`, wavelength from `f`). */
-export interface Line {
-  c: number;
-  w: number;
-  bend?: number;
-  ph?: number;
-  f?: number;
-}
-
-/** How far a crooked street has wandered off its line at `t` along it (whole metres, so its width never changes). */
-export function wander(q: Line, t: number): number {
-  if (!q.bend) return 0;
-  const f = q.f ?? 0.1;
-  const ph = q.ph ?? 0;
-  return Math.round(q.bend * (0.65 * Math.sin(t * f + ph) + 0.35 * Math.sin(t * f * 2.7 + ph * 1.9)));
-}
 
 /** Front normals: rot0 faces north (-y), rot1 east, rot2 south, rot3 west. */
 export const ROT_OUT_FACE: Record<CompassSide, number> = { n: 0, e: 1, s: 2, w: 3 };
+
+/** Does a house's door open onto land? The cell outside it and the next few metres out (where its steps come down) must be dry. Other forms pass. */
+export function doorOnLand(s: PlannedStructure, wet: (x: number, y: number) => boolean): boolean {
+  if (CONTENT.structures[s.id]?.form !== 'house') return true;
+  const g = houseGeometry(s.x, s.y, s.w, s.d, s.rot);
+  const dx = (g.out.x - g.in.x) / 2;
+  const dy = (g.out.y - g.in.y) / 2;
+  for (let k = 0; k <= 3; k++) if (wet(g.out.x + 0.5 + dx * k, g.out.y + 0.5 + dy * k)) return false;
+  return true;
+}

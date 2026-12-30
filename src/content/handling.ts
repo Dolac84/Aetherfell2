@@ -1,16 +1,22 @@
 // How a weapon handles, worked out: its damage kind's profile, its weight, then its own overrides (data in rules.combat.handling).
 import type { Content, Entity, Handling, HandlingDef, HandlingTune, ItemId, SwingDir, SwingFeel, ThingDef, WeaponStats } from '../types';
 import { SWING_DIRS } from '../types/input';
+import { rowAt } from './swingAngle';
 import { itemDef, itemWeapon, weaponStats } from './itemDefs';
 import { thingDef } from './helpers';
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-function apply(h: Handling, d: HandlingDef | undefined): void {
+const FEEL_KEYS = ['windup', 'swing', 'damage', 'knock', 'stamina'] as const;
+
+/** Writes data over `h`, noting every per-angle number it set in `said`. */
+function apply(h: Handling, d: HandlingDef | undefined, said: Set<string>): void {
   if (!d) return;
   for (const dir of SWING_DIRS) {
     const a = d.angles?.[dir];
-    if (a) Object.assign(h.angles[dir], a);
+    if (!a) continue;
+    Object.assign(h.angles[dir], a);
+    for (const k of Object.keys(a)) said.add(`${dir}.${k}`);
   }
   if (d.charge !== undefined) h.charge = d.charge;
   if (d.chargeDamage !== undefined) h.chargeDamage = d.chargeDamage;
@@ -30,7 +36,8 @@ export function handlingOf(c: Content, w: WeaponStats, kg?: number): Handling {
   const angles = {} as Record<SwingDir, SwingFeel>;
   for (const d of SWING_DIRS) angles[d] = feel();
   const h: Handling = { angles, charge: 1, chargeDamage: c.rules.combat.charge.damage, stamina: 1, hitstop: 1, hitstun: 1, thrown: 1 };
-  apply(h, r.kinds[w.kind]);
+  const said = new Set<string>();
+  apply(h, r.kinds[w.kind], said);
   // Weight: heavier = slower to charge and tiring, but lands with more impact; knockback (push) adds impact too.
   const over = clamp((kg ?? r.mid) - r.mid, -r.mid, 8);
   const slow = Math.pow(r.slow, over);
@@ -39,15 +46,30 @@ export function handlingOf(c: Content, w: WeaponStats, kg?: number): Handling {
   h.stamina *= slow;
   h.hitstop *= heft;
   h.hitstun *= heft;
-  apply(h, w.handling);
+  apply(h, w.handling, said);
+  // A diagonal data leaves out handles as the mix of the two ways beside it (its kind only when they share one).
+  const n = SWING_DIRS.length;
+  SWING_DIRS.forEach((d, i) => {
+    if (i % 2 === 0) return;
+    const p = h.angles[SWING_DIRS[(i + n - 1) % n] ?? d];
+    const q = h.angles[SWING_DIRS[(i + 1) % n] ?? d];
+    const f = h.angles[d];
+    for (const k of FEEL_KEYS) if (!said.has(`${d}.${k}`)) f[k] = (p[k] + q[k]) / 2;
+    if (!said.has(`${d}.kind`) && p.kind === q.kind && p.kind) f.kind = p.kind;
+  });
   for (const d of SWING_DIRS) h.angles[d].damage = Math.min(1, h.angles[d].damage);
   return h;
 }
 
-/** Ticks of winding up to a full charge with this handling and angle. */
-export function chargeTicks(c: Content, hd: Handling | null, dir: SwingDir): number {
+/** How a weapon handles at an analog swing angle (radians, see SwingDir): the two ways beside it, blended. */
+export function feelAt(hd: Handling, angle: number): SwingFeel {
+  return rowAt(hd.angles, angle);
+}
+
+/** Ticks of winding up to a full charge with this handling at this analog angle. */
+export function chargeTicks(c: Content, hd: Handling | null, angle: number): number {
   const ch = c.rules.combat.charge;
-  return ch.tap + Math.max(1, Math.round((ch.full - ch.tap) * (hd ? hd.charge * hd.angles[dir].windup : 1)));
+  return ch.tap + Math.max(1, Math.round((ch.full - ch.tap) * (hd ? hd.charge * feelAt(hd, angle).windup : 1)));
 }
 
 /** How whatever an actor swings handles (its held item, else its natural weapon). */

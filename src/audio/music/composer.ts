@@ -5,8 +5,27 @@
 import type { MeterId, StyleDef, StyleId } from './styles';
 import { METERS } from './styles';
 import type { Meter } from './styles';
-import type { Chord, ChordColor, ModeId } from './theory';
+import type { Chord, ModeId } from './theory';
 import { MODES, MusicRng, chordDegrees, euclid } from './theory';
+import type { MoodSignals } from './signals';
+import { harmonyMood, progression } from './harmony';
+import { FAMILY, KEY_MOVES, LIFT_MOVES } from './harmonyData';
+import { callIn, momentMoods } from './casting';
+import { twist } from './twists';
+import { Songbook, pickForm, writeMotif } from './melody';
+import type { MelodyForm } from './melodyData';
+import type { CadenceKind } from './harmonyData';
+import { orchestrate } from './orchestra';
+import type { TextureId } from './orchestraData';
+import type { InstrumentId } from './instruments';
+import { nextMeter, sectionTempo, timeFlavour, timePlan } from './time';
+import { GROOVES, grooveOn } from './grooves';
+import type { VibeNow } from './vibes';
+import { VIBE } from './vibesData';
+import { planRhythm } from './rhythm';
+import type { Rhythm } from './rhythm';
+import { pickTalk } from './talk';
+import type { Talk } from './talk';
 
 export type SectionKind = 'intro' | 'main' | 'lift' | 'break' | 'rest';
 
@@ -21,6 +40,8 @@ export interface MotifNote {
 export interface Section {
   style: StyleId;
   def: StyleDef;
+  /** The band before any twist: a mid-section turn starts over from it. */
+  core: StyleDef;
   kind: SectionKind;
   /** Tonic as a pitch class 0..11. */
   key: number;
@@ -29,146 +50,88 @@ export interface Section {
   tempo: number;
   meterId: MeterId;
   meter: Meter;
+  /** The section's own bar length in steps: the motif's half (bars in another meter keep its grid). */
+  span: number;
+  /** Bars in another meter (`time.ts`): stretched or pressed cadences, hemiolas, mixed meters. */
+  meterAt: (MeterId | null)[];
+  /** Tempo share at each bar's start, one past the end: rubato, ritardando, accelerando. */
+  tempoAt: number[];
+  /** The tempo jumped here by metric modulation: snap to it, don't glide. */
+  pivot: boolean;
+  /** Drum patterns for the bars in another meter. */
+  drumsFor: Partial<Record<MeterId, Map<number, number[]>>>;
   bars: number;
   /** Chord for each bar. */
   chordAt: Chord[];
   /** True on bars where a new chord starts. */
   chordStarts: boolean[];
+  /** A chord that takes over halfway through the bar (`harmony.ts`). */
+  halfAt: (Chord | null)[];
+  /** A degree the bass holds under the chords in these bars. */
+  pedalAt: (number | null)[];
   /** Two-bar melody phrase. */
   motif: MotifNote[];
-  /** Drum hit maps per layer index. */
-  drums: Map<number, boolean[]>;
+  /** How the melody builds each four bars from it (`melodyData.ts` FORMS). */
+  form: MelodyForm;
+  /** Who plays and who leads this section (`orchestraData.ts` TEXTURES). */
+  texture: TextureId;
+  /** A second instrument doubling the melody an octave up. */
+  double: InstrumentId | null;
+  /** The cadence each harmonic phrase closes on, on its last bar. */
+  ends: (CadenceKind | null)[];
+  /** Drum hits per layer index: a loudness per step, 0 = none (ghost notes are soft). */
+  drums: Map<number, number[]>;
   /** A rest with no music at all, only the world's own sounds. */
   silent: boolean;
+  /** Arrangement twists on this section (`twists.ts`), for status. */
+  twists?: readonly string[];
+  /** The vibe it belongs to (`vibes.ts`), how its voices talk (`talk.ts`), and its fills, figures and cross-rhythms (`rhythm.ts`). */
+  vibe?: VibeNow;
+  talk?: Talk;
+  rhythm?: Rhythm;
 }
 
-/** A world's own short anthem, derived from its seed so friends in the same world share it. */
-export function worldTheme(seed: number): { deg: number; len: number }[] {
-  const r = new MusicRng(seed ^ 0x5eed);
-  const shapes = [
-    [4, 4, 8, 4, 4, 8],
-    [4, 2, 2, 8, 4, 4, 4, 4],
-    [8, 4, 4, 8, 8],
-    [6, 2, 4, 4, 6, 2, 8],
-    [4, 4, 4, 4, 8, 8],
-  ];
-  const lens = r.pick(shapes);
-  const out: { deg: number; len: number }[] = [];
-  let deg = r.pick([0, 2, 4]);
-  for (let i = 0; i < lens.length; i++) {
-    out.push({ deg, len: lens[i] ?? 4 });
-    // Heroic contour: rise in the first half, fall home in the second.
-    const up = i < lens.length / 2;
-    deg += up ? r.pick([1, 2, 2, 3, 4, -1]) : r.pick([-1, -1, -2, 1, -3]);
-    deg = Math.max(-2, Math.min(9, deg));
-  }
-  const last = out[out.length - 1];
-  if (last) last.deg = r.pick([0, 4, 7]);
-  return out;
+/** A place's own tune in this world: made from its own rhythms and shapes and the world's seed, so friends hear the same one there and no two places share it. */
+export function placeTheme(seed: number, style: StyleId, def: StyleDef): { deg: number; len: number }[] {
+  let h = (seed ^ 0x5eed) >>> 0;
+  for (let i = 0; i < style.length; i++) h = Math.imul(h ^ style.charCodeAt(i), 16777619) >>> 0;
+  return writeMotif(new MusicRng(h), def, METERS.four, null, { tension: 0, wonder: 0.3 }).map((n) => ({ deg: n.deg, len: n.len }));
 }
 
-function pickColor(r: MusicRng, colors: Partial<Record<ChordColor, number>>): ChordColor {
-  const keys = Object.keys(colors) as ChordColor[];
-  if (keys.length === 0) return 'triad';
-  return r.weighted(keys, (k) => colors[k] ?? 0);
-}
-
-/** Spreads a progression over the section, with occasional substitutions so repeats differ. */
-function buildChords(r: MusicRng, def: StyleDef, bars: number): { chordAt: Chord[]; starts: boolean[] } {
-  const chordAt: Chord[] = [];
-  const starts: boolean[] = [];
-  const prog = r.pick(def.progressions);
-  const per = r.pick(def.chordBars);
-  let i = 0;
-  let pass = 0;
-  while (chordAt.length < bars) {
-    let degree = prog[i % prog.length] ?? 0;
-    // Second time round, sometimes swap a chord for its relative (a third below/above).
-    if (pass > 0 && i % prog.length !== 0 && r.chance(0.25)) degree = (degree + r.pick([2, 5])) % 7;
-    const color = pickColor(r, def.colors);
-    const ch: Chord = { degree, color, bars: per };
-    for (let b = 0; b < per && chordAt.length < bars; b++) {
-      chordAt.push(ch);
-      starts.push(b === 0);
-    }
-    i++;
-    if (i % prog.length === 0) pass++;
-  }
-  // End sections on something that leads home: the dominant or the tonic.
-  if (bars >= 4 && r.chance(0.5)) {
-    const last = bars - 1;
-    const prev = chordAt[last];
-    const ch: Chord = { degree: r.pick([4, 0, 3]), color: 'triad', bars: 1 };
-    if (prev && prev.degree !== ch.degree) {
-      chordAt[last] = ch;
-      starts[last] = true;
-    }
-  }
-  return { chordAt, starts };
-}
-
-function buildMotif(r: MusicRng, def: StyleDef, meter: Meter, theme: { deg: number; len: number }[] | null): MotifNote[] {
-  const span = meter.steps * 2;
-  const scale = meter.steps / 16;
-  const notes: MotifNote[] = [];
-  if (theme) {
-    let step = 0;
-    for (const n of theme) {
-      const len = Math.max(1, Math.round(n.len * scale));
-      if (step >= span) break;
-      notes.push({ step, len: Math.min(len, span - step), deg: n.deg });
-      step += len;
-    }
-    return notes;
-  }
-  let step = r.chance(0.3) ? r.pick([2, 4]) : 0;
-  let deg = r.pick([0, 2, 4, 4, 7]);
-  while (step < span) {
-    const cell = r.pick(def.melody.cells);
-    for (const raw of cell) {
-      if (step >= span) break;
-      const len = Math.max(1, Math.round(raw * scale));
-      notes.push({ step, len: Math.min(len, span - step), deg });
-      step += len;
-      const leap = def.melody.leap;
-      let move = r.int(leap * 2 + 1) - leap;
-      if (move === 0 && r.chance(0.6)) move = r.chance(0.5) ? 1 : -1;
-      deg = Math.max(-3, Math.min(11, deg + move));
-    }
-    // Breathe between cells now and then.
-    if (r.chance(def.melody.space * 0.6)) step += r.pick([2, 4]);
-  }
-  const last = notes[notes.length - 1];
-  if (last) last.deg = r.pick([0, 2, 4, 7]);
-  return notes;
-}
-
-function buildDrums(r: MusicRng, def: StyleDef, meter: Meter): Map<number, boolean[]> {
-  const out = new Map<number, boolean[]>();
+function buildDrums(r: MusicRng, def: StyleDef, meter: Meter, meterId: MeterId): Map<number, number[]> {
+  const out = new Map<number, number[]>();
   def.layers.forEach((l, i) => {
     if (l.role !== 'perc') return;
     const n = meter.steps;
-    const map = new Array<boolean>(n).fill(false);
-    switch (l.on ?? 'euclid') {
+    let map = new Array<number>(n).fill(0);
+    const strong = (s: number): number => (meter.accents.includes(s) ? 1 : 0.75);
+    const on = l.on ?? 'euclid';
+    switch (on) {
       case 'beats':
-        for (const b of meter.beats) map[b] = true;
+        for (const b of meter.beats) map[b] = strong(b);
         break;
       case 'down':
-        map[0] = true;
+        map[0] = 1;
         break;
       case 'accents':
-        for (const b of meter.accents) map[b] = true;
+        for (const b of meter.accents) map[b] = 1;
         break;
       case 'offbeats':
-        for (const b of meter.beats) map[(b + 2) % n] = true;
+        for (const b of meter.beats) map[(b + 2) % n] = 0.75;
+        break;
+      case 'low':
+      case 'hands':
+        map = grooveOn(r.pick(GROOVES[meterId][on]), n);
         break;
       default: {
         const k = Math.max(1, Math.round((l.hits ?? 4) * (n / 16)));
         const rot = r.chance(0.5) ? 0 : r.int(n / 2) * 2;
         const e = euclid(k, n, rot);
-        for (let s = 0; s < n; s++) map[s] = e[s] ?? false;
+        for (let s = 0; s < n; s++) map[s] = e[s] === true ? strong(s) : 0;
       }
     }
+    // Ghost notes: soft touches on empty eighths, as a hand drummer fills the space between the hits.
+    if (l.ghost) for (let s = 0; s < n; s += 2) if (map[s] === 0 && r.chance(l.ghost)) map[s] = 0.3;
     out.set(i, map);
   });
   return out;
@@ -192,35 +155,69 @@ export interface ComposeOpts {
   theme: { deg: number; len: number }[];
   /** Force the meter (previews). */
   meter?: MeterId;
+  /** The mood when it is written: tension and wonder colour its harmony and key moves. */
+  mood?: MoodSignals;
+  /** Themes this style has played, any of which may come back. */
+  songbook?: Songbook;
+  /** How high the long arc stands (-1..1): high points may double the melody. */
+  arc?: number;
+  /** The vibe it is written for (`def` already bent to it). */
+  vibe?: VibeNow;
 }
 
 export function compose(r: MusicRng, o: ComposeOpts): Section {
-  const { def, prev } = o;
+  const { prev, vibe } = o;
+  const def = callIn(r, o.def, vibe?.def.calls, o.mood);
+  const moment = momentMoods(o.mood);
   const sameStyle = prev !== null && prev.style === o.style;
+  const hm = harmonyMood(o.mood);
   // Key: within a style drift gently (stay, a fifth, or a lift); across styles land close by.
   let key: number;
   let modeId: ModeId;
-  if (sameStyle && prev) {
-    const move = o.kind === 'lift' ? r.pick([2, 5, 7]) : r.chance(0.55) ? 0 : r.pick([5, 7, -2, 2]);
+  if (sameStyle && prev && (vibe?.landing || (vibe?.def.suspense && vibe.part > 0))) {
+    // A long climb keeps its key, and lands in it: that is what makes it an arrival.
+    ({ key, modeId } = prev);
+  } else if (sameStyle && prev) {
+    const moves = o.kind === 'lift' ? LIFT_MOVES : KEY_MOVES;
+    const move = r.weighted(moves, (m) => m.w + (m.tension ?? 0) * hm.tension + (m.wonder ?? 0) * hm.wonder).by;
     key = (((prev.key + move) % 12) + 12) % 12;
-    modeId = r.chance(0.7) ? prev.modeId : r.pick(def.modes);
+    modeId = r.chance(0.7) && def.modes.includes(prev.modeId) ? prev.modeId : r.pick(def.modes);
+    // Up a minor third into a major mode (or down one into minor) keeps the very same notes: the relative key.
+    const flip = (fam: string): boolean => fam === 'major' || fam === 'lydian' || fam === 'mixolydian';
+    const rel = def.modes.find((m) => flip(FAMILY[m]) !== flip(FAMILY[prev.modeId]));
+    if (move === 0 && rel && r.chance(0.12)) {
+      key = (((prev.key + (flip(FAMILY[rel]) ? 3 : -3)) % 12) + 12) % 12;
+      modeId = rel;
+    }
   } else {
     const roots = def.roots.map((m) => ((m % 12) + 12) % 12);
     key = prev ? r.weighted(roots, (k) => 4 - fifthsDistance(k, prev.key) + 0.5) : r.pick(roots);
     modeId = r.pick(def.modes);
   }
   const mode = MODES[modeId];
-  let tempo = r.range(def.tempo[0], def.tempo[1]);
-  if (sameStyle && prev) tempo = Math.max(def.tempo[0], Math.min(def.tempo[1], prev.tempo + r.range(-5, 5)));
-  if (o.kind === 'lift') tempo = Math.min(def.tempo[1] + 6, tempo + 4);
-  const meterId = o.meter ?? (sameStyle && prev && r.chance(0.6) ? prev.meterId : r.pick(def.meters));
+  const tf = timeFlavour(def, hm);
+  const was = sameStyle ? prev : null;
+  const meterId = o.meter ?? nextMeter(r, def, was, tf);
   const meter = METERS[meterId];
+  const { tempo, pivot } = sectionTempo(r, def, was, o.kind, meterId, hm, tf);
   const silent = o.kind === 'rest' && r.chance(def.silence);
-  const bars = o.kind === 'intro' ? (tempo < 72 || meter.steps > 16 ? 2 : 4) : o.kind === 'rest' ? r.pick(silent ? [8, 12, 16] : [4, 6, 8]) : r.pick(def.sectionBars);
-  const { chordAt, starts } = buildChords(r, def, bars);
+  const written = o.kind === 'intro' ? (tempo < 72 || meter.steps > 16 ? 2 : 4) : o.kind === 'rest' ? r.pick(silent ? [8, 12, 16] : [4, 6, 8]) : vibe?.def.suspense || vibe?.def.arrive ? Math.min(...def.sectionBars) : r.pick(def.sectionBars);
+  // Slow music in long bars would sit in one place for minutes: a vibe has its say in a fair time and moves on.
+  let bars = written;
+  const longest = vibe ? VIBE.longest : o.kind === 'rest' ? VIBE.silence : Infinity;
+  while (bars > 4 && (bars * meter.steps * 15) / tempo > longest) bars = Math.max(4, bars - 4);
+  // Mid-story, sections stop short of home: a question, or a turn aside at the door.
+  const waits = vibe !== undefined && (vibe.def.suspense === true || vibe.part < vibe.parts - 1);
+  const h = progression(r, def, modeId, bars, o.kind, hm, waits ? { end: vibe.def.suspense || r.chance(0.6) ? (r.chance(0.25) && vibe.part < vibe.parts - 1 ? 'deceptive' : 'open') : 'closed', hold: vibe.def.suspense === true && vibe.part === vibe.parts - 1 } : undefined);
+  const time = o.meter ? { meterAt: new Array<MeterId | null>(bars).fill(null), tempoAt: new Array<number>(bars + 1).fill(1) } : timePlan(r, meterId, bars, o.kind, h.ends, hm, tf);
+  const drumsFor: Partial<Record<MeterId, Map<number, number[]>>> = {};
+  for (const id of time.meterAt) if (id && !drumsFor[id]) drumsFor[id] = buildDrums(r, def, METERS[id], id);
   const useTheme = def.melody.theme && r.chance(o.kind === 'lift' ? 0.7 : 0.35);
-  const motif = buildMotif(r, def, meter, useTheme ? o.theme : null);
-  return { style: o.style, def, kind: o.kind, key, modeId, mode, tempo, meterId, meter, bars, chordAt, chordStarts: starts, motif, drums: buildDrums(r, def, meter), silent };
+  const recalled = o.songbook?.recall(r, o.style, o.kind, meter) ?? null;
+  const motif = recalled ?? writeMotif(r, def, meter, useTheme ? o.theme : null, hm);
+  if (!recalled && !useTheme) o.songbook?.keep(o.style, motif);
+  const drums = buildDrums(r, def, meter, meterId);
+  return twist(r, { style: o.style, def, core: def, kind: o.kind, key, modeId, mode, tempo, pivot, meterId, meter, span: meter.steps, meterAt: time.meterAt, tempoAt: time.tempoAt, drumsFor, bars, chordAt: h.chordAt, chordStarts: h.starts, halfAt: h.halfAt, pedalAt: h.pedalAt, motif, form: pickForm(r), ends: h.ends, ...orchestrate(r, def, o.kind, hm, o.arc ?? 0, vibe?.def.textures, moment), drums, silent, vibe, talk: pickTalk(r, vibe?.def.talk, meter.steps, meter.beats), rhythm: planRhythm(r, { def, meter, bars, drums }, vibe?.def) }, false, moment);
 }
 
 /** Next section kind inside the same style. */

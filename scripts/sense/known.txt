@@ -1,0 +1,84 @@
+# What the art and sound judge finds today (npm run judge learn rewrites it). ~ = looked at and right as it is; the rest are worth fixing.
+~ fallingStar: draws no particles
+~ border: draws no particles
+~ discovered: draws no particles
+~ notice: draws no particles
+~ journal: draws no particles
+~ playerJoined: draws no particles
+~ playerLeft: draws no particles
+~ realmChanged: draws no particles
+~ returned: draws no particles
+~ runeLearned: draws no particles
+~ skillUp: draws no particles
+~ stole: draws no particles
+~ storeOpened: draws no particles
+~ tileChanged: draws no particles
+~ took: draws no particles
+~ used: draws no particles
+~ volumeChanged: draws no particles
+~ weatherShift: draws no particles
+~ ward: draws no particles
+~ rain: draws no particles
+~ answer: draws no particles
+~ armour: draws no particles
+~ call: draws no particles
+~ castOff: draws no particles
+~ dealt: draws no particles
+~ death: draws no particles
+~ equip: draws no particles
+~ glide: draws no particles
+~ growl: draws no particles
+~ itemBroke: draws no particles
+~ jump: draws no particles
+~ latch: draws no particles
+~ line: draws no particles
+~ locked: draws no particles
+~ lodge: draws no particles
+~ loose: draws no particles
+~ pickup: draws no particles
+~ propBroken: draws no particles
+~ rung: draws no particles
+~ say: draws no particles
+~ severed: draws no particles
+~ shatter: draws no particles
+~ station: draws no particles
+~ statusOn: draws no particles
+~ swing: draws no particles
+~ switched: draws no particles
+~ thrown: draws no particles
+~ thunder: draws no particles
+~ tileBroken: draws no particles
+~ tune: draws no particles
+~ woken: draws no particles
+~ beaten: draws no particles
+~ heart: draws no particles
+~ rip: draws no particles
+~ footstep: draws no particles
+~ sound border: makes no sound
+~ sound discovered: makes no sound
+~ sound notice: makes no sound
+~ sound playerJoined: makes no sound
+~ sound playerLeft: makes no sound
+~ sound realmChanged: makes no sound
+~ sound returned: makes no sound
+~ sound runeLearned: makes no sound
+~ sound skillUp: makes no sound
+~ sound stole: makes no sound
+~ sound storeOpened: makes no sound
+~ sound tileChanged: makes no sound
+~ sound took: makes no sound
+~ sound used: makes no sound
+~ sound volumeChanged: makes no sound
+~ sound weatherShift: makes no sound
+~ sound rain: makes no sound
+~ sound rung: makes no sound
+~ sound heart: makes no sound
+~ sound spellBeam: makes no sound
+~ sound station: makes no sound
+~ sound answer: starts late
+~ sound beaten: makes no sound
+~ sound drip: starts late
+~ sound spellCast lightning: clicks
+~ drip: too small on screen
+~ bogToad: jumps
+sweepPort: blends into mud

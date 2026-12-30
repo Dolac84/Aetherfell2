@@ -1,11 +1,13 @@
 // Headless checks for the core mechanics: content validation, frost and ice, throwables, glider,
 // weapons, keys and locked chests, fire traps, and status rules. Prints PASS/FAIL per check.
 import { Simulation, createState } from '../src/sim';
-import { CONTENT, fillText, itemDef, siteBaseName, spellFor, validateContent } from '../src/content';
+import { CONTENT, hauntNow, aimAngle, dirAngle, dragAngle, dragLook, lookDrag, feelAt, handlingOf, rowAt, fillText, itemDef, thingDef, siteBaseName, spellFor, validateContent } from '../src/content';
 import { siteInRegion } from '../src/sim/world/sites';
-import { ITEM_FORMS, paintItem } from '../src/render/entities/itemArt';
-import type { Entity, InputSnapshot } from '../src/types';
+import { raresIn } from '../src/sim/world/rareSites';
+import { ITEM_FORMS, itemWorldSize, paintItem } from '../src/render/entities/itemArt';
+import type { Entity, InputSnapshot, SwingDir } from '../src/types';
 import { Tile, emptyInput } from '../src/types';
+import { sheetOf } from './smokeKit';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -16,6 +18,8 @@ function check(name: string, ok: boolean, detail = ''): void {
 const problems = validateContent(CONTENT);
 check('content validates', problems.length === 0, problems.join('; '));
 
+// No wolves or boar wandering in from the woods round the start to scatter the villagers.
+(CONTENT.habitats as unknown[]).length = 0;
 function world(): { sim: Simulation; me: Entity } {
   const sim = new Simulation(createState(4242));
   sim.enqueue({ type: 'join', playerId: 'local', name: 'Tester' });
@@ -23,9 +27,7 @@ function world(): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = 0;
-  sim.state.weather.rainTarget = 0;
-  sim.state.weather.wetness = 0;
+  sim.state.weather.hold = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }
@@ -74,7 +76,8 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   run(sim, 2);
   check('frost freezes water', sim.tiles.kind(wx, wy) === Tile.Ice, `ground ${sim.tiles.ground(wx, wy).toFixed(1)}`);
   run(sim, 20);
-  check('you stand on the ice', Math.abs(me.z) < 0.05, `z ${me.z.toFixed(2)}`);
+  // Ice lies at the water's own height (the sea's 0, a river's or lake's above it).
+  check('you stand on the ice', Math.abs(me.z - sim.tiles.waterLevel(wx, wy)) < 0.05, `z ${me.z.toFixed(2)} ice ${sim.tiles.waterLevel(wx, wy).toFixed(2)}`);
   check('chill makes you cold', (me.status.chilled ?? 0) > 0);
   run(sim, 20 * 70);
   check('ice thaws back to water', sim.tiles.kind(wx, wy) === Tile.Water);
@@ -134,7 +137,7 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   const c = spawner(sim).spawn('crate', x + 1.8, y + 0.5, { z: sim.tiles.ground(x + 1.8, y + 0.5) });
   const heldWear = (): number => (me.actor?.weapon ? (itemDef(CONTENT, me.actor.weapon)?.wear ?? 0) : 0);
   const wear0 = heldWear();
-  const ev = run(sim, 60, (i) => ({ attack: i % 30 < 2, swingDir: 'thrust' }));
+  const ev = run(sim, 60, (i) => ({ attack: i % 30 < 2 }));
   check('hammer smashes a crate', c.dead || c.hp < c.maxHp, `crate hp ${c.hp}/${c.maxHp}`);
   check('weapon wears with use', heldWear() < wear0, `${wear0} → ${heldWear()}`);
   check('crate breaks noisily', ev.includes('propBroken') || !c.dead);
@@ -166,8 +169,9 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
 // Fire traps: something heavy on the plate makes the floor breathe fire.
 {
   const { sim, me } = world();
-  const x = 21000;
-  const y = 21000;
+  // (dry ground, clear of snow)
+  const x = 400;
+  const y = 400;
   arena(sim, x, y, 8, Tile.Brush);
   put(me, sim, x + 6, y + 0.5);
   const ctx = spawner(sim);
@@ -232,14 +236,15 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   // Every kind of place turns up somewhere, laid out from its definition, with a rumour that reads well.
   const seen = new Set<string>();
   let rumoursOk = true;
-  for (let ry = -16; ry <= 16; ry++) {
-    for (let rx = -16; rx <= 16; rx++) {
-      const s = siteInRegion(4242, rx, ry, () => 20);
-      if (!s) continue;
-      seen.add(s.kind);
-      const r = fillText(CONTENT.sites[s.kind]?.rumour ?? '', { name: s.name, base: siteBaseName(CONTENT, s.kind, s.name) });
-      if (r.includes('{') || r.includes('Ruins of')) rumoursOk = false;
-    }
+  // The rare ones stand kilometres apart, so those are looked up where they are.
+  const regions: [number, number][] = raresIn(4242, -20000, -20000, 20000, 20000, () => 20).map((s) => [s.rx, s.ry]);
+  for (let ry = -16; ry <= 16; ry++) for (let rx = -16; rx <= 16; rx++) regions.push([rx, ry]);
+  for (const [rx, ry] of regions) {
+    const s = siteInRegion(4242, rx, ry, () => 20);
+    if (!s) continue;
+    seen.add(s.kind);
+    const r = fillText(CONTENT.sites[s.kind]?.rumour ?? '', { name: s.name, base: siteBaseName(CONTENT, s.kind, s.name) });
+    if (r.includes('{') || r.includes('Ruins of')) rumoursOk = false;
   }
   check('every site kind appears from its share of regions', Object.keys(CONTENT.sites).every((k) => seen.has(k)), [...seen].join(', '));
   check('rumours fill in place names', rumoursOk);
@@ -258,21 +263,66 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
     run(sim, 5);
     const loc = sim.state.locations.find((l) => l.name === vil.name);
     const roles = [...sim.state.entities.values()].flatMap((e) => (e.npc && e.npc.locationId === loc?.id ? [e.npc.role] : []));
-    const q = sim.state.quests.find((qq) => qq.title.includes(vil.name));
-    check('villagers take the roles their village lists', roles.length === vil.houses.length && roles[0] === CONTENT.sites.village?.villagers?.[0], roles.join(', '));
-    check('the elder offers the quest from their role', !!q && CONTENT.roles.elder?.quest?.kind === 'cull' && q.targetKind === CONTENT.roles.elder.quest.target, q?.title ?? 'none');
-    // Their daily routine is a brain behaviour too: by night they walk home.
+    // A grown-up per house, plus the staff of each workplace (a smithy's smith, a tavern's keeper).
+    const staff = vil.workplaces.reduce((n, h) => n + (CONTENT.structures[h.building]?.staff?.count ?? 0), 0);
+    check('villagers take the roles their village lists', roles.filter((r) => r !== 'child').length === vil.houses.length + staff && roles[0] === CONTENT.sites.village?.villagers?.[0], roles.join(', '));
+    // Their daily routine is a brain behaviour too: they start at home, go out by day, and by night walk home.
     const folk = [...sim.state.entities.values()].filter((e) => e.npc && e.npc.locationId === loc?.id);
-    const awayFromHome = (): number => folk.reduce((t, e) => t + (e.npc ? Math.hypot(e.npc.home.x - e.pos.x, e.npc.home.y - e.pos.y) : 0), 0) / Math.max(1, folk.length);
-    const before = awayFromHome();
-    sim.state.weather.time = 0.9;
+    const awayFromHome = (who = folk): number => who.reduce((t, e) => t + (e.npc ? Math.hypot(e.npc.home.x - e.pos.x, e.npc.home.y - e.pos.y) : 0), 0) / Math.max(1, who.length);
+    sim.state.weather.time = 0.4;
     run(sim, 20 * 25);
-    const after = awayFromHome();
-    check('villagers keep their routine and go home at night', folk.length > 0 && after < before * 0.5 && folk.some((e) => e.ai?.doing === 'routine'), `${before.toFixed(1)} → ${after.toFixed(1)} m from home`);
+    const before = awayFromHome();
+    check('by day villagers leave their homes', before > 3, `${before.toFixed(1)} m from home`);
+    sim.state.weather.time = 0.9;
+    // (Not the night watch, nor anyone away on a trip.)
+    const due = folk.filter((e) => !e.errand && hauntNow(CONTENT, sim.state, e) === 'home');
+    const out = awayFromHome(due);
+    run(sim, 20 * 25);
+    const after = awayFromHome(due.filter((e) => !e.errand));
+    check('villagers keep their routine and go home at night', due.length > folk.length / 2 && after < out * 0.5 && folk.some((e) => e.ai?.doing === 'routine' || e.ai?.doing === 'sleep'), `${out.toFixed(1)} → ${after.toFixed(1)} m from home, ${due.length}/${folk.length}`);
   } else check('found a village to visit', false);
   // A fresh traveller carries the starting kit from the rules.
   const fresh = world().me;
   check('a new traveller carries the starting kit from the rules', JSON.stringify(fresh.actor?.inventory) === JSON.stringify(CONTENT.rules.start.inventory) && fresh.actor?.weapon === CONTENT.rules.start.wield);
+}
+
+// A foe the traveller wounded that then bleeds out (or burns, or is poisoned) is still the traveller's kill: quests and skill count it.
+{
+  const { sim, me } = world();
+  arena(sim, Math.floor(me.pos.x), Math.floor(me.pos.y), 12);
+  sim.state.cheats = { stopAi: true };
+  const quest = { id: 9000, title: 'Wolves', giver: 0, giverName: 'Ada', kind: 'cull' as const, targetKind: 'wolf', targetLocation: null, needed: 2, progress: 0, state: 'active' as const, reward: 1 };
+  sim.state.quests.push(quest);
+  const xp0 = me.actor?.sheet.skills.blade.xp ?? 0;
+  for (const [i, ailment] of ['bleeding', 'burning'].entries()) {
+    const wolf = spawner(sim).spawn('wolf', me.pos.x + 5, me.pos.y + i * 3);
+    wolf.hp = 3;
+    sim.state.queues.effects.push({ target: { kind: 'entity', id: wolf.id }, effects: [{ type: 'status', id: ailment, ticks: 400 }], source: me.id, from: null });
+    for (let t = 0; t < 400 && !wolf.dead; t++) run(sim, 1);
+    check(`a wounded foe dies of ${ailment}`, wolf.dead);
+  }
+  check('a foe that bleeds out or burns to death counts for the cull quest', quest.progress === 2, `${quest.progress}/2`);
+  // Blade grows from blows landed on a foe fighting back (fightChoiceSmoke), not from a death that follows.
+  check('but a death alone trains no Blade', (me.actor?.sheet.skills.blade.xp ?? 0) === xp0 && (me.actor?.sheet.skills.blade.level ?? 1) === 1);
+}
+
+// Going down alone says you will wake at the road; with a friend in the world it says they can get you up.
+{
+  const { sim, me } = world();
+  const downNotice = (): string => {
+    me.hp = 1;
+    if (me.player) me.player.downed = 0;
+    sim.state.queues.effects.push({ target: { kind: 'entity', id: me.id }, effects: [{ type: 'damage', amount: 50, kind: 'blunt' }], source: null, from: null });
+    sim.enqueue({ type: 'input', playerId: 'local', input: emptyInput(9999, 0) });
+    const said = sim.step().find((ev) => ev.type === 'notice' && ev.text.startsWith('You are down'));
+    return said?.type === 'notice' ? said.text : '';
+  };
+  const alone = downNotice();
+  check('going down alone does not promise a friend', alone !== '' && !alone.includes('friend'), alone);
+  sim.enqueue({ type: 'join', playerId: 'friend', name: 'Friend' });
+  sim.step();
+  const together = downNotice();
+  check('going down with a friend about says they can revive you', together.includes('friend'), together);
 }
 
 // New content added purely as data (the fen round): cider warms you, quake composes, peat
@@ -286,8 +336,8 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   sim.state.queues.effects.push({ target: { kind: 'entity', id: me.id }, effects: [{ type: 'chill', amount: 1 }], source: null, from: null });
   run(sim, 2);
   check('while warmed, cold cannot chill you', !(me.status.chilled ?? 0));
-  const quake = spellFor(CONTENT, 'quake+nova+grand');
-  check('the quake rune combines with other runes', !!quake && quake.delivery.type === 'nova', quake?.name ?? 'none');
+  const quake = spellFor(CONTENT, 'earth+nova+grand');
+  check('the earth rune combines with other runes', !!quake && quake.delivery.type === 'nova', quake?.name ?? 'none');
   // Peat holds a fire far longer than grass.
   const px = Math.floor(me.pos.x) + 3;
   const py = Math.floor(me.pos.y);
@@ -315,6 +365,8 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
     let bog = 0;
     for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
       if (Math.hypot(dx, dy) > 8) continue;
+      // A stream may wind through the fen: judge only its ground.
+      if (sim.tiles.kind(fen.cx + dx, fen.cy + dy) === Tile.Water) continue;
       bog++;
       if (sim.tiles.kind(fen.cx + dx, fen.cy + dy) === Tile.Peat) peat++;
     }
@@ -410,6 +462,26 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   check('no reaching through a wall', has() === 1 && !walled.dead);
 }
 
+// Bodies and walls: a shove never leaves a body's edge inside a wall, and a body found there walks out.
+{
+  const { sim, me } = world();
+  const x = 0;
+  const y = 900;
+  arena(sim, x, y, 10);
+  for (let j = -3; j <= 3; j++) sim.tiles.setKind(x + 2, y + j, Tile.StoneWall as 0);
+  const r = thingDef(CONTENT, me.def).body.radius;
+  put(me, sim, x + 2 - r - 0.05, y + 0.5);
+  const box = spawner(sim).spawn('cupboard', me.pos.x - 0.25, y + 0.5);
+  box.z = box.prevZ = sim.tiles.ground(box.pos.x, box.pos.y);
+  run(sim, 10);
+  check('a shove never puts a body\'s edge into a wall', me.pos.x + r <= x + 2 + 1e-6, `edge at ${(me.pos.x + r - x).toFixed(3)}`);
+  sim.state.entities.delete(box.id);
+  put(me, sim, x + 2 - r + 0.3, y + 0.5);
+  const from = me.pos.x;
+  run(sim, 20, () => ({ forward: 1, yaw: Math.PI / 2 }));
+  check('a body caught with its edge in a wall is set clear and walks on', Math.abs(me.pos.y - (y + 0.5)) > 1 && me.pos.x <= from + 1e-6, `moved ${(me.pos.y - y - 0.5).toFixed(2)}`);
+}
+
 // Item pictures are built from data: every item paints something, and weapons differ by their stats.
 {
   const art = (id: string): Uint32Array => paintItem(itemDef(CONTENT, id));
@@ -417,26 +489,38 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   const empty = Object.keys(CONTENT.items).filter((id) => filled(art(id)) < 12);
   check('every item has a picture', empty.length === 0, empty.join(', '));
   const sword = itemDef(CONTENT, 'gear:sword:iron:fine');
-  const longer = sword?.weapon ? paintItem({ ...sword, weapon: { ...sword.weapon, reach: sword.weapon.reach + 0.8 } }) : null;
-  check('a longer reach paints a longer blade', !!longer && filled(longer) > filled(art('gear:sword:iron:fine')));
+  // Pieces are in metres: a make's longer blade paints longer, and a halberd is drawn far longer than a sword.
+  const longer = sword?.look ? { ...sword, look: { ...sword.look, grow: { blade: [1, 1.6, 1] as [number, number, number] } } } : undefined;
+  check('a longer blade is drawn longer', itemWorldSize(longer) > itemWorldSize(sword));
+  check('a halberd is drawn longer than a sword', itemWorldSize(itemDef(CONTENT, 'gear:halberd:iron:common')) > 1.4 * itemWorldSize(sword));
   const looks = new Set(Object.keys(CONTENT.items).map((id) => art(id).join(',')));
   check('different items look different', looks.size >= Object.keys(CONTENT.items).length - 2, `${looks.size} distinct of ${Object.keys(CONTENT.items).length}`);
-  check('every named look form exists', Object.values(CONTENT.items).every((d) => !d.look?.form || ITEM_FORMS.includes(d.look.form)));
+  check('every named look form exists', Object.values(CONTENT.items).every((d) => !d.look?.form || d.look.form.startsWith('@') || ITEM_FORMS.includes(d.look.form)));
 }
 
 // Combat: wound-up blows, directional knockback, hitstop, hitstun, striking surfaces, casting creatures.
 {
   const x = 21000;
   const y = 21000;
+  // The swing is the line the view is dragged along since the button went down: a nudge or a turn up stays the thrust.
+  const r = CONTENT.rules.combat.charge.aimRadius;
+  const drag = (ang: number, dist: number, p0 = 0.3): number => {
+    const to = dragLook(1, p0, ang, dist);
+    return dragAngle(lookDrag(1, p0, to.yaw, to.pitch), r);
+  };
+  const off = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  check('a small turn of the view while winding up stays a thrust', drag(0, r * 0.5) === dirAngle('thrust'));
+  check('turning the view up from the start is still a thrust', off(drag(dirAngle('thrust'), 0.4), dirAngle('thrust')) < 0.02);
+  check('turning the view right cuts left to right, down chops', off(drag(0, 0.3), 0) < 0.05 && off(drag(dirAngle('overhead'), 0.3), dirAngle('overhead')) < 0.05);
   /** Holds the button for `hold` ticks, lets go, and reports what the first hit did. */
-  const duel = (dir: 'left' | 'right' | 'thrust' | 'overhead', hold: number, weapon = 'gear:sword:iron:common'): { dmg: number; kb: { x: number; y: number }; stamina: number; frozen: number; them: Entity; me: Entity; sim: Simulation } => {
+  const duel = (dir: SwingDir, hold: number, weapon = 'gear:sword:iron:common'): { dmg: number; kb: { x: number; y: number }; stamina: number; frozen: number; them: Entity; me: Entity; sim: Simulation } => {
     const { sim, me } = world();
     arena(sim, x, y);
     put(me, sim, x + 0.5, y + 0.5);
     if (me.actor) me.actor.weapon = weapon;
     const them = spawner(sim).spawn('villager', x + 1.5, y + 0.5, { z: sim.tiles.ground(x + 1.5, y + 0.5) });
     them.hp = them.maxHp = 500;
-    const stamina0 = me.player?.stamina ?? 0;
+    const stamina0 = sheetOf(me).stamina ?? 0;
     let kb = { x: 0, y: 0 };
     let frozen = 0;
     let spent = 0;
@@ -447,9 +531,9 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
         them.ai.think = 50;
       }
       them.vel.x = them.vel.y = 0;
-      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i < hold + 1, swingDir: dir } });
+      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i < hold + 1, ...(i > 0 ? dragLook(0, 0, dirAngle(dir), 0.2) : {}) } });
       const evs = sim.step();
-      spent = Math.max(spent, stamina0 - (me.player?.stamina ?? 0));
+      spent = Math.max(spent, stamina0 - sheetOf(me).stamina);
       if (evs.some((e) => e.type === 'hit' && e.target === them.id)) {
         kb = { x: them.kb?.x ?? 0, y: them.kb?.y ?? 0 };
         frozen = Math.min(them.freeze ?? 0, me.freeze ?? 0);
@@ -468,6 +552,69 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
   check('left and right sweeps throw foes opposite ways', L.kb.y * Rr.kb.y < 0, `left ${L.kb.y.toFixed(2)}, right ${Rr.kb.y.toFixed(2)}`);
   check('a thrust drives straight back', tap.kb.x > Math.abs(tap.kb.y) * 2 && tap.kb.x > L.kb.x, `thrust ${tap.kb.x.toFixed(2)} sweep ${L.kb.x.toFixed(2)}`);
   check('a solid hit holds both bodies still (hitstop)', tap.frozen > 0, `${tap.frozen} ticks`);
+  // A tap made just before the last swing has finished is kept for a moment, so the follow-up still comes.
+  {
+    const { sim, me } = world();
+    arena(sim, x, y);
+    put(me, sim, x + 0.5, y + 0.5);
+    if (me.actor) me.actor.weapon = 'gear:sword:iron:common';
+    let swings = 0;
+    let tapped = -1;
+    for (let i = 0; i < 90; i++) {
+      const sw = me.actor?.swing;
+      const late = tapped < 0 && !!sw && sw.recover - sw.t <= 2;
+      if (late) tapped = i;
+      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i === 0 || late } });
+      swings += sim.step().filter((e) => e.type === 'swing').length;
+    }
+    check('a tap just before a swing ends is not lost: the next swing follows', tapped > 0 && swings === 2, `${swings} swings, second tap at tick ${tapped}`);
+  }
+  // Chaining: pressing again mid-swing cuts the follow-through short and the next blow comes at once, while stamina lasts.
+  {
+    const mash = (stamina: number, every: number): { gaps: number[]; chained: number; recover: number; dirs: number[] } => {
+      const { sim, me } = world();
+      arena(sim, x, y);
+      put(me, sim, x + 0.5, y + 0.5);
+      if (me.actor) me.actor.weapon = 'gear:sword:iron:common';
+      sheetOf(me).stamina = stamina;
+      const starts: number[] = [];
+      const dirs: number[] = [];
+      let chained = 0;
+      let recover = 0;
+      for (let i = 0; i < 70; i++) {
+        // Each press drags the view a little the opposite way from the last: the chain swings back and forth.
+        const k = Math.floor(i / every);
+        const look = dragLook(0, 0, k % 2 ? Math.PI : 0, i % every === 0 ? 0 : 0.2);
+        sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i % every === 0, ...look } });
+        for (const ev of sim.step()) {
+          if (ev.type !== 'swing' || ev.entity !== me.id) continue;
+          starts.push(i);
+          dirs.push(ev.angle);
+          if (!recover) recover = me.actor?.swing?.recover ?? 0;
+          if ((me.actor?.swing?.chain ?? 0) > 0) chained++;
+        }
+      }
+      return { gaps: starts.slice(1).map((t, j) => t - (starts[j] as number)), chained, recover, dirs };
+    };
+    const fast = mash(500, 3);
+    check('pressing again mid-swing chains blows: each follows before the last has recovered', fast.chained >= 3 && fast.gaps.every((g) => g < fast.recover), `${fast.chained} chained, gaps ${fast.gaps.join(',')} vs recovery ${fast.recover}`);
+    const cuts = fast.dirs.map((a) => Math.cos(a));
+    check('a chained blow goes the way the view was dragged after its press', cuts.some((c) => c > 0.5) && cuts.some((c) => c < -0.5), cuts.map((c) => c.toFixed(1)).join(','));
+    // Nearly spent: the chain breaks once there is not stamina to begin the next blow (it waits to regrow).
+    const tired = mash(CONTENT.rules.combat.charge.begin + 4, 3);
+    check('a chain lasts only while there is stamina for the next blow', tired.chained < fast.chained && tired.gaps.length < fast.gaps.length, `${tired.chained} chained of ${tired.gaps.length + 1} blows, rested ${fast.chained} of ${fast.gaps.length + 1}`);
+  }
+  // Analog swings: any angle, its numbers blended from the two named ways beside it.
+  const D = duel('downRight', 1);
+  check('a diagonal slash lands and throws the way it cuts, less sideways than a sweep', D.dmg > 0 && D.kb.y * Rr.kb.y > 0 && Math.abs(D.kb.y) < Math.abs(Rr.kb.y), `slash ${D.kb.y.toFixed(2)} sweep ${Rr.kb.y.toFixed(2)}`);
+  const sws = CONTENT.rules.combat.swings;
+  const mid = rowAt(sws, Math.PI / 8);
+  check('a swing between two ways blends their numbers', Math.abs(mid.damage - (sws.right.damage + sws.downRight.damage) / 2) < 1e-6 && Math.abs(mid.windup - (sws.right.windup + sws.downRight.windup) / 2) < 1e-6);
+  const axe = itemDef(CONTENT, 'gear:axe:iron:common');
+  const ah = axe?.weapon ? handlingOf(CONTENT, axe.weapon, axe.weight) : null;
+  check('a diagonal a weapon leaves out handles as the mix of its neighbours', !!ah && Math.abs(ah.angles.downRight.knock - (ah.angles.right.knock + ah.angles.overhead.knock) / 2) < 1e-6 && feelAt(ah, Math.PI / 8).knock > ah.angles.downRight.knock, ah ? `${ah.angles.right.knock} / ${ah.angles.downRight.knock} / ${ah.angles.overhead.knock}` : 'no axe');
+  check('a weapon swung a way it cannot snaps to the nearest way it can', aimAngle(0, ['thrust', 'overhead']) === dirAngle('thrust') || aimAngle(0.2, ['thrust', 'overhead']) === dirAngle('overhead'));
+  check('a weapon that can swing any way keeps the exact angle', aimAngle(0.3, undefined) === 0.3 && aimAngle(0.3, ['right', 'downRight']) === 0.3 && aimAngle(0.3, ['right']) === 0);
   const stun = duel('overhead', 1, 'gear:hammer:iron:common');
   check('a heavy blow staggers (hitstun)', (stun.them.status[CONTENT.rules.combat.hitstun.status] ?? 0) > 0);
   check('wild creatures do not hurt their own kind', CONTENT.factions.wild?.friendlyFire === true);
@@ -483,9 +630,9 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
     const w0 = wearNow();
     let n = 0;
     for (let i = 0; i < hits * 40; i++) {
-      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i % 40 < 2, swingDir: 'thrust' } });
+      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), attack: i % 40 < 2 } });
       for (const ev of sim.step()) if (ev.type === 'strike') n++;
-      if (me.player) me.player.stamina = 100;
+      sheetOf(me).stamina = 100;
       if (sim.tiles.kind(x + 2, y + 40) !== kind) break;
     }
     return { sim, me, wearLost: (w0 - wearNow()) / Math.max(1, n), broke: sim.tiles.kind(x + 2, y + 40) !== kind };
@@ -504,15 +651,15 @@ function put(me: Entity, sim: Simulation, x: number, y: number): void {
     put(me, sim, x + 0.5, y + 80.5);
     me.hp = me.maxHp = 9999;
     const hx = spawner(sim).spawn('hexer', x + 9.5, y + 80.5, { z: sim.tiles.ground(x + 9.5, y + 80.5) });
-    const mana0 = hx.actor?.mana ?? 0;
+    const mana0 = sheetOf(hx).mana ?? 0;
     const seen = new Set<string>();
     for (let i = 0; i < 400; i++) {
       sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0) } });
       for (const e of sim.step()) seen.add(e.type);
       if (seen.has('spellCast')) break;
     }
-    check('a hexer gathers and casts a spell', seen.has('charge') && seen.has('spellCast'), [...seen].join(','));
-    check('casting spends the creature\'s aether', (hx.actor?.mana ?? 0) < mana0, `${mana0} → ${hx.actor?.mana}`);
+    check('a hexer gathers and casts a spell', seen.has('chant') && seen.has('spellCast'), [...seen].join(','));
+    check('casting spends the creature\'s aether', sheetOf(hx).mana < mana0, `${mana0} → ${sheetOf(hx).mana}`);
   }
 }
 

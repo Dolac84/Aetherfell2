@@ -38,6 +38,7 @@ export class SettingsLink {
       tilt: settings.bool('strafeTilt'),
       fovDegrees: settings.num('fieldOfView'),
       colourLevels: settings.num('colours') || 24,
+      viewDistance: settings.num('viewDistance') || 256,
       light: {
         scale: settings.num('lightDetail') || 1,
         sun: ['off', 'near', 'full'].indexOf(settings.str('sunShadows')),
@@ -47,12 +48,27 @@ export class SettingsLink {
         lampShadows: settings.bool('lampShadows'),
         reflections: settings.str('reflections') === 'traced' ? 'traced' : settings.str('reflections') === 'screen' ? 'screen' : 'off',
       },
+      fx: {
+        bloom: settings.num('bloom') / 100,
+        flare: settings.bool('lensFlare'),
+        eyes: settings.bool('eyesAdjust'),
+        vignette: settings.num('vignette') / 100,
+        grain: settings.num('filmGrain') / 100,
+        fringe: settings.num('colourFringe') / 100,
+        grade: settings.str('colourGrade'),
+        tonemap: settings.str('tonemap'),
+        shafts: settings.num('lightShafts') / 100,
+        pixelFog: settings.bool('pixelFog'),
+        warp: settings.num('airWarp') / 100,
+      },
     };
     this.resolution(0);
     input.mouse.sensitivity = 0.0022 * (settings.num('mouseSensitivity') / 100);
     input.mouse.invertY = settings.bool('invertMouse');
+    input.mouse.fovDegrees = settings.num('fieldOfView');
     input.turnSpeed = settings.num('turnSpeed') / 100;
     this.ui.setDebug(settings.bool('showFps'));
+    this.ui.setScale(settings.num('uiScale') / 100);
     audio.setPresent(!settings.bool('muteInBackground') || (document.visibilityState === 'visible' && document.hasFocus()));
   }
 

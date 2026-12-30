@@ -1,6 +1,8 @@
 import type { BodyRegionId, BreakDef, Content, Entity, HeldLightDef, ItemDef, ItemId, ThingDef, WeaponStats } from '../types';
-import { joinWear, splitWear } from '../types';
-import { gearItem } from './gearItems';
+import { joinWear, splitGrade, splitWear, unbound } from '../types';
+import { gearItem, parseGear } from './gearItems';
+import { taleNo } from './tales';
+import { spellFor, spellKey } from './spellcraft';
 
 /**
  * One way to read any item id: a table entry or a piece of gear, plus how worn this one is
@@ -8,7 +10,7 @@ import { gearItem } from './gearItems';
  * weapon, else as it is: `rules.items.improvised`) and can break (its `onBreak`).
  */
 
-type ItemContent = Pick<Content, 'items' | 'gear' | 'rules'>;
+type ItemContent = Pick<Content, 'items' | 'gear' | 'rules' | 'tales'>;
 
 const cache = new WeakMap<object, Map<ItemId, ItemDef | null>>();
 
@@ -19,18 +21,29 @@ export function itemDef(c: ItemContent, id: ItemId): ItemDef | undefined {
   const hit = m.get(id);
   if (hit !== undefined) return hit ?? undefined;
   const { base, wear } = splitWear(id);
-  const def = c.items[base] ?? gearItem(c.gear, base);
+  const { base: plain, grade } = splitGrade(unbound(base));
+  const table = c.items[plain];
+  const q = grade && table ? c.gear.qualities[grade] : undefined;
+  // A graded plain item: its quality's word, worth and toughness, as gear has.
+  const def = q && table ? { ...table, name: q.name ? `${q.name} ${table.name.charAt(0).toLowerCase()}${table.name.slice(1)}` : table.name, value: Math.max(1, Math.round(table.value * q.value)) } : (table ?? gearItem(c.gear, plain));
   let out: ItemDef | null = null;
   if (def) {
-    const durability = Math.max(1, def.durability ?? c.rules.items.durability[def.category] ?? 1);
+    const durability = Math.max(1, Math.round((def.durability ?? c.rules.items.durability[def.category] ?? 1) * (q?.durability ?? 1)));
     const w = wear === undefined ? durability : Math.max(0, Math.min(durability, wear));
     // A worn item is worth less.
     const value = w < durability ? Math.max(1, Math.round(def.value * (0.4 + (0.6 * w) / durability))) : def.value;
-    out = { ...def, durability, wear: w, value, material: def.material ?? c.rules.items.material[def.category] };
+    const g = !table && !def.ammo && w < durability * c.gear.rules.scrap ? parseGear(c.gear, plain) : null;
+    const scrap = g ? { name: `Battered ${def.name.charAt(0).toLowerCase()}${def.name.slice(1)}`, tags: [...(def.tags ?? []), scrapTag(g.material)] } : {};
+    const no = parseGear(c.gear, plain) ? taleNo(base) : undefined;
+    const ribbon = no === undefined ? {} : { look: { ...def.look, ribbon: c.tales.ribbons[no % c.tales.ribbons.length] } };
+    out = { ...def, ...scrap, ...ribbon, durability, wear: w, value, material: def.material ?? c.rules.items.material[def.category], channel: def.channel ?? c.rules.items.channel[def.category] };
   }
   m.set(id, out);
   return out ?? undefined;
 }
+
+/** What a battered piece of this gear material counts as in a recipe. */
+export const scrapTag = (material: string): string => `scrap ${material}`;
 
 /** The same item with this many blows left. */
 export function withWear(c: ItemContent, id: ItemId, wear: number): ItemId {
@@ -85,10 +98,28 @@ export function weaponStats(c: Content, def: ThingDef, held: ItemId | null): Wea
   return (held ? itemWeapon(c, held) : null) ?? def.actor?.weapon ?? null;
 }
 
-/** The light an actor carries because of what it holds (a torch in the hand), if any. */
+/** The light an actor carries: what it holds (a torch in the hand; one let fall burning gives its own), else the magic in its other hand (a spell gathering, runes drawn). */
 export function heldLight(c: Content, e: Entity): HeldLightDef | undefined {
-  const w = e.actor?.weapon;
-  return w ? itemDef(c, w)?.light : undefined;
+  const w = e.alight ? e.item?.id : e.actor?.weapon;
+  return (w ? itemDef(c, w)?.light : undefined) ?? handLight(c, e);
+}
+
+const handLights = new Map<string, HeldLightDef | null>();
+/** A gathering spell glows with its own light; runes being drawn glow fainter, in the colour of what they make so far. */
+function handLight(c: Content, e: Entity): HeldLightDef | undefined {
+  const s = e.actor?.sheet;
+  const id = s?.channel?.spell ?? (s?.drawing?.length ? spellKey(s.drawing) : '');
+  if (!s || !id) return undefined;
+  const key = `${s.channel ? 'c' : 'd'}${id}`;
+  let L = handLights.get(key);
+  if (L === undefined) {
+    // Runes that make no spell yet still glow with their elements.
+    const sp = spellFor(c, id) ?? spellFor(c, spellKey((s.channel ? [] : (s.drawing ?? [])).filter((r) => c.runes[r]?.essence)));
+    const k = s.channel ? 0.7 : 0.45;
+    L = sp ? { ...sp.light, radius: sp.light.radius * k, at: 1.3, flame: false } : null;
+    handLights.set(key, L);
+  }
+  return L ?? undefined;
 }
 
 /** The glider worn on the body, if any (the one that soars best, should several be worn). */
@@ -106,6 +137,12 @@ export function wornWeight(c: ItemContent, worn: Readonly<Record<BodyRegionId, I
   let w = 0;
   if (worn) for (const id of Object.values(worn)) w += itemDef(c, id)?.weight ?? 0;
   return w;
+}
+
+/** The load (kg) you carry before you slow down: the one rule the sim moves you by and the windows show. */
+export function carryLimit(c: ItemContent, sheet: { stats: { might: number }; skills: { labour: { level: number } } }): number {
+  const cr = c.rules.carry;
+  return cr.base + sheet.stats.might * cr.perMight + (sheet.skills.labour.level - 1) * cr.perLabour;
 }
 
 /** The item after taking `n` blows, or null when that breaks it. */

@@ -7,7 +7,10 @@ import type { Pt, SiteLayout } from './sites';
  * variable inside sites.ts is not ready yet when roads.ts registers its rule (the bundled game died at start-up).
  */
 export type GateRule = (seed: number, site: SiteLayout) => Pt[] | null;
-export const gateRule: { current: GateRule | null } = { current: null };
-export function setGateRule(f: GateRule): void {
+/** One piece of the work the rule needs (the place's ways); true once the rule can answer at once. */
+export type GateWarm = (seed: number, site: SiteLayout) => boolean;
+export const gateRule: { current: GateRule | null; warm: GateWarm | null } = { current: null, warm: null };
+export function setGateRule(f: GateRule, warm: GateWarm): void {
   gateRule.current = f;
+  gateRule.warm = warm;
 }

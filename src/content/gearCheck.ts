@@ -1,5 +1,5 @@
 import type { Content, GearRoll, Rng } from '../types';
-import { HAND_SLOT } from '../types';
+import { AMMO_SLOT, HAND_SLOT } from '../types';
 import { rollGear } from './gearItems';
 import { itemDef } from './itemDefs';
 
@@ -14,14 +14,15 @@ export function gearProblems(c: Content): string[] {
   if (t.regions[HAND_SLOT]) out.push(`gear region '${HAND_SLOT}': the hands are a slot of their own, not a body part`);
   if (!t.hand.at.length) out.push('gear hand: needs a box on the paperdoll');
   const families = new Set(Object.values(t.materials).map((m) => m.family));
-  const slotOk = (s: string): boolean => s === HAND_SLOT || !!t.regions[s];
+  const slotOk = (s: string): boolean => s === HAND_SLOT || s === AMMO_SLOT || !!t.regions[s];
   for (const [id, f] of Object.entries(t.forms)) {
     const w = `gear form '${id}'`;
     if (!slotOk(f.slot)) out.push(`${w}: unknown slot '${f.slot}'`);
-    if (f.slot === HAND_SLOT ? !f.weapon : f.armor === undefined) out.push(`${w}: held forms need a weapon, worn ones armor`);
+    if (f.slot === HAND_SLOT || f.slot === AMMO_SLOT ? !f.weapon : f.armor === undefined) out.push(`${w}: held forms need a weapon, worn ones armor`);
     if (!f.families.some((fam) => families.has(fam))) out.push(`${w}: no material is made of any of its families`);
     if (!(f.weight >= 0 && f.durability > 0 && (f.armor ?? 0) >= 0 && (f.weapon?.damage ?? 0) >= 0)) out.push(`${w}: numbers must be positive`);
     if (!f.parts.length) out.push(`${w}: needs at least one picture part`);
+    if (f.weapon?.shoots && !Object.values(t.forms).some((o) => o.ammo === f.weapon?.shoots?.ammo)) out.push(`${w}: looses '${f.weapon.shoots.ammo}' but no form is that ammo`);
   }
   for (const [id, m] of Object.entries(t.materials)) {
     if (!(m.material in c.materials)) out.push(`gear material '${id}': unknown material '${m.material}'`);
@@ -31,7 +32,7 @@ export function gearProblems(c: Content): string[] {
   for (const [id, e] of Object.entries(t.enchants)) {
     if (!(e.rarity > 0 && e.value > 0)) out.push(`gear enchantment '${id}': rarity and value must be above 0`);
     for (const s of e.slots ?? []) if (!slotOk(s)) out.push(`gear enchantment '${id}': unknown slot '${s}'`);
-    if (!e.hit && !e.resist && e.power === undefined && e.durability === undefined) out.push(`gear enchantment '${id}': does nothing`);
+    if (!e.hit && !e.resist && e.power === undefined && e.durability === undefined && e.push === undefined) out.push(`gear enchantment '${id}': does nothing`);
   }
   const rolls: [string, GearRoll][] = [];
   for (const [id, l] of Object.entries(c.loot)) for (const e of l.entries) if (e.gear) rolls.push([`loot '${id}'`, e.gear]);
@@ -41,6 +42,14 @@ export function gearProblems(c: Content): string[] {
       rolls.push([`thing '${id}' outfit`, o.roll]);
       if (o.roll.region === HAND_SLOT ? !th.actor : o.roll.region && !th.wears?.includes(o.roll.region)) out.push(`thing '${id}': outfit puts '${o.roll.region}' where it has none`);
     }
+  }
+  for (const [id, m] of Object.entries(t.makes)) {
+    const w = `gear.makes.${id}`;
+    for (const f of m.forms) if (!t.forms[f]) out.push(`${w}: unknown form '${f}'`);
+    if (!m.scale === !m.pick) out.push(`${w}: needs a scale or a pick (one of them)`);
+    const piece = m.pick?.piece;
+    if (piece && !m.forms.every((f) => t.forms[f]?.parts.includes(piece))) out.push(`${w}: piece '${piece}' is not in every form it is for`);
+    for (const [k, o] of Object.entries(m.pick?.options ?? {})) if (o.swap && (!piece || !c.art[`item.${piece}.${k}`])) out.push(`${w}: '${k}' swaps in a missing art piece 'item.${piece}.${k}'`);
   }
   // Where gear shows on a body (render/entities/gearArt.ts): top-level fixed parts, known slots.
   for (const [id, d] of Object.entries(c.art)) for (const p of d.parts) if (p.wear && (!slotOk(p.wear) || !p.at)) out.push(`art '${id}': gear slot '${p.wear}' must be a known slot on a fixed part`);

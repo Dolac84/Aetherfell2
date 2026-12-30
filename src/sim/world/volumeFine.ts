@@ -1,6 +1,7 @@
 // Fine cells of the 3D layer: splitting a whole cell into eight half-metre cells and writing one of them
 import type { FineCells, VolumeBrick } from '../../types';
-import { FINE_CELLS, brickKey, cellIndex, fineIndex, shapeByte } from '../../types';
+import { brickKey, cellIndex, fineIndex, shapeByte } from '../../types';
+import { SparseFine } from './fineCells';
 import { SHAPE_CUBE, SHAPE_FINE, splitShape } from '../../content/shapes';
 
 const FINE_BYTE = shapeByte(SHAPE_FINE, 0);
@@ -32,33 +33,28 @@ export function setFineCell(v: FineStore, fx: number, fy: number, fz: number, sh
     v.set(x, y, z, FINE_BYTE, m0);
     const b = v.bricks.get(brickKey(x >> 4, y >> 4, z >> 4));
     if (!b) return false;
-    const f = (b.fine ??= { shape: new Uint8Array(FINE_CELLS), mat: new Uint8Array(FINE_CELLS) });
-    for (let o = 0; o < 8; o++) {
-      const i = half(x, y, z, o);
-      f.shape[i] = halves[o] ?? 0;
-      f.mat[i] = (halves[o] ?? 0) === 0 ? 0 : m0;
-    }
+    const f = (b.fine ??= new SparseFine());
+    for (let o = 0; o < 8; o++) f.put(half(x, y, z, o), halves[o] ?? 0, (halves[o] ?? 0) === 0 ? 0 : m0);
   }
   const b = v.bricks.get(brickKey(x >> 4, y >> 4, z >> 4));
   const f = b?.fine;
   if (!b || !f) return false;
   const i = fineIndex(fx, fy, fz);
-  if (f.shape[i] === shape && (shape === 0 || f.mat[i] === mat)) return false;
-  f.shape[i] = shape;
-  f.mat[i] = shape === 0 ? 0 : mat;
+  if (f.shapeAt(i) === shape && (shape === 0 || f.matAt(i) === mat)) return false;
+  f.put(i, shape, shape === 0 ? 0 : mat);
   // The whole cell is made of the most common stuff among its halves; with none left it is empty.
   const tally = new Map<number, number>();
   for (let o = 0; o < 8; o++) {
     const k = half(x, y, z, o);
-    if ((f.shape[k] ?? 0) !== 0) tally.set(f.mat[k] ?? 0, (tally.get(f.mat[k] ?? 0) ?? 0) + 1);
+    if (f.shapeAt(k) !== 0) tally.set(f.matAt(k), (tally.get(f.matAt(k)) ?? 0) + 1);
   }
   if (tally.size === 0) return v.set(x, y, z, 0, 0);
   // Eight blocks of one stuff are just a whole block again.
-  if (tally.size === 1 && [0, 1, 2, 3, 4, 5, 6, 7].every((o) => ((f.shape[half(x, y, z, o)] ?? 0) & 63) === SHAPE_CUBE)) return v.set(x, y, z, SHAPE_CUBE, mat);
+  if (tally.size === 1 && [0, 1, 2, 3, 4, 5, 6, 7].every((o) => (f.shapeAt(half(x, y, z, o)) & 63) === SHAPE_CUBE)) return v.set(x, y, z, SHAPE_CUBE, mat);
   let main = mat;
   let most = 0;
   for (const [m, n] of tally) if (n > most) [main, most] = [m, n];
-  b.mat[cellIndex(x, y, z)] = main;
+  b.cells.put(cellIndex(x, y, z), b.cells.shapeAt(cellIndex(x, y, z)), main);
   v.touch(b);
   v.version++;
   return true;
@@ -68,9 +64,7 @@ export function setFineCell(v: FineStore, fx: number, fy: number, fz: number, sh
 export function refineCell(f: FineCells, x: number, y: number, z: number, shape: number, from: number, to: number): void {
   for (let o = 0; o < 8; o++) {
     const k = half(x, y, z, o);
-    if ((shape & 63) !== SHAPE_FINE) {
-      f.shape[k] = 0;
-      f.mat[k] = 0;
-    } else if (f.mat[k] === from) f.mat[k] = to;
+    if ((shape & 63) !== SHAPE_FINE) f.put(k, 0, 0);
+    else if (f.matAt(k) === from) f.put(k, f.shapeAt(k), to);
   }
 }

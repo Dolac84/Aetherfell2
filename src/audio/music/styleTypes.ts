@@ -5,9 +5,13 @@
  *
  * Adding a mood = adding one entry here. The conductor blends between them by itself.
  */
+import type { BassFigureId } from './bassLines';
 import type { MoodSignals } from './signals';
 import type { ChordColor, ModeId } from './theory';
-import type { InstrumentId } from './instruments';
+import type { InstrumentId, Mood } from './instruments';
+import type { HarmonyFlavour } from './harmonyData';
+import type { TimeFlavour } from './timeData';
+import type { VibeId } from './vibesData';
 
 export interface Meter {
   /** Sixteenth-note steps per bar. */
@@ -28,6 +32,11 @@ export const METERS = {
   nine: { steps: 18, beats: [0, 6, 12], accents: [0] },
   eleven: { steps: 22, beats: [0, 4, 8, 14, 18], accents: [0, 8] },
   twelve: { steps: 24, beats: [0, 6, 12, 18], accents: [0, 12] },
+  /** The same lengths grouped another way (`timeData.ts`): 6/4 against 12/8, 5 as 2+3, 7 as 3+2+2, 9 as 2+2+2+3. */
+  sixFour: { steps: 24, beats: [0, 4, 8, 12, 16, 20], accents: [0, 12] },
+  five23: { steps: 20, beats: [0, 4, 8, 12, 16], accents: [0, 8] },
+  seven322: { steps: 14, beats: [0, 6, 10], accents: [0] },
+  nine2223: { steps: 18, beats: [0, 4, 8, 12], accents: [0] },
 } satisfies Record<string, Meter>;
 
 export type MeterId = keyof typeof METERS;
@@ -57,6 +66,8 @@ export type LayerRole =
 export interface LayerDef {
   role: LayerRole;
   instrument: InstrumentId;
+  /** Others who may have this part for a while (`Company` in casting.ts). */
+  or?: readonly InstrumentId[];
   /** MIDI register. */
   lo: number;
   hi: number;
@@ -69,9 +80,13 @@ export interface LayerDef {
   leave?: number;
   /** Echo send 0..1. */
   echo?: number;
-  /** Drums: hits per bar spread evenly (Euclidean), or fixed placement. */
+  /** Drums: hits per bar spread evenly (Euclidean), fixed placement, or a groove part from `grooves.ts` (`low` feet, `hands`). */
   hits?: number;
-  on?: 'euclid' | 'beats' | 'down' | 'offbeats' | 'accents';
+  on?: 'euclid' | 'beats' | 'down' | 'offbeats' | 'accents' | 'low' | 'hands';
+  /** Bass: the figures it may play (`bassLines.ts`); any that suit the energy when absent. */
+  figures?: readonly BassFigureId[];
+  /** Drums: chance each empty eighth gets a soft ghost note. */
+  ghost?: number;
   /** Steps per note for arps/ostinatos (1 = sixteenths, 2 = eighths…). */
   rate?: number;
   shape?: 'up' | 'down' | 'updown' | 'random' | 'pedal';
@@ -85,10 +100,14 @@ export interface LayerDef {
   voices?: number;
   /** Melody: chance each note is sung in harmony, a third or sixth below it in the scale. */
   harmony?: number;
+  /** Part of the style's identity: section twists never touch it (`twists.ts`). */
+  key?: boolean;
 }
 
 export interface StyleDef {
   name: string;
+  /** The place's character: strangers who sit in, double or answer are cast by it (`casting.ts`). */
+  mood: readonly Mood[];
   /** Beats per minute (quarter notes), picked per section. */
   tempo: readonly [number, number];
   meters: readonly MeterId[];
@@ -99,6 +118,10 @@ export interface StyleDef {
   progressions: readonly (readonly number[])[];
   /** Bars per chord options. */
   chordBars: readonly number[];
+  /** How eagerly this style reaches for applied, borrowed and mediant chords, pedals and suspensions (`harmonyData.ts` FLAVOUR). */
+  harmony?: Partial<HarmonyFlavour>;
+  /** How freely this style bends time: meter changes, metric modulation, rubato (`timeData.ts` TIME). */
+  time?: Partial<TimeFlavour>;
   colors: Partial<Record<ChordColor, number>>;
   /** 0..0.5 shuffle on off-beat sixteenths. */
   swing: number;
@@ -140,6 +163,11 @@ export interface StyleDef {
   urgent?: boolean;
   /** Minimum bars before the conductor may leave this style. */
   minBars: number;
+  /** Who holds the chords when a vibe is made of them and the place has no such player. */
+  under?: InstrumentId;
+  /** The vibes this place leans to or keeps away from (`vibesData.ts`; 1 when absent, 0 never), and how quiet and how full it may get in any of them. */
+  vibes?: Partial<Record<VibeId, number>>;
+  reach?: readonly [lo: number, hi: number];
   affinity(s: MoodSignals, extra: ReadonlyMap<string, number>): number;
   energy(s: MoodSignals): number;
 }

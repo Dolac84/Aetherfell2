@@ -1,10 +1,12 @@
-// Your own open glider in first person: a cloth canopy that inflates overhead, strains and flutters with airspeed, sags when slow, leans in the wind and banks into turns, its lines held in your two gloved hands
+// Your own open glider in first person: a cloth canopy that inflates overhead, strains and flutters with airspeed, sags when slow, leans in the wind and banks into turns, its lines held in your two hands
 import type { Entity } from '../../types';
 import { CONTENT, wornGlider } from '../../content';
 import type { Env, LightMap } from '../lighting';
 import type { Surface } from '../vfx/glow';
 import { fx } from '../vfx/particleKinds';
 import type { ViewFrame } from './viewModel';
+import { armLook, drawHand } from './viewArm';
+import { hex } from '../color';
 
 /**
  * All numbers live here. Lengths are shares of the screen height (`span`, `hands`, `drift`, `lag` of its width), times in seconds.
@@ -21,8 +23,8 @@ const CANOPY = {
   drift: 0.03, tip: 0.04, buffet: 0.006,
   /** The wing lags behind a turn (per radian/s); diving lifts it away, pulling up swings it down into view. */
   lag: 0.035, dive: 0.05,
-  /** Fists: how far apart, how low, how big; how far a brake pulls down; glove and toggle colours. */
-  hands: 0.3, handY: 0.97, fist: 0.085, pull: 0.07, glove: 0x7a5536, toggle: 0x9a7a48,
+  /** Fists: how far apart, how low, how big, how far ahead (m); how far a brake pulls down; toggle colour. */
+  hands: 0.3, handY: 0.97, fist: 0.085, ahead: 0.42, pull: 0.07, toggle: 0x9a7a48,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -74,7 +76,7 @@ export class ViewGlider {
     const topSpeed = Math.max(cruise, def?.glide?.top ?? cruise * 2);
     const air = Math.hypot(e.vel.x - f.wind.x, e.vel.y - f.wind.y, e.vz);
     const across = f.wind.y * Math.cos(f.yaw) - f.wind.x * Math.sin(f.yaw);
-    const ease = Math.min(1, dt * C.ease);
+    const ease = 1 - Math.exp(-dt * C.ease);
     this.taut += (clamp(air / topSpeed, 0, 1.3) - this.taut) * ease;
     this.slack += (clamp(1 - air / (cruise * 0.6), 0, 1) - this.slack) * ease;
     this.cross += (clamp(across / C.windFull, -1, 1) - this.cross) * ease;
@@ -82,8 +84,8 @@ export class ViewGlider {
     this.dive += (clamp(-e.vz / cruise, -1, 1) - this.dive) * ease;
     this.phase += dt * (5 + air * 0.5);
     // Turning banks the canopy into the turn and leaves it trailing a little behind; both ease there.
-    this.roll += (clamp(dyaw * C.bank, -C.maxBank, C.maxBank) - this.roll) * Math.min(1, dt * 4);
-    this.lagX += (clamp(-dyaw * C.lag, -0.08, 0.08) - this.lagX) * Math.min(1, dt * 5);
+    this.roll += (clamp(dyaw * C.bank, -C.maxBank, C.maxBank) - this.roll) * (1 - Math.exp(-dt * 4));
+    this.lagX += (clamp(-dyaw * C.lag, -0.08, 0.08) - this.lagX) * (1 - Math.exp(-dt * 5));
     const W = vp.width;
     const H = vp.height;
     const k = open ? snap(this.t) : this.t * this.t;
@@ -164,6 +166,7 @@ export class ViewGlider {
     // Your fists on the brakes: they come up as the wing opens, pull down when you climb, and the inside one pulls into a turn.
     const lineCol = rgb(tr * 0.25 * lr, tg * 0.25 * lg, tb * 0.25 * lb);
     const fist = H * C.fist;
+    const look = armLook(e, CONTENT.viewmodel.hands.arm);
     for (const side of [-1, 1]) {
       const brake = clamp(-this.dive, 0, 1) * 0.5 + clamp(side * this.roll / C.maxBank, 0, 1) * 0.6 + slack * 0.3;
       const hx = cx + side * W * C.hands + (side * H * 0.04 + W * 0.04) * roll;
@@ -177,47 +180,11 @@ export class ViewGlider {
         const ly = front(u, lx);
         curve(vp, lx, ly, (lx + hx) / 2 + lean, (ly + hy - fist) / 2 + bow, hx, hy - fist * 0.8, lineCol);
       }
-      paintFist(vp, hx, hy, fist, side, lr, lg, lb);
+      const sc = (CONTENT.viewmodel.focal * H) / C.ahead;
+      const hd = CONTENT.viewmodel.hands;
+      drawHand(vp, { at: { x: (hx - W / 2) / sc, y: (H / 2 - hy) / sc, z: C.ahead }, sx: hx, sy: hy, side, look, r: lr, g: lg, b: lb, grip: { axis: { x: -side, y: 0, z: 0 }, def: hd.grips.default }, shape: hd.shapes.grip, bar: hex(C.toggle), scale: fist / (hd.size * sc) });
     }
   }
-}
-
-/** A gloved fist round a wooden brake toggle (lit like the cloth), its thumb toward the middle of the view. */
-function paintFist(vp: Surface, hx: number, hy: number, size: number, side: number, lr: number, lg: number, lb: number): void {
-  const C = CANOPY;
-  const W = vp.width;
-  const H = vp.height;
-  const px = vp.pixels;
-  const gr = (C.glove >> 16) & 255, gg = (C.glove >> 8) & 255, gb = C.glove & 255;
-  const wr = (C.toggle >> 16) & 255, wg = (C.toggle >> 8) & 255, wb = C.toggle & 255;
-  // The toggle: a short bar through the fist, poking out on both sides.
-  const bw = size * 1.25;
-  const bh = Math.max(1, size * 0.22);
-  for (let y = Math.max(0, Math.floor(hy - size * 0.35 - bh)); y <= Math.min(H - 1, Math.ceil(hy - size * 0.35 + bh)); y++) {
-    const ny = (y + 0.5 - (hy - size * 0.35)) / bh;
-    if (ny < -1 || ny > 1) continue;
-    for (let x = Math.max(0, Math.floor(hx - bw)); x <= Math.min(W - 1, Math.ceil(hx + bw)); x++) {
-      const s = (0.55 + 0.45 * (1 - Math.abs(ny))) * (Math.abs(x + 0.5 - hx) > bw - 1 ? 0.5 : 1);
-      px[y * W + x] = rgb(wr * s * lr, wg * s * lg, wb * s * lb);
-    }
-  }
-  // The fist: a rounded block with a row of knuckles on top and a thumb wrapped over the bar.
-  const blob = (ox: number, oy: number, rx: number, ry: number, bright: number, knuckles: boolean): void => {
-    for (let y = Math.max(0, Math.floor(oy - ry)); y <= Math.min(H - 1, Math.ceil(oy + ry)); y++) {
-      const ny = (y + 0.5 - oy) / ry;
-      for (let x = Math.max(0, Math.floor(ox - rx)); x <= Math.min(W - 1, Math.ceil(ox + rx)); x++) {
-        const nx = (x + 0.5 - ox) / rx;
-        const d = nx * nx + ny * ny * ny * ny;
-        if (d > 1) continue;
-        let s = bright * (0.45 + 0.5 * (1 - (ny + 1) / 2) + 0.15 * (1 - Math.abs(nx)));
-        if (knuckles && ny < -0.35) s *= 0.82 + 0.18 * Math.cos(nx * Math.PI * 4);
-        if (d > 0.8) s *= 0.45;
-        px[y * W + x] = rgb(gr * s * lr, gg * s * lg, gb * s * lb);
-      }
-    }
-  };
-  blob(hx, hy, size * 0.8, size, 1, true);
-  blob(hx - side * size * 0.62, hy - size * 0.3, size * 0.32, size * 0.42, 1.12, false);
 }
 
 /** A thin dark curve from (x0, y0) bending toward (cx, cy) to (x1, y1), clipped to the frame. */

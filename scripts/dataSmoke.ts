@@ -1,11 +1,11 @@
 // Data-friendliness checks: one day clock, tile numbers from the ledger, effects and
 // HUD colours as data, land that changes over time, sites rolling on their own, quest kinds, quick keys.
 import { Simulation, createState } from '../src/sim';
-import { CONTENT, dayPart, isNight, nightFalls, validateContent } from '../src/content';
+import { CONTENT, dayPart, isNight, nightFalls, nightLater, validateContent } from '../src/content';
 import { assignTileCodes, tileCode, tilesMissingFromLedger } from '../src/content/tiles';
 import { TILE_LEDGER } from '../src/content/tileCodes';
 import { kindFor } from '../src/sim/world/sites';
-import { hudVariables } from '../src/render/ui/style';
+import { themeCss } from '../src/render/ui/pieces';
 import { QuickSlots } from '../src/input/quickSlots';
 import type { Entity, SiteDef } from '../src/types';
 import { Tile, bagOf, emptyInput } from '../src/types';
@@ -22,9 +22,7 @@ function world(): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = 0;
-  sim.state.weather.rainTarget = 0;
-  sim.state.weather.wetness = 0;
+  sim.state.weather.hold = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }
@@ -41,9 +39,10 @@ check('content  validates', problems.length === 0, problems.join('; '));
 // One day clock.
 {
   const d = CONTENT.rules.day;
-  check('midnight and late evening are night, noon is not', isNight(d, 0.05) && isNight(d, 0.9) && !isNight(d, 0.5));
-  check('the day has a morning, afternoon and evening', dayPart(d, 0.3) === 'morning' && dayPart(d, 0.55) === 'afternoon' && dayPart(d, 0.75) === 'evening' && dayPart(d, 0.1) === 'night');
-  check('nightfall is noticed once', nightFalls(d, d.nightFrom - 0.001, d.nightFrom + 0.001) && !nightFalls(d, d.nightFrom + 0.001, d.nightFrom + 0.002));
+  const late = nightLater({ day: 1, time: 0.8 });
+  check('midnight and late evening are night, noon is not', isNight(d, { day: 1, time: 0.05 }) && isNight(d, { day: 1, time: 0.9 }) && !isNight(d, { day: 1, time: 0.5 }));
+  check('the day has a morning, afternoon and evening', dayPart(d, { day: 1, time: 0.3 }) === 'morning' && dayPart(d, { day: 1, time: 0.55 }) === 'afternoon' && dayPart(d, { day: 1, time: 0.75 }) === 'evening' && dayPart(d, { day: 1, time: 0.1 }) === 'night');
+  check('nightfall is noticed once', nightFalls(d, d.nightFrom - 0.001 + late, { day: 1, time: d.nightFrom + 0.001 + late }) && !nightFalls(d, d.nightFrom + 0.001 + late, { day: 1, time: d.nightFrom + 0.002 + late }));
 }
 
 // Tile numbers.
@@ -58,7 +57,7 @@ check('content  validates', problems.length === 0, problems.join('; '));
 // Effects and HUD colours as data.
 {
   check('effect bursts are data', Object.keys(CONTENT.effects).length >= 15 && !!CONTENT.effects.parry && !!CONTENT.effects.tileFlame);
-  const css = hudVariables(CONTENT.hud);
+  const css = themeCss(CONTENT.hud);
   check('HUD colours become CSS variables', css.includes('--hp-top: #e0574a') && css.includes('--gold:'));
 }
 
@@ -86,12 +85,12 @@ check('content  validates', problems.length === 0, problems.join('; '));
 // Each kind of place rolls on its own: a new kind with a lower priority moves nothing.
 {
   const before: (string | null)[] = [];
-  for (let ry = -20; ry < 20; ry++) for (let rx = -20; rx < 20; rx++) before.push(kindFor(77, rx, ry, 20));
+  for (let ry = -20; ry < 20; ry++) for (let rx = -20; rx < 20; rx++) before.push(kindFor(77, rx, ry, rx * 256 + 128, ry * 256 + 128, 20));
   const sites = CONTENT.sites as Record<string, SiteDef>;
   const village = sites.village;
   if (village) sites.testNewPlace = { ...village, chance: 0.5, priority: -1 };
   const after: (string | null)[] = [];
-  for (let ry = -20; ry < 20; ry++) for (let rx = -20; rx < 20; rx++) after.push(kindFor(77, rx, ry, 20));
+  for (let ry = -20; ry < 20; ry++) for (let rx = -20; rx < 20; rx++) after.push(kindFor(77, rx, ry, rx * 256 + 128, ry * 256 + 128, 20));
   delete sites.testNewPlace;
   const moved = before.filter((k, i) => k !== null && after[i] !== k).length;
   const filled = after.filter((k, i) => before[i] === null && k === 'testNewPlace').length;
@@ -105,19 +104,11 @@ check('content  validates', problems.length === 0, problems.join('; '));
   const p = me.player;
   if (!p) throw new Error('no player data');
   sim.state.quests.push({ id: 900, title: 'Pelts', giver: 0, giverName: 'Smith', kind: 'fetch', targetKind: 'wolfPelt', targetLocation: null, needed: 2, progress: 0, state: 'active', reward: 5, since: sim.state.tick });
-  sim.state.quests.push({ id: 901, title: 'Stones', giver: 0, giverName: 'Trader', kind: 'explore', targetKind: 'stones', what: 'the stones', targetLocation: null, needed: 1, progress: 0, state: 'active', reward: 5, since: sim.state.tick });
   bagOf(me).push({ id: 'wolfPelt', count: 2 });
-  sim.state.locations.push({ id: 950, kind: 'stones', name: 'Old Ring', pos: { x: 1e6, y: 1e6 }, radius: 10, discovered: true, populated: true, discoveredAt: sim.state.tick - 100 });
   run(sim, 25);
   const fetch = sim.state.quests.find((q) => q.id === 900);
-  const explore = sim.state.quests.find((q) => q.id === 901);
   check('a fetch job counts what you carry', fetch?.progress === 2, `${fetch?.progress}/2`);
-  check('an explore job ignores places found before it was taken', explore?.progress === 0);
-  const loc = sim.state.locations.find((l) => l.id === 950);
-  if (loc) loc.discoveredAt = sim.state.tick;
-  run(sim, 25);
-  check('and is done once such a place is found', explore?.progress === 1 && sim.state.journal.some((j) => j.text.includes('you found the stones')));
-  check('new quest kinds are offered by villagers', CONTENT.roles.smith?.quest?.kind === 'fetch' && CONTENT.roles.trader?.quest?.kind === 'explore');
+  check('jobs of every kind are rows of one table', ['cull', 'fetch', 'find', 'escort'].every((g) => Object.values(CONTENT.quests).some((q) => q.goal === g)));
 }
 
 // Factions from the rules.

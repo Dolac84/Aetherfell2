@@ -16,6 +16,23 @@ export interface ShapePiece {
   readonly cuts?: readonly Cut[];
 }
 
+/**
+ * How a door shape gets from shut to open, drawn over `secs` (the sim's door is open or shut at once). `turn`: each piece
+ * swings on its own upright pin. `part`: each piece slides aside. `lift`: the whole leaf is hauled up, row by row (a leaf on
+ * the ground, with nothing over it to hang in, sinks into the floor instead). `runs` / `lands`: bursts (content/effects.ts)
+ * shed while it moves and as it meets its frame.
+ */
+export interface ShapeMove {
+  readonly how: 'turn' | 'part' | 'lift';
+  readonly secs: number;
+  /** Per piece: the pin it turns on (cell x, y) and how far (degrees, x toward y). */
+  readonly pins?: readonly (readonly [x: number, y: number, deg: number])[];
+  /** Per piece: how far it slides (cells along x). */
+  readonly slides?: readonly number[];
+  readonly runs?: string;
+  readonly lands?: string;
+}
+
 export interface ShapeDef {
   readonly name: string;
   readonly pieces: readonly ShapePiece[];
@@ -23,6 +40,8 @@ export interface ShapeDef {
   readonly swing?: string;
   /** This is the open way of a door shape. */
   readonly open?: boolean;
+  /** On the shut way of a door shape: how it moves. */
+  readonly move?: ShapeMove;
 }
 
 const FULL = [0, 0, 0, 1, 1, 1] as const;
@@ -66,9 +85,13 @@ export const SHAPES: Record<string, ShapeDef> = {
   beamLow: { name: 'sill beam', pieces: [{ box: [0, 0.3, 0, 1, 0.7, 0.3] }] },
   postThin: { name: 'thin post', pieces: [{ box: [0.4, 0.4, 0, 0.6, 0.6, 1] }] },
   postCorner: { name: 'corner post', pieces: [{ box: [0, 0, 0, 0.3, 0.3, 1] }] },
-  panelMid: { name: 'middle panel', pieces: [{ box: [0, 0.4, 0, 1, 0.6, 1] }], swing: 'doorOpen' },
+  // A door leaf hung at the outer (-y) face of its wall, so all of it swings within its own cell and lies along the jamb when open.
+  panelMid: { name: 'door leaf', pieces: [{ box: [0, 0, 0, 1, 0.12, 1] }], swing: 'doorOpen', move: { how: 'turn', secs: 0.5, pins: [[0.06, 0.06, 90]], lands: 'doorDust' } },
   panelThin: { name: 'thin panel', pieces: [{ box: [0, 0, 0, 1, 0.15, 1] }] },
   parapet: { name: 'low wall', pieces: [{ box: [0, 0, 0, 1, 0.3, 0.5] }] },
+  // Corner pieces of a low wall and a rail: along the -y and the -x edges at once (a slanted bridge's stepped edge).
+  parapetL: { name: 'low wall corner', pieces: [{ box: [0, 0, 0, 1, 0.3, 0.5] }, { box: [0, 0.3, 0, 0.3, 1, 0.5] }] },
+  railL: { name: 'rail corner', pieces: [{ box: [0, 0, 0.8, 1, 0.15, 0.95] }, { box: [0, 0.15, 0.8, 0.15, 1, 0.95] }, { box: [0, 0, 0, 0.15, 0.15, 0.8] }] },
   // A hand rail along the -y edge with its post at the -x end.
   rail: { name: 'rail', pieces: [{ box: [0, 0, 0.8, 1, 0.15, 0.95] }, { box: [0, 0, 0, 0.15, 0.15, 0.8] }] },
   // Round (eight-sided) columns, slim and stout.
@@ -107,11 +130,28 @@ export const SHAPES: Record<string, ShapeDef> = {
   tetra: { name: 'corner wedge', pieces: [{ box: FULL, cuts: [[-1, -1, 1, -1]] }] },
   // A quarter round seen from above, round side out toward +x,+y (a round tower's wall, a rounded bow).
   roundCorner: { name: 'round corner', pieces: [{ box: FULL, cuts: [[0.9808, 0.1951, 0, 0.9808], [0.8315, 0.5556, 0, 0.9808], [0.5556, 0.8315, 0, 0.9808], [0.1951, 0.9808, 0, 0.9808]] }] },
-  // A door leaf swung open: the middle panel turned back against its -x jamb.
-  doorOpen: { name: 'open door', pieces: [{ box: [0, 0.45, 0, 0.12, 1, 1] }], swing: 'panelMid', open: true },
+  // The same leaf swung in, back along its -x jamb.
+  doorOpen: { name: 'open door', pieces: [{ box: [0, 0, 0, 0.12, 1, 1] }], swing: 'panelMid', open: true },
   // The rounded slope upside down: solid toward +x and the top, curving away underneath (a hull's bilge, a balloon's belly).
+  // A portcullis let down: three iron bars and a crossbar in the middle plane of the cell (bars wide enough for the 8 x 8 height samples to catch).
+  portcullis: { name: 'portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisUp', move: { how: 'lift', secs: 1.8, runs: 'rustFall', lands: 'gateThud' } },
+  // A portcullis drawn up: only the bar tips show at the top of the cell, the one by the jamb thick enough to be felt.
+  // A portcullis drawn up: gone from the way (its cells stay, empty, so it can drop again as one)...
+  portcullisUp: { name: 'raised portcullis', pieces: [], swing: 'portcullis', open: true },
+  // ...and hanging in the top of the arch, where its bars show whether it is up or down.
+  portcullisHigh: { name: 'portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisHighUp' },
+  portcullisHighUp: { name: 'raised portcullis', pieces: [{ box: [0.06, 0.4, 0, 0.22, 0.6, 1] }, { box: [0.42, 0.4, 0, 0.58, 0.6, 1] }, { box: [0.78, 0.4, 0, 0.94, 0.6, 1] }, { box: [0, 0.4, 0.44, 1, 0.6, 0.56] }], swing: 'portcullisHigh', open: true },
   bilge: { name: 'bilge', pieces: [{ box: FULL, cuts: [[-0.9808, 0, -0.1951, -0.1951], [-0.8315, 0, -0.5556, -0.4063], [-0.5556, 0, -0.8315, -0.4063], [-0.1951, 0, -0.9808, -0.1951]] }] },
 };
+
+// Doors standing on ground tiles (TileInfo.hung), in the middle of their tile: two narrow leaves, each folding back on its own
+// jamb, and a wall that is no wall, whose halves grind aside into the rock.
+Object.assign(SHAPES, {
+  doorPair: { name: 'double door', pieces: [{ box: [0, 0.42, 0, 0.5, 0.58, 1] }, { box: [0.5, 0.42, 0, 1, 0.58, 1] }], swing: 'doorPairOpen', move: { how: 'turn', secs: 0.5, pins: [[0.08, 0.5, 90], [0.92, 0.5, -90]], lands: 'doorDust' } },
+  doorPairOpen: { name: 'open double door', pieces: [{ box: [0, 0.42, 0, 0.16, 0.92, 1] }, { box: [0.84, 0.42, 0, 1, 0.92, 1] }], swing: 'doorPair', open: true },
+  slabs: { name: 'stone slabs', pieces: [{ box: [0, 0, 0, 0.5, 1, 1] }, { box: [0.5, 0, 0, 1, 1, 1] }], swing: 'slabsOpen', move: { how: 'part', secs: 1.2, slides: [-0.5, 0.5], runs: 'slabGrit', lands: 'gateThud' } },
+  slabsOpen: { name: 'parted slabs', pieces: [], swing: 'slabs', open: true },
+} satisfies Record<string, ShapeDef>);
 
 /** Lasting numbers of shapes (a shape's place in this list + 1). Never reorder; add at the end. At most 63. */
 export const SHAPE_LEDGER: readonly string[] = [
@@ -120,5 +160,7 @@ export const SHAPE_LEDGER: readonly string[] = [
   'postThin', 'postCorner', 'panelMid', 'panelThin', 'parapet', 'rail', 'column', 'columnWide', 'roundRamp', 'cove',
   'archCurve', 'spire', 'gable', 'hipLow', 'window', 'vee', 'slopePlank', 'wallHalf', 'pillarCorner', 'tetra', 'roundCorner',
   'doorOpen',
-  'bilge',
+  'bilge', 'portcullis', 'portcullisUp', 'portcullisHigh', 'portcullisHighUp',
+  'parapetL', 'railL',
+  'doorPair', 'doorPairOpen', 'slabs', 'slabsOpen',
 ];

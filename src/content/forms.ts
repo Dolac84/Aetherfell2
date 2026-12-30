@@ -1,5 +1,5 @@
 // Trees grown from parts (art data), plus the growth helpers (trunk, leaf clumps, stones) smallForms.ts shares
-import type { ArtDef, ArtId, ArtPart } from '../types';
+import type { ArtDef, ArtId, ArtPart, Span } from '../types';
 
 /**
  * How world objects grow: trees, bushes, rocks, standing stones, reeds, mushrooms, haystacks, wells.
@@ -18,11 +18,11 @@ export function trunk(o: { radius: [number, number]; length: [number, number]; l
   return [
     {
       shape: 'cone',
-      size: [o.radius, o.length, 0],
+      size: [o.radius, [o.length[0] * 1.4, o.length[1] * 1.4], 0],
       color: o.color ?? 'bark',
       surface: 'bark',
       lift: -0.1,
-      chain: { links: o.links, shrink: [0.66, 0.78], bend: o.bend },
+      chain: { links: o.links, shrink: [0.66, 0.78], bend: o.bend, step: 0.55 },
       children: o.children,
     },
     // Root flares.
@@ -33,6 +33,11 @@ export function trunk(o: { radius: [number, number]; length: [number, number]; l
 /** Leaf clumps around the end of whatever it grows on. */
 export function clumps(count: [number, number], size: [number, number], spread: [number, number], lift: [number, number] = [-0.3, 0.2], color = 'leaf'): ArtPart {
   return { shape: 'ball', count, size: [size, [size[0] * 0.75, size[1] * 0.75], 0], spread, lift, color, surface: 'leaves', shade: 0.12 };
+}
+
+/** Thin branches along a limb: hidden in leaf, the whole crown once it is bare. */
+function twigs(count: Span, thick: Span, long: Span): ArtPart {
+  return { shape: 'cone', on: 'along', along: [0.35, 1], count, size: [thick, long, 0], lean: [25, 55], color: 'bark', surface: 'bark' };
 }
 
 /** A pile of stones (a cairn, the stones round a well, rubble), each one tipped its own way. */
@@ -51,9 +56,13 @@ export const FORMS: Record<ArtId, ArtDef> = {
   oak: {
     ppm: 8,
     colors: { bark: BARK_BROWN, leaf: LEAF_GREEN, fruit: ['#b03a2a', '#c8962a'] },
+    turns: { leaf: 'broadleaf', fruit: 'fruit' },
     features: { fruit: 0.2 },
     vary: 0.15,
     variants: 8,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
+    still: true,
     parts: trunk({
       radius: [0.3, 0.42],
       length: [2.0, 2.6],
@@ -71,6 +80,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
           surface: 'bark',
           children: [
             clumps([2, 3], [1.1, 1.5], [0.2, 0.8], [-0.7, 0]),
+            twigs([3, 5], [0.05, 0.08], [0.8, 1.4]),
             { shape: 'ball', feature: 'fruit', count: [1, 3], size: [0.12, 0.12, 0.12], spread: [0.6, 1.1], lift: [-0.5, 0.2], color: 'fruit', surface: 'smooth' },
           ],
         },
@@ -80,11 +90,14 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** Fir: a short bare trunk under a stack of shrinking needle tiers. */
   pine: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#4a3524', '#56402a'], needle: ['#2f5a3e', '#2a5238', '#355f44', '#2c4f3a', '#3a6046'] },
-    features: { snowy: 0.25 },
+    turns: { needle: 'needle' },
     vary: 0.15,
     variants: 8,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
     parts: [
       { shape: 'cone', size: [[0.18, 0.26], [2.2, 2.8], 0], color: 'bark', surface: 'bark', lift: -0.1 },
       {
@@ -95,16 +108,19 @@ export const FORMS: Record<ArtId, ArtDef> = {
         surface: 'leaves',
         shade: 0.08,
         chain: { links: [5, 7], shrink: [0.78, 0.85], bend: [0, 4], step: 0.42 },
-        children: [{ shape: 'cone', feature: 'snowy', size: [[0.5, 0.7], [0.8, 1.1], 0], lift: -0.8, color: '#e6ecf2', surface: 'smooth' }],
       },
     ],
   },
   /** Birch: a slender pale trunk with dark marks and small, light leaf clumps up high. */
   birch: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#ddd8cc', '#e8e4da', '#cfc9bc'], leaf: ['#7aa040', '#86a84a', '#6e9a3e', '#a8a83a'] },
+    turns: { leaf: 'paleleaf' },
     vary: 0.15,
     variants: 8,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
     parts: trunk({
       radius: [0.14, 0.2],
       length: [3.1, 3.7],
@@ -120,7 +136,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
           lean: [28, 50],
           color: 'bark',
           surface: 'bark',
-          children: [clumps([2, 3], [0.6, 0.95], [0.1, 0.5], [-0.6, 0])],
+          children: [clumps([2, 3], [0.6, 0.95], [0.1, 0.5], [-0.6, 0]), twigs([2, 4], [0.04, 0.05], [0.5, 0.9])],
         },
         clumps([2, 4], [0.9, 1.2], [0.2, 0.7], [-0.9, -0.2]),
       ],
@@ -128,10 +144,14 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** Willow: a thick, short trunk under a wide crown whose long strands hang down to the water. */
   willow: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#5a4a36', '#4e4232'], leaf: ['#6e9a48', '#7aa452', '#648e44'] },
+    turns: { leaf: 'willow' },
     vary: 0.12,
     variants: 6,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
     parts: trunk({
       radius: [0.34, 0.46],
       length: [1.8, 2.4],
@@ -139,15 +159,20 @@ export const FORMS: Record<ArtId, ArtDef> = {
       bend: [8, 18],
       children: [
         clumps([4, 6], [1.4, 1.9], [0.5, 1.6], [-0.6, 0]),
+        // Limbs under the leaves, their long withies hanging: all that is left of the crown in winter.
+        { shape: 'cone', count: [5, 7], size: [[0.1, 0.14], [1.5, 2.2], 0], lean: [35, 70], lift: -0.3, color: 'bark', surface: 'bark', children: [{ shape: 'cone', on: 'along', along: [0.5, 1], count: [3, 5], size: [[0.04, 0.06], [1.4, 2.2], 0], lean: [95, 125], color: 'bark', surface: 'bark' }] },
         { shape: 'cone', count: [14, 20], size: [[0.18, 0.3], [2.4, 3.6], 0], spread: [0.8, 2.3], lean: [170, 178], raise: [0.6, 1.0], color: 'leaf', surface: 'leaves', shade: 0.1 },
       ],
     }),
   },
   /** What fire leaves of a tree: a blackened trunk and a few stubby limbs. */
   charredTrunk: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#2a2422', '#332a26', '#241f1e'] },
     variants: 5,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
     vary: 0.1,
     parts: trunk({
       radius: [0.22, 0.32],
@@ -159,9 +184,12 @@ export const FORMS: Record<ArtId, ArtDef> = {
   },
   /** A dead, silvered tree with bare forking branches. */
   deadTree: {
+    still: true,
     ppm: 8,
     colors: { bark: ['#8a8278', '#7a7268', '#958c80'] },
     variants: 6,
+    // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
+    views: 8,
     vary: 0.15,
     parts: trunk({
       radius: [0.22, 0.3],

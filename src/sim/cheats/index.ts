@@ -1,1 +1,2 @@
-export { applyCheat, cheatSystem } from './cheatSystem';
+export { applyCheat } from './applyCheat';
+export { cheatSystem } from './cheatSystem';

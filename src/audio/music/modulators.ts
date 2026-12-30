@@ -22,6 +22,17 @@ export const MODULATORS: Partial<Record<SignalName, Modulator>> = {
   hurt: { tempo: 0.06, tone: -0.55 },
   downed: { tempo: -0.15, tone: -0.3 },
   warmth: { tempo: -0.04 },
+  sneaking: { tempo: -0.04, energy: -0.18, tone: -0.2 },
+  still: { tempo: -0.03, energy: -0.08 },
+  weary: { tempo: -0.06, energy: -0.05, tone: -0.12 },
+  repose: { tempo: -0.1, energy: -0.2, tone: -0.2 },
+  grief: { tempo: -0.06, tone: -0.12 },
+  welcome: { energy: 0.06, tone: 0.08 },
+  unwelcome: { tone: -0.2 },
+  winter: { tempo: -0.02, tone: 0.06 },
+  bloom: { energy: 0.04, tone: 0.06 },
+  foe: { tempo: 0.04, energy: 0.12 },
+  heart: { energy: 0.06, tone: 0.15 },
 };
 
 export interface Dials {
@@ -30,11 +41,13 @@ export interface Dials {
   tone: number;
 }
 
+const TURNED = Object.entries(MODULATORS) as [SignalName, Modulator][];
+
 export function dials(s: MoodSignals): Dials {
   let tempo = 1;
   let energy = 0;
   let tone = 1;
-  for (const [name, m] of Object.entries(MODULATORS) as [SignalName, Modulator][]) {
+  for (const [name, m] of TURNED) {
     const v = s[name];
     if (!(v > 0)) continue;
     tempo += (m.tempo ?? 0) * v;

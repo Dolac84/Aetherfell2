@@ -6,9 +6,6 @@ export interface Camera {
   yaw: number;
   /** -1..1 look up/down (y-shearing). */
   pitch: number;
-  /** Small screen bob/shake offsets in pixels. */
-  shakeX: number;
-  shakeY: number;
   /** Lean of the view to the right (radians), about the middle of the screen. */
   roll?: number;
 }
@@ -29,7 +26,7 @@ export interface Projection {
 /** `focal` is the focal length in screen heights (0.86 ≈ 60° top to bottom; smaller = wider). */
 export function project(cam: Camera, W: number, H: number, focal = 0.86): Projection {
   const F = H * focal;
-  const HOR = H * 0.5 + cam.pitch * H * 0.62 + cam.shakeY;
+  const HOR = H * 0.5 + cam.pitch * H * 0.62;
   const FX = Math.cos(cam.yaw);
   const FY = Math.sin(cam.yaw);
   return { W, H, F, HOR, FX, FY, RX: -FY, RY: FX, cam };
@@ -54,7 +51,7 @@ export function toScreen(p: Projection, x: number, y: number, z: number, out: { 
   if (fwd < 0.15) return false;
   const right = dx * p.RX + dy * p.RY;
   out.depth = fwd;
-  out.sx = p.W * 0.5 + (p.F * right) / fwd + p.cam.shakeX;
+  out.sx = p.W * 0.5 + (p.F * right) / fwd;
   out.sy = p.HOR - (p.F * (z - p.cam.z)) / fwd;
   const r = p.cam.roll ?? 0;
   if (r !== 0) {

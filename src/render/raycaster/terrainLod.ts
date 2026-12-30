@@ -1,11 +1,14 @@
 // Distant land as a pyramid of cached height/colour blocks, built a row at a time in the background, with changed chunks painted on.
 import { CHUNK_SIZE, type Chunk, type ReadonlyTiles, type WorldSampler, packKey } from '../../types';
+import type { JobPool } from '../../jobs/jobPool';
+import { laneOf } from '../../jobs/lanes';
 import { key } from './lodLooks';
 import { BLOCK, type ChangedChunk, type LodBlock, paintChunk } from './terrainLodPaint';
-import { LEVEL_CELL, blockRows } from './terrainLodBuild';
+import { LEVEL_CELL } from './terrainLodBuild';
 
 export { BLOCK, type LodBlock } from './terrainLodPaint';
 export { LEVEL_CELL } from './terrainLodBuild';
+/** The horizon: always built (cheap, it reads no roads or water), so finer levels can fall back to it. */
 export const TOP_LEVEL = LEVEL_CELL.length - 1;
 
 /** Levels whose cells fit inside one chunk get real tile changes painted in (burns, frozen lakes, and every matter state: soot, frost…). */
@@ -13,23 +16,42 @@ const OVERLAY_MAX_CELL = CHUNK_SIZE;
 /** A wanted block nobody has asked for in this many frames is dropped half built (the eye moved on). */
 const FORGET_AFTER = 90;
 
-interface Job {
-  level: number;
-  asked: number;
-  rows: Generator<void, LodBlock>;
+/** Land is wanted this far ahead of the way the eye moves (s, and at most so many of a level's cells), and `edge` cells round what is drawn now. */
+const AHEAD = { secs: 4, most: 128, edge: 16, every: 4 };
+
+/** Coarser levels wait this many metres longer than finer ones at the same distance. */
+const LEVEL_WAIT = 2000;
+
+/** A block's ground at (x, y), sloping between its corners: a coarse block standing in for finer land shows hills, not steps with cliffs. */
+export function slopeIn(b: LodBlock, x: number, y: number): number {
+  const fx = Math.max(0, Math.min(BLOCK, (x - b.ox) / b.cs));
+  const fy = Math.max(0, Math.min(BLOCK, (y - b.oy) / b.cs));
+  const i = Math.min(BLOCK - 1, Math.floor(fx));
+  const j = Math.min(BLOCK - 1, Math.floor(fy));
+  const k = j * (BLOCK + 1) + i;
+  const u = fx - i;
+  const v = fy - j;
+  const [a, c, d, e] = [b.h[k] ?? 0, b.h[k + 1] ?? 0, b.h[k + BLOCK + 1] ?? 0, b.h[k + BLOCK + 2] ?? 0];
+  return (a + (c - a) * u) * (1 - v) + (d + (e - d) * u) * v;
 }
 
 /**
  * Distant land as a pyramid of 64×64 height/colour blocks, coarser with distance. A missing block is wanted,
- * then built a row at a time inside each frame's budget (finest first); until then it falls back to a coarser
- * level. The coarsest blocks around the eye are built ahead, so the horizon is always there without a stall. Chunks that have changed since they were
+ * then built as a background job (`src/jobs`: on another core, or a row at a time here without workers), nearest
+ * and finest first; until then it falls back to a coarser level. The coarsest blocks around the eye are built ahead, so the horizon is always there without a stall. Chunks that have changed since they were
  * generated (burnt, frozen, scorched) are painted over the seed's picture, so changes stay visible
  * at any distance.
  */
 export class TerrainLod {
   private blocks = new Map<number, LodBlock>();
   private frame = 0;
-  private jobs = new Map<number, Job>();
+  /** Blocks asked of the job pool, with the frame they were last wanted. */
+  private jobs = new Map<number, number>();
+  /** Goes up when every block is forgotten, so results for the old ground are thrown away. */
+  private gen = 0;
+  private eye = { x: 0, y: 0 };
+  /** The eye's own speed over the land (m/s, smoothed). */
+  private pace = { x: 0, y: 0, at: 0 };
   /** Changed chunks already painted into the blocks, by chunk key. */
   private changed = new Map<number, ChangedChunk>();
   private pending: Chunk[] = [];
@@ -40,23 +62,66 @@ export class TerrainLod {
   constructor(
     private readonly sampler: WorldSampler,
     private readonly tiles: ReadonlyTiles,
+    private readonly pool: JobPool,
   ) {}
+
+  /** The coarsest level drawn (the view distance setting); coarser ones are still built as the fallback horizon. */
+  reach = LEVEL_CELL.indexOf(256);
 
   /** Paints changed chunks, wants the coarsest blocks around the eye, then builds wanted blocks until the budget is spent. */
   beginFrame(budgetMs: number, ex: number, ey: number): void {
     this.frame++;
-    const end = performance.now() + budgetMs;
+    this.feelPace(ex, ey);
+    this.eye = { x: ex, y: ey };
     if (this.blocks.size > 700) this.evict();
     if (this.frame % 6 === 0) this.findChanges();
     this.paintChanges(performance.now() + Math.min(2, budgetMs * 0.3));
     const span = (LEVEL_CELL[TOP_LEVEL] ?? 128) * BLOCK;
     const bx = Math.floor(ex / span);
     const by = Math.floor(ey / span);
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const k = key(TOP_LEVEL, bx + dx, by + dy);
         if (!this.blocks.has(k)) this.want(TOP_LEVEL, bx + dx, by + dy, k);
       }
-    this.work(end);
+    if (this.frame % AHEAD.every === 0) this.wantAhead();
+    for (const [k, asked] of this.jobs) if (this.frame - asked > FORGET_AFTER) (this.pool.drop(this.jobKey(k)), this.jobs.delete(k));
+  }
+
+  private feelPace(ex: number, ey: number): void {
+    const now = performance.now();
+    const dt = (now - this.pace.at) / 1000;
+    if (dt < 0.001) return;
+    const dx = ex - this.eye.x;
+    const dy = ey - this.eye.y;
+    const k = Math.min(1, dt * 4);
+    // A jump (a load, a travel scroll) is no heading.
+    const jump = Math.hypot(dx, dy) > 60 || dt > 1;
+    this.pace = { x: jump ? 0 : this.pace.x + (dx / dt - this.pace.x) * k, y: jump ? 0 : this.pace.y + (dy / dt - this.pace.y) * k, at: now };
+  }
+
+  /** Wants what each level will show where the eye is heading, so it is there before the eye is. */
+  private wantAhead(): void {
+    const speed = Math.hypot(this.pace.x, this.pace.y);
+    for (let L = 0; L <= this.reach && L < TOP_LEVEL; L++) {
+      const cs = LEVEL_CELL[L] ?? 1;
+      const half = (BLOCK + AHEAD.edge) * cs;
+      const t = speed > 0 ? Math.min(AHEAD.secs, (AHEAD.most * cs) / speed) : 0;
+      this.ready(L, this.eye.x - half, this.eye.y - half, this.eye.x + half, this.eye.y + half);
+      if (speed * t > cs * AHEAD.edge * 0.5) this.ready(L, this.eye.x + this.pace.x * t - half, this.eye.y + this.pace.y * t - half, this.eye.x + this.pace.x * t + half, this.eye.y + this.pace.y * t + half);
+    }
+  }
+
+  /** Whether a level's own blocks all stand in a box; those missing are wanted. */
+  ready(level: number, x0: number, y0: number, x1: number, y1: number): boolean {
+    const span = (LEVEL_CELL[level] ?? 128) * BLOCK;
+    let all = true;
+    for (let by = Math.floor(y0 / span); by <= Math.floor(y1 / span); by++) for (let bx = Math.floor(x0 / span); bx <= Math.floor(x1 / span); bx++) {
+        const k = key(level, bx, by);
+        if (this.blocks.has(k)) continue;
+        all = false;
+        this.want(level, bx, by, k);
+      }
+    return all;
   }
 
   /** Forget every cached block (the party went to another realm, whose far ground is different). */
@@ -64,7 +129,9 @@ export class TerrainLod {
     this.blocks.clear();
     this.changed.clear();
     this.pending = [];
+    for (const k of this.jobs.keys()) this.pool.drop(this.jobKey(k));
     this.jobs.clear();
+    this.gen++;
   }
 
   get size(): number {
@@ -74,6 +141,8 @@ export class TerrainLod {
   /** Block covering (x, y) at `level`, or the nearest coarser one that exists (a missing one is wanted). */
   get(level: number, x: number, y: number): LodBlock {
     for (let L = level; L <= TOP_LEVEL; L++) {
+      // Levels past the view distance are never drawn, so they are no fallback either (only the cheap horizon is).
+      if (L > this.reach && L < TOP_LEVEL) continue;
       const span = (LEVEL_CELL[L] ?? 128) * BLOCK;
       const bx = Math.floor(x / span);
       const by = Math.floor(y / span);
@@ -84,47 +153,33 @@ export class TerrainLod {
         return b;
       }
       // The horizon is never missing: a top block the look-ahead did not reach yet (a new world, a jump) is finished at once.
-      if (L === TOP_LEVEL) return this.finish(k, this.want(L, bx, by, k));
+      const src = this.sampler.source?.();
+      if (L === TOP_LEVEL && src) {
+        this.pool.drop(this.jobKey(k));
+        return this.store(k, this.pool.now('lodBlock', { src, level: L, bx, by }));
+      }
       this.want(L, bx, by, k);
     }
     throw new Error('unreachable: top level is always built');
   }
 
-  private want(level: number, bx: number, by: number, k: number): Job {
-    let j = this.jobs.get(k);
-    if (!j) {
-      j = { level, asked: this.frame, rows: blockRows(this.sampler, level, bx, by) };
-      this.jobs.set(k, j);
-    }
-    j.asked = this.frame;
-    return j;
+  private jobKey(k: number): string {
+    return `lod:${this.gen}:${k}`;
   }
 
-  /** Works wanted blocks a row at a time until `until`, finest level first. */
-  private work(until: number): void {
-    while (performance.now() < until) {
-      let best: [number, Job] | null = null;
-      for (const e of this.jobs) {
-        if (this.frame - e[1].asked > FORGET_AFTER) this.jobs.delete(e[0]);
-        else if (!best || e[1].level < best[1].level) best = e;
-      }
-      if (!best) return;
-      const [k, j] = best;
-      while (performance.now() < until) {
-        const r = j.rows.next();
-        if (r.done) {
-          this.store(k, r.value);
-          break;
-        }
-      }
-    }
-  }
-
-  /** Runs a job to its end and stores its block. */
-  private finish(k: number, j: Job): LodBlock {
-    let r = j.rows.next();
-    while (!r.done) r = j.rows.next();
-    return this.store(k, r.value);
+  /** Asks the pool for a block (again: it stays wanted), nearest and finest first. */
+  private want(level: number, bx: number, by: number, k: number): void {
+    const src = this.sampler.source?.();
+    if (!src) return;
+    const span = (LEVEL_CELL[level] ?? 128) * BLOCK;
+    const cx = (bx + 0.5) * span;
+    const cy = (by + 0.5) * span;
+    const gen = this.gen;
+    this.jobs.set(k, this.frame);
+    const prio = Math.hypot(cx - this.eye.x, cy - this.eye.y) + level * LEVEL_WAIT;
+    this.pool.ask('lodBlock', this.jobKey(k), { src, level, bx, by }, prio, laneOf(cx, cy), (b) => {
+      if (gen === this.gen && !this.blocks.has(k)) this.store(k, b);
+    });
   }
 
   /** Keeps a finished block, with the changed chunks it covers painted on. */
@@ -181,7 +236,4 @@ export class TerrainLod {
       }
     }
   }
-
-
-  /** Paints one changed chunk's real tiles over a block's cells (or restores cells that are back to normal). */
 }

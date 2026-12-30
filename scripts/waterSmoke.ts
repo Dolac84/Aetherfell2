@@ -6,13 +6,14 @@
 import { Simulation, createState } from '../src/sim';
 import { CONTENT, validateContent } from '../src/content';
 import { TILES, tileCode } from '../src/content/tiles';
-import { CHUNK_SIZE, Tile, emptyInput } from '../src/types';
+import { CHUNK_SIZE, Tile, emptyInput, shapeByte } from '../src/types';
+import { shapeId } from '../src/content/shapes';
 import type { Entity } from '../src/types';
 import { landOf } from '../src/sim/world/terrain';
 import { isWater, lakesIn, waterNear } from '../src/sim/world/water';
 import { waysTouching } from '../src/sim/world/roads';
 import { harbourOf } from '../src/sim/world/crossings';
-import { spanBox, spanCell } from '../src/sim/world/decks';
+import { spanAt, spanBox, spanCell, spanCells, spanLocal } from '../src/sim/world/decks';
 import type { Span } from '../src/sim/world/decks';
 import { REGION_SIZE } from '../src/sim/world/sites';
 import { generateChunk } from '../src/sim/world/chunkgen';
@@ -25,7 +26,7 @@ function check(name: string, ok: boolean, detail = ''): void {
 
 const problems = validateContent(CONTENT);
 check('content validates (water, bridges, harbours)', problems.length === 0, problems.join('; '));
-const SEEDS = [1, 7, 4242, 90210];
+const SEEDS = [1, 7, 4242, 90210, 31337, 2026];
 
 // ---- Rivers and lakes ------------------------------------------------------------------------
 for (const seed of SEEDS) {
@@ -77,13 +78,17 @@ for (const seed of SEEDS) {
         const s = land.waterSpotAt(x, y);
         if (!s || s.edge >= -1.5 || land.rawGround(x, y, 3) < 4) continue;
         found++;
-        for (const [dx, dy] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) {
-          const o = land.waterSpotAt(x + dx, y + dy);
-          if (o && o.edge < 0) {
-            across++;
-            if (Math.abs(o.level - s.level) < 0.8) acrossOk++;
+        // Across the river (whichever axis is nearer square to the flow) the surface is level; along it, it may run downhill.
+        const tilt = (dx: number, dy: number): number => {
+          let t = 0;
+          for (const k of [1, -1]) {
+            const o = land.waterSpotAt(x + dx * k, y + dy * k);
+            if (o && o.edge < 0) t = Math.max(t, Math.abs(o.level - s.level));
           }
-        }
+          return t;
+        };
+        across++;
+        if (Math.min(tilt(1.5, 0), tilt(0, 1.5), tilt(1.06, 1.06), tilt(1.06, -1.06)) < 0.8) acrossOk++;
         const cx = Math.floor(x / CHUNK_SIZE);
         const cy = Math.floor(y / CHUNK_SIZE);
         const key = (seed * 7919 + cx) * 100003 + cy;
@@ -93,8 +98,8 @@ for (const seed of SEEDS) {
           cache.set(key, c);
         }
         const k = (Math.floor(y) - cy * CHUNK_SIZE) * CHUNK_SIZE + (Math.floor(x) - cx * CHUNK_SIZE);
-        const here = land.waterSpotAt(Math.floor(x) + 0.5, Math.floor(y) + 0.5);
-        if (here && here.edge < 0) {
+        const here = land.waterSpotAt(Math.floor(x), Math.floor(y)); // a tile is water by its own corner (cornerWater)
+        if (here && here.edge < 0 && here.level > land.ground(Math.floor(x), Math.floor(y))) {
           tiles++;
           if (c.kind[k] === Tile.Water) tilesOk++;
           if (Math.abs((c.level[k] ?? 0) - here.level) < 0.01) levelsOk++;
@@ -123,7 +128,7 @@ function gather(seed: number): Span[] {
   return [...out.values()];
 }
 
-/** Walk the middle of a span end to end as a body would (stepping up at most 0.55 m onto a floor); returns the worst step and whether the deck was walked at its top. */
+/** Walk the middle of a span end to end a tenth of a metre at a time as a body would (stepping up at most 0.55 m onto a floor); returns the worst step and whether the deck was walked at its top. */
 function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
   const lc = Math.floor((s.l0 + s.l1) / 2) + 0.5;
   let z = -Infinity;
@@ -133,9 +138,9 @@ function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
   const from = s.ramps[0] ? s.c0 - 2 : s.c0;
   const to = s.ramps[1] ? s.c1 + 2.5 : s.c1;
   const back = !s.ramps[0] && s.ramps[1];
-  for (let i = 0; i <= (to - from) * 4; i++) {
-    const c = back ? to - i * 0.25 : from + i * 0.25;
-    const [x, y] = s.axis === 'x' ? [c, lc] : [lc, c];
+  for (let i = 0; i <= (to - from) * 10; i++) {
+    const c = back ? to - i * 0.1 : from + i * 0.1;
+    const { x, y } = spanAt(s, c, lc);
     const g = sim.tiles.ground(x, y);
     const lvl = sim.tiles.waterLevel(x, y);
     const base = g >= lvl ? g : lvl - 1.1;
@@ -154,10 +159,9 @@ function walk(sim: Simulation, s: Span): { worst: number; onDeck: boolean } {
 function load(seed: number, spans: Span[]): Simulation {
   const sim = new Simulation(createState(seed));
   for (const s of spans) {
-    const [ax, ay] = spanCell(s, s.c0 - 2, s.l0 - 2);
-    const [bx, by] = spanCell(s, s.c1 + 2, s.l1 + 2);
-    for (let cy = Math.floor(Math.min(ay, by) / CHUNK_SIZE); cy <= Math.floor(Math.max(ay, by) / CHUNK_SIZE); cy++) {
-      for (let cx = Math.floor(Math.min(ax, bx) / CHUNK_SIZE); cx <= Math.floor(Math.max(ax, bx) / CHUNK_SIZE); cx++) sim.tiles.chunk(cx, cy);
+    const b = spanBox(s);
+    for (let cy = Math.floor((b.y0 - 2) / CHUNK_SIZE); cy <= Math.floor((b.y1 + 2) / CHUNK_SIZE); cy++) {
+      for (let cx = Math.floor((b.x0 - 2) / CHUNK_SIZE); cx <= Math.floor((b.x1 + 2) / CHUNK_SIZE); cx++) sim.tiles.chunk(cx, cy);
     }
   }
   return sim;
@@ -173,8 +177,13 @@ function load(seed: number, spans: Span[]): Simulation {
   let worst = 0;
   let flat = 0;
   let seeds = 0;
+  let piers = 0;
+  let pinned = 0;
+  const kinds = new Set<string>();
+  const cube = shapeByte(shapeId('cube'), 0);
   for (const seed of SEEDS) {
     const spans = gather(seed);
+    for (const s of spans) kinds.add(JSON.stringify(s.look));
     bridges += spans.length;
     if (spans.length === 0) continue;
     seeds++;
@@ -183,19 +192,27 @@ function load(seed: number, spans: Span[]): Simulation {
     for (const s of pick) {
       const slab = sim.state.volume;
       let ok = true;
-      for (let c = s.c0; c <= s.c1; c++) {
-        for (let l = s.l0; l <= s.l1; l++) {
-          const [x, y] = spanCell(s, c, l);
-          if (slab.shapeAt(x, y, s.top - 1) === 0 || slab.matAt(x, y, s.top - 1) !== tileCode(s.look.deck)) ok = false;
-        }
+      const cells = spanCells(s, spanBox(s)).filter((k) => k.c >= s.c0 && k.c <= s.c1);
+      for (const { x, y } of cells) {
+        if (slab.shapeAt(x, y, s.top - 1) === 0 || ![tileCode(s.look.deck), tileCode(s.look.post)].includes(slab.matAt(x, y, s.top - 1))) ok = false;
       }
       built += ok ? 1 : 0;
-      for (let c = s.c0; c <= s.c1; c++) {
-        for (const l of [s.l0, s.l1]) {
-          const [x, y] = spanCell(s, c, l);
-          railWanted++;
-          if (slab.shapeAt(x, y, s.top) !== 0) railed++;
-        }
+      // A pier under the deck meets it: the cell over a pier's top is a solid cross beam or stone, never a half-height slab.
+      for (const { x, y } of cells.filter((k) => k.l === s.l0)) {
+        if (slab.shapeAt(x, y, s.top - 2) === 0 || slab.shapeAt(x, y, s.top - 1) === 0) continue;
+        if (s.look.arches && slab.shapeAt(x, y, s.top - 2) !== cube) continue;
+        piers++;
+        if (slab.shapeAt(x, y, s.top - 1) === cube) pinned++;
+      }
+      // Every deck cell that looks off the side of the deck carries a rail or low wall (a slanted deck's edge steps).
+      for (const { x, y } of cells) {
+        const off = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+          const v = Math.floor(spanLocal(s, x + (dx ?? 0) + 0.5, y + (dy ?? 0) + 0.5).v);
+          return v < s.l0 || v > s.l1;
+        });
+        if (!off) continue;
+        railWanted++;
+        if (slab.shapeAt(x, y, s.top) !== 0) railed++;
       }
       const w = walk(sim, s);
       steps++;
@@ -211,6 +228,9 @@ function load(seed: number, spans: Span[]): Simulation {
   check('every bridge is laid in the 3D layer, deck cell by deck cell', steps > 0 && built === steps, `${built}/${steps}`);
   check('every bridge has its rails', railWanted > 0 && railed === railWanted, `${railed}/${railWanted}`);
   check('a body walks onto, across and off every bridge (no step over 0.55 m)', steps > 0 && worst <= 0.56 && decks === steps, `worst step ${worst.toFixed(2)} m, ${decks}/${steps} stood on the deck`);
+  check('piers meet the deck with no gap', piers > 0 && pinned === piers, `${pinned}/${piers}`);
+  for (let seed = 501; seed < 520 && kinds.size < 3; seed++) for (const s of gather(seed)) kinds.add(JSON.stringify(s.look));
+  check('bridges come in several kinds', kinds.size >= 3, `${kinds.size} kinds`);
   check('a deck lies just over the water', steps > 0 && flat === steps, `${flat}/${steps}`);
 }
 
@@ -309,19 +329,24 @@ function load(seed: number, spans: Span[]): Simulation {
 }
 
 // ---- Bodies, fire and the far view ---------------------------------------------------------
-function findRiver(seed: number, minLevel: number): { x: number; y: number; level: number } | null {
+function findRiver(seed: number, minLevel: number, wild = false): { x: number; y: number; level: number } | null {
   const land = landOf(seed);
   for (let y = -2400; y < 2400; y += 7) {
     for (let x = -2400; x < 2400; x += 7) {
       const s = land.waterSpotAt(x, y);
-      if (s && s.edge < -s.span * 0.5 && s.level > minLevel && land.rawGround(x, y, 3) > 4) { const cx = Math.floor(x) + 0.5; const cy = Math.floor(y) + 0.5; const c = land.waterSpotAt(cx, cy); if (c && c.edge < 0) return { x: cx, y: cy, level: c.level }; }
+      // `wild`: out of every place, where no street bridge or building stands over the river, on a calm stretch.
+      if (s && s.edge < -s.span * 0.5 && s.level > minLevel && land.rawGround(x, y, 3) > 4 && !(wild && land.sitesNear(x, y).some((p) => Math.hypot(x - p.cx, y - p.cy) < p.radius + 20))) {
+        const cx = Math.floor(x) + 0.5; const cy = Math.floor(y) + 0.5; const c = land.waterSpotAt(cx, cy);
+        const calm = !wild || [[2, 0], [0, 2], [-2, 0], [0, -2]].every(([dx = 0, dy = 0]) => Math.abs((land.waterSpotAt(cx + dx, cy + dy)?.level ?? -99) - (c?.level ?? 0)) < 0.01);
+        if (c && c.edge < 0 && calm) return { x: cx, y: cy, level: c.level };
+      }
     }
   }
   return null;
 }
 {
   const seed = 1;
-  const r = findRiver(seed, 15);
+  const r = findRiver(seed, 15, true);
   if (!r) check('a river high above the sea exists to float in', false);
   else {
     const sim = new Simulation(createState(seed));
@@ -339,7 +364,9 @@ function findRiver(seed: number, minLevel: number): { x: number; y: number; leve
       sim.enqueue({ type: 'input', playerId: 'local', input: emptyInput(i, 0) });
       sim.step();
     }
-    check('a body dropped in a river high in the hills floats at its surface (not on the bed, not through it)', me.z > r.level - 1.6 && me.z < r.level + 0.3, `z ${me.z.toFixed(2)}, river ${r.level.toFixed(2)}, ground ${sim.tiles.ground(r.x, r.y).toFixed(2)}`);
+    // The current carries it downstream meanwhile: it floats at the surface where it ends up.
+    const lv = sim.tiles.waterLevel(me.pos.x, me.pos.y);
+    check('a body dropped in a river high in the hills floats at its surface (not on the bed, not through it)', lv > 5 && me.z > lv - 1.6 && me.z < lv + 0.3, `z ${me.z.toFixed(2)}, river ${lv.toFixed(2)} (dropped at ${r.level.toFixed(2)}), ground ${sim.tiles.ground(me.pos.x, me.pos.y).toFixed(2)}`);
     check('the river\'s height is what the tiles say', Math.abs(sim.tiles.waterLevel(r.x, r.y) - r.level) < 0.01 && sim.tiles.kind(r.x, r.y) === Tile.Water);
     // Fire on water goes out; the same fire on a plank deck (a 3D cell) burns.
     sim.tiles.setFire(Math.floor(r.x), Math.floor(r.y), 200);
@@ -353,7 +380,7 @@ function findRiver(seed: number, minLevel: number): { x: number; y: number; leve
   if (!s) check('a bridge to burn', false);
   else {
     const sim = load(1, [s]);
-    const [x, y] = spanCell(s, Math.floor((s.c0 + s.c1) / 2), s.l0);
+    const [x, y] = spanCell(s, Math.floor((s.c0 + s.c1) / 2), Math.floor((s.l0 + s.l1) / 2));
     sim.matter.set('fire', x, y, s.top - 1, 220);
     let peak = 0;
     for (let i = 0; i < 40; i++) {
@@ -366,7 +393,7 @@ function findRiver(seed: number, minLevel: number): { x: number; y: number; leve
 {
   // The far view (the renderer's sampler) knows about river water; saves and friends regrow the same water from the seed.
   const seed = 1;
-  const r = findRiver(seed, 15);
+  const r = findRiver(seed, 15, true);
   if (r) {
     const land = landOf(seed);
     const far = land.sample(r.x, r.y, 4);

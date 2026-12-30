@@ -1,6 +1,8 @@
 // Recipes for homes, shops and farms in the 3D layer (stone and civic ones: structuresCivic.ts), and their sizes.
 import type { Furnish, StructureDef } from '../types';
 import { CIVIC_STRUCTURES } from './structuresCivic';
+import { GRAND_STRUCTURES } from './structuresGrand';
+import { WONDER_STRUCTURES } from './wonders';
 
 /**
  * Recipes for buildings in the 3D layer. The builder snaps simple shapes (blocks, slabs, ramps,
@@ -35,6 +37,7 @@ export const STRUCTURES: Record<string, StructureDef> = {
   hall: {
     name: 'long hall',
     form: 'house',
+    mound: { height: 2, chance: 0.5 },
     width: [10, 14],
     depth: [6, 7],
     storeys: [1, 2],
@@ -54,13 +57,15 @@ export const STRUCTURES: Record<string, StructureDef> = {
     windowEvery: 3,
     frame: true,
     furnish: [
-      { thing: 'hearth', count: 1, at: 'back' },
-      { thing: 'table', count: [1, 2], at: 'middle' },
+      { thing: 'forge', count: 1, at: 'back' },
+      { thing: 'anvil', count: 1, at: 'middle' },
+      { thing: 'table', count: 1, at: 'middle' },
       { thing: 'barrel', count: [1, 2], at: 'wall' },
       { thing: 'crate', count: [1, 2], at: 'wall' },
       { thing: 'bed', count: 1, at: 'corner' },
       { thing: 'chest', count: 1, at: 'corner', chance: 0.6 },
     ],
+    staff: { roles: ['smith'], count: 1 },
     materials: { wall: ['stoneWall', 'plaster', 'brickWall', 'fieldstone'], trim: ['post'], floor: ['flagstone', 'setts'], roof: ['slate', 'shingles'], foundation: ['stoneWall'] },
   },
   farmhouse: {
@@ -154,18 +159,25 @@ export const STRUCTURES: Record<string, StructureDef> = {
     windowEvery: 3,
     frame: true,
     furnish: [
-      { thing: 'table', count: 2, at: 'middle' },
-      { thing: 'hearth', count: 1, at: 'back', chance: 0.6 },
+      { thing: 'cauldron', count: 1, at: 'wall', for: ['alchemist'] },
+      { thing: 'workbench', count: 1, at: 'middle' },
+      { thing: 'table', count: 1, at: 'middle' },
+      { thing: 'hearth', count: 1, at: 'back', chance: 0.6, for: ['tailor', 'carpenter'] },
+      { thing: 'loom', count: 1, at: 'wall', chance: 0.5, for: ['tailor', 'carpenter'] },
+      { thing: 'tanningRack', count: 1, at: 'wall', chance: 0.5, for: ['tailor', 'carpenter'] },
       { thing: 'crate', count: [2, 3], at: 'wall' },
       { thing: 'barrel', count: [1, 2], at: 'wall' },
       { thing: 'bed', count: 1, at: 'corner', floors: 'upper' },
       { thing: 'chest', count: 1, at: 'corner', chance: 0.5 },
     ],
+    // One maker works each workshop: which trade is rolled per building.
+    staff: { roles: ['tailor', 'carpenter', 'alchemist'], count: 1 },
     materials: { wall: ['woodWall', 'plaster', 'halfTimber', 'brickWall'], trim: ['post'], floor: ['woodFloor', 'flagstone'], roof: ['roofTile', 'thatch', 'shingles'], foundation: ['stoneWall'] },
   },
   manor: {
     name: 'manor house',
     form: 'house',
+    mound: { height: 3, chance: 0.5 },
     width: [8, 10],
     depth: [7, 9],
     storeys: [2, 3],
@@ -184,7 +196,10 @@ export const STRUCTURES: Record<string, StructureDef> = {
   },
   tavern: {
     name: 'tavern',
+    gather: { r: 3, weight: 3 },
     form: 'house',
+    // An inn: the keeper sells food and drink; the beds upstairs are for travellers.
+    staff: { roles: ['innkeeper'], count: 1 },
     width: [10, 12],
     depth: [7, 8],
     storeys: [2, 2],
@@ -204,6 +219,8 @@ export const STRUCTURES: Record<string, StructureDef> = {
     materials: { wall: ['woodWall', 'plaster', 'halfTimber'], trim: ['post'], floor: ['woodFloor', 'darkPlanks'], roof: ['roofTile', 'shingles'], foundation: ['stoneWall'] },
   },
   ...CIVIC_STRUCTURES,
+  ...GRAND_STRUCTURES,
+  ...WONDER_STRUCTURES,
 };
 
 /** Picks a size for a recipe from two rolls in 0..1 (so a layout can know the footprint before anything is built). */

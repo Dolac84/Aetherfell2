@@ -1,4 +1,11 @@
-import { paintItem, ITEM_ART } from './itemArt';
+// A held item's picture warped to read as 3D in first person: tilted, foreshortened, slanted and tapered
+import { paintItem } from './itemArt';
+import type { HeldCover } from './heldCover';
+import { CONTENT } from '../../content';
+
+/** First-person pictures are finer: near the eye, their pixels match a person standing close by. */
+/** Pixels across a held picture. */
+export const VIEW_ART = 56;
 import type { ItemDef } from '../../types';
 import type { Surface } from '../vfx/glow';
 
@@ -14,6 +21,8 @@ export interface HeldSprite {
   px: Uint32Array;
   /** Distance from grip to farthest pixel, in picture widths. */
   tipLen: number;
+  /** Where the hand closes round it, in picture widths along it (`GEAR.hand.hold.grip` of the way from its foot to its tip). */
+  hold: number;
 }
 
 const GRIP_U = 0.1;
@@ -21,19 +30,31 @@ const GRIP_V = 0.9;
 const R2 = Math.SQRT1_2;
 const sprites = new Map<string, HeldSprite>();
 
-/** The picture of an item, with its tip measured once. */
+/** The picture of an item, with its tip measured once: drawn bare, as a torch's fire is drawn live over it (viewFlame.ts). */
+/** A picture pixel's place along the item from the grip toward the tip, and across it, in picture widths. */
+export function alongOf(x: number, y: number): number {
+  return ((x + 0.5) / VIEW_ART - GRIP_U - ((y + 0.5) / VIEW_ART - GRIP_V)) * R2;
+}
+export function acrossOf(x: number, y: number): number {
+  return ((x + 0.5) / VIEW_ART - GRIP_U + ((y + 0.5) / VIEW_ART - GRIP_V)) * R2;
+}
+
 export function heldSprite(id: string, def: ItemDef | undefined): HeldSprite {
   let s = sprites.get(id);
   if (!s) {
-    const px = paintItem(def);
+    const px = paintItem(def, VIEW_ART, true);
     let tipLen = 0.3;
-    for (let y = 0; y < ITEM_ART; y++) {
-      for (let x = 0; x < ITEM_ART; x++) {
-        if ((px[y * ITEM_ART + x] as number) >>> 24 < 128) continue;
-        tipLen = Math.max(tipLen, ((x + 0.5) / ITEM_ART - GRIP_U - ((y + 0.5) / ITEM_ART - GRIP_V)) * R2);
+    let foot = Infinity;
+    for (let y = 0; y < VIEW_ART; y++) {
+      for (let x = 0; x < VIEW_ART; x++) {
+        if ((px[y * VIEW_ART + x] as number) >>> 24 < 128) continue;
+        const a = alongOf(x, y);
+        tipLen = Math.max(tipLen, a);
+        foot = Math.min(foot, a);
       }
     }
-    s = { px, tipLen };
+    if (!Number.isFinite(foot)) foot = 0;
+    s = { px, tipLen, hold: foot + (tipLen - foot) * (def?.look?.grip ?? CONTENT.gear.hand.hold.grip) };
     sprites.set(id, s);
   }
   return s;
@@ -63,9 +84,18 @@ export interface Warp {
   flare: number;
 }
 
+/** A warped picture left for the GPU to draw (gpuOverlay.ts) with the same sums; `box`: its pixels' bounds, top-down. */
+export interface WarpJob {
+  s: HeldSprite;
+  w: Warp;
+  box: [number, number, number, number];
+}
+
 export interface WarpPoints {
   tip: { x: number; y: number };
   mid: { x: number; y: number };
+  /** Where the hand holds it. */
+  hand?: { x: number; y: number };
 }
 
 /** Where the picture's middle and tip land on screen under `w` (no painting). */
@@ -92,12 +122,34 @@ function place(s: HeldSprite, w: Warp, out?: WarpPoints): Place {
   if (out) {
     fwd(s.tipLen, 0, out.tip);
     fwd(s.tipLen * 0.4, 0, out.mid);
+    if (out.hand) fwd(s.hold, 0, out.hand);
   }
   return fwd;
 }
 
+/** Does the picture `s` laid by `w` (as `blitWarped` left it in the cover) show at this pixel? */
+export function warpHit(s: HeldSprite, w: Warp, x: number, y: number): boolean {
+  const ax = Math.sin(w.angle);
+  const ay = -Math.cos(w.angle);
+  const dx = x + 0.5 - w.x;
+  const dy = y + 0.5 - w.y;
+  const dl = dx * ax + dy * ay;
+  const dc = dy * ax - dx * ay;
+  let a = 0;
+  let c = 0;
+  let p = 1;
+  for (let i = 0; i < 3; i++) {
+    a = dl / (w.side * p * w.along);
+    c = (dc / (w.side * p) - a * w.shear) / w.across;
+    p = 1 / (1 + w.taper * Math.max(0, Math.min(1.2, a / s.tipLen)));
+  }
+  const u = GRIP_U + (a + c) * R2;
+  const v = GRIP_V + (c - a) * R2;
+  return u >= 0 && v >= 0 && u < 1 && v < 1 && (s.px[Math.floor(v * VIEW_ART) * VIEW_ART + Math.floor(u * VIEW_ART)] as number) >>> 24 >= 128;
+}
+
 /** Paints a sprite warped by `w` over the frame and says where its middle and tip landed. */
-export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints): void {
+export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints, cover?: HeldCover): void {
   const fwd = place(s, w, out);
   const ax = Math.sin(w.angle);
   const ay = -Math.cos(w.angle);
@@ -122,8 +174,14 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints)
   const by0 = Math.max(0, Math.floor(y0) - 1);
   const by1 = Math.min(vp.height - 1, Math.ceil(y1) + 1);
   const along = Math.abs(w.along) < 0.12 ? (w.along < 0 ? -0.12 : 0.12) : w.along;
-  const across = Math.max(0.12, w.across);
+  const across = Math.abs(w.across) < 0.12 ? (w.across < 0 ? -0.12 : 0.12) : w.across;
+  if (cover) cover.item = { s, w: { ...w, along, across } };
   const flare = w.flare * 70;
+  const side = Math.round(Math.sqrt(s.px.length));
+  if (vp.warped) {
+    if (bx1 >= bx0 && by1 >= by0) vp.warped.push({ s, w: { ...w, along, across }, box: [bx0, by0, bx1, by1] });
+    return;
+  }
   // Each screen pixel looks at four picture points, so the outline stays smooth when the picture is turned.
   const OFF = [0.25, 0.75] as const;
   for (let y = by0; y <= by1; y++) {
@@ -150,7 +208,7 @@ export function blitWarped(vp: Surface, s: HeldSprite, w: Warp, out: WarpPoints)
           const u = GRIP_U + (a + c) * R2;
           const v = GRIP_V + (c - a) * R2;
           if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
-          const t = s.px[Math.floor(v * ITEM_ART) * ITEM_ART + Math.floor(u * ITEM_ART)] as number;
+          const t = s.px[Math.floor(v * side) * side + Math.floor(u * side)] as number;
           if (t >>> 24 < 128) continue;
           n++;
           sr += t & 255;

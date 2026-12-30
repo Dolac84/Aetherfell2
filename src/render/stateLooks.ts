@@ -16,7 +16,7 @@ function hex(c: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/** Per state: shade rgb, cover rgb + amount, cover surface (index into STATE_SURFACES, -1 = flat colour), glint share + amount, glow rgb, rain. */
+/** Per state: shade rgb, stain rgb (on water), cover rgb + amount, cover surface (index into STATE_SURFACES, -1 = flat colour), glint share + amount, glow rgb, rain, shine, ripple. */
 export const LOOKS = {
   shade: new Float32Array(STATE_COUNT * 3),
   cover: new Float32Array(STATE_COUNT * 4),
@@ -25,6 +25,8 @@ export const LOOKS = {
   glow: new Float32Array(STATE_COUNT * 3),
   rain: new Float32Array(STATE_COUNT),
   shine: new Float32Array(STATE_COUNT),
+  ripple: new Float32Array(STATE_COUNT),
+  stain: new Float32Array(STATE_COUNT * 3),
 };
 /** Surfaces the states cover things with, in the order the GPU surface atlas holds them after the tiles' own. */
 export const STATE_SURFACES: string[] = [];
@@ -47,8 +49,10 @@ SHOWN_STATES.forEach((id: ShownState, i) => {
   }
   if (d.glint) LOOKS.glint.set([d.glint.share, d.glint.amount], i * 2);
   if (d.glow) LOOKS.glow.set(d.glow, i * 3);
+  LOOKS.stain.set(d.stain ?? [1, 1, 1], i * 3);
   LOOKS.rain[i] = d.rain ?? 0;
-  LOOKS.shine[i] = d.shine ?? 0;
+  LOOKS.ripple[i] = d.ripple ?? 0;
+  LOOKS.shine[i] = d.shine ?? (d.cover && 'surface' in d.cover ? (SURFACES[d.cover.surface]?.shine ?? 0) : 0);
 });
 
 /** Tints an average far colour (0..255, in place) by the states' strengths `w` (0..1 each, SHOWN_STATES order). Says whether any state showed. */
@@ -61,8 +65,8 @@ export function tintFar(rgb: [number, number, number], w: ArrayLike<number>): bo
     const a = (LOOKS.cover[i * 4 + 3] ?? 0) * s;
     for (let c = 0; c < 3; c++) {
       let v = rgb[c] ?? 0;
-      v *= 1 + ((LOOKS.shade[i * 3 + c] ?? 1) - 1) * s;
       if (a > 0) v += ((LOOKS.cover[i * 4 + c] ?? 0) * 255 - v) * a;
+      v *= 1 + ((LOOKS.shade[i * 3 + c] ?? 1) - 1) * s;
       rgb[c] = v;
     }
   }

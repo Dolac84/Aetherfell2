@@ -1,14 +1,15 @@
 // Headless checks for gear: generated pieces, the paperdoll requests, protection and wear, weapons, breaking, G throw.
 // (Creatures found with gear: outfitSmoke.ts.) Prints PASS/FAIL per check.
 import type { Simulation } from '../src/sim';
-import { CONTENT, gearItem, handlingOf, itemDef, parseGear, rollGear, thrownDamage, validateContent, weaponStats } from '../src/content';
-import { ITEM_FORMS } from '../src/render/entities/itemArt';
-import type { MatterAccess } from '../src/types';
+import { CONTENT, dirAngle, dragLook, gearItem, handlingOf, itemDef, itemWeapon, parseGear, rollGear, thrownDamage, validateContent, weaponStats } from '../src/content';
+import { ITEM_FORMS, itemWorldSize, paintItem } from '../src/render/entities/itemArt';
+import { dressed } from '../src/render/entities/gearArt';
+import type { ArtDef, MatterAccess } from '../src/types';
 import { shapeId } from '../src/content/shapes';
 import { tileCode } from '../src/content/tiles';
 import { GROUND_Z, HAND_SLOT, SWING_DIRS, Tile, addItem, countItem, emptyInput, shapeByte } from '../src/types';
 import type { SimEvent } from '../src/types';
-import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './smokeKit';
+import { check, failures, hit, makeRng, nextSeq, run, spawner, world, sheetOf } from './smokeKit';
 
 // The tables are sound and every id means what it says.
 {
@@ -32,7 +33,20 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   const kinds = new Set(rolled.map((id) => (id ? CONTENT.gear.forms[parseGear(CONTENT.gear, id)?.form ?? '']?.slot : '')));
   check('random gear covers every slot some gear is made for', kinds.size === new Set(Object.values(CONTENT.gear.forms).map((f) => f.slot)).size, [...kinds].join(','));
   const onlyLeather = Array.from({ length: 20 }, () => rollGear(CONTENT.gear, rng, { region: 'torso', materials: ['leather'], qualities: ['fine'] }));
-  check('a roll can be steered', onlyLeather.every((id) => id !== null && gearItem(CONTENT.gear, id)?.name.startsWith('Fine leather')));
+  check('a roll can be steered', onlyLeather.every((id) => { const c = id ? parseGear(CONTENT.gear, id.split('@')[0] ?? '') : null; return c?.material === 'leather' && c.quality === 'fine' && CONTENT.gear.forms[c.form]?.slot === 'torso'; }));
+  // How a piece was made rides in its id, whatever its material or grade, and bends its numbers and its picture.
+  check('rolled gear carries a make', rolled.every((id) => !!id && /~\d+/.test(id)) && gearItem(CONTENT.gear, 'gear:sword:iron:common~0') === null && gearItem(CONTENT.gear, 'gear:sword:iron:common~x') === null);
+  const swords = Array.from({ length: 60 }, (_, i) => gearItem(CONTENT.gear, `gear:sword:iron:common~${i * 977 + 1}`));
+  const reach = swords.map((d) => d?.weapon?.reach ?? 0);
+  check('makes vary a weapon on its own tier', Math.max(...reach) - Math.min(...reach) > 0.4 && new Set(swords.map((d) => d?.look?.parts?.join())).size > 4, reach.join(','));
+  const long = swords.find((d) => d?.name.includes('Long'));
+  const short = swords.find((d) => d?.name.includes('Short'));
+  check('a long blade reaches further than a short one, and is heavier', !!long?.weapon && !!short?.weapon && long.weapon.reach > short.weapon.reach && long.weight > short.weight);
+  const helms = Array.from({ length: 40 }, (_, i) => gearItem(CONTENT.gear, `gear:helm:iron:common~${i * 131 + 7}`)?.look?.features ?? []);
+  check('armour makes switch on cuts and work', ['visor', 'crest', 'bands', 'studs'].every((f) => helms.some((h) => h.includes(f))));
+  const studded = Array.from({ length: 40 }, (_, i) => `gear:cuirass:iron:common~${i * 131 + 7}`).find((id) => gearItem(CONTENT.gear, id)?.look?.features?.includes('studs')) ?? '';
+  const partsOn = (id: string): number => dressed('player', CONTENT.art.player as ArtDef, { torso: id }, null, null).def.parts.length;
+  check('worn armour shows its make on the body', partsOn(studded) > partsOn('gear:cuirass:iron:common'));
 }
 
 // A traveller begins in plain clothes, and putting armour on and off goes through the one rule.
@@ -52,7 +66,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   const item = sim.state.nextEntityId;
   spawner(sim).spawn('looseItem', me.pos.x + 1, me.pos.y, { z: me.z + 0.2, prevZ: me.z + 0.2, item: { id: 'gear:cuirass:iron:common', count: 1 } });
   run(sim, 2, { wear: { do: 'wearFrom', entity: item } });
-  check('armour on the ground can be put on', me.worn?.torso === 'gear:cuirass:iron:common' && countItem(inv, 'gear:tunic:wool:common') === 1, JSON.stringify(me.worn));
+  check('armour on the ground can be put on', me.worn?.torso === 'gear:cuirass:iron:common' && inv.some((s) => s.id.startsWith('gear:tunic:wool:common')), JSON.stringify(me.worn));
   const far = sim.state.nextEntityId;
   spawner(sim).spawn('looseItem', me.pos.x + 30, me.pos.y, { z: me.z, prevZ: me.z, item: { id: 'gear:cap:linen:common', count: 1 } });
   run(sim, 2, { wear: { do: 'wearFrom', entity: far } });
@@ -67,6 +81,12 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   check('anything in hand is swung as it is', weaponStats(CONTENT, CONTENT.things['player'] ?? ({} as never), 'bread')?.kind === 'blunt');
   run(sim, 2, { wear: { do: 'remove', region: HAND_SLOT } });
   check('the hands can be emptied into the bag', me.actor?.weapon === null && countItem(inv, 'bread') === loaves);
+  // R puts what is held away at the hip and draws it again; a swing in hand is never put away mid-blow.
+  run(sim, 2, { wear: { do: 'wear', item: 'gear:sword:iron:common', slot: HAND_SLOT } });
+  run(sim, 1, { sheathe: true });
+  const put = me.actor?.weapon === null && me.actor?.sheathed === 'gear:sword:iron:common';
+  run(sim, 1, { sheathe: true });
+  check('R sheathes the held weapon and draws it again', put && me.actor?.weapon === 'gear:sword:iron:common' && !me.actor?.sheathed && countItem(inv, 'gear:sword:iron:common') === 0, JSON.stringify(me.actor?.sheathed));
 }
 
 // Protection: armour turns blows, wears with each one and breaks at last; fire goes through cloth.
@@ -133,6 +153,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   const plain = itemDef(CONTENT, 'gear:sword:iron:common');
   const steel = itemDef(CONTENT, 'gear:sword:steel:fine');
   const ember = itemDef(CONTENT, 'gear:axe:iron:common:embers');
+  check('a thunder enchantment makes a weapon shove far harder', (itemDef(CONTENT, 'gear:sword:iron:common:thunder')?.weapon?.push ?? 0) >= 4 * (plain?.weapon?.push ?? 1));
   check('a weapon id becomes a named weapon', plain?.name === 'Iron sword' && plain.category === 'weapon' && !!plain.weapon && !plain.armour, plain?.name);
   check('material and quality make a weapon hit harder and last longer', (steel?.weapon?.damage ?? 0) > (plain?.weapon?.damage ?? 0) && (steel?.durability ?? 0) > (plain?.durability ?? 0));
   check('an enchantment is a data entry: words and effects on every blow', ember?.name === 'Iron axe of embers' && !!ember.weapon?.effects?.some((e) => e.type === 'heat'));
@@ -150,8 +171,8 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   const y = 18000;
   const swingAt = (): boolean => {
     for (let i = 0; i < 80 && me.actor?.weapon; i++) {
-      run(sim, 1, { attack: i % 20 < 2, swingDir: 'thrust' });
-      if (me.player) me.player.stamina = 100;
+      run(sim, 1, { attack: i % 20 < 2 });
+      sheetOf(me).stamina = 100;
     }
     return me.actor?.weapon === null;
   };
@@ -173,7 +194,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   for (let k = 0; k <= 3; k++) b.sim.state.volume.set(vx + 2, vy, z0 + k, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
   if (b.me.actor) b.me.actor.weapon = 'oilFlask';
   b.me.angle = 0;
-  for (let i = 0; i < 80 && b.me.actor?.weapon; i++) run(b.sim, 1, { attack: i % 20 < 2, swingDir: 'thrust' });
+  for (let i = 0; i < 80 && b.me.actor?.weapon; i++) run(b.sim, 1, { attack: i % 20 < 2 });
   let cellOil = 0;
   for (let k = 0; k <= 3; k++) cellOil += matter(b.sim).get('oil', vx + 2, vy, z0 + k);
   check('a flask swung at a 3D wall breaks and oils it', b.me.actor?.weapon === null && cellOil > 0, `held ${b.me.actor?.weapon} oil ${cellOil}`);
@@ -182,7 +203,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   c.sim.tiles.setKind(x + 2, y, Tile.StoneWall as 0);
   if (c.me.actor) c.me.actor.weapon = 'gear:sword:iron:common';
   c.me.angle = 0;
-  for (let i = 0; i < 40; i++) run(c.sim, 1, { attack: i % 20 < 2, swingDir: 'thrust' });
+  for (let i = 0; i < 40; i++) run(c.sim, 1, { attack: i % 20 < 2 });
   check('a weapon wears with blows (its id carries how worn)', !!c.me.actor?.weapon?.startsWith('gear:sword:iron:common@'), c.me.actor?.weapon ?? 'none');
 }
 
@@ -200,8 +221,23 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
   check('the back of an axe is blunt and weaker than its edge', axe?.angles.right.kind === 'blunt' && axe.angles.right.damage < axe.angles.left.damage);
   const spear = hd('gear:spear:iron:common');
   check('a spear swung sideways is weaker and slower than its thrust', !!spear && spear.angles.left.damage < spear.angles.thrust.damage && spear.angles.left.windup > spear.angles.thrust.windup);
+  const ws = (id: string) => itemWeapon(CONTENT, id);
+  const [dagger, sword, halberd, spearW] = ['gear:dagger:iron:common', 'gear:sword:iron:common', 'gear:halberd:iron:common', 'gear:spear:iron:common'].map(ws);
+  check('a dagger is quicker and shorter than a sword', !!dagger && !!sword && (dagger.speed ?? 1) < (sword.speed ?? 1) && dagger.reach < sword.reach);
+  check('a halberd reaches past a spear and swings slower, cutting', !!halberd && !!spearW && halberd.reach > spearW.reach && (halberd.speed ?? 1) > (spearW.speed ?? 1) && halberd.kind === 'cut');
+  // On the floor everything is drawn at its true size: a breastplate is not a speck beside a halberd, a key is small.
+  const floor = (id: string): number => itemWorldSize(itemDef(CONTENT, id));
+  const [cuirassF, halberdF, keyF] = ['gear:cuirass:iron:common', 'gear:halberd:iron:common', 'ruinKey'].map(floor);
+  check('loose items keep true sizes (halberd > cuirass > key)', (halberdF ?? 0) > (cuirassF ?? 0) && (cuirassF ?? 0) > (halberdF ?? 0) * 0.4 && (keyF ?? 0) < (cuirassF ?? 0) * 0.5, `${halberdF} ${cuirassF} ${keyF}`);
+  // Wear shows on the picture: a nearly broken blade has rust, nicks or cracks a new one lacks.
+  const pic = (id: string): Uint32Array => paintItem(itemDef(CONTENT, id));
+  const fresh = pic('gear:sword:iron:common');
+  const worn = pic(`gear:sword:iron:common@2`);
+  const rusty = (p: Uint32Array): number => p.filter((c) => c >>> 24 === 255 && (c & 255) > ((c >>> 16) & 255) * 1.5).length;
+  check('a worn weapon looks worn (rust, nicks, cracks)', rusty(worn) > rusty(fresh) + 10, `rust px ${rusty(fresh)} -> ${rusty(worn)}`);
   check('a spear is better thrown than a sword', thrownDamage(CONTENT, 'gear:spear:iron:common') > thrownDamage(CONTENT, 'gear:sword:iron:common'));
   // A real blow: the hammer's hitstop holds longer than the sword's.
+  let knock = 0;
   const blow = (weapon: string, onCell: boolean): number => {
     const { sim, me } = world();
     const x = Math.floor(me.pos.x);
@@ -212,13 +248,16 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
       for (let i = -1; i <= 3; i++) for (let j = -1; j <= 1; j++) sim.state.volume.set(x + i, y + j, z0, shapeByte(shapeId('cube'), 0), tileCode('stoneWall'));
       z = me.z = me.prevZ = z0 + 1;
     }
-    const foe = spawner(sim).spawn('raider', me.pos.x + 1.3, me.pos.y, { z, prevZ: z });
+    const foe = spawner(sim).spawn('raider', me.pos.x + 1.3, me.pos.y, { z, prevZ: z, worn: {} });
     if (me.actor) me.actor.weapon = weapon;
     me.angle = 0;
     let hold = 0;
     for (let i = 0; i < 30 && hold === 0; i++) {
-      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(nextSeq(), 0), attack: i < 2, swingDir: 'left' } });
-      for (const ev of sim.step() as SimEvent[]) if (ev.type === 'hit' && ev.target === foe.id && !ev.blocked) hold = ev.hold ?? 0;
+      sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(nextSeq(), 0), attack: i < 2, ...(i > 0 ? dragLook(0, 0, dirAngle('left'), 0.2) : {}) } });
+      for (const ev of sim.step() as SimEvent[]) if (ev.type === 'hit' && ev.target === foe.id && !ev.blocked) {
+        hold = ev.hold ?? 0;
+        knock = Math.hypot(ev.knock?.x ?? 0, ev.knock?.y ?? 0);
+      }
       // Keep the foe standing still in reach, not fighting back.
       foe.pos.x = foe.prev.x = me.pos.x + 1.3;
       foe.pos.y = foe.prev.y = me.pos.y;
@@ -230,6 +269,7 @@ import { check, failures, hit, makeRng, nextSeq, run, spawner, world } from './s
     const sword = blow('gear:sword:iron:common', onCell);
     const hammer = blow('gear:hammer:iron:common', onCell);
     check(`a hammer blow holds longer than a sword's${onCell ? ' (3D cell)' : ''}`, hammer > sword && sword > 0, `${hammer} vs ${sword} ticks`);
+    check(`a blow tells how hard it shoves (its crumble knocks pixels that fast)${onCell ? ' (3D cell)' : ''}`, knock > 0, `${knock}`);
   }
 }
 

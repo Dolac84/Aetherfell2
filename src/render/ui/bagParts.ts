@@ -1,17 +1,16 @@
-import { CONTENT, effectWords, gearCondition, itemDef } from '../../content';
+import { CONTENT, effectWords, gearCondition, itemDef, taleLines, taleOf } from '../../content';
 import { ITEM_ART, paintItem } from '../entities/itemArt';
-import type { ItemDef, ItemId } from '../../types';
-import { pack, rhash, vnoise } from '../color';
+import type { ItemDef, ItemId, Tale } from '../../types';
 
 
 /** Inside of the bag, in CSS pixels. */
 export const AREA_W = 288;
 export const AREA_H = 208;
-/** Items are drawn at 2× their art. */
-export const ICON = ITEM_ART * 2;
+/** Items are drawn at their art's own size, pixel for pixel. */
+export const ICON = ITEM_ART;
 /** Below this share of the view height, letting go is a drop rather than a throw (matches the sim). */
 export const DROP_BELOW = 0.15;
-export const STORE = 'aetherfell2.bag';
+export const STORE = 'no-grave-but-the-road.bag';
 
 export interface Spot {
   x: number;
@@ -39,6 +38,10 @@ export interface Drag {
 export interface WorldDrag {
   entity: number;
   item: ItemId;
+  /** With the bag held open the hand takes it for good as it closes on it: how many you had before, whether it is in the fingers yet, and where it was let go of before it was. */
+  asked: { had: number; got: boolean; until: number; letGo: Spot | null } | null;
+  /** The size it was seen at (view heights). */
+  size: number;
   pointer: number;
   sx: number;
   sy: number;
@@ -68,40 +71,24 @@ export function iconUrl(id: ItemId): string {
   return url;
 }
 
-/** Worn leather with a stitched seam, painted once. */
-export function leatherUrl(): string {
-  const w = AREA_W / 2;
-  const h = AREA_H / 2;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (!g) return '';
-  const img = g.createImageData(w, h);
-  const px = new Uint32Array(img.data.buffer);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const n = vnoise(x / 9, y / 7, 3) * 0.6 + vnoise(x / 3, y / 3, 4) * 0.25 + rhash(x, y, 5) * 0.15;
-      const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
-      const dark = edge < 6 ? 0.6 + edge * 0.06 : 1;
-      const crease = Math.abs(Math.sin(x * 0.07 + vnoise(x / 20, y / 20, 6) * 3) * 40 - (y - h / 2)) < 0.8 ? 0.82 : 1;
-      let k = (0.62 + n * 0.45) * dark * crease;
-      const seam = edge === 4 && (x + y) % 4 < 2;
-      if (seam) k = 1.5;
-      px[y * w + x] = pack(84 * k, 54 * k, 32 * k);
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c.toDataURL();
-}
-
 export function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 }
 
 /** What a single click tells you about an item, in plain words. */
-export function describe(def: ItemDef): string[] {
-  const out: string[] = [];
+/** The named pieces this screen knows of, set each frame (render/ui/ui.ts). */
+let tales: readonly Tale[] | undefined;
+export const setTales = (t: readonly Tale[] | undefined): void => void (tales = t);
+
+/** An item's name as its owner would have it. */
+export function titleOf(id: ItemId, def: ItemDef): string {
+  const t = taleOf(tales, id);
+  return t ? `${def.name} of ${t.dead}` : def.name;
+}
+
+export function describe(def: ItemDef, id?: ItemId): string[] {
+  const t = taleOf(tales, id);
+  const out: string[] = t ? taleLines(CONTENT, t) : [];
   if (def.armour) {
     const a = def.armour;
     const reg = CONTENT.gear.regions[a.region]?.name.toLowerCase() ?? a.region;
@@ -119,6 +106,7 @@ export function describe(def: ItemDef): string[] {
   if (def.onBreak?.effects?.length) out.push(`When it breaks: ${effectWords(CONTENT, def.onBreak.effects, 1)}.`);
   if (def.glide) out.push('Worn, it opens when you jump and hold Space in the air.');
   if (def.teaches) out.push(`Carved with the ${CONTENT.runes[def.teaches]?.name ?? def.teaches} rune.`);
+  if (def.writes) out.push('Written in a hand: use it to read it.');
   if (def.category === 'key') out.push('Opens the lock it fits.');
   out.push(`${def.weight} kg${def.value ? ` · worth about ${def.value} silver` : ''}`);
   return out;

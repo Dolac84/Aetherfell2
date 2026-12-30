@@ -8,9 +8,9 @@
  * builder all read this table and need no changes.
  */
 
-import { SHAPES, SHAPE_LEDGER, type Cut, type ShapePiece } from './shapeTable';
+import { SHAPES, SHAPE_LEDGER, type Cut, type ShapeMove, type ShapePiece } from './shapeTable';
 export { SHAPES, SHAPE_LEDGER } from './shapeTable';
-export type { Cut, ShapePiece, ShapeDef } from './shapeTable';
+export type { Cut, ShapePiece, ShapeDef, ShapeMove } from './shapeTable';
 
 export function shapeId(id: string): number {
   const i = SHAPE_LEDGER.indexOf(id);
@@ -24,6 +24,9 @@ export const SHAPE_FINE = shapeId('fine');
 /** Door shapes by number: what each swings to (0 = not a door shape), and whether it is the open way. */
 export const SHAPE_SWING = new Uint8Array(64);
 export const SHAPE_OPEN = new Uint8Array(64);
+/** The shut way of a door shape (itself, or what it swings to), and how that moves. */
+export const shutOf = (shape: number): number => (SHAPE_OPEN[shape & 63] ? (SHAPE_SWING[shape & 63] ?? 0) : shape & 63);
+export const moveOf = (shape: number): ShapeMove | undefined => SHAPES[SHAPE_LEDGER[shutOf(shape) - 1] ?? '']?.move;
 for (const [id, def] of Object.entries(SHAPES)) {
   if (def.swing) SHAPE_SWING[shapeId(id)] = shapeId(def.swing);
   if (def.open) SHAPE_OPEN[shapeId(id)] = 1;
@@ -34,7 +37,8 @@ for (const [id, def] of Object.entries(SHAPES)) {
 // ---------------------------------------------------------------------------------------------
 
 const MAX_CUTS = 4;
-const PIECE_FLOATS = 7 + MAX_CUTS * 4; // box(6) + cut count(1) + cuts (4 each)
+/** Floats per shape piece row: box(6) + cut count(1) + four cuts (4 each). */
+export const PIECE_FLOATS = 7 + MAX_CUTS * 4; // box(6) + cut count(1) + cuts (4 each)
 const SAMPLES = 8;
 
 /** Where each shape byte's pieces start in SHAPE_PIECES, and how many there are. */
@@ -54,7 +58,7 @@ function rotateCut(c: Cut): Cut {
   return [nx, ny, c[2], d];
 }
 
-function rotatePiece(p: ShapePiece): ShapePiece {
+export function rotatePiece(p: ShapePiece): ShapePiece {
   const [x0, y0, z0, x1, y1, z1] = p.box;
   // (x, y) → (1 − y, x)
   const box: ShapePiece['box'] = [1 - y1, x0, z0, 1 - y0, x1, z1];
@@ -201,6 +205,12 @@ export function sampleAt(fx: number, fy: number): number {
   const sx = Math.min(SAMPLES - 1, Math.max(0, Math.floor(fx * SAMPLES)));
   const sy = Math.min(SAMPLES - 1, Math.max(0, Math.floor(fy * SAMPLES)));
   return sy * SAMPLES + sx;
+}
+
+/** Does this shape (unturned) climb or peak along +x, as stairs, ramps and ridges do? Laid by hand it turns to climb away from its layer (a ridge then runs across). */
+export function climbs(shape: number): boolean {
+  const top = (fx: number): number => SHAPE_TOP[(shape & 63) * SAMPLES * SAMPLES + sampleAt(fx, 0.5)] || 0;
+  return top(0.85) - top(0.15) > 0.1 || top(0.5) - top(0.15) > 0.1;
 }
 
 /** Is the point (cell coordinates 0..1) inside this shape byte? */

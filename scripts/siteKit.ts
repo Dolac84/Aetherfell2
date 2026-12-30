@@ -4,6 +4,7 @@ import { siteInRegion } from '../src/sim/world/sites';
 import type { SiteLayout } from '../src/sim/world/sites';
 import type { Entity, InputSnapshot } from '../src/types';
 import { emptyInput } from '../src/types';
+import { hearOut } from './smokeKit';
 
 declare const process: { env: Record<string, string | undefined> };
 let failed = 0;
@@ -24,8 +25,7 @@ export function world(seed = 4242): { sim: Simulation; me: Entity } {
   const id = sim.state.players['local'];
   const me = id !== undefined ? sim.state.entities.get(id) : undefined;
   if (!me) throw new Error('no player');
-  sim.state.weather.rain = 0;
-  sim.state.weather.rainTarget = 0;
+  sim.state.weather.hold = 0;
   sim.state.weather.nextShift = 1e9;
   return { sim, me };
 }
@@ -33,6 +33,7 @@ export function run(sim: Simulation, ticks: number, input?: (i: number) => Parti
   for (let i = 0; i < ticks; i++) {
     sim.enqueue({ type: 'input', playerId: 'local', input: { ...emptyInput(i, 0), ...(input ? input(i) : {}) } });
     sim.step();
+    hearOut(sim);
   }
 }
 export function find(sim: Simulation, kind: string, from = 0): SiteLayout | null {

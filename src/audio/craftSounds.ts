@@ -1,9 +1,10 @@
-// The airship's sounds: hum, drive rumble, rigging wind and propeller chop that follow its speed, creaks, gusts and rope thrums aboard, bumps, the anchor chain, levers, stations, horns
+// An airship's sounds (a boat's are hullSounds.ts): hum, drive rumble, rigging wind and propeller chop that follow its speed, creaks, gusts and rope thrums aboard, bumps, the anchor chain, levers, stations, horns
 import type { Entity, SimEvent, SimState } from '../types';
 import { CONTENT, thingDef } from '../content';
 import type { AudioEngine } from './engine';
 import type { GameAudio } from './gameAudio';
-import { jit, rnd, strike } from './sfx';
+import { horn, jit, rnd, strike } from './sfx';
+import { shipsAbout } from '../nearby';
 
 /** All numbers live here. Speeds are m/s; `full` is the speed where a loop is at its loudest. */
 const SHIP = {
@@ -18,7 +19,7 @@ const SHIP = {
   chop: { rest: 1.2, perSpeed: 0.35, level: 0.06 },
   gust: { every: [6, 14] as const, level: 0.05 },
   thrum: { every: [4, 10] as const, level: 0.025 },
-  bump: { drop: 2.5, level: 0.6 },
+  bump: { drop: 2.5, boat: 0.7, level: 0.6 },
   chain: { level: 0.05, hear: 60 },
   answer: { freq: 87, dur: 1.4, gap: 1.7, level: 0.12, hear: 4000 },
 };
@@ -49,7 +50,10 @@ export class CraftSounds {
     this.state = state;
     const loops = (this.loops ??= makeLoops(e));
     const now = e.ctx.currentTime;
-    if (me.aboard != null) {
+    const under = me.aboard == null ? undefined : state.entities.get(me.aboard);
+    const cd = under && thingDef(CONTENT, under.def).craft;
+    // (A boat's own noises are hullSounds.ts; under sail she has the wind in her rigging too.)
+    if (cd && (!cd.float || (under.craft?.sail?.share ?? 0) > 0)) {
       this.creakIn -= dt;
       if (this.creakIn <= 0) {
         this.creakIn = rnd(SHIP.creak.every[0], SHIP.creak.every[1]);
@@ -80,28 +84,29 @@ export class CraftSounds {
     // The nearest craft sets the loops: loud aboard, fading with distance.
     let near = 0;
     let speed = 0;
-    for (const c of state.entities.values()) {
+    for (const c of shipsAbout(state, me.pos.x, me.pos.y)) {
       if (!c.craft || c.dead) continue;
       const d = Math.hypot(c.pos.x - me.pos.x, c.pos.y - me.pos.y, (c.z ?? 0) - me.z);
       const n = me.aboard === c.id ? 1 : Math.max(0, 1 - d / SHIP.hear);
       const v = Math.hypot(c.craft.vel.x, c.craft.vel.y, c.craft.vz);
-      if (n > near) {
+      const boat = !!thingDef(CONTENT, c.def).craft?.float;
+      if (n > near && !boat) {
         near = n;
         speed = v;
       }
       // Stopped short (against a building, the ground, an anchor's chain): the hull booms and groans.
       const was = this.was.get(c.id) ?? v;
       this.was.set(c.id, v);
-      const out = was - v > SHIP.bump.drop ? a.at(c.pos.x, c.pos.y, SHIP.hear) : null;
+      const out = was - v > (boat ? SHIP.bump.boat : SHIP.bump.drop) ? a.at(c.pos.x, c.pos.y, SHIP.hear, c.z) : null;
       if (out) {
-        strike(e, out, now, 'wood', { strength: SHIP.bump.level * Math.min(1, (was - v) / 6), mass: 4000 });
+        strike(e, out, now, 'wood', { strength: SHIP.bump.level * Math.min(1, (was - v) / (boat ? 2.5 : 6)), mass: boat ? 1500 : 4000 });
         creak(e, out, now + 0.15);
       }
     }
     this.near = near;
     this.speed = speed;
     // An anchor being wound in: the chain rattles over the winch; stowed, it lands on deck with a clank.
-    for (const o of state.entities.values()) {
+    for (const o of this.reeling.size > 0 ? state.entities.values() : shipsAbout(state, me.pos.x, me.pos.y)) {
       const reel = !!o.tether?.reel;
       if (!reel && !this.reeling.has(o.id)) continue;
       const out = a.at(o.tether?.top?.x ?? o.pos.x, o.tether?.top?.y ?? o.pos.y, SHIP.chain.hear);
@@ -122,7 +127,7 @@ export class CraftSounds {
     loops.rumble.filter.frequency.setTargetAtTime(SHIP.rumble.freq + speed * SHIP.rumble.perSpeed, now, 0.6);
     loops.rigging.filter.frequency.setTargetAtTime(SHIP.rigging.freq + speed * SHIP.rigging.perSpeed, now, 0.6);
     // Levers click past each notch as they are worked (fuel tanks drain smoothly and stay quiet).
-    for (const s of state.entities.values()) {
+    for (const s of shipsAbout(state, me.pos.x, me.pos.y)) {
       if (!s.control) continue;
       const st = thingDef(CONTENT, s.def).station;
       if (!st || st.feed) continue;
@@ -130,7 +135,7 @@ export class CraftSounds {
       const was = this.notch.get(s.id);
       this.notch.set(s.id, n);
       if (was === undefined || was === n) continue;
-      const out = a.at(s.pos.x, s.pos.y, 30);
+      const out = a.at(s.pos.x, s.pos.y, 30, s.z);
       if (!out) continue;
       for (let i = Math.min(3, Math.abs(n - was)) - 1; i >= 0; i--) {
         e.burst(out, e.now + i * 0.05, 0.025, SHIP.lever.level, 'bandpass', jit(2600, 0.1), { q: 3 });
@@ -151,14 +156,15 @@ export class CraftSounds {
       }
       case 'answer': {
         const w = a.where(ev.x, ev.y);
-        const out = w.d < SHIP.answer.hear ? e.spatial(w.pan, w.d * 0.05) : null;
+        // A far ship's answer is brought near (it would be inaudible at its true distance), keeping its direction.
+        const out = w.d < SHIP.answer.hear ? e.spatial(w.right * 0.05, w.up * 0.05, w.ahead * 0.05) : null;
         const A = SHIP.answer;
         if (out) for (let i = 0; i < 2; i++) horn(e, out, t + 0.6 + i * A.gap, A.freq, A.dur, A.level, 500);
         break;
       }
       case 'station': {
         const st = this.state?.entities.get(ev.station);
-        const out = st ? a.at(st.pos.x, st.pos.y, 40) : null;
+        const out = st ? a.at(st.pos.x, st.pos.y, 40, st.z) : null;
         if (!out) break;
         if (ev.act === 'feed') {
           // Aether melting in: a rising glug and a bright shimmer.
@@ -185,11 +191,11 @@ function makeLoops(e: AudioEngine): Loops {
   osc.connect(gain);
   gain.connect(e.sfx);
   osc.start();
-  return { hum: { osc, gain }, rumble: e.layer('lowpass', SHIP.rumble.freq, 0.8, e.sfx), rigging: e.layer('bandpass', SHIP.rigging.freq, 1.6, e.sfx) };
+  return { hum: { osc, gain }, rumble: e.layer('lowpass', SHIP.rumble.freq, 0.8, e.sfx), rigging: e.layer('bandpass', SHIP.rigging.freq, 1.6, e.sfx, true) };
 }
 
 /** Timber and rope under load: a slow rasping groan. */
-function creak(e: AudioEngine, out: AudioNode, t: number): void {
+export function creak(e: AudioEngine, out: AudioNode, t: number): void {
   const f = rnd(70, 120);
   e.tone(out, 'sawtooth', f, t, rnd(0.3, 0.8), SHIP.creak.level, { to: f * rnd(0.8, 1.2), tremolo: 0.7, tremoloRate: rnd(18, 32), band: { freq: rnd(350, 600), q: 4, to: rnd(220, 400) }, attack: 0.05 });
 }
@@ -202,10 +208,4 @@ function chain(e: AudioEngine, out: AudioNode, t: number): void {
     e.tone(out, 'square', jit(900, 0.1), at, 0.025, SHIP.chain.level * 0.3);
   }
   e.burst(out, t, 0.2, SHIP.chain.level * 0.5, 'lowpass', 400, { q: 3 });
-}
-
-/** A horn blast: a reedy tone with its fifth, swelling in and breathing out. */
-function horn(e: AudioEngine, out: AudioNode, t: number, f: number, dur: number, level: number, body: number): void {
-  e.tone(out, 'sawtooth', f, t, dur, level, { from: f * 0.86, glide: 0.15, attack: 0.12, hold: 0.7, vibrato: 0.01, vibratoRate: 5, band: { freq: body, q: 1.2 } });
-  e.tone(out, 'square', f * 1.5, t + 0.05, dur * 0.9, level * 0.3, { attack: 0.2, hold: 0.6, band: { freq: body * 1.4, q: 1.5 } });
 }

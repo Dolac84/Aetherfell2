@@ -1,0 +1,146 @@
+// Form runes (how a spell is let go: bolt, beam, wave, nova, aura, brand, glyph, sprite) and augment runes (dials with trade-offs)
+import type { AugmentPart, RuneDef, RuneId } from '../types';
+
+/** Forms: at most one per spell. Each reads every augment dial, so no augment is ever wasted on a form. */
+export const FORM_RUNES: Record<RuneId, RuneDef> = {
+  bolt: {
+    name: 'Bolt',
+    word: 'Kel',
+    glyph: 'ᛏ',
+    cost: 2,
+    channel: 0.1,
+    text: 'Form: flies where you aim and bursts where it strikes. A spell with no form flies like this.',
+    form: { delivery: { type: 'bolt', speed: 18, gravity: 0, life: 55 }, power: 1, radius: 1, noun: 'Bolt' },
+  },
+  beam: {
+    name: 'Beam',
+    word: 'Sol',
+    glyph: 'ᛂ',
+    cost: 4,
+    channel: 0.35,
+    text: 'Form: strikes at once along a line, no flight to dodge: the first body in its way, or the wall it meets.',
+    form: { delivery: { type: 'beam', range: 16 }, power: 0.85, radius: 0.8, noun: 'Beam', look: { spread: 0.7, streak: 1.6, strands: 1 } },
+  },
+  wave: {
+    name: 'Wave',
+    word: 'Ys',
+    glyph: 'ᛉ',
+    cost: 3,
+    channel: 0.25,
+    text: 'Form: a sweeping cone in front of you, weaker the further it reaches.',
+    form: { delivery: { type: 'cone', range: 7, width: 0.7 }, power: 0.9, radius: 1, noun: 'Wave', look: { density: 1.2 } },
+  },
+  nova: {
+    name: 'Nova',
+    word: 'Rath',
+    glyph: 'ᛝ',
+    cost: 5,
+    channel: 0.5,
+    text: 'Form: a ring bursting out around you. Spares you, not always your friends.',
+    form: { delivery: { type: 'nova', radius: 4.5 }, power: 0.8, radius: 1, noun: 'Nova', look: { density: 1.5, spread: 1.2, streak: 1.5 } },
+  },
+  aura: {
+    name: 'Aura',
+    word: 'Ae',
+    glyph: 'ᛟ',
+    cost: 3,
+    channel: 0.3,
+    text: 'Form: soaks into your body and works on it every second for a while (warmth, lift, mending…).',
+    form: { delivery: { type: 'body', ticks: 100, every: 20 }, power: 0.8, radius: 1, noun: 'Aura', look: { swirl: 1.6, spread: 0.6, strands: 1 } },
+  },
+  brand: {
+    name: 'Brand',
+    word: 'Fer',
+    glyph: 'ᚨ',
+    cost: 4,
+    channel: 0.6,
+    text: 'Form: soaks into whatever your hand holds. Its next blows carry the spell into what they strike.',
+    form: { delivery: { type: 'brand', ticks: 400, charges: 8 }, power: 0.6, radius: 0.8, noun: 'Brand', look: { size: 0.8, spread: 0.7 } },
+  },
+  glyph: {
+    name: 'Glyph',
+    word: 'Gar',
+    glyph: 'ᛃ',
+    cost: 4,
+    channel: 0.5,
+    text: 'Form: a sign thrown down that waits where it lands and bursts when something comes near. Several make a wall.',
+    form: { delivery: { type: 'glyph', speed: 9, gravity: 8, life: 600, trigger: 1.4 }, power: 1.1, radius: 1.1, noun: 'Glyph', look: { density: 0.8, life: 1.2 } },
+  },
+  sprite: {
+    name: 'Sprite',
+    word: 'Wyn',
+    glyph: 'ᛗ',
+    cost: 9,
+    channel: 1,
+    text: 'Form: calls a wisp of the elements that follows you and shoots bolts of them at whatever fights you.',
+    form: { delivery: { type: 'sprite', life: 240, every: 24, range: 14, speed: 4, roam: 3 }, power: 0.5, radius: 0.8, noun: 'Sprite', look: { swirl: 2, strands: 2 } },
+  },
+};
+
+function augment(p: Partial<AugmentPart> & { adjective: string }): AugmentPart {
+  return { power: 1, cost: 1, channel: 1, area: 1, speed: 1, copies: 0, seek: 0, lasting: 1, carried: false, ...p };
+}
+
+/** Augments: any number, each a trade-off. Laid twice, they count twice. */
+export const AUGMENT_RUNES: Record<RuneId, RuneDef> = {
+  grand: {
+    name: 'Grand',
+    word: 'Mag',
+    glyph: 'ᛞ',
+    cost: 0,
+    channel: 0.2,
+    text: 'Augment: much stronger and a little wider, but costly and slow to channel.',
+    manner: { hand: { size: 1.28, weight: 0.5, tremble: 0.003, quick: -0.2 }, voice: { level: 1.25, pitch: 0.9, throat: 1.12, slow: 1.15 } },
+    augment: augment({ power: 1.6, cost: 1.7, channel: 1.5, area: 1.15, adjective: 'Grand', look: { size: 1.35, density: 1.6, spread: 1.15, life: 1.15, strands: 1 } }),
+  },
+  swift: {
+    name: 'Swift',
+    word: 'Ka',
+    glyph: 'ᚱ',
+    cost: 0,
+    channel: 0,
+    text: 'Augment: channels in a flash and flies faster, but hits softer.',
+    manner: { hand: { size: 0.88, weight: -0.2, quick: 0.8 }, voice: { slow: 0.68, pitch: 1.05 } },
+    augment: augment({ power: 0.8, channel: 0.4, speed: 1.5, carried: true, adjective: 'Swift', look: { size: 0.8, life: 0.7, spread: 1.3, jitter: 0.6, streak: 1.4 } }),
+  },
+  wide: {
+    name: 'Wide',
+    word: 'Lo',
+    glyph: 'ᛜ',
+    cost: 0,
+    channel: 0.1,
+    text: 'Augment: bursts, waves, novas and glyphs reach much further; an aura or brand spreads to friends near you. A little weaker.',
+    manner: { hand: { size: 1.18, sway: 0.006, hz: 0.8 }, voice: { slow: 1.3, level: 1.1 } },
+    augment: augment({ power: 0.85, cost: 1.3, channel: 1.15, area: 1.7, carried: true, adjective: 'Wide', look: { density: 1.4, spread: 1.6, life: 1.2 } }),
+  },
+  twin: {
+    name: 'Twin',
+    word: 'Tva',
+    glyph: 'ᛈ',
+    cost: 0,
+    channel: 0.15,
+    text: 'Augment: one more at once (fanned out, a wider echo, another friend), each weaker.',
+    manner: { hand: { again: 1, curl: 0.05 }, voice: { again: 1 } },
+    augment: augment({ power: 0.75, cost: 1.5, channel: 1.25, copies: 1, adjective: 'Twin', look: { density: 0.8, strands: 1 } }),
+  },
+  seek: {
+    name: 'Seek',
+    word: 'Fin',
+    glyph: 'ᛇ',
+    cost: 0,
+    channel: 0.1,
+    text: 'Augment: finds a target: bolts and glyphs steer, beams and waves turn, a nova lands on a foe, an aura or brand on a friend. Slower.',
+    manner: { hand: { sway: 0.011, hz: 2.4 }, voice: { rise: 3, breath: 0.1 } },
+    augment: augment({ cost: 1.25, channel: 1.1, speed: 0.85, seek: 1, carried: true, adjective: 'Seeking', look: { swirl: 1.5, strands: 1 } }),
+  },
+  linger: {
+    name: 'Linger',
+    word: 'Bid',
+    glyph: 'ᛦ',
+    cost: 0,
+    channel: 0.15,
+    text: 'Augment: where it bursts it keeps working a while, and everything it leaves lasts twice as long. Weaker.',
+    manner: { hand: { quick: -0.4, weight: 0.15 }, voice: { slow: 1.5, breath: 0.2, rise: -1 } },
+    augment: augment({ power: 0.8, cost: 1.3, channel: 1.2, lasting: 2, adjective: 'Lingering', look: { life: 1.6, density: 1.1 } }),
+  },
+};

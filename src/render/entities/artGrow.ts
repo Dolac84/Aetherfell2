@@ -1,7 +1,10 @@
 // Builds one individual of any art recipe into placed solids: fixed parts at their spots (joints), grown parts by their rules
 import type { ArtDef, ArtPart, DressDef, PartShape, Span, Surface, Vec3 } from '../../types';
 import { pack } from '../color';
+import { SLOT_SURFACE } from '../../content/spriteLooks';
 import { regionColours } from '../palette';
+import { inkRow } from '../spriteInk';
+import { type Curve, curveOf } from './bodyCurve';
 import { IDENT, type M3, mul, rollM, tiltM, yawM } from './bodyMath';
 
 /**
@@ -18,6 +21,8 @@ export interface Solid {
   /** Columns are the part's own axes in the thing's space. */
   a: M3;
   size: Vec3;
+  /** A drum's radius up its length (bodyHit.ts `curveOf`); a plain cylinder without it. */
+  curve?: Curve;
   /** Packed colour (the region's colour for the first individual, so the picture reads on its own). */
   color: number;
   /** Colour region (1..), or 0 for a fixed colour. */
@@ -27,8 +32,15 @@ export interface Solid {
   surface: Surface;
   /** The joint it moves with (index into Built.joints), or -1. */
   joint: number;
+  /** Share of its leaves it still has (surface 'leaves'; all of them if absent). */
+  keep?: number;
   /** An item drawn here as its flat picture (ArtPart.card), not ray-cast. */
   card?: string;
+  stain?: ArtPart['stain'];
+  /** The body region (or hand) this part wears gear on: lets a picture say what is under each pixel. */
+  wear?: string;
+  /** Where it stood when built and its individual's number: its material's grain is fixed there, however it is posed since. */
+  rest?: { c: readonly [number, number, number]; a: M3; salt: number };
 }
 
 /** A fixed part that can swing: a leg, a head, a tail. */
@@ -77,25 +89,63 @@ function hexColor(h: string): number {
   return pack((n >> 16) & 255, (n >> 8) & 255, n & 255);
 }
 
-/** Colours for one individual or placed copy, one per colour region (entry 0 unused); stable per seed. */
-export function artColours(def: ArtDef, seed: number, dress?: DressDef): Uint32Array {
-  return regionColours(Object.keys(def.colors), (slot) => dress?.colors?.[slot] ?? def.colors[slot], seed);
+/** What a part is made of: its dress's say, its own, or what its colour slot usually is. */
+const surfaceOf = (p: ArtPart, dress?: DressDef): Surface => dress?.surfaces?.[p.color] ?? p.surface ?? SLOT_SURFACE[p.color] ?? 'smooth';
+
+/** The material of each colour slot of a recipe: that of the first part wearing it. */
+const slotSurfaces = new WeakMap<ArtDef, ReadonlyMap<string, Surface>>();
+function surfacesOf(def: ArtDef): ReadonlyMap<string, Surface> {
+  const had = slotSurfaces.get(def);
+  if (had) return had;
+  const out = new Map<string, Surface>();
+  const scan = (p: ArtPart): void => {
+    if (!out.has(p.color)) out.set(p.color, surfaceOf(p));
+    p.children?.forEach(scan);
+  };
+  def.parts.forEach(scan);
+  slotSurfaces.set(def, out);
+  return out;
 }
 
-/** Features of individual `seed` (its own chances, then what its dress adds or takes away), sorted. */
-function featuresOf(def: ArtDef, rnd: () => number, dress?: DressDef): Set<string> {
+/** Colours for one individual or placed copy, one per colour region (entry 0 unused), then their patches and grime (spriteInk.ts); stable per seed. */
+export function artColours(def: ArtDef, seed: number, dress?: DressDef): Uint32Array {
+  const slots = Object.keys(def.colors);
+  const made = surfacesOf(def);
+  const of = (reg: number): Surface => dress?.surfaces?.[slots[reg - 1] ?? ''] ?? made.get(slots[reg - 1] ?? '') ?? 'smooth';
+  return inkRow(regionColours(slots, (slot) => dress?.colors?.[slot] ?? def.colors[slot], seed), of, seed);
+}
+
+/** Whether a part shows on whoever has the features in `has`. */
+export function shows(feature: ArtPart['feature'], has: ReadonlySet<string>): boolean {
+  if (!feature) return true;
+  if (typeof feature !== 'string') return feature.every((f) => shows(f, has));
+  return feature.startsWith('!') ? !has.has(feature.slice(1)) : has.has(feature);
+}
+
+/** The golden step: its multiples fall evenly over 0..1 however many are taken. */
+const SPREAD = 0.61803398875;
+
+/** Features of individual `seed` (its own chances, what its dress adds or takes away, then one style of each group), sorted. */
+function featuresOf(def: ArtDef, seed: number, rnd: () => number, dress?: DressDef): Set<string> {
   // The stream once picked colours first; keep its place so every shape grows as before.
   for (let i = 0; i < Object.keys(def.colors).length; i++) rnd();
   const has = new Set<string>();
   for (const [f, chance] of Object.entries(def.features ?? {})) if (rnd() < chance) has.add(f);
   for (const f of dress?.features ?? []) has.add(f);
   for (const f of dress?.without ?? []) has.delete(f);
+  Object.entries(def.styles ?? {}).forEach(([group, ways], i) => {
+    const names = Object.keys(ways);
+    if ((group in (def.features ?? {}) && !has.has(group)) || names.some((w) => has.has(`${group}.${w}`))) return;
+    // Spread evenly over the shapes rather than rolled, so the few a recipe builds wear as many styles as they can.
+    let left = ((seed * SPREAD * (i + 1)) % 1) * Object.values(ways).reduce((sum, w) => sum + w, 0);
+    has.add(`${group}.${names.find((w) => (left -= ways[w] ?? 0) < 0) ?? names[0]}`);
+  });
   return has;
 }
 
 /** The features individual `seed` has, without building it (to share pictures). */
 export function artFeatures(def: ArtDef, seed: number, dress?: DressDef): string[] {
-  return [...featuresOf(def, stream(seed + 17), dress)].sort();
+  return [...featuresOf(def, seed, stream(seed + 17), dress)].sort();
 }
 
 /** One placed link of a part: where its foot is, which way it points, how tall, which joint it moves with. */
@@ -112,8 +162,8 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
   const pick = (s: Span | undefined, dflt = 0): number => (s === undefined ? dflt : typeof s === 'number' ? s : s[0] + (s[1] - s[0]) * rnd());
   const colours = artColours(def, seed);
   const regionOf = new Map(Object.keys(def.colors).map((s, i) => [s, i + 1]));
-  const has = featuresOf(def, rnd, dress);
-  const wanted = (p: ArtPart): boolean => !p.feature || (p.feature.startsWith('!') ? !has.has(p.feature.slice(1)) : has.has(p.feature));
+  const has = featuresOf(def, seed, rnd, dress);
+  const wanted = (p: ArtPart): boolean => shows(p.feature, has);
   /** A part's colour: a fixed one, or its region's with its own lighter or darker tone. */
   const colorOf = (c: string, shade: number): { color: number; region: number; tone: number } => {
     const region = c.startsWith('#') ? 0 : (regionOf.get(c) ?? 0);
@@ -146,7 +196,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
   const fixed = (p: ArtPart, at: Vec3, depth: number): void => {
     const rest = mul(yawM(p.yaw ?? 0), mul(tiltM(p.tilt ?? 0), rollM(p.roll ?? 0)));
     const pivot0 = p.pivot ?? at;
-    for (const side of p.mirror ? [1, -1] : [1]) {
+    for (const side of p.mirror === 'only' ? [-1] : p.mirror ? [1, -1] : [1]) {
       if (solids.length >= MAX_SOLIDS) return;
       const m = side < 0;
       const joint = joints.length;
@@ -163,7 +213,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
       const c: [number, number, number] = [at[0], at[1], at[2] * side];
       const size = sizeOf(p);
       const lc = colorOf(p.color, p.shade ?? 0);
-      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: dress?.surfaces?.[p.color] ?? p.surface ?? 'smooth', joint, ...(p.card ? { card: p.card } : {}) });
+      solids.push({ shape: p.shape, c, a, size, color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.curve ? { curve: curveOf(p.curve) } : {}), ...(p.card ? { card: p.card } : {}), ...(p.stain ? { stain: p.stain } : {}), ...(p.wear ? { wear: p.wear } : {}) });
       const link = linkOf(p.shape, c, a, size, joint);
       for (const child of p.children ?? []) grow(child, [link], depth + 1);
     }
@@ -226,7 +276,7 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
         const up = col(a, 1);
         const c: [number, number, number] = p.shape === 'cone' ? [foot[0], foot[1], foot[2]] : [foot[0] + up[0] * size[1], foot[1] + up[1] * size[1], foot[2] + up[2] * size[1]];
         const lc = k === 0 || !p.shade ? color : colorOf(p.color, p.shade);
-        solids.push({ shape: p.shape, c, a, size: [size[0], size[1], size[2]], color: lc.color, region: lc.region, tone: lc.tone, surface: dress?.surfaces?.[p.color] ?? p.surface ?? 'smooth', joint });
+        solids.push({ shape: p.shape, c, a, size: [size[0], size[1], size[2]], color: lc.color, region: lc.region, tone: lc.tone, surface: surfaceOf(p, dress), joint, ...(p.curve ? { curve: curveOf(p.curve) } : {}), ...(p.wear ? { wear: p.wear } : {}) });
         placed.push({ foot: [foot[0], foot[1], foot[2]], a, h, joint });
         if (p.chain && k < links - 1) {
           foot = [foot[0] + up[0] * h * step, foot[1] + up[1] * h * step, foot[2] + up[2] * h * step];
@@ -260,5 +310,6 @@ export function buildArt(def: ArtDef, seed: number, dress?: DressDef): Built {
     }
     for (const j of joints) j.pivot = [j.pivot[0] * st[0], j.pivot[1] * st[1], j.pivot[2] * st[2]];
   }
+  for (const s of solids) s.rest = { c: s.c, a: s.a, salt: seed % 61 };
   return { solids, joints, features: [...has].sort() };
 }

@@ -1,22 +1,11 @@
-// THE AIRSHIP'S BUILD: a tight hull and envelope, stations on both decks, a hold among crates, lanterns, windsock, a call ignores the wind, the anchor and its climbable chain, only what is on it is carried, never into the ground, still near it
-import { check, failures, world } from './matterKit';
-import { leaks } from './hullTight';
-import { aboard } from '../src/sim/craft/craftMotion';
-import { AIRSHIP, ENVELOPE_SWEEP, HULL_SWEEP } from '../src/content/crafts';
+// THE AIRSHIP IN THE WORLD: windsock, a call ignores the wind, the anchor and its climbable chain, only what is on it is carried, never into the ground, still near it
+import { check, failures, openSpot, world } from './matterKit';
+import { aboard } from '../src/sim/hullRoom';
 import { CONTENT, thingDef } from '../src/content';
 import type { Entity, InputSnapshot } from '../src/types';
-import { emptyInput } from '../src/types';
+import { addItem, emptyInput, unbound } from '../src/types';
+import { TILES } from '../src/content/tiles';
 
-const hull = leaks(HULL_SWEEP);
-const env = leaks(ENVELOPE_SWEEP);
-check('the hull has no gaps between its curved planks (outside air never reaches the hold)', hull.count === 0, hull.at);
-check('nor does the envelope', env.count === 0, env.at);
-const fit = (thing: string): number[] => AIRSHIP.fittings.filter((f) => f.thing === thing).map((f) => f.at[2]);
-check('stations stand on both decks: the helm up on the stern deck, the altitude lever and the aether tank on the main deck', fit('shipWheel')[0] === 7 && fit('altitudeLever')[0] === 4.5 && fit('fuelTank')[0] === 4.5);
-const hold = AIRSHIP.fittings.find((f) => f.thing === 'shipHold');
-const goods = AIRSHIP.fittings.filter((f) => (f.thing === 'crate' || f.thing === 'barrel') && hold && Math.hypot(f.at[0] - hold.at[0], f.at[1] - hold.at[1]) < 5 && f.at[2] >= 1.5 && f.at[2] < 4.5);
-check('the hold is below deck among crates and barrels', !!hold && hold.at[2] === 1.5 && goods.length >= 5, `${goods.length} goods`);
-check('lanterns light the decks, the hold and the cabin', fit('shipLamp').length >= 6 && !!thingDef(CONTENT, 'shipLamp').light);
 
 const { sim, me } = world();
 const s = sim.state;
@@ -27,6 +16,7 @@ const run = (ticks: number, input?: (i: number) => Partial<InputSnapshot>): void
     sim.step();
   }
 };
+addItem(me.actor?.inventory ?? [], 'skyHorn', 1);
 run(1, () => ({ useItem: 'skyHorn' }));
 const ship = [...s.entities.values()].find((e) => e.craft);
 if (!ship?.craft) throw new Error('no ship');
@@ -55,8 +45,10 @@ check('the windsock points downwind', Math.abs(Math.atan2(Math.sin(sock.angle - 
 s.weather.wind = { x: 0, y: 0 };
 s.weather.windTarget = { x: 0, y: 0 };
 
-// Hang it still 16 m over the tester.
+// Hang it still 16 m over the tester, on open, level ground (a chain dropped into a tree or down a slope is a different test).
 const lift = 16;
+Object.assign(me.pos, openSpot(sim, me.pos.x, me.pos.y));
+me.z = sim.tiles.ground(me.pos.x, me.pos.y);
 const moveShip = (x: number, y: number, z: number): void => {
   if (!ship.craft) return;
   for (const o of s.entities.values()) {
@@ -131,6 +123,8 @@ const ag = sim.tiles.ground(anchor.pos.x, anchor.pos.y);
 moveShip(anchor.pos.x - 8.25, anchor.pos.y - 7 - 3.7, ag + lift);
 run(20);
 
+// No wildlife about the chain's foot (a wolf shoving the climber aside is a different test).
+for (const e of [...s.entities.values()]) if (e.actor && !e.player && !e.ride && e.aboard !== ship.id && Math.hypot(e.pos.x - anchor.pos.x, e.pos.y - anchor.pos.y) < 40) s.entities.delete(e.id);
 // Climb the chain from the ground up onto the cathead.
 const t0 = anchor.tether?.top;
 if (!t0) throw new Error('no chain');
@@ -169,12 +163,18 @@ me.z = sim.tiles.ground(me.pos.x, me.pos.y);
 run(3, () => ({ yaw: up }));
 run(1, () => ({ grab: true, yaw: up }));
 check('on the ground you can pick the anchor up again', anchor.heldBy === me.id);
-const tt = anchor.tether?.top ?? { x: 0, y: 0 };
-const far = Math.atan2(me.pos.y - tt.y, me.pos.x - tt.x);
-me.pos.x = tt.x + Math.cos(far) * (len + 8);
-me.pos.y = tt.y + Math.sin(far) * (len + 8);
+const tt = anchor.tether?.top ?? { x: 0, y: 0, z: 0 };
+// Out to open ground (a tree beside the spot would stop the anchor coming along in your hands).
+const open = (a: number): boolean => [0, 1, 2, 3].every((k) => !TILES[sim.tiles.kind(Math.floor(tt.x + Math.cos(a) * (len + 8 + k)), Math.floor(tt.y + Math.sin(a) * (len + 8 + k)))]?.solid);
+let far = Math.atan2(me.pos.y - tt.y, me.pos.x - tt.x);
+for (let k = 1; k < 24 && !open(far); k++) far += (k % 2 ? 1 : -1) * k * 0.13;
+// A few metres past the chain's reach, counting how high the ship rides over the ground there.
+const rise = tt.z - sim.tiles.ground(tt.x + Math.cos(far) * len, tt.y + Math.sin(far) * len);
+const out = Math.sqrt(Math.max(0, (len + 3) ** 2 - rise ** 2));
+me.pos.x = tt.x + Math.cos(far) * out;
+me.pos.y = tt.y + Math.sin(far) * out;
 me.z = sim.tiles.ground(me.pos.x, me.pos.y);
-run(3, () => ({ forward: 1, yaw: far }));
+run(10, () => ({ forward: 1, yaw: far }));
 check('carrying it off you are held at the end of the chain', anchor.heldBy === me.id && chain() < len + 0.6 && chain() > len - 2, `chain ${chain().toFixed(1)} of ${len} m`);
 
 // The hold's crates and barrels are loose: they lie aboard and can be knocked about. The propeller turns astern.
@@ -200,7 +200,9 @@ check('a freezing blast on deck frosts them', s.volume.cellGet('frost', cold.x, 
 // The rope ladder: moored, walk up to it from the ground, climb it and step aboard through the gap in the rail.
 const ladder = of('ropeLadder');
 // Somewhere clear of trees and rocks round the foot of the ladder.
-const clear = (): boolean => [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !sim.tiles.blocked(ladder.pos.x + a, ladder.pos.y + b)));
+// Level enough too: on a hillside the hull rests on the high side and the ladder hangs short of the ground.
+const level = (): boolean => [-12, 0, 12].every((a) => [-12, 0, 12].every((b) => Math.abs(sim.tiles.ground(ship.pos.x + a, ship.pos.y + b) - sim.tiles.ground(ladder.pos.x, ladder.pos.y)) < 1.5));
+const clear = (): boolean => level() && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => !sim.tiles.blocked(ladder.pos.x + a, ladder.pos.y + b)));
 const base = { x: me.pos.x + 30, y: me.pos.y };
 for (let k = 0; k < 40 && (k === 0 || !clear()); k++) {
   moveShip(base.x + (k % 8) * 9, base.y + Math.floor(k / 8) * 9, ship.z);
@@ -213,7 +215,7 @@ me.pos.y = ladder.pos.y - 0.4;
 me.z = sim.tiles.ground(me.pos.x, me.pos.y);
 me.vz = 0;
 me.vel = { x: 0, y: 0 };
-if (me.player) me.player.holding = null;
+if (me.actor) me.actor.holding = null;
 anchor.heldBy = null;
 run(3, () => ({ yaw: Math.PI / 2 }));
 for (let i = 0; i < 400 && !(me.aboard === ship.id && me.actor?.onGround && me.z > ship.z + 4); i++) run(1, () => ({ forward: 1, yaw: Math.PI / 2, pitch: 0.3 }));
@@ -229,7 +231,8 @@ run(5);
 const out0 = anchor.aboard !== ship.id;
 me.pos.x += 60;
 me.z = sim.tiles.ground(me.pos.x, me.pos.y);
-run(1, () => ({ useItem: 'skyHorn' }));
+const horn = (me.actor?.inventory ?? []).find((x) => unbound(x.id) === 'skyHorn')?.id ?? '';
+run(1, () => ({ useItem: horn }));
 run(60);
 const fa = cd.fittings.find((f) => f.thing === 'shipAnchor')?.at ?? [0, 0, 0];
 const back = al(anchor);

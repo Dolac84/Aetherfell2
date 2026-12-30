@@ -2,6 +2,7 @@
 import type { Env } from '../lighting';
 import type { CamBasis } from './glUtil';
 import { compile, loc, makeTexture } from './glUtil';
+import { SPRITE_NORMAL } from './gpuSurfaces';
 
 /**
  * Each pixel takes its four nearest light samples, weighted by how close they are and by how much each sample's own
@@ -15,12 +16,14 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uAlb, uNrm, uDepth, uLight;
 uniform vec3 uFwd, uRight, uUp, uSunDir, uSun, uAmb; uniform vec2 uTan, uSize; uniform ivec2 uLow; uniform float uNear, uFar, uFogDist; uniform int uS;
 out vec4 o;
+${SPRITE_NORMAL}
 float lin(ivec2 q){ float zn = texelFetch(uDepth, q, 0).r * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear)); }
 void main(){
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 al = texelFetch(uAlb, px, 0);
   if (al.a < 0.25) discard;
   vec4 nr = texelFetch(uNrm, px, 0); bool sprite = al.a < 0.75; vec3 n = nr.xyz * 2.0 - 1.0;
+  bool shaped = false; vec3 sn = n; if (sprite) sn = spriteNormal(nr, shaped);
   float z = lin(px);
   vec2 f = (vec2(px) - float(uS / 2)) / float(uS); ivec2 b = ivec2(floor(f)); vec2 t = f - vec2(b);
   vec3 sum = vec3(0.0); float ws = 0.0; vec3 best = vec3(0.0); float bw = 0.0;
@@ -32,8 +35,12 @@ void main(){
     float w = exp(-rel * rel);
     if (qa.a < 0.25) w = 0.0;
     else if (sprite != (qa.a < 0.75)) w *= 0.01;
-    else if (sprite) w *= all(equal(qn.rg, nr.rg)) ? 1.0 : 0.05;
-    else w *= pow(max(0.0, dot(qn.xyz * 2.0 - 1.0, n)), 8.0);
+    else if (sprite) {
+      w *= all(equal(qn.rg, nr.rg)) ? 1.0 : 0.05;
+      // A painted facing: only from samples facing much the same way, so the light keeps the picture's form at full size.
+      bool qs = false; vec3 qv = sn; if (shaped) qv = spriteNormal(qn, qs); if (qs) w *= pow(max(0.0, dot(qv, sn)), 4.0) + 0.02;
+    }
+    else w *= pow(max(0.0, dot(qn.xyz * 2.0 - 1.0, n)), 8.0) * max(0.05, 1.0 - 4.0 * abs(qa.a - al.a)) + 2e-4; // not over the edge of a stone's shadow; a lone bump takes its nearest neighbour's light
     vec3 l = texelFetch(uLight, lq, 0).rgb; l = l * l * 4.0;
     float wb = (i == 0 ? 1.0 - t.x : t.x) * (j == 0 ? 1.0 - t.y : t.y) + 1e-3;
     sum += l * w * wb; ws += w * wb;

@@ -1,7 +1,11 @@
-import { CONTENT, rainAt, sunHeight } from '../../content';
+import { CONTENT, overcastAt, rainAt, sunHeight } from '../../content';
+import { flamesNear } from '../flames';
 import { type SignalName, type SignalProbe, isSignal } from './signals';
+import { selfProbe, townProbe, wardProbe, worldProbe } from './signalProbesYou';
 import { TILES } from '../../content/tiles';
+import { groundTile } from '../../content/matterStates';
 import { unpackKey, unpackSpot } from '../../types';
+import { bodiesNear } from '../../nearby';
 
 
 /** How fast each signal follows its target, in seconds (rise, fall). Danger arrives fast and leaves slowly. */
@@ -18,11 +22,18 @@ export const SMOOTH: Partial<Record<SignalName, [number, number]>> = {
   voyage: [3, 6],
   depth: [1.5, 3],
   ruin: [2, 4],
+  sneaking: [0.8, 2.5],
+  still: [9, 1.5],
+  repose: [2, 3],
+  foe: [0.8, 8],
+  welcome: [3, 6],
+  home: [3, 8],
+  away: [20, 6],
 };
 export const DEFAULT_SMOOTH: [number, number] = [4, 5];
 
 /** Impulses decay towards zero with this half-life in seconds. */
-export const IMPULSE_DECAY: Partial<Record<SignalName, number>> = { combat: 5, wonder: 18, triumph: 10, danger: 4 };
+export const IMPULSE_DECAY: Partial<Record<SignalName, number>> = { combat: 5, wonder: 18, triumph: 10, danger: 4, grief: 30, home: 25, sneaking: 12, welcome: 20, heart: 15, threat: 10, vista: 20, company: 15 };
 
 export const clamp01 = (v: number): number => (v > 1 ? 1 : v > 0 ? v : 0);
 
@@ -36,17 +47,17 @@ export function clampNum(v: unknown): number {
 
 export const skyProbe: SignalProbe = ({ state, me }, o) => {
   const w = state.weather;
-  const t = w.time;
   // Night is full between ~21:00 and ~04:00, ramping through the twilight.
-  const sun = sunHeight(CONTENT.rules.day, t);
+  const sun = sunHeight(CONTENT.rules.day, w);
   o.night = clamp01(0.5 - sun * 2.2);
-  o.dusk = clamp01(1 - Math.abs(sun) * 5) * (1 - w.cloud * 0.5);
+  const cloud = overcastAt(CONTENT.sky, w, me.pos.x, me.pos.y);
+  o.dusk = clamp01(1 - Math.abs(sun) * 5) * (1 - cloud * 0.5);
   o.aurora = clampNum(w.aurora) * o.night;
-  const rain = rainAt(CONTENT.sky, w, me.pos.x, me.pos.y);
+  const rain = rainAt(CONTENT.sky, w, me.pos.x, me.pos.y, me.z);
   o.rain = clampNum(rain);
   const wind = Math.hypot(w.wind.x, w.wind.y);
   o.wind = clamp01(wind / 12);
-  o.storm = clamp01(rain * 0.7 + o.wind * 0.5 - 0.25 + w.cloud * 0.2);
+  o.storm = clamp01(rain * 0.7 + o.wind * 0.5 - 0.25 + cloud * 0.2);
 };
 
 export const RAYS = 16;
@@ -67,7 +78,7 @@ export const surroundingsProbe: SignalProbe = ({ state, tiles, me }, o) => {
       if (!info) continue;
       trees += info.leafy ?? 0;
       if (info.liquid || info.floor === 'ice' || tiles.ground(x, y) < 0) water++;
-      if (info.floor === 'snow' || info.floor === 'ice') snow++;
+      if (info.floor === 'ice' || TILES[groundTile(tiles, x, y)]?.floor === 'snow') snow++;
       if (info.floor === 'sand') sand++;
       if (info.floor === 'flagstone' || info.floor === 'ruin' || info.wall === 'ruin') built++;
     }
@@ -119,9 +130,25 @@ export const surroundingsProbe: SignalProbe = ({ state, tiles, me }, o) => {
     const d = Math.hypot(p.x - me.pos.x, p.y - me.pos.y);
     if (d < 20) fire += 1 / (1 + d * 0.5);
   }
+  for (const f of flamesNear(state, me, 12)) if (!f.mine) fire += (f.size * 1.4) / (1 + f.d * 0.5);
   o.warmth = clamp01(fire * 0.35);
 
   o.depth = clamp01(o.depth + enclosure * 0.9 + (built / samples) * 0.6);
+};
+
+/** Where the land round you is, a little around, so the mood fades in and out at a biome's edge. */
+const LAND_POINTS: readonly (readonly [number, number])[] = [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]];
+
+export const landProbe: SignalProbe = ({ state, tiles, me }, o) => {
+  // Each biome says how it feels (content/biomes.ts `mood`): the steppe open and windy, the highlands wild, the marsh murky.
+  if (!CONTENT.realms[state.realm]?.sky) return;
+  const lent: Partial<Record<SignalName, number>> = {};
+  for (const [dx, dy] of LAND_POINTS) {
+    const mood = CONTENT.biomes[tiles.biome(me.pos.x + dx, me.pos.y + dy)]?.mood;
+    if (!mood) continue;
+    for (const [name, w] of Object.entries(mood)) if (isSignal(name)) lent[name] = (lent[name] ?? 0) + w / LAND_POINTS.length;
+  }
+  for (const [name, w] of Object.entries(lent)) if (isSignal(name)) o[name] = Math.max(o[name], w);
 };
 
 export const placesProbe: SignalProbe = ({ state, me }, o) => {
@@ -149,9 +176,11 @@ export const creaturesProbe: SignalProbe = ({ state, me }, o) => {
   let threat = 0;
   let friends = 0;
   let people = 0;
-  for (const e of state.entities.values()) {
+  let show = 0;
+  for (const e of bodiesNear(state, me.pos.x, me.pos.y, 70)) {
     if (e.id === me.id || e.dead) continue;
     const d = Math.hypot(e.pos.x - me.pos.x, e.pos.y - me.pos.y);
+    if (e.actor?.playing && d < 35) show = Math.max(show, 1 - Math.max(0, d - 12) / 23);
     if (d > 70) continue;
     if (e.player) {
       if (d < 40) friends++;
@@ -160,7 +189,7 @@ export const creaturesProbe: SignalProbe = ({ state, me }, o) => {
     if (!e.actor) continue;
     const theirs = state.factions[e.faction]?.[me.faction] ?? mine[e.faction] ?? 0;
     if (theirs < -0.25) {
-      const aware = e.ai !== undefined && (e.ai.target === me.id || e.ai.mode === 'chase' || e.ai.mode === 'attack');
+      const aware = e.ai !== undefined && (e.ai.target === me.id || e.ai.mode === 'chase' || e.ai.mode === 'attack' || e.ai.mode === 'spar');
       const w = 1 / (1 + d / 12);
       if (aware && d < 40) danger += w * 1.4;
       else threat += w;
@@ -170,6 +199,7 @@ export const creaturesProbe: SignalProbe = ({ state, me }, o) => {
   o.threat = clamp01(threat * 0.7);
   o.company = clamp01(friends / 3);
   o.settlement = Math.max(o.settlement, clamp01(people / 3));
+  o.revelry = clamp01(show);
 };
 
 export const playerProbe: SignalProbe = ({ me }, o) => {
@@ -192,8 +222,13 @@ export const feelingsProbe: SignalProbe = (_v, o) => {
 export const PROBES: readonly { name: string; probe: SignalProbe }[] = [
   { name: 'sky', probe: skyProbe },
   { name: 'surroundings', probe: surroundingsProbe },
+  { name: 'land', probe: landProbe },
   { name: 'places', probe: placesProbe },
   { name: 'creatures', probe: creaturesProbe },
   { name: 'player', probe: playerProbe },
+  { name: 'self', probe: selfProbe },
+  { name: 'town', probe: townProbe },
+  { name: 'ward', probe: wardProbe },
+  { name: 'world', probe: worldProbe },
   { name: 'feelings', probe: feelingsProbe },
 ];

@@ -1,0 +1,36 @@
+// What the folk of each district of a city say as they go about it, and what the ones walking with you say on coming into one (content/districts.ts)
+import type { BarkSet } from '../types';
+
+/** `ward.<district>` idle there; `into.<district>` said by a traveller's own company; `ward.barred` to a stranger on private ground. */
+export const WARD_TALK: BarkSet = {
+  'ward.barred': ['Who let you in here? Guards!', 'You do not live here. Guard! Over here!', 'There is a stranger in the grounds! Somebody!', 'Out! This is no street of yours!'],
+  filched: ['Thief! That one there, running!', 'Your purse! After them!', 'Hey! Bring that back!'],
+  'ward.market': ['Sell in the market, buy in the trade quarter. My mother taught me that before she taught me to walk.', 'Everything costs a little more here, and you pay it for the smell of the bread.', 'A fine day for spending somebody else\'s silver.', 'Hand on your purse in a crowd. Always.'],
+  'ward.craft quarter': ['Have it mended here and not in the market. Same hands, half the silver.', 'If it can be made, somebody on this street can make it.', 'My ears are still ringing from yesterday.', 'They sell it up at the market. We are the ones who made it.'],
+  'ward.residential': ['It is quiet here, and we mean to keep it so.', 'After dark the watch sees every stranger back out of these streets. I sleep the better for it.', 'My neighbour complains of the hammering, and you can hardly hear it.', 'Wipe your boots, if you are visiting.'],
+  'ward.trade quarter': ['Buy it off the cart and you pay for the thing. Buy it in the market and you pay for the awning.', 'Four carts in since dawn, and not one of them on time.', 'Mind yourself, that crate is heavier than it looks.', 'It all comes through here first. All of it.'],
+  'ward.outskirts': ['Nobody from the middle of town comes out here to look at us.', 'The rain gets in, but at least it is our rain.', 'Give a hand out here and it is remembered longer than any coin.', 'We do not trouble the watch, and the watch does not trouble us.'],
+  'ward.bazaar': ['Best price in the city! Second best, if you walk away!', 'Look with your eyes, friend, and hold your purse with your hand.', 'What do you mean, is it real? Everything here is real to somebody.', 'If you cannot find it in the bazaar, it was never made.'],
+  'ward.merchant homes': ['We pay well for good things. We have to, having so many already.', 'They shut us in at dusk. Or shut the rest of you out. I forget which it was for.', 'Three generations of salt and wool built this street.', 'Do keep off the step, it has just been scrubbed.'],
+  'ward.cloister': ['Softly, please. There are people sleeping, and people dying.', 'Whoever comes in here is let alone. What they did outside is for outside.', 'The bell will go soon. It always goes sooner than you like.', 'Leave the blade where it is and you may stay as long as you please.'],
+  'ward.garrison': ['Up before the sun, drill till noon, and the same again tomorrow.', 'If you are not on the roll, you are not in the yard. Those are the orders.', 'The smith here does a fair edge. Cheap, too, for those who are let in.', 'They say raiders on the road. They always say raiders on the road.'],
+  'ward.workshops': ['Bring it broken, take it whole. Cheapest work in the city.', 'Mind your sleeve by the wheel. Ask Tam why. Slowly, he is shy of it.', 'We light the fires before the birds are up.', 'Sparks on the wind again. Somebody wet that roof down.'],
+  'ward.estates': ['One simply does not walk through here in those boots.', 'The watch keeps the grounds very well. One hardly ever sees anybody.', 'I sent for velvet in the spring and it came in the autumn. One suffers.', 'We do buy from the road, now and then. We are generous about it.'],
+  'ward.tenements': ['See that lad by the wall? Neither did I.', 'Walk like you know the way and keep one hand on your silver.', 'The watch came down here once. They did not like it.', 'Six of us in the one room, and the roof makes seven.'],
+  'ward.shanties': ['Got any bread? No? Well, no harm asking.', 'Somebody brought soup down last winter. I could tell you their name and their mother\'s name.', 'We saw nothing. We never do.', 'The city ends where the paving does. Then there is us.'],
+  'ward.farmland': ['The whole city eats out of these fields, and thinks bread grows on stalls.', 'Buy it here, before they carry it in and double it.', 'Quiet, is it not? You can hear the wheat.', 'Up with the pigs, down with the sun.'],
+  'into.market': ['Hold on to your purse, and hold on to me.', 'Sell it here, if you mean to sell it.'],
+  'into.craft quarter': ['If anything of yours needs mending, this is the street for it.', 'Hear that? Honest work.'],
+  'into.residential': ['Quiet, this. We should not be here after dark.', 'I could live on a street like this.'],
+  'into.trade quarter': ['Prices are kinder off the carts. Let us look.', 'Mind the crates.'],
+  'into.outskirts': ['They have not got much out here. A little goes a long way.', 'No guards out this far.'],
+  'into.bazaar': ['Never pay the first price. Or the second.', 'Would you look at the colours!'],
+  'into.merchant homes': ['There is money behind every one of these doors.', 'They buy dear up here. Show them something good.'],
+  'into.cloister': ['Nobody can lay a hand on us in here. So let us not give them cause.', 'Peace and quiet. I had forgotten what it sounds like.'],
+  'into.garrison': ['Every soldier in the city is looking at us.', 'Straight back, eyes front, and say we have business.'],
+  'into.workshops': ['Cheapest smiths in the city, these.', 'I can feel that in my teeth.'],
+  'into.estates': ['Stand up straight. They can smell a poor coat from here.', 'One of those statues is worth more than I am.'],
+  'into.tenements': ['Somebody is watching your purse. I am watching them.', 'Turn round now and then. Let them see your face.'],
+  'into.shanties': ['Gods. Have we nothing to give them?', 'Nobody will tell the watch a thing down here.'],
+  'into.farmland': ['Smell that? That is dinner, a month from now.', 'Open sky at last.'],
+};

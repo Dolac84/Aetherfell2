@@ -1,17 +1,21 @@
 // Body moves seen from outside: how arms, torso, head (or a beast's neck) turn through each swing direction and the throw
 import type { MoveDef, MoveId } from '../types';
+import { blendShape } from './swingAngle';
 
 /**
  * Turns are [tilt, yaw, roll] degrees about each joint's pivot (see ArtPart), at wind-up, release
  * and follow-through. Tilt: negative raises a hanging arm forward. Yaw: positive brings the right
  * shoulder forward. Roll: positive lifts the right arm out sideways (the left arm, 'off', uses
- * negative). Any body whose joints carry these roles (`act` in content/looks.ts) plays them; the
+ * negative). 'grip' turns a held item at the wrist so its blade leads the blow along the arm (yaw twists it so the
+ * edge, the card's forward side, faces where the cut travels).
+ * Any body whose joints carry these roles (`act` in content/looks.ts) plays them; the
  * sim's timing sets the pace, so a slow axe and a quick knife play the same move at their own speed.
  */
-export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
+const BASE: Readonly<Record<'overhead' | 'thrust' | 'left' | 'right' | 'throw', MoveDef>> = {
   // Chop: raised high over the head, brought down in front.
   overhead: {
     roles: {
+      grip: { windup: [0, 0, 0], strike: [108, 0, 0], follow: [106, 0, 0] },
       arm: { windup: [-170, 0, 12], strike: [-62, 0, 4], follow: [-18, 8, 0] },
       fore: { windup: [-70, 0, 0], strike: [-8, 0, 0], follow: [-20, 0, 0] },
       off: { windup: [-35, 0, -14], strike: [12, 0, -10], follow: [4, 0, -6] },
@@ -25,6 +29,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
   // Thrust: the arm drawn back at the hip, then driven straight out.
   thrust: {
     roles: {
+      grip: { windup: [90, 0, 0], strike: [114, 0, 0], follow: [104, 0, 0] },
       arm: { windup: [38, 0, 10], strike: [-82, 4, 0], follow: [-72, 4, 0] },
       fore: { windup: [-100, 0, 0], strike: [-4, 0, 0], follow: [-14, 0, 0] },
       off: { windup: [-25, 0, -12], strike: [28, 0, -10], follow: [16, 0, -6] },
@@ -38,6 +43,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
   // Backhand to the left (seen from outside): drawn across the body to its left, cut level out to its right.
   left: {
     roles: {
+      grip: { windup: [60, 30, 0], strike: [114, 30, 0], follow: [100, 30, 0] },
       arm: { windup: [-70, 62, -28], strike: [-88, -12, 28], follow: [-40, -58, 70] },
       fore: { windup: [-70, 0, 0], strike: [-8, 0, 0], follow: [-25, 0, 0] },
       off: { windup: [10, 0, -10], strike: [-10, 0, -24], follow: [-15, 0, -30] },
@@ -51,6 +57,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
   // Sweep to the right (seen from outside): drawn back out to its right, cut level across the front, ends out to its left.
   right: {
     roles: {
+      grip: { windup: [40, -75, 0], strike: [118, -75, 0], follow: [110, -75, 0] },
       arm: { windup: [-35, -55, 78], strike: [-88, 12, 8], follow: [-62, 62, -12] },
       fore: { windup: [-45, 0, 0], strike: [-8, 0, 0], follow: [-30, 0, 0] },
       off: { windup: [-15, 0, -28], strike: [10, 0, -12], follow: [18, 0, -6] },
@@ -75,4 +82,16 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     body: [-0.3, 0.5, 0.5],
     time: 0.55,
   },
+};
+
+/**
+ * Every body move. The diagonal swings are the moves either side of them, half and half: a slash down-right lies
+ * between the sweep right and the chop, a rising cut between the sweep and the thrust (thrusts are the upward blow).
+ */
+export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
+  ...BASE,
+  downRight: blendShape<MoveDef>(BASE.right, BASE.overhead, 0.5),
+  downLeft: blendShape<MoveDef>(BASE.left, BASE.overhead, 0.5),
+  upRight: blendShape<MoveDef>(BASE.right, BASE.thrust, 0.5),
+  upLeft: blendShape<MoveDef>(BASE.left, BASE.thrust, 0.5),
 };

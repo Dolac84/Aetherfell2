@@ -12,6 +12,8 @@ import type { LayerRole } from './styleTypes';
 import { chordPitchClasses, voiceLead } from './theory';
 import type { MusicRng } from './theory';
 import { CHAOS, TENSION, VARIETY } from './chaos';
+import { SwayTracker } from './sway';
+import type { SwayNow } from './sway';
 
 /** How this one playing of a cue differs from the written one. */
 interface Variant {
@@ -85,13 +87,21 @@ export class CuePlayer {
   private busyUntil = 0;
   /** Band roles a reaction is playing in, and until when (the band's own part steps aside). */
   private claims = new Map<LayerRole, { from: number; to: number }>();
+  private sways = new SwayTracker();
 
   constructor(
     private band: Band,
     private out: Channel,
     private mood: MoodTracker,
     private rng: MusicRng,
+    /** Reshapes the whole style for a while: tone -1..1 and level, from `t` for `secs`. */
+    private bend: (tone: number, level: number, t: number, secs: number) => void = () => undefined,
   ) {}
+
+  /** How reactions are bending the band at `t`, if at all. */
+  swayAt(t: number): SwayNow | null {
+    return this.sways.at(t);
+  }
 
   /** True while a reaction is playing this role's part at time `t`. */
   quiet(role: LayerRole, t: number): boolean {
@@ -118,7 +128,7 @@ export class CuePlayer {
     const v = this.vary(cue, b, climb > 0);
     const hits: Hit[] = [];
     if (!cue.stinger) this.tension = { v: Math.min(TENSION.max, tense + TENSION.add), at: now };
-    const notes = cue.forms?.length && !cue.stinger ? this.rng.pick([cue.notes, ...cue.forms]) : cue.notes;
+    const notes = cue.forms?.length ? this.rng.pick([cue.notes, ...cue.forms]) : cue.notes;
     const sd = clock.stepDur;
     const t0 = at ?? gridTime(cue.grid, { ...clock, now: Math.max(now, this.busyUntil - 0.03) });
     if (t0 - now > sd * clock.meter.steps * CHAOS.reactionWait + 0.05) return false;
@@ -139,6 +149,13 @@ export class CuePlayer {
       this.note(hits, b, m, t, sd, v);
     }
     if (!cue.stinger) this.lift(hits, b, climb, tense);
+    if (cue.sway) {
+      // Reactions close together bend the band further each time.
+      const force = 1 + TENSION.bend * Math.min(3, tense);
+      const all = cue.sway.gain?.all ?? 1;
+      this.sways.add(cue.sway, t0, sd, force);
+      this.bend((cue.sway.tone ?? 0) * Math.min(1.5, force), Math.max(0.1, 1 + (all - 1) * force), t0, cue.sway.len * sd);
+    }
     for (const h of hits) this.band.play(h.inst, this.out, h.t, h.midi, h.dur, h.vel, 1, h.bright);
     this.busyUntil = Math.max(this.busyUntil, end);
     if (cue.feed) this.mood.feed(cue.feed.signal, cue.feed.value, cue.feed.secs);

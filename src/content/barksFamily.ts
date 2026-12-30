@@ -1,0 +1,48 @@
+// Family lines: sweethearts, couples, parents and children talking, and the moments of a family's life (moment suffixes: sim/social/familyTalk.ts nearness)
+import type { BarkSet } from '../types';
+
+export const FAMILY_TALK: BarkSet = {
+  'chat.hello.sweet': ['Oh! {who}. I hoped it was you.|hoped', '{who}. You look well today.|well'],
+  'chat.hello.love': ['There you are, {who}. The day was too long.|long', 'I looked for you all day, {who}.|long'],
+  'chat.hello.wed': ['There you are, love.', 'Hello, my heart.'],
+  'chat.helloBack.sweet': ['Hello, {who}. I am glad it is you.'],
+  'chat.helloBack.love': ['Hello, you. I was thinking of you.'],
+  'chat.helloBack.wed': ['Hello, you.', 'I was just coming to find you.'],
+  'chat.helloBack>hoped': ['Did you, now?', 'I may have come this way on purpose.'],
+  'chat.helloBack>well': ['You always know what to say, {who}.', 'So do you, {who}.'],
+  'chat.helloBack>long': ['It was. It is better now.', 'I thought of you too.'],
+  'chat.bye.sweet': ['I should go. I do not want to.|stay'],
+  'chat.bye.love': ['Dream of me, {who}.|dream', 'I should go. I do not want to.|stay'],
+  'chat.bye.wed': ['Do not be late, love.|late', 'I will see you at home, love.|home'],
+  'chat.byeBack.sweet': ['Until next time, then, {who}.'],
+  'chat.byeBack.love': ['I love you, you know.'],
+  'chat.byeBack>stay': ['Then go slowly.', 'Nor do I, {who}.'],
+  'chat.byeBack>dream': ['I always do.'],
+  'chat.byeBack>late': ['Am I ever?', 'Never.'],
+  'chat.byeBack>home': ['Go on, you.', 'Not if I am there first.'],
+  'idle.sweet': ['It is a fine evening for it.', 'I like it here. With company.', 'You laugh like a bell, {who}.'],
+  'idle.love': ['What if we had a house of our own, {who}?', 'I could stand here with you all night.', 'Look at the light on the roofs, {who}.'],
+  'idle.wed': ['We have done all right, you and me.', 'Remember when you could not even look at me, {who}?', 'Listen. It is quiet, for once.'],
+  'idle.child': ['Stay where I can see you, {who}.', 'Look at you. You grow by the day.', 'Hold my hand by the road, {who}.', 'No, {who}, put it down.'],
+  'family.court': ['{who}, will you walk out with me? Properly, I mean.', 'I think I love you, {who}. There, I said it.'],
+  'family.wed': ['Marry me, {who}. Yes? Yes!', 'Then it is settled, {who}. You and me, one roof.'],
+  'family.due': ['{who}, love... there will be one more of us soon.', 'We shall need a cradle, {who}.'],
+  'family.born': ['Hush now, little one. Look, {who}. Look!', 'Welcome to the world, small one.'],
+  'family.old': ['That is me done. Let the young ones carry it.', 'My back says it is time to sit down for good.'],
+  'family.fields': ['The larder is bare. The fields it is, then.', 'You cannot eat what I sold. Hand me that hoe.'],
+  'family.grown': ['I am grown now. I have work to do!', 'Nobody calls me little any more.'],
+};
+
+export const CHILD_TALK: BarkSet = {
+  'look.colours': ['A raider! Mama!', 'Go away! Go AWAY!'],
+  'look.bloodied': ['Is that... is that blood?', 'Mama, that one is all red!'],
+  'look.maimed': ['What happened to your arm? ... Or was it your leg?', 'Where did the rest of you go?', 'Did a wolf eat it?'],
+  'look.steel': ['You are a real knight!', 'Can I knock on it?'],
+  'look.better': ['You are not scary now.'],
+  greet: ['Are you a hero?', 'Is that a real sword?', 'Hello! Hello!', 'You are very tall.', 'Did you come from far away?', 'Have you seen a wolf?'],
+  greetNight: ['I am not meant to be up.', 'Did you see the owl?'],
+  idle: ['One, two, three, four, seven...', 'I am a dragon!', 'You cannot catch me!', 'I found a beetle.', 'La la la!', 'When I am big I will have a horse.'],
+  'idle.parent': ['Carry me?', 'Are we there yet?', 'Why is the sky up?', 'I am hungry.', 'Look! Look what I found!', 'Wait for me!'],
+  hurt: ['Ow!', 'Stop it!'],
+  flee: ['Help! Help!', 'I want to go home!'],
+};

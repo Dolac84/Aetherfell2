@@ -1,0 +1,84 @@
+// SCREEN FEEL: badly hurt drains colour and beats red at the edges (faster as it gets worse, easing out as you heal);
+// cold creeps frost in slowly, a fire nearby melts it back, a warming drink keeps it off; worn by need, the view dulls and the eyes droop.
+import { packKey } from '../src/types';
+import { ScreenFeel } from '../src/render/screenFeel';
+import { check, failures, world } from './smokeKit';
+
+const { sim, me } = world();
+const f = new ScreenFeel();
+// Under a roof the land's chill does not reach you, so the hurt and status checks start from no cold at all.
+const env = { open: false, night: 0 };
+const run = (s: number): ReturnType<ScreenFeel['step']> => {
+  let o = f.step(0, sim.state, sim.tiles, env, me);
+  for (let t = 0; t < s; t += 1 / 30) o = f.step(1 / 30, sim.state, sim.tiles, env, me);
+  return o;
+};
+me.status = {};
+me.hp = me.maxHp;
+run(2);
+check('at full health and warm, nothing shows', f.wound === 0 && f.cold === 0, `wound ${f.wound}, cold ${f.cold}`);
+me.hp = me.maxHp * 0.3;
+run(3);
+const mid = f.wound;
+me.hp = me.maxHp * 0.05;
+let lo = 1, hi = 0;
+for (let i = 0; i < 90; i++) {
+  const o = run(1 / 30);
+  lo = Math.min(lo, o.wound[1]);
+  hi = Math.max(hi, o.wound[1]);
+}
+check('badly hurt drains colour, more the lower you are', mid > 0.2 && f.wound > mid, `${mid.toFixed(2)} -> ${f.wound.toFixed(2)}`);
+check('  ... and the red edge beats', hi > lo * 1.8, `${lo.toFixed(2)}..${hi.toFixed(2)}`);
+me.hp = me.maxHp;
+run(1);
+const healing = f.wound;
+run(4);
+check('  ... easing out as you heal, not snapping off', healing > 0.1 && f.wound === 0, `${healing.toFixed(2)} after 1 s`);
+me.status = { chilled: 100 };
+run(2);
+const early = f.cold;
+run(8);
+check('chilled: frost creeps in slowly', early > 0 && early < 0.2 && f.cold > early * 3, `${early.toFixed(2)} -> ${f.cold.toFixed(2)}`);
+const cold = f.cold;
+sim.state.burning.add(packKey(Math.floor(me.pos.x) + 1, Math.floor(me.pos.y)));
+run(2);
+check('  ... a fire close by melts it back', f.cold < cold * 0.5, `${cold.toFixed(2)} -> ${f.cold.toFixed(2)}`);
+sim.state.burning.clear();
+me.status = { chilled: 100, warmed: 100 };
+run(3);
+check('  ... and a warming drink keeps it off', f.cold === 0, `${f.cold.toFixed(2)}`);
+me.status = {};
+env.open = true;
+const land = (night: number, wet: boolean): number => {
+  env.night = night;
+  me.status = wet ? { wet: 100 } : {};
+  run(30);
+  return f.cold;
+};
+const day = land(0, false), dark = land(1, false), soaked = land(1, true);
+check('out in this cold land: a little frost by day, more at night, most when soaked', day > 0 && day < 0.4 && dark > day && soaked > dark, `day ${day.toFixed(2)}, night ${dark.toFixed(2)}, wet night ${soaked.toFixed(2)}`);
+env.open = false;
+env.night = 0;
+me.status = {};
+me.status = {};
+me.hp = me.maxHp;
+run(6);
+me.status = { tired: 100 };
+run(6);
+const tired = run(0);
+const tiredEdge = tired.wound[1];
+check('tired: the view dulls a little at dark edges', f.weary > 0.2 && tiredEdge > 0.05 && tired.woundCol[0] < 40, `weary ${f.weary.toFixed(2)}, edge ${tiredEdge.toFixed(2)}, colour ${tired.woundCol.join()}`);
+me.status = { exhausted: 100 };
+run(6);
+let most = 0;
+for (let i = 0; i < 400; i++) most = Math.max(most, run(1 / 30).wound[1]);
+check('  ... exhausted: heavier, and now and then the eyes droop shut', f.weary > 0.6 && most > 0.6, `weary ${f.weary.toFixed(2)}, darkest ${most.toFixed(2)}`);
+me.status = {};
+run(4);
+check('  ... and it lifts once rested', f.weary === 0, `${f.weary.toFixed(2)}`);
+if (me.player) me.player.downed = 1;
+me.hp = 1;
+run(4);
+check('downed: the downed grey takes over (no red beat)', f.wound === 0, `${f.wound.toFixed(2)}`);
+if (failures()) throw new Error(`${failures()} screen feel check(s) failed`);
+console.log('all screen feel checks passed');
