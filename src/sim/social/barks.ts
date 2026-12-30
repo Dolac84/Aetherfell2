@@ -167,7 +167,9 @@ export const barkSystem: SimSystem = (ctx: SimContext) => {
       say(e, follower ? 'hired' : 'dismissed');
     } else if (doing !== b.doing) {
       b.doing = doing;
-      if (doing) say(e, `do.${doing}`, foe);
+      // After the one traveller they have a score with, they say so.
+      const own = doing === 'hunt' && e.scores?.some((s) => s.with === foe?.player?.name && !s.settled);
+      if (doing && !(own && say(e, 'do.hunt.rival', foe))) say(e, `do.${doing}`, foe);
     } else if (place !== b.place) {
       b.place = place;
       if (place) say(e, `go.${place}`) || say(e, place === 'home' ? '' : 'go.work');

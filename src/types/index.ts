@@ -31,6 +31,7 @@ export * from './tales';
 export * from './crew';
 export * from './groups';
 export * from './scores';
+export * from './comings';
 export * from './stances';
 export * from './scenes';
 export * from './places';

@@ -2,6 +2,7 @@
 import type { DamageKind } from './effects';
 import type { ItemId, ThingId } from './defs/ids';
 import type { Vec2 } from './math';
+import type { ComingRules } from './comings';
 
 /** One thing that happened between the two (a row of content/scores.ts), where and when. */
 export interface ScoreMark {
@@ -45,6 +46,9 @@ export interface Score {
   from?: number;
   /** The place whose folk sent them the wrong way. */
   misled?: number;
+  /** How they mean to come at the traveller (content/comings.ts), and how they last did. */
+  way?: string;
+  tried?: string;
 }
 
 /** What a traveller knows of someone they have a score with (their journal): what passed, and every trace come across since. */
@@ -93,12 +97,15 @@ export interface ScoreRules {
   unpaid: string;
   /** Ticks before the same thing counts again. */
   again: number;
-  /** Someone given to panic wants it settled this much as badly. */
+  /** Someone who panics more than `steady` times as easily as most of their kind wants it settled only `timid` as badly. */
   timid: number;
+  steady: number;
   /** Below this want they leave it be; each `settle` journey that comes to nothing eases it. */
   cold: number;
   /** Metres they put between themselves and the fight before making camp. */
   away: number;
+  /** Their camp there keeps this far (m) from the edge of any place. */
+  clearOf: number;
   /** Asking in a place: word of the traveller from places within `word` m of it, at most `stale` days old. */
   word: number;
   stale: number;
@@ -155,6 +162,7 @@ export interface ScoreRules {
   /** Traces covered with a place's folk: ticks they keep quiet for. */
   hush: number;
   parley: ParleyRules;
+  comings: ComingRules;
 }
 
 /** Talking it out, face to face. Labels say {who} (whose score it is), {item}, {n}; answers likewise. */

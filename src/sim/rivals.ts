@@ -1,6 +1,7 @@
 // What someone with a score does about it, by the clock: whom they want most, what they find out by asking in a town, where they go to wait, the camps they leave
 import type { Entity, Group, Location, PlaceNote, Score, SimContext, SimState } from '../types';
 import { ticksPerHour } from '../content';
+import { wayOf } from './comings';
 import { heatOf, lookOf, travellerNamed } from './scoreMarks';
 
 /** The very person a lone group is: kept on its record far off, in the world when about. */
@@ -56,6 +57,13 @@ export function askAround(ctx: SimContext, g: Group, at: Location): void {
       delete s.misled;
     }
   }
+}
+
+/** Waiting for a traveller, what folk see of it goes by how they mean to come at them. */
+export function wayNote(ctx: SimContext, g: Group): string | undefined {
+  const e = ctx.content.journeys[g.journey]?.to === 'quarry' ? personOf(ctx.state, g) : undefined;
+  const s = e && topScore(ctx, e);
+  return s && ctx.content.scores.comings.ways[wayOf(ctx, e, s)]?.note;
 }
 
 /** What folk of a place make of them: who, how they looked, whom it is about, and where they camp if they camp there. */

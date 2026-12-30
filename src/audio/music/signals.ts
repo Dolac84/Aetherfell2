@@ -152,6 +152,8 @@ export const EVENT_IMPULSES: ImpulseTable = {
   placed: (ev, me) => (ev.entity === me ? { home: 0.4 } : null),
   stole: (ev, me) => (ev.entity === me ? { sneaking: 0.8, threat: 0.2 } : null),
   took: (ev, me) => (ev.entity === me ? { sneaking: 0.4 } : null),
+  rustled: (ev, _me, near) => (near(ev.x, ev.y, 18) ? { dread: 0.15 } : null),
+  sprung: (ev, me, near) => (ev.player === me || near(ev.x, ev.y, 20) ? (ev.seen ? { threat: 0.4 } : { threat: 0.9, combat: 0.5 }) : null),
   filched: (ev, me) => (ev.player === me ? { sneaking: 0.7, threat: 0.4 } : null),
   dealt: (ev, me) => (ev.a === me || ev.b === me ? { welcome: 0.3 } : null),
   tune: (ev, _me, near) => (near(ev.x, ev.y, 25) ? { revelry: 0.35 } : null),

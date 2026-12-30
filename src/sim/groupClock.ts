@@ -14,7 +14,7 @@ import { tellHome } from './groupMarks';
 import { berthFree, landfall, route, seafaring } from './groupRoutes';
 import { loadCargo } from './groupGoods';
 import { readyUp } from './rivalArms';
-import { askAround, moveOn, traceOf } from './rivals';
+import { askAround, moveOn, quarryAt, traceOf, wayNote } from './rivals';
 
 /** The whole leg as points: from, along its road (if it keeps to one), to. */
 const legOf = (g: Group, a: Vec2, b: Vec2): Vec2[] => [a, ...(g.via ?? []), b];
@@ -157,7 +157,8 @@ export function arrive(ctx: SimContext, g: Group, far: boolean, players: readonl
     return;
   }
   const mishap = j.risk * peril(ctx, g, lost ?? g.to);
-  if (far && r.chance(mishap)) {
+  // One with a score is never lost to the dice: how that ends is between them and the traveller.
+  if (far && !def?.lone && r.chance(mishap)) {
     if (j.finds && loc) return fallThere(ctx, g, loc, j.finds, r);
     if (j.fails && loc) state.queues.places.push({ place: loc.id, what: j.fails, by: g.name, band: g.id });
     if (g.size === undefined) lose(ctx, g, lost, lost && takenBy(ctx, g, lost, r.next()));
@@ -171,8 +172,10 @@ export function arrive(ctx: SimContext, g: Group, far: boolean, players: readonl
   if (j.show) g.crowd = far && loc ? Math.round(j.show.most * (state.ledger?.books[loc.id]?.safety ?? 1)) : 0;
   // Far off its goods go into the place's store as it trades; up close its people sell them to the folk themselves.
   const goods = far && j.cargo && loc && g.cargo?.length ? sellFinds(ctx, g, loc) : undefined;
-  if (j.note && loc && !(j.raid && !far)) state.queues.places.push({ place: loc.id, what: j.note, by: g.name, band: g.id, ...(g.size !== undefined && def ? { foe: def.member, n: g.size } : {}), ...(goods ? { goods } : {}), ...(far ? {} : { byHand: true as const }), ...(def?.lone ? traceOf(ctx, g) : {}) });
+  if (j.note && loc && !(j.raid && !far)) state.queues.places.push({ place: loc.id, what: (def?.lone && wayNote(ctx, g)) || j.note, by: g.name, band: g.id, ...(g.size !== undefined && def ? { foe: def.member, n: g.size } : {}), ...(goods ? { goods } : {}), ...(far ? {} : { byHand: true as const }), ...(def?.lone ? traceOf(ctx, g) : {}) });
   if (j.asks && loc) askAround(ctx, g, loc);
+  // Come to wait for someone who has gone on since: no longer than it takes to hear it.
+  if (j.to === 'quarry' && quarryAt(ctx, g) !== loc) g.end = Math.min(g.end, state.tick + ticksPerHour(content));
   if (j.word && loc) passWord(ctx, g, loc.id);
   if (j.show && g.song && loc) state.queues.places.push({ place: loc.id, what: content.rules.tunes.sung, by: g.song });
 }
@@ -204,7 +207,9 @@ export function finish(ctx: SimContext, g: Group, at: Vec2, left?: number): void
   delete g.brought;
   // Worked with a traveller by for part of it, and alone after.
   if (!g.live && j?.digs && g.dug !== undefined) digUp(ctx, g, j.digs, dice(ctx.state, g.id, g.end ^ 0xd16));
-  if (j) for (const [k, w] of Object.entries(j.eases)) if (k in g.needs) g.needs[k] = Math.max(0, Math.min(1, (g.needs[k] ?? 0) - w * (k === j.show?.need ? crowd : sold)));
+  // A wait cut short, off after them again, takes little of the heat out of it.
+  const waited = j?.to === 'quarry' ? Math.max(0.3, Math.min(1, (g.end - g.start) / (j.stay[0] * ticksPerHour(ctx.content)))) : 1;
+  if (j) for (const [k, w] of Object.entries(j.eases)) if (k in g.needs) g.needs[k] = Math.max(0, Math.min(1, (g.needs[k] ?? 0) - w * (k === j.show?.need ? crowd : sold) * waited));
   // Through its stay whole: word home.
   if (j && j.to !== 'prey' && (!j.finds || g.haul?.length)) tellHome(ctx, g, j.tells);
   if (j?.show && g.target !== undefined && (g.crowd ?? 0) > 0) ctx.state.queues.places.push({ place: g.target, what: j.show.note, by: g.name, n: g.crowd ?? 0 });

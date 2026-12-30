@@ -36,11 +36,18 @@ export function sumOf(ctx: SimContext, s: Score): number {
   return s.marks.slice(s.from ?? 0).reduce((n, m) => n + (m.heat ?? ctx.content.scores.marks[m.what]?.heat ?? 0), 0);
 }
 
+/** How steady they are for one of their kind: 1 at most, 0 like most, below 0 someone who panics easily. */
+export function nerveOf(ctx: SimContext, e: Entity): number {
+  const usual = thingDef(ctx.content, e.def).mind?.likes.panic ?? 0;
+  const own = e.ai?.likes?.panic ?? usual;
+  return usual > 0 ? Math.max(-1, 1 - own / usual) : 0;
+}
+
 /** How much this person wants it settled with one traveller (0 none, 1 above all else). */
 export function heatOf(ctx: SimContext, e: Entity, s: Score): number {
   if (s.settled) return 0;
   const R = ctx.content.scores;
-  return Math.max(0, Math.min(1, sumOf(ctx, s))) * (e.ai?.likes?.panic ? R.timid : 1);
+  return Math.max(0, Math.min(1, sumOf(ctx, s))) * (nerveOf(ctx, e) < 1 - R.steady ? R.timid : 1);
 }
 
 /** The words of a mark, for its lines. */
@@ -113,6 +120,11 @@ export function markScore(ctx: SimContext, e: Entity, by: Entity, what: string, 
   // A wrong after it was settled starts a new count: what settled it is spent.
   if (heat > 0 && s.settled) s.from = s.marks.length - 1;
   if (heat > 0) for (const k of ['settled', 'stand', 'duel'] as const) delete s[k];
+  // Whatever they tried this time, they try something else next.
+  if (heat > 0 && s.way) {
+    s.tried = s.way;
+    delete s.way;
+  }
   if (heat > 0 && e.ai) (e.ai.feels ??= {})[by.id] = -1;
   if (heat < 0 && e.ai && heatOf(ctx, e, s) <= 0) (e.ai.feels ??= {})[by.id] = content.scores.parley.peace;
   if (!quiet) sayOf(ctx, e, s, m, 'vows');

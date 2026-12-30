@@ -53,8 +53,8 @@ export const GROUPS: Record<string, GroupDef> = {
   },
   /** Someone who got away from a traveller: one person, with a camp of their own (sim/rivalKeep.ts makes them; none roam otherwise). */
   loner: {
-    way: 'ground', member: 'raider', light: 'torch', writ: 'scrawl', lone: true, count: 0, pace: 1.6, homes: ['village', 'haven', 'hamlet', 'farmstead', 'city', 'megacity'], out: [100, 200], renew: 0,
-    pitch: [{ thing: 'campfire', at: [0, 0] }],
+    way: 'ground', member: 'raider', light: 'torch', writ: 'scrawl', lone: true, count: 0, pace: 2.2, homes: ['village', 'haven', 'hamlet', 'farmstead', 'city', 'megacity'], out: [100, 200], renew: 0,
+    pitch: [{ thing: 'campfire', at: [0.4, -2.8] }],
     needs: { rest: 0.02, word: 0.02, coin: 0.02, grudge: 0, ready: 0 }, journeys: ['lieLow', 'arm', 'askAfter', 'settle', 'drift'],
     names: [],
   },

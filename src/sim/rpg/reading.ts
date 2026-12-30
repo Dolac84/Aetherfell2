@@ -5,6 +5,7 @@ import { direction, fillText, itemDef } from '../../content';
 import { homeTown } from '../groupMarks';
 import { markCamp } from '../campMarks';
 import { personOf, topScore } from '../rivals';
+import { wayOf } from '../comings';
 import { learn, noteOf } from '../scoreMarks';
 
 /** Reads it to whoever holds it; true when it was a written thing. */
@@ -52,5 +53,6 @@ function grudgeOf(ctx: SimContext, g: Group): Record<string, string> {
   const at = s.heard ? ctx.state.locations[s.heard.place]?.name : undefined;
   const saw = Object.keys(e.ai?.saw?.[s.with] ?? {}).map((k) => R.ways[k as keyof typeof R.ways]).filter((w) => w !== undefined);
   const plan = saw.length ? fillText(R.plan, { who: s.with, ways: saw.join(', ') }) : fillText(R.strange, { who: s.with });
-  return { plan, grudge: noteOf(ctx, e, s, m, 'writes'), heard: fillText(at ? R.heard : R.unheard, { who: s.with, place: at ?? '' }) };
+  const how = fillText(R.comings.ways[wayOf(ctx, e, s)]?.plan ?? '', { who: s.with });
+  return { plan: `${plan} ${how}`, grudge: noteOf(ctx, e, s, m, 'writes'), heard: fillText(at ? R.heard : R.unheard, { who: s.with, place: at ?? '' }) };
 }

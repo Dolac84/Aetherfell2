@@ -36,6 +36,8 @@ export interface JourneyDef {
   wary?: number;
   /** How much of each need being there eases (0..1; below 0 it brings that need on: a full hold wants selling). */
   eases: Readonly<Record<string, number>>;
+  /** How strongly each need calls for it, when that is not simply what it eases. */
+  pull?: Readonly<Record<string, number>>;
   /** Hunting: how much each need of a robbed prey grows. */
   robs?: Readonly<Record<string, number>>;
   /** Hunting: share of a robbed prey's cargo carried off (the town it was bound for goes without). */

@@ -149,7 +149,7 @@ export function choose(ctx: SimContext, g: Group, at: Vec2): Leg {
     const j = content.journeys[id];
     if (!j || (shut && j.to !== 'home')) continue;
     // Goods in hand want selling.
-    const s = Object.entries(j.eases).reduce((n, [k, w]) => n + (g.needs[k] ?? 0) * w, 0) + (j.cargo && g.cargo?.some((o) => j.cargo?.goods.includes(o.id) || g.haul?.includes(ungraded(o.id))) ? 0.6 : 0) + r.next() * 0.05;
+    const s = Object.entries(j.pull ?? j.eases).reduce((n, [k, w]) => n + (g.needs[k] ?? 0) * w, 0) + (j.cargo && g.cargo?.some((o) => j.cargo?.goods.includes(o.id) || g.haul?.includes(ungraded(o.id))) ? 0.6 : 0) + r.next() * 0.05;
     if (s <= score) continue;
     const leg = whereTo(ctx, g, id, j, at, r);
     if (leg) [best, score] = [leg, s];

@@ -83,6 +83,7 @@ export const PLACE_EVENTS: Record<string, PlaceEventDef> = {
   /** Someone with a score came through (sim/rivals.ts): {look} how they looked, {whom} the traveller it is about. */
   askedAfter: { told: '{look} was here {when} asking after {whom}. Gave the name {by}, and did not say it kindly.' },
   waitedFor: { safety: -0.03, told: '{look} made camp by the road {when} and watches who comes and goes. {by}, by name. Waiting on {whom}, they say.' },
+  lurksFor: { safety: -0.03, told: '{look} was seen by the road {when}, and then not seen at all. {by}, by name. Whoever {whom} is, they should mind the tall grass and the corners.' },
   passedBy: { told: '{look} came through {when}, name of {by}. Would not say where the scars came from.' },
   armed: { told: '{look} worked here a while and had the smith make {got} {when}. Kept asking what holds against {fear}. {by}, that was, and it is {whom} they are after.' },
   leftFor: { told: '{by} packed a bag {when} and walked out, swearing {whom} would pay for it.' },

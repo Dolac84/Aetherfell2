@@ -1,7 +1,7 @@
 // Sounds of things in the world: statuses, doors, throws, impacts, fire, water, jumps, pickups, chests, speech, thunder (split from gameAudio.ts)
 import type { SimEvent, SimState } from '../types';
 import { CONTENT, itemDef, thingDef, spellFor } from '../content';
-import { rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, rint, rnd, runeStrike, stable, statusOn, step, strike, swing } from './sfx';
+import { brush, rustle, chew, creak, crowded, fatigue, gulp, gush, jit, murmur, quiver, rint, rnd, runeStrike, stable, statusOn, step, strike, swing } from './sfx';
 
 import { clink } from './poseSounds';
 import { asGround, asItem, treadOn } from './struck';
@@ -238,6 +238,20 @@ export function worldSounds(a: GameAudio, ev: SimEvent, state: SimState, localId
       // Stems and petals set down in the grass.
       const out = a.at(ev.x, ev.y, 14, ev.z);
       if (out) for (const [at, loud] of [[0, 0.09], [0.16, 0.05]] as const) rustle(e, out, t + at, loud, 0.18);
+      break;
+    }
+    case 'rustled': {
+      // Somebody trying to keep still in the grass, and not quite managing.
+      const out = a.at(ev.x, ev.y, 16, ev.z);
+      if (out) brush(e, out, t, 0.05, 0.6);
+      break;
+    }
+    case 'sprung': {
+      // Stems torn aside all at once, cloth and boots after them.
+      const out = a.at(ev.x, ev.y, 45, ev.z);
+      if (!out) break;
+      for (const [at, loud] of ev.seen ? ([[0, 0.12]] as const) : ([[0, 0.3], [0.09, 0.22], [0.2, 0.12]] as const)) brush(e, out, t + at, loud, 0.5);
+      rustle(e, out, t + 0.05, ev.seen ? 0.06 : 0.16, 0.35);
       break;
     }
     case 'filched': {

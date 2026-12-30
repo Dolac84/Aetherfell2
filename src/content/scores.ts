@@ -1,5 +1,6 @@
 // What can lie between a person and a traveller (a limb taken, a life spared, a fight fled, a traveller laid low, a thing taken), what each makes of it, and the words for it
 import type { ScoreRules } from '../types';
+import { COMINGS } from './comings';
 
 export const SCORES: ScoreRules = {
   marks: {
@@ -143,6 +144,20 @@ export const SCORES: ScoreRules = {
       note: 'You fought it out fairly by {place}, and it is done.',
       writes: 'Fought {who} by {place}, one to one. It is out of me now.',
     },
+    waylaid: {
+      heat: 0,
+      vows: ['Surprise, {who}!', 'Did you think I would knock, {who}?', 'Now, {who}! Now we settle it!'],
+      meets: ['You walk with your eyes shut, {who}. You did by {place}.', 'Hear every bush now, do you, {who}? Good.'],
+      note: 'They lay in wait for you by {place}.',
+      writes: 'Lay in the grass by {place} till {who} walked past. Best moment of my year.',
+    },
+    caught: {
+      heat: -0.25,
+      vows: [],
+      meets: ['Damn your eyes, {who}. All right. All right! I am up.', 'You saw me. ...How long have you been watching me lie there, {who}?'],
+      note: 'You saw them lying in wait by {place} before they could spring it.',
+      writes: 'Lay in the grass by {place} half the day, and {who} looked straight at me. I felt a fool.',
+    },
     truce: {
       heat: -1,
       vows: [],
@@ -178,8 +193,10 @@ export const SCORES: ScoreRules = {
   loot: 60,
   again: 2400,
   timid: 0.4,
+  steady: 1.15,
   cold: 0.2,
   away: 320,
+  clearOf: 110,
   word: 2500,
   stale: 3,
   spot: 70,
@@ -217,6 +234,7 @@ export const SCORES: ScoreRules = {
   resolve: 4.5,
   deeds: { pilfered: 'robbed' },
   hush: 24000,
+  comings: COMINGS,
   parley: {
     ticks: 240,
     peace: 0.4,

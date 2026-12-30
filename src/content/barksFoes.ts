@@ -47,6 +47,7 @@ const RAIDER: BarkSet = {
   'status.frozen': ['Cannot... move!', 'Get me out of this!'],
   'status.poisoned': ['Poison! Cowards use poison!', 'My guts!', 'I will gut you for this!'],
   'status.staggered': ['Whoa, my head...', 'Seeing double...', 'Hit me again, I dare you.'],
+  'do.hunt.rival': ['There you are, {who}!', '{who}! It is you I came for!', 'I have walked a long way for this, {who}!', 'No more running, {who}. Yours or mine!', 'Remember my face, {who}?'],
   'do.hunt': ['There! Get them!', 'Fresh meat!', 'Your purse or your life!', 'Over here, lads!', 'Kill them!', 'Nobody leaves!', 'I see you, {foe}!', 'Hand over the silver!', 'Dead or alive, I am not fussy!', 'For the cabal!', 'Run, little {foe}, run!', 'Surround them!'],
   'do.heed': ['Hear that?', 'Somebody is there. Go quiet.', 'What was that?', 'Oi! Who is that?', 'That came from over there.'],
   'do.track': ['Tracks. Fresh ones.', 'This way, they went this way.', 'Hah. Thought you could hide?', 'Follow the prints, lads.'],

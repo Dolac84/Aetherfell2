@@ -394,6 +394,9 @@ art feature `ribbon`. Friends get tales that are out (`SharedLog.tales`); in a s
   camps, `coldAsh` + `scrawl`, the journal's Old scores page (`player.rivals`, only what that traveller has learned).
   They ready themselves (`rivalArms.ts`: silver and stuff out of the town's stores, arms against the harm in `ai.saw`, felt or watched from afar), can be sent the wrong way (`PlaceBook.cover`),
   and are talked round face to face (`social/parley.ts`: they stand off first; give back, pay, duel, truce, join). Townsfolk wronged or unpaid hold scores too: `setOut` from sleep, `goHome` once it is settled.
+  How they come (`content/comings.ts`, `sim/comings.ts`, `Score.way`, check `comingSmoke`): `face`, or `ambush` (`sim/ambush.ts`: down in grass or behind something ahead of the traveller; heard shifting,
+  called out by a follower, found out by a straight look, which makes it talk again). By nerve and by how it went; kept till it fails, then the other (`tried`). Waiting by a place they keep to its edge on your side (`prowl`).
+  Bold or timid is their own nerve beside most people's (`nerveOf`, `steady`). Left out on purpose: hired gangs and teaming up (the rule below), night visits to your camp.
   Settled wrongs stop counting (`Score.from`), and every way out closes the page (`rivalKeep.ts closeBook`).
 - Words that stop a fight (`content/scenes.ts`, `sim/scenes.ts`, `sim/social/sceneTalk.ts`): anyone's code asks with `speakTo(e, kind, to)`;
   the scene opens an ordinary dialogue (options `scene`), and the world stands still (`simLoop` runs only the talk; ticks go on for friends).

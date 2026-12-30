@@ -43,13 +43,13 @@ export const JOURNEYS: Record<string, JourneyDef> = {
   /** Go after a raider band camped near home and break it. */
   hunt: { to: 'prey', prey: ['raiders'], reach: 700, stay: [1, 2], eases: { duty: 1 }, risk: 0.45, tells: 'bandBroken', wards: 260, told: '{name} have gone after {prey}. There will be a fight.' },
   /** Someone who got away (one person, with a score: content/scores.ts): lie low till the wounds close. */
-  lieLow: { to: 'home', stay: [6, 12], eases: { rest: 1 }, heals: true, risk: 0, told: 'Someone has a small fire going out to the {dir}, {dist}, and does not want company.' },
+  lieLow: { to: 'home', stay: [6, 12], eases: { rest: 1 }, pull: { rest: 1.6 }, heals: true, risk: 0, told: 'Someone has a small fire going out to the {dir}, {dist}, and does not want company.' },
   /** Work a while in a town and have arms made against how the traveller fights. */
-  arm: { to: 'place', sites: TOWNS, off: 0.3, stay: [4, 9], eases: { ready: 1, coin: 0.4 }, arms: true, risk: 0, told: '{name} is on the road to {place} to see a smith. Something about {who}.' },
+  arm: { to: 'place', sites: TOWNS, off: 0.3, stay: [4, 9], eases: { ready: 1, coin: 0.4 }, pull: { ready: 3, coin: 0.4 }, arms: true, risk: 0, told: '{name} is on the road to {place} to see a smith. Something about {who}.' },
   /** Go into a town and ask where the traveller they want was last seen. */
-  askAfter: { to: 'place', sites: TOWNS, apart: 2, off: 0.3, asks: true, stay: [1, 3], eases: { word: 0.9 }, risk: 0, note: 'askedAfter', told: '{name} is on the road to {place}, asking after {who} at every door.' },
-  /** Camp by the place the traveller was last heard of, and wait. */
-  settle: { to: 'quarry', off: 1.35, camps: true, stay: [10, 20], eases: { grudge: 0.5 }, risk: 0, note: 'waitedFor', told: '{name} has gone to wait for {who} by {place}. There will be blood.' },
+  askAfter: { to: 'place', sites: TOWNS, apart: 2, off: 0.3, asks: true, stay: [1, 3], eases: { word: 0.9 }, pull: { word: 0.9, grudge: 1 }, risk: 0, note: 'askedAfter', told: '{name} is on the road to {place}, asking after {who} at every door.' },
+  /** Camp by the place the traveller was last heard of, and wait; if folk there say they went on, soon after them. */
+  settle: { to: 'quarry', off: 1.35, camps: true, asks: true, stay: [10, 20], eases: { grudge: 0.15 }, pull: { grudge: 2.5 }, risk: 0, note: 'waitedFor', told: '{name} has gone to wait for {who} by {place}. There will be blood.' },
   /** Get on with life: from town to town. */
   drift: { to: 'place', sites: TOWNS, off: 0.3, stay: [3, 8], eases: { coin: 0.4 }, arms: true, risk: 0, note: 'passedBy', told: '{name} was seen on the road to {place}, alone.' },
   /** Out to the fishing ground, the net shot and drawn till there is enough of a catch, or no more time. A full hold wants selling. */

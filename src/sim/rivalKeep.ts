@@ -1,5 +1,5 @@
 // Someone with a score gets away: out of a fight near a traveller into the land's life as a travelling group of one, wounds, gear, name and all
-import type { Entity, Group, Score, SimContext } from '../types';
+import type { Vec2, Entity, Group, Score, SimContext } from '../types';
 import { addItem, bagOf } from '../types';
 import { canHold, fillText, itemDef, ticksPerHour } from '../content';
 import { fileAway } from './world/placeSleep';
@@ -124,7 +124,7 @@ export function stow(e: Entity, band: number): void {
   const ai = e.ai;
   if (!ai) return;
   Object.assign(ai, { mode: 'idle', target: null, goal: null, think: 0, band });
-  for (const k of ['path', 'aim', 'raid', 'trek', 'yielded', 'bound', 'swag', 'terms', 'beaten', 'routed', 'shaken', 'defiant', 'heard', 'trail', 'aware', 'chat', 'tend', 'balk', 'stuck', 'speaks', 'demand'] as const) delete ai[k];
+  for (const k of ['path', 'aim', 'raid', 'trek', 'yielded', 'bound', 'swag', 'terms', 'beaten', 'routed', 'shaken', 'defiant', 'heard', 'trail', 'aware', 'chat', 'tend', 'balk', 'stuck', 'speaks', 'demand', 'lurk'] as const) delete ai[k];
 }
 
 /** A group of one, making off to lie low well away from whoever is nearest. */
@@ -141,7 +141,10 @@ function keepAs(ctx: SimContext, e: Entity): Group {
     if (p && d > 0.5 && d < bd) [bd, from] = [d, { x: p.pos.x, y: p.pos.y }];
   }
   const a = Math.atan2(at.y - from.y, at.x - from.x);
-  const home = { x: at.x + Math.cos(a) * R.away, y: at.y + Math.sin(a) * R.away };
+  // Out of sight of any town, whose watch would have them: as near to straight away as that allows.
+  const lair = (turn: number): Vec2 => ({ x: at.x + Math.cos(a + turn) * R.away, y: at.y + Math.sin(a + turn) * R.away });
+  const clear = (p: Vec2): boolean => state.locations.every((l) => Math.hypot(l.pos.x - p.x, l.pos.y - p.y) > l.radius + R.clearOf);
+  const home = lair([0, 0.6, -0.6, 1.2, -1.2].find((turn) => clear(lair(turn))) ?? 0);
   const def = content.groups[R.group];
   const needs = Object.fromEntries(Object.keys(def?.needs ?? {}).map((k) => [k, 0]));
   const g: Group = { id: G.next++, kind: R.group, name: e.called ?? '', home, needs: { ...needs, rest: 1, word: 0.8, ready: e.ai?.saw ? 1 : 0, grudge: Math.max(0, ...(e.scores ?? []).map((s) => heatOf(ctx, e, s))) }, journey: 'home', stage: 'out', from: at, to: home, start: state.tick, end: state.tick };

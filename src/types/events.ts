@@ -111,6 +111,9 @@ export type SimEvent =
   | { type: 'border'; player: number; land: string | null; x: number; y: number }
   /** A traveller came into a district of a city, or is no longer let walk it (`barred`). */
   /** `entity` had silver out of `player`'s purse behind their back. */
+  /** Someone lying in wait shifts in their cover; bursts out of it (`seen`: found out first, and only stands up). */
+  | { type: 'rustled'; entity: number; x: number; y: number; z: number }
+  | { type: 'sprung'; entity: number; player: number; seen: boolean; x: number; y: number; z: number }
   | { type: 'filched'; entity: number; player: number; x: number; y: number; z: number }
   | { type: 'ward'; player: number; name: string; barred: boolean; x: number; y: number }
   | { type: 'containerOpened'; entity: number; x: number; y: number }

@@ -1,6 +1,8 @@
 // Old scores near a traveller: what a fight leaves between two people is noted as it happens, and someone who meets their traveller again says so
 import type { DamageKind, Entity, Group, Score, ScoreMark, SimContext, SimSystem } from '../../types';
 import { fillText, itemDef } from '../../content';
+import { hideFrom, lieInWait } from '../ambush';
+import { wayOf } from '../comings';
 import { fearOf } from '../rivalArms';
 import { ended } from '../rivalKeep';
 import { makeGood } from './parley';
@@ -42,6 +44,7 @@ export const scoreSystem: SimSystem = (ctx: SimContext) => {
     if (e?.scores?.length) ended(ctx, e, state.entities.get(k.killer), placeBy(ctx, e.pos));
   }
   for (const e of ctx.query.lively()) {
+    if (e.ai?.lurk) lieInWait(ctx, e);
     if (e.scores) standOff(ctx, e);
     if ((state.tick + e.id) % 20 !== 0 || e.dead || !e.ai || !holds(ctx, e)) continue;
     const by = traveller(e.actor?.lastAttacker);
@@ -56,16 +59,22 @@ function meet(ctx: SimContext, e: Entity): void {
   const { state, content } = ctx;
   const R = content.scores;
   const g = state.groups?.list.find((x) => x.id === e.ai?.band && content.groups[x.kind]?.lone);
+  if (!e.ai || e.ai.lurk) return;
+  let met = false;
   for (const s of e.scores ?? []) {
     const p = Object.values(state.players).map((id) => state.entities.get(id)).find((o) => o?.player?.name === s.with);
     if (!p || p.dead || (p.player?.downed ?? 0) > 0 || !e.ai) continue;
     const d = Math.hypot(p.pos.x - e.pos.x, p.pos.y - e.pos.y);
     if (d > sightRange(ctx, R.spot, p.pos.x, p.pos.y, p.z + 1.2) || !sees(ctx, e, p.pos.x, p.pos.y, p.z + 1.2)) continue;
+    met = true;
+    const talked = state.tick - (s.met ?? -R.regreet) < R.regreet;
     if (s.duel || (s.stand ?? 0) > state.tick) continue;
     const wants = !!g && (g.needs.grudge ?? 0) >= R.cold && heatOf(ctx, e, s) > 0 && !e.ai.yielded;
+    const way = wants && !talked ? wayOf(ctx, e, s) : 'face';
+    if (way === 'ambush' && hideFrom(ctx, e, p)) return;
     if (wants && g && d > R.greet && (s.watched ?? 0) < R.watch && watch(ctx, e, g, s, p, d)) continue;
     if (wants) e.ai.trek = { x: p.pos.x, y: p.pos.y };
-    if (d > R.greet || state.tick - (s.met ?? -R.regreet) < R.regreet) continue;
+    if (d > R.greet || talked) continue;
     s.met = state.tick;
     // Words before blows: they walk up, say theirs, and hold off a while to hear what the traveller has to say.
     s.stand = state.tick + R.parley.ticks;
@@ -73,6 +82,22 @@ function meet(ctx: SimContext, e: Entity): void {
     know(ctx, p, e);
     learn(ctx, p, e.id, fillText(R.metAgain, { place: placeBy(ctx, e.pos) }));
   }
+  if (!met && g) prowl(ctx, e, g);
+}
+
+/** Waiting by a place for a traveller who is about but out of sight: they keep to its edge, on the side the traveller is. */
+function prowl(ctx: SimContext, e: Entity, g: Group): void {
+  const { state, content } = ctx;
+  const R = content.scores;
+  const l = g.stage === 'there' && content.journeys[g.journey]?.to === 'quarry' && (g.needs.grudge ?? 0) >= R.cold ? state.locations[g.target ?? -1] : undefined;
+  if (!l || !e.ai || e.ai.mode === 'flee' || e.ai.yielded) return;
+  const p = (e.scores ?? []).filter((s) => heatOf(ctx, e, s) > 0).map((s) => travellerNamed(state, s.with)).find((o) => !!o && !o.dead && Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y) < R.comings.prowl);
+  if (!p) return;
+  const [dx, dy] = [p.pos.x - l.pos.x, p.pos.y - l.pos.y];
+  const off = Math.hypot(dx, dy) || 1;
+  const r = Math.max(l.radius * R.comings.edge, off - R.greet);
+  const to = { x: l.pos.x + (dx / off) * r, y: l.pos.y + (dy / off) * r };
+  if (Math.hypot(to.x - e.pos.x, to.y - e.pos.y) > 6) e.ai.trek = to;
 }
 
 /** Not yet sure of the traveller: they keep their distance in plain sight and take in what is in the traveller's hands. Seen enough, they go off to get ready for it. */
@@ -108,6 +133,12 @@ function struck(ctx: SimContext, t: Entity | undefined, by: Entity | undefined, 
   if (by.player && t.ai && holds(ctx, t)) {
     if (kind) note(t, by.player.name, kind, 3);
     for (const s of t.scores ?? []) if (s.with === by.player.name) delete s.stand;
+    // Hit in their cover: up, and at it.
+    if (t.ai.lurk) {
+      delete t.ai.lurk;
+      t.ai.think = 0;
+      if (t.actor) t.actor.crouch = false;
+    }
   }
   const [e, p] = by.player ? [t, by] : [by, t];
   const s = e.scores?.find((x) => x.duel && x.with === p.player?.name);

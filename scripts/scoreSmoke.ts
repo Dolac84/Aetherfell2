@@ -68,6 +68,7 @@ if (l && v) {
   check('they shout their name as it happens', !!cut.called && said.some((t) => t.includes(cut.called ?? '-') && t.includes('Tester')), said.at(-1));
   check('one who only looked on holds nothing', !other.scores && (other.ai?.feels?.[me.id] ?? -1) >= -1 && !other.ai?.news?.length);
   const weapon = cut.actor?.weapon;
+  if (s) s.way = 'face'; // the other ways: comingSmoke
 
   // Away: only the one with a score lives on, whole, on a record.
   go(v.cx, v.cy);
