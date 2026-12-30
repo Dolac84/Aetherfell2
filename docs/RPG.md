@@ -261,6 +261,8 @@
   within `law.see`). Beaten counts like killed, once a creature (`Quest.counted`): giving up (`yield`), or running below
   `rules.rout.hurt` health and getting `clear` (`sim/routed.ts`, event `beaten`); those leave their raid and band and walk away
   (`ai.beaten`: they start nothing more). The place's `defended` thanks follow the same credit. Check: `creditSmoke.ts`.
+  Getting away (`sim/ai/flight.ts`, check `fleeSmoke`): a badly hurt runner knows who is after it (`ai.routed`) and keeps going, by the most open way that soonest hides it and round water, till unseen past `rout.shake` m
+  or past `rout.sight` in plain view (`ai.shaken`), and never rests within `rout.rest`. Winded they jog (`sprint.jog`), faster than a walk; one beaten who is caught up with (lame, winded, cornered) kneels (`caughtUp`).
 - Guilds (`content/guilds.ts`, `sim/guilds.ts`): its members are the folk of its `roles`; one takes you in (talk option)
   at `join.standing` in their place for `join.fee` (into the store). `player.guilds[id]` points: jobs done for a member
   add `per` x reward/10, judged deeds in `against` take off (below 0: thrown out); ranks by `at`. Rank is felt as

@@ -4,6 +4,7 @@ import { GROUND_Z, TICK_RATE, addItem, removeItem } from '../../types';
 import { isNight, thingDef } from '../../content';
 import { type Senses, go, goVia } from './senses';
 import { openStore } from './storeHands';
+import { pressesOn } from './flight';
 
 type Def<K extends BehaviourDef['do']> = Extract<BehaviourDef, { do: K }>;
 type Spot = { x: number; y: number; z: number };
@@ -58,7 +59,7 @@ export function march(s: Senses, b: Def<'march'>): boolean {
   const trek = me.ai.trek;
   // Come to trade, they walk right up to the one they deal with.
   const near = me.ai.deal ? ctx.content.rules.groups.deal.near * 0.8 : b.near;
-  if (!raid) return !!trek && Math.hypot(trek.x - me.pos.x, trek.y - me.pos.y) >= near && goVia(s, me.ai.haste ? 'run' : 'goto', { x: trek.x, y: trek.y });
+  if (!raid) return !!trek && Math.hypot(trek.x - me.pos.x, trek.y - me.pos.y) >= near && goVia(s, me.ai.haste || pressesOn(s) ? 'run' : 'goto', { x: trek.x, y: trek.y });
   const done = ctx.state.tick >= raid.until;
   const prey = !done && raid.prey !== undefined ? ctx.state.entities.get(raid.prey) : undefined;
   const to = done ? raid.off : prey && !prey.dead ? prey.pos : me.ai.home;

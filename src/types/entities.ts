@@ -243,6 +243,8 @@ export interface AiData {
   unlit?: number;
   /** Running badly hurt from this one's side (sim/routed.ts); `beaten` once it gave up to someone or got clear: it has had enough. */
   routed?: number;
+  /** Nobody of that side is on its tail any more. */
+  shaken?: true;
   beaten?: true;
   /** The weapon last struck from its hand or thrown down. */
   lost?: ItemId;

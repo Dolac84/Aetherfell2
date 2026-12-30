@@ -12,7 +12,7 @@ function legs(s: Senses, e: Entity): { top: number; pace: number; secs: number }
   const S = c.rules.sprint;
   const pace = (thingDef(c, e.def).actor?.speed ?? 3) * bodyPace(c, e, { held: null, swimming: false });
   const sprints = !!e.player || !!thingDef(c, e.def).mind;
-  return { pace, top: sprints ? pace * S.pace : pace * 1.1, secs: sprints ? (e.actor?.sheet.stamina ?? 0) / S.cost : 60 };
+  return { pace: e.player ? pace : pace * (sprints ? S.jog : 1.1), top: sprints ? pace * S.pace : pace * 1.1, secs: sprints ? (e.actor?.sheet.stamina ?? 0) / S.cost : 60 };
 }
 
 /** The chance (0..1) of getting clear of `o` if it turned its back on them now. */

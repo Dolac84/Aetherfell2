@@ -1,7 +1,8 @@
-// Beaten without being killed: whoever gives up to the party, or runs from it badly hurt and gets clear, has had enough and leaves for good
+// Beaten without being killed: whoever gives up to the party, or runs from it badly hurt and gets clear, has had enough and leaves for good (the running itself: sim/ai/flight.ts)
 import type { Entity, SimContext } from '../types';
 import { thingDef } from '../content';
 import { behind } from './behind';
+import { travellerNamed } from './scoreMarks';
 
 const FIGHTING: ReadonlySet<string> = new Set(['chase', 'attack', 'cast', 'spar']);
 
@@ -31,21 +32,41 @@ export function quit(ctx: SimContext, e: Entity, from: Entity): void {
   e.ai.trek = { x: e.pos.x + Math.cos(a) * away, y: e.pos.y + Math.sin(a) * away };
 }
 
-/** Once a second: anyone badly hurt who runs from the party and gets `clear` of it without turning to fight again. */
+/** The one of `side` who is still on its tail: within `shake` metres, or further off with it in plain sight. */
+function onTail(ctx: SimContext, e: Entity, side: string): Entity | undefined {
+  const R = ctx.content.rules.rout;
+  let best: Entity | undefined;
+  let near = Infinity;
+  for (const o of ctx.query.near(e.pos.x, e.pos.y, R.sight)) {
+    if (o.faction !== side || o.dead || !o.actor) continue;
+    const d = Math.hypot(o.pos.x - e.pos.x, o.pos.y - e.pos.y);
+    if (d < near && (d < R.shake || ctx.matter.clearLine(o.pos.x, o.pos.y, o.z + 1.6, e.pos.x, e.pos.y, e.z + 1.2))) [best, near] = [o, d];
+  }
+  return best;
+}
+
+/** Once a second: anyone badly hurt who runs from the party keeps running till nobody is on their tail; once `clear` of them they have had enough. */
 export function routs(ctx: SimContext): void {
-  const { state, content } = ctx;
+  const { content } = ctx;
   const R = content.rules.rout;
   for (const e of ctx.query.lively()) {
     const ai = e.ai;
-    if (!ai || !e.actor || e.dead || ai.beaten || ai.yielded || e.npc) continue;
-    if (ai.mode === 'flee' && e.hp < e.maxHp * R.hurt) {
-      const by = behind(ctx, e.actor.lastAttacker) ?? behind(ctx, e.litBy);
-      if (by) ai.routed = by.id;
-    } else if (FIGHTING.has(ai.mode)) delete ai.routed;
-    const by = ai.routed === undefined ? undefined : state.entities.get(ai.routed);
-    if (!by || !thingDef(content, e.def).mind?.likes.march) continue;
-    if (ctx.query.near(e.pos.x, e.pos.y, R.clear).some((o) => o.faction === by.faction && !o.dead && !!o.actor)) continue;
-    delete ai.routed;
+    if (!ai || !e.actor || e.dead || ai.yielded) continue;
+    if (e.hp >= e.maxHp * R.hurt || FIGHTING.has(ai.mode)) delete ai.routed;
+    else if (ai.routed === undefined && (ai.mode === 'flee' || (ai.band !== undefined && e.scores?.length))) ai.routed = (behind(ctx, e.actor.lastAttacker) ?? behind(ctx, e.litBy) ?? travellerNamed(ctx.state, e.scores?.at(-1)?.with ?? ''))?.id;
+    const by = ai.routed === undefined ? undefined : ctx.state.entities.get(ai.routed);
+    if (!by) {
+      delete ai.routed;
+      delete ai.shaken;
+      continue;
+    }
+    const after = onTail(ctx, e, by.faction);
+    if (after) {
+      ai.routed = after.id;
+      delete ai.shaken;
+    } else ai.shaken = true;
+    if (ai.beaten || e.npc || !thingDef(content, e.def).mind?.likes.march) continue;
+    if (after && Math.hypot(after.pos.x - e.pos.x, after.pos.y - e.pos.y) < R.clear) continue;
     beaten(ctx, e, by.id, 'fled');
     quit(ctx, e, by);
   }

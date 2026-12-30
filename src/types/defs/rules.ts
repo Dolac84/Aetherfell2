@@ -242,7 +242,8 @@ export interface RulesDef {
    */
   people: { spread: number; hurt: number; saved: number; /** A beast that eats what you put down warms to you by this much (its kind looking on, half). */ fed: number; witness: number; remember: number };
   /** Below `hurt` of its health and `clear` m from the party it ran from, a creature has had enough and goes `away` m off. */
-  rout: { hurt: number; clear: number; away: number };
+  /** Beaten and running: below `hurt` of their health they have had enough once `clear` (m) of the party; `shake`: how far unseen, or `sight` in plain view, they must get before they stop running; no rest within `rest` of who beat them; `away`: how far off they make for. */
+  rout: { hurt: number; clear: number; away: number; shake: number; sight: number; rest: number };
   life: LifeRules;
   /** Travellers' hunger, tiredness and cold (off unless the world's switch is on). */
   travel: TravelRules;
@@ -284,7 +285,7 @@ export interface RulesDef {
   /** Crouching: body and eye at `height` of standing (its pace, sight and steps are in `pace` and `senses`). */
   crouch: { height: number };
   /** Running flat out, everyone's: times walking pace, stamina a second. */
-  sprint: { pace: number; cost: number };
+  sprint: { pace: number; cost: number; jog: number };
   /**
    * Lying down (sim/rest.ts, Z or a bed): each game hour gives `rough` (no bed) or the bed's own `sleep.hourly`. A foe within `near` m (asleep, `wake` m)
    * coming for you wakes you (or forbids lying down); you rise as a new part of the day starts with rest need at most `rested`, or after

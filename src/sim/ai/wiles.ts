@@ -4,6 +4,7 @@ import { surrender } from '../surrender';
 import { act, actingFor } from '../acting';
 import { draining } from '../odds';
 import { wayOut } from './nerve';
+import { caughtUp, eyeAt, pressesOn } from './flight';
 import { markScore } from '../scoreMarks';
 import type { BehaviourDef, Entity, Vec2 } from '../../types';
 import { TICK_RATE } from '../../types';
@@ -19,18 +20,6 @@ function threat(s: Senses, kind: 'cover' | 'lure'): Entity | null {
   const ai = s.me.ai;
   const was = ai.doing === kind && ai.target !== null ? s.ctx.state.entities.get(ai.target) : undefined;
   return was && !was.dead && Math.hypot(was.pos.x - s.me.pos.x, was.pos.y - s.me.pos.y) < s.range ? was : null;
-}
-
-/** Eye height of a body of `height` standing at (x, y), `r` metres off from where it stands at height z, or null where it cannot stand. */
-function eyeAt(s: Senses, x: number, y: number, z: number, r: number, height: number): number | null {
-  const { ctx } = s;
-  if (ctx.tiles.blocked(x, y)) return null;
-  const g = ctx.tiles.ground(x, y);
-  const stand = Math.max(g, ctx.state.volume.floorBelow(x, y, z + 0.6));
-  // Up a slope it can climb, or down off a floor's edge only a short drop.
-  if (stand - z > r * 0.8 + 0.6 || z - stand > 3) return null;
-  if (ctx.matter.solid(x, y, stand + 0.5) || ctx.matter.solid(x, y, stand + height * 0.8)) return null;
-  return stand + height * 0.85;
 }
 
 function eyeOf(s: Senses, e: Entity): number {
@@ -62,6 +51,7 @@ export function mend(s: Senses, b: Def<'mend'>): boolean {
   }
   if (me.hp >= me.maxHp * b.below) return false;
   // One that has had enough leaves the field before it rests (sim/routed.ts).
+  if (pressesOn(s)) return false;
   if (me.ai.beaten && me.ai.trek && Math.hypot(me.ai.trek.x - me.pos.x, me.ai.trek.y - me.pos.y) > 10) return false;
   // Not what a full belly would refuse: they would stand with it in their hand until they bled out.
   const cure = me.actor.inventory.find((st) => {
@@ -193,6 +183,12 @@ export function giveUp(s: Senses, b: Def<'yield'>): boolean {
     if (to) markScore(ctx, me, to, ctx.content.scores.spared);
     if (to) quit(ctx, me, to);
     return false;
+  }
+  // Run down with nothing left to run on: down on their knees, whatever they swore before.
+  const by = caughtUp(s);
+  if (by) {
+    surrender(ctx, me, by, b.purse);
+    return go(s, 'idle', null);
   }
   if (me.hp >= me.maxHp * b.below) {
     delete ai.defiant;

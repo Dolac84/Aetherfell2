@@ -23,6 +23,7 @@ import { boardWith } from './crewing';
 import { cutLoose, led, shed } from './captive';
 import { track } from './tracking';
 import { breaksOff } from './nerve';
+import { caughtUp, getAway, hunterOf } from './flight';
 import { demand } from './demanding';
 import { draining } from '../odds';
 import { arrest } from './watch';
@@ -93,14 +94,12 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
   retreat(s, b) {
     if (s.me.ai.yielded || s.me.hp >= s.me.maxHp * b.below && handsOf(s.ctx.content, s.me) > 0) return false;
     const enemy = s.seen.find((o) => isEnemy(s, o));
-    if (enemy) return (!b.nerve || breaksOff(s, enemy, b.nerve)) && runFrom(s, enemy.e, b.distance);
-    if (b.nerve) {
-      // Its back is turned, but it knows who is after it.
-      const after = s.me.ai.routed === undefined ? undefined : s.ctx.state.entities.get(s.me.ai.routed);
-      const d = after && !after.dead ? Math.hypot(after.pos.x - s.me.pos.x, after.pos.y - s.me.pos.y) : Infinity;
-      if (after && d < (draining(s.ctx, s.me) > 0 ? b.nerve.bind : b.distance)) return runFrom(s, after, b.distance);
-      if (draining(s.ctx, s.me) > 0) return false;
-    }
+    if (enemy) return b.nerve ? breaksOff(s, enemy, b.nerve) && getAway(s, enemy.e, b.distance) : runFrom(s, enemy.e, b.distance);
+    // Its back is turned, but it knows who is after it, and runs until they are shaken off (sim/routed.ts).
+    const after = hunterOf(s);
+    const bleeds = !!b.nerve && draining(s.ctx, s.me) > 0;
+    if (after && !caughtUp(s) && (!bleeds || Math.hypot(after.pos.x - s.me.pos.x, after.pos.y - s.me.pos.y) < (b.nerve?.bind ?? 0))) return getAway(s, after, b.distance);
+    if (bleeds) return false;
     // Nobody in sight, but it was hurt a moment ago: away from where that came from.
     const h = s.me.ai.heard;
     if (!h?.hurt || s.ctx.state.tick - h.at > STUNG) return false;
@@ -261,7 +260,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const { me, ctx } = s;
     const h = me.ai.heard;
     // Someone sent on a job, out on an errand, marching with a band or at a ship's post keeps to it (shot at, all but the crew leave it).
-    if (!h || me.crew || me.ai.routed !== undefined || (!h.hurt && (me.ai.tend || me.ai.arrest || me.errand || me.ai.band !== undefined))) return false;
+    if (!h || me.crew || (me.ai.routed !== undefined && !me.ai.shaken) || (!h.hurt && (me.ai.tend || me.ai.arrest || me.errand || me.ai.band !== undefined))) return false;
     // Got there (or gave up): whatever it was is in sight now, or nothing was.
     if (ctx.state.tick - h.at > b.ticks || Math.hypot(h.x - me.pos.x, h.y - me.pos.y) < 2.5) {
       delete me.ai.heard;

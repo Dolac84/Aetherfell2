@@ -138,7 +138,7 @@ function lead(ctx: SimContext, e: Creature, night: boolean): void {
     }
     case 'flee':
       goal = ai.goal;
-      speed = sw && level !== null ? sw.dash : base * 1.1;
+      speed = sw && level !== null ? sw.dash : base * (def.mind ? ctx.content.rules.sprint.jog : 1.1);
       // People run for their lives as a traveller sprints: flat out while their breath lasts.
       if (def.mind && level === null && a.sheet.stamina > 1) {
         const S = ctx.content.rules.sprint;
