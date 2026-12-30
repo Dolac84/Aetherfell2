@@ -82,22 +82,30 @@ export function makeSurfaceAtlas(gl: WebGL2RenderingContext): WebGLTexture {
   return atlas;
 }
 
+/** GLSL: what `spriteFacing` (below) writes, for a pass that works it out per vertex. */
+export const FACING_BYTES = `
+void facingBytes(vec3 albedo, int id, vec3 n, float open, out vec4 alb, out vec4 nrm){
+  n /= abs(n.x) + abs(n.y) + abs(n.z) + 1e-6; vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+  alb = vec4(clamp(albedo, 0.0, 1.0), 0.3 + 0.4 * open);
+  nrm = vec4(float((id + 1) & 255) / 255.0, float((id + 1) >> 8) / 255.0, (e * 0.5 + 0.5) * (254.0 / 255.0) + 1.0 / 255.0);
+}`;
+
 /**
  * GLSL for solid passes. They do no lighting: each writes what its pixel is (`surfaceOut(albedo, normal, kind)`, kind 1 =
  * surface, down to 0.76 where its own bumps keep the sun off (gpuReliefShader); sprites use `spriteOut(albedo, instance)`, lit from all sides and known by number to their own shadow, or
  * `spriteFacing(albedo, instance, n, open)` with the painted facing and openness, which the light pass lights by and
  * `spriteNormal` reads back) and puts only what glows plus the fog in the colour. The one light pass (`gpuLight.ts`) lights every pixel.
+ * An `instance` of `SOLID` more is a solid set of pixels (gpuBodyPoints.ts): what shuts its pixels in is painted on them, so none looks for it.
  * A sprite's normal bytes (b, a) are 0 when it has none; with one they are its facing folded onto a square (1..255).
  */
-export const SURFACE_OUT = `
+export const SURFACE_OUT = `${FACING_BYTES}
 layout(location = 1) out vec4 oAlb; layout(location = 2) out vec4 oNrm;
 void surfaceOut(vec3 albedo, vec3 n, float kind, float shine){ oAlb = vec4(clamp(albedo, 0.0, 1.0), kind); oNrm = vec4(n * 0.5 + 0.5, shine); }
 void spriteOut(vec3 albedo, int id){ oAlb = vec4(clamp(albedo, 0.0, 1.0), 0.5); oNrm = vec4(float((id + 1) & 255) / 255.0, float((id + 1) >> 8) / 255.0, 0.0, 0.0); }
-void spriteFacing(vec3 albedo, int id, vec3 n, float open){
-  spriteOut(albedo, id); oAlb.a = 0.3 + 0.4 * open;
-  n /= abs(n.x) + abs(n.y) + abs(n.z) + 1e-6; vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
-  oNrm.ba = (e * 0.5 + 0.5) * (254.0 / 255.0) + 1.0 / 255.0;
-}`;
+void spriteFacing(vec3 albedo, int id, vec3 n, float open){ facingBytes(albedo, id, n, open, oAlb, oNrm); }`;
+
+/** Added to a sprite's number in `spriteFacing`: see there. */
+export const SOLID = 32768;
 
 /** GLSL: a sprite pixel's facing from its normal bytes (`spriteFacing`), and whether it has one (`has`). */
 export const SPRITE_NORMAL = `

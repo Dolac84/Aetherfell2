@@ -56,16 +56,14 @@ import type { Tracks } from '../vfx/tracks';
 import type { NearBody } from '../vfx/wakes';
 import { GpuBlades } from './gpuBlades';
 import { GpuTileBlocks } from './gpuTileBlocks';
-import { camBasis, viewProj } from './glUtil';
+import { camBasis, FAR, NEAR, viewProj } from './glUtil';
 import type { GpuCard } from './gpuCard';
 import { following, programReady, programsBuilt } from './gpuPrograms';
 import type { Ripples } from './gpuWater';
 import { GpuWaterField } from './gpuWaterWake';
 import { GpuHullWater } from './gpuHullWater';
 
-const NEAR = 0.3;
 const ORIGIN = { x: 0, y: 0, z: 0 } as const;
-const FAR = 60000;
 const NONE: ReadonlySet<number> = new Set();
 
 /** Seconds in which what follows the first picture (sun rays, glow, reflections) comes in. */
@@ -376,6 +374,7 @@ export class GpuRenderer {
     // Walls near the eye first, then the land, then what lies farther: little is painted that something nearer hides.
     this.blocks.draw(vp, f.eye, f.env, f.tiles, f.time, f.moss, f.doors);
     if (this.pause(5)) return;
+    this.sprites.drawSolid(vp, cam, f.eye, f.env, f.billboards, this.sway, { depth: this.post.depthTexture, w, h, back: this.post.sceneTarget });
     this.structures.scene = this.post.sceneTarget;
     const land = (): void => {
       // Standing grass before the ground it hides.
@@ -387,7 +386,7 @@ export class GpuRenderer {
     if (this.hullWater.grown(f.time) > 0) this.hullWater.pass.draw(vp, f.eye, f.env, f.time, f.ripples);
     this.farBuildings.draw(vp, cam, f.eye, f.env, f.volume, f.hearts?.spent ?? NONE);
     this.hiz.capture(this.post.depthTexture, w, h, vp, f.eye, NEAR, FAR, this.post.sceneTarget);
-    this.sprites.draw(vp, cam, f.eye, f.env, f.billboards, this.sway);
+    this.sprites.draw(vp, cam, f.eye, f.env, this.sway);
     this.motes.drawLit(vp, cam, f.env, h, f.motes);
     this.post.surfaces(false);
     if (this.pause(7)) return;

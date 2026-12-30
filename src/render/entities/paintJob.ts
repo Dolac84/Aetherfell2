@@ -3,6 +3,7 @@ import type { Manner } from '../../content/manners';
 import type { Built, Solid } from './artGrow';
 import type { ArtDef } from '../../types';
 import { paintSolids } from './bodyPaint';
+import { type BodyPoints, paintPoints, pointsOf } from './bodyPoints';
 import type { CardPic } from './paintFinish';
 import { AIR_EXTREMES, type Pose, extent, poseFrames, poseSolids } from './posing';
 import type { Sprite } from './sprites';
@@ -63,8 +64,15 @@ export function roomFor(asm: PaintArgs['asm'], pose: Pose): Room {
   return bounds(sets);
 }
 
+/** A thing that keeps still, as its solid set of pixels (bodyPoints.ts): what is sent back, without what painting keeps beside it. */
+export function makePoints({ asm }: Pick<PaintArgs, 'asm'>): BodyPoints {
+  const { n, wood, data, cell, at, reach, top } = pointsOf(asm, roomFor(asm, 'idle').top);
+  return { n, wood, data: data.slice(), cell, at, reach, top };
+}
+
 export function paintArt(p: PaintArgs): { sprite: Sprite; room: Room } {
   const room = p.room ?? roomFor(p.asm, p.pose);
+  if (p.scene && p.asm.def.still) return { room, sprite: paintPoints(p.asm, p.psi, p.hand, room.radius, room.top, p.lean) };
   const solids = poseSolids(p.asm, p.pose, p.frame, p.air, p.twist);
   return { room, sprite: paintSolids(solids, p.asm.ppm, p.psi, p.hand, room.radius, room.top, (id) => p.cards[id], p.lean, p.scene, !!p.asm.def.gait) };
 }

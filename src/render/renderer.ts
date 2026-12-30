@@ -324,6 +324,9 @@ export class Renderer {
     const alphaOf = (e: Entity): number => (e.id === f.localId || (craft !== undefined && (e.id === craft || e.ride?.craft === craft || e.aboard === craft)) || (me?.actor?.holding ?? null) === e.id ? (f.selfAlpha ?? f.alpha) : f.alpha);
     this.lightmap.build(state, tiles, cx, cy, this.time, alphaOf, env);
     this.dust.emit(this.particles, tiles, state.volume, env, { x: cx, y: cy, z: cz }, f.dt);
+    const [lx, ly] = env.sunDir[2] > 0 ? env.sunDir : env.moonDir;
+    const level = Math.hypot(lx, ly);
+    if (level > 0.01) Object.assign(this.sprites.flora.light, { x: lx / level, y: ly / level });
     const billboards = this.sprites.collect(p, state, tiles, f.localId, alphaOf, this.time, this.hitFlash, this.gpu.hiz.tester(cam));
     this.sea.step(state, cx, cy, f.alpha, alphaOf);
     const hull = me?.aboard == null ? undefined : state.entities.get(me.aboard);

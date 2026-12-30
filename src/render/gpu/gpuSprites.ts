@@ -8,14 +8,17 @@
 import type { Billboard } from '../entities/spriteRenderer';
 import type { Sprite } from '../entities/sprites';
 import type { Env } from '../lighting';
+import type { Drawn } from './gpuCover';
 import { attrib, compile, loc, makeTexture } from './glUtil';
 import type { CamBasis } from './glUtil';
+import { type Still, cardShare, pointShare } from '../raycaster/stillness';
 import { packFlip, type WindSway } from './gpuSway';
 import { GPU_SPRITES, PAL_PER_LINE, SPRITE_FS, SPRITE_VS } from './gpuSpritesShader';
+import { GpuBodyPoints } from './gpuBodyPoints';
 
 export { GPU_SPRITES, SPRITE_COLOUR } from './gpuSpritesShader';
 
-const STRIDE = 24;
+const STRIDE = 32;
 const PAL_LINES = GPU_SPRITES.palRows / PAL_PER_LINE;
 
 /** The shape of a picture painted without one: on the picture's plane, no facing, open. */
@@ -69,6 +72,8 @@ export class GpuSprites {
   private dirtyLo = PAL_LINES;
   private dirtyHi = -1;
   private readonly data = new Float32Array(STRIDE * GPU_SPRITES.max);
+  /** The near things that keep still, each a solid set of pixels. */
+  readonly points: GpuBodyPoints;
   /** Billboards drawn in the last frame. */
   drawn = 0;
   /** Last frame's billboards as shadow casters: per billboard x,y,z, atlas rect, size, flip, shade (see `draw`), and the atlas. */
@@ -78,12 +83,13 @@ export class GpuSprites {
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = compile(gl, SPRITE_VS, SPRITE_FS);
+    this.points = new GpuBodyPoints(gl);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
     this.buf = gl.createBuffer() as WebGLBuffer;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    for (const [i, name] of ['aPos', 'aRect', 'aTint', 'aFx', 'aSize', 'aLean'].entries()) {
+    for (const [i, name] of ['aPos', 'aRect', 'aTint', 'aFx', 'aSize', 'aLean', 'aNext'].entries()) {
       const a = attrib(this.prog, name);
       gl.enableVertexAttribArray(a);
       gl.vertexAttribPointer(a, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
@@ -197,6 +203,7 @@ export class GpuSprites {
   private fill(list: readonly Billboard[], n: number, giveUp: boolean): boolean {
     const d = this.data;
     let o = 0;
+    this.points.clear();
     for (let i = 0; i < n; i++) {
       const b = list[i];
       if (!b) continue;
@@ -234,13 +241,31 @@ export class GpuSprites {
       d[o + 21] = b.leanY ?? 0;
       d[o + 22] = b.hung ? 1 : 0;
       d[o + 23] = b.rooted ? 1 : 0;
+      d[o + 26] = d[o + 27] = d[o + 30] = 0;
+      if (b.still) this.keepStill(b, b.still, o, coded);
       o += STRIDE;
     }
     this.drawn = o / STRIDE;
     return true;
   }
 
-  draw(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, env: Env, list: readonly Billboard[], sway: WindSway): void {
+  /** A thing that keeps still: far off the side its card melts into beside its own, near the eye its solid set of pixels in the card's place. */
+  private keepStill(b: Billboard, s: Still, o: number, coded: boolean): void {
+    const d = this.data;
+    const like = (p: Sprite | null): Slot | null => (p && p.w === b.sprite.w && p.h === b.sprite.h ? this.slotFor(p, coded) : null);
+    const next = s.share > 0 ? like(s.next) : null;
+    d[o + 24] = next?.x ?? 0;
+    d[o + 25] = next?.y ?? 0;
+    d[o + 26] = next ? (s.odd ? -0.5 : 0.5) * s.share : 0;
+    // Its shadow is cast by the side the light sees (gpuCasters.ts).
+    const cast = like(s.cast);
+    if (cast) (d[o + 28] = cast.x), (d[o + 29] = cast.y), (d[o + 30] = 10 + s.castAlong);
+    const { points } = s;
+    if (points && s.near > 0 && this.points.add(b, points, o / STRIDE, d[o + 3] ?? -1, d[o + 17] ?? 1, s.turn, pointShare(s.near))) d[o + 27] = 1 - cardShare(s.near);
+  }
+
+  /** Writes this frame's cards, and draws those near ones that are solid sets of pixels: before the land, so none of it is painted behind them. */
+  drawSolid(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, env: Env, list: readonly Billboard[], sway: WindSway, drawn: Drawn): void {
     const gl = this.gl;
     const n = Math.min(GPU_SPRITES.max, list.length);
     // Palette rows only start over between frames, and there are more rows than one frame can use.
@@ -262,6 +287,17 @@ export class GpuSprites {
       this.dirtyLo = PAL_LINES;
       this.dirtyHi = -1;
     }
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.pal);
+    gl.activeTexture(gl.TEXTURE0);
+    this.points.draw(vp, cam, eye, env, sway, drawn);
+  }
+
+  /** The cards themselves, after `drawSolid`. */
+  draw(vp: Float32Array, cam: CamBasis, eye: { x: number; y: number; z: number }, env: Env, sway: WindSway): void {
+    const gl = this.gl;
+    const count = this.drawn;
+    if (count === 0) return;
     // Asked at the first draw: before the program is built it would wait for it.
     const u = (this.u ??= Object.fromEntries(UNIFORMS.map((n) => [n, loc(gl, this.prog, n)])) as NonNullable<typeof this.u>);
     gl.useProgram(this.prog);

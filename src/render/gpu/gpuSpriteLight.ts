@@ -5,11 +5,11 @@ import { SPRITE_NORMAL } from './gpuSurfaces';
 /**
  * All numbers live here. A light reaches a sprite surface by `back + gain * wrap(n.l)` (wrapped by `wrap`: fur and cloth
  * take light round their edges; `back` is the light every side still gets, as a flat sprite got it all); the sky by
- * `sky[0] + sky[1] * n.z`, less in creases by `open` of the painted openness. Its own shadow: `steps` looks over `len` m
+ * `sky[0] + sky[1] * n.z`, less in creases by `open` of the painted openness (the sun by `openSun`; `solidSun` for a solid set of pixels, which looks for no shadow of its own). Its own shadow: `steps` looks over `len` m
  * toward the light on the depth already drawn; a nearer surface there (more than `bias` + `biasPerM` per metre away, at
  * most `thick` m in front) blocks it by `dark`.
  */
-export const GPU_SPRITE_LIGHT = { back: 0.45, gain: 1.35, wrap: 0.35, sky: [1.0, 0.16], open: 0.6, openSun: 0.2, steps: 6, len: 0.55, bias: 0.03, biasPerM: 0.003, thick: 0.4, dark: 0.85 } as const;
+export const GPU_SPRITE_LIGHT = { back: 0.45, gain: 1.35, wrap: 0.35, sky: [1.0, 0.16], open: 0.6, openSun: 0.2, solidSun: 0.65, steps: 6, len: 0.55, bias: 0.03, biasPerM: 0.003, thick: 0.4, dark: 0.85 } as const;
 
 const f = (v: number): string => v.toFixed(3);
 const S = GPU_SPRITE_LIGHT;

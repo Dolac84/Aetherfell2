@@ -6,6 +6,7 @@ import { CONTENT, grownBy, isFloored, itemDef, mended, parseGear, thingDef } fro
 import { lerp } from '../lighting';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { TileBillboards, type TileBillboard } from '../raycaster/tileBillboards';
+import type { Still } from '../raycaster/stillness';
 import { floraYear } from '../raycaster/floraYear';
 import { CullFade, type CullKey } from './cullFade';
 import { castReach } from '../gpu/gpuCasters';
@@ -30,6 +31,8 @@ function farFade(d: number): number {
 const PAINT_BUDGET_MS = 4;
 /** Nearer than this (m) a thing is always drawn: the depth grid is a frame or two old. */
 const HIDE_NEAR = 4;
+/** How far round its foot (share of its height) must be out of sight too before it is left out, or a shadow you see would vanish with it. */
+const SHADE_ROUND = 1.2;
 /** Metres beyond the edges of the view a thing is still drawn (its picture's half width, with room to spare). */
 const VIEW_MARGIN = 4;
 /** Things dither out over the last `farFade` share of their `far` (culled ones fade by time: cullFade.ts). */
@@ -68,6 +71,8 @@ export interface Billboard {
   rooted?: boolean;
   /** Snow on what faces up of it, 0..1. */
   snow?: number;
+  /** How it stands, when it keeps still as you walk round it (raycaster/stillness.ts). */
+  still?: Still | null;
 }
 
 /**
@@ -95,7 +100,7 @@ function shotTint(e: Entity): { r: number; g: number; b: number } | null {
 }
 
 export class SpriteRenderer {
-  private flora = new TileBillboards();
+  readonly flora = new TileBillboards();
   /** Turn so far of each spinning fitting (a propeller) and when it was last drawn. */
   private spins = new Map<number, { turn: number; at: number }>();
   private list: Billboard[] = [];
@@ -136,6 +141,7 @@ export class SpriteRenderer {
     b.hung = false;
     b.snow = 0;
     b.rooted = false;
+    b.still = null;
     this.list.push(b);
     return b;
   }
@@ -231,7 +237,7 @@ export class SpriteRenderer {
       const ahead = dx * p.FX + dy * p.FY;
       if (!def.craft && !e.tether && (ahead < -VIEW_MARGIN || Math.abs(dx * p.RX + dy * p.RY) > ((ahead + VIEW_MARGIN) * p.W) / (2 * p.F) + VIEW_MARGIN)) continue;
       // Wholly behind walls (a dense city hides most of its folk): a box a little bigger than the body, for what it holds.
-      if (hidden && !def.craft && !e.tether && dx * dx + dy * dy > HIDE_NEAR * HIDE_NEAR && hidden(x, y, z, def.body.radius + 0.5, def.body.height * 1.3 + 0.5)) continue;
+      if (hidden && !def.craft && !e.tether && dx * dx + dy * dy > HIDE_NEAR * HIDE_NEAR && hidden(x, y, z, Math.max(def.body.radius, def.body.height * SHADE_ROUND) + 0.5, def.body.height * 1.3 + 0.5)) continue;
       // Held by a blow (hitstop), a body trembles side to side.
       const fz = (e.freeze ?? 0) > 0 ? Math.sin(time * CONTENT.viewmodel.bite.body.hz * 2 * Math.PI) * CONTENT.viewmodel.bite.body.shake : 0;
       this.entity(e, def, x + p.RX * fz, y + p.RY * fz, z, Math.hypot(dx, dy), p, state, alphaOf, time, hitFlash, world);
@@ -246,6 +252,7 @@ export class SpriteRenderer {
         b.sway = t.sway;
         b.snow = t.snow;
         b.rooted = true;
+        b.still = t.still;
         b.shade = this.cull.drawn(t, -1, fade);
       }
     });
@@ -255,6 +262,7 @@ export class SpriteRenderer {
       b.snow = k.snow ?? 0;
       b.shade = shade;
       b.rooted = id < 0;
+      b.still = k.still ?? null;
     });
     for (const b of this.list) b.shade *= castReach(b.x - p.cam.x, b.y - p.cam.y);
     return this.list;

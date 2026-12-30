@@ -2,7 +2,7 @@
  * Everything drawn as a sprite (creatures, people, dropped items, props, trees, rocks) casts a shadow of its own shape.
  * Each billboard the sprite pass drew last frame is filed under the 1 m columns of the solid field it covers (`perColumn`
  * whole ones a column: creatures, then the tallest plants, never by the view, or a turn of the head would swap them); a shadow ray crossing a column meets the sprite as a card turned toward the ray and is blocked where the
- * picture is solid. A caster around the ray's start or end (the pixel's own sprite, the hand holding the torch) is skipped.
+ * picture is solid. What holds still as you pass (`Still.cast`) casts by the side the sun or moon sees, not the one you do. A caster around the ray's start or end (the pixel's own sprite, the hand holding the torch) is skipped.
  * A fading caster (`shade` < 1) dissolves texel by texel, each softly (`softShare` in gpuSolid.ts), never popping; in a full column the least of the casters gives way by just as much.
  */
 import { loc, makeTexture } from './glUtil';
@@ -42,7 +42,8 @@ bool castBlocks(uint slot, vec3 o, vec3 d, float len, vec3 e, int self){
   float u = dot(q.xy - a.xy, vec2(-dh.y, dh.x)) / (2.0 * a.w) + 0.5; float v = (q.z - a.z) / c.x;
   if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) return false;
   // The drawn picture faces the eye, the card faces the ray: seen from the light's side they look opposite ways, so mirror it back.
-  if ((c.y > 0.5) != (dot(a.xy - uEye.xy, dh) < 0.0)) u = 1.0 - u;
+  // (One that keeps still casts the side the light sees: c.w says along which way.)
+  if ((c.y > 0.5) != (dot(c.w > 0.0 ? vec2(cos(c.w - 10.0), sin(c.w - 10.0)) : a.xy - uEye.xy, dh) < 0.0)) u = 1.0 - u;
   vec4 b = castT(k, 1);
   ivec2 tx = ivec2(b.xy) + clamp(ivec2(vec2(u, 1.0 - v) * b.zw), ivec2(0), ivec2(b.zw) - 1);
   if (texelFetch(uAtlas, tx, 0).a <= 0.5) return false;
@@ -101,7 +102,7 @@ export class GpuCasters {
     this.casters = makeTexture(gl, gl.RGBA32F, ROW * 3, GPU_CASTERS.max / ROW, gl.RGBA, gl.FLOAT);
   }
 
-  /** Files last frame's billboards (`GpuSprites.casters`, stride 24: xyz, rect, tint, fx(z fade, w flip sign and sway), size(xy, z shade), lean(w rooted)) under the field's columns. */
+  /** Files last frame's billboards (`GpuSprites.casters`: xyz, rect, tint, fx(z fade, w flip sign and sway), size(xy, z shade), lean(w rooted), next side, side the light sees (xy, z along)) under the field's columns. */
   update(list: CasterList, ox: number, oy: number): void {
     const { g, c, used, order } = this;
     const d = list.data;
@@ -128,6 +129,8 @@ export class GpuCasters {
       c[q + 8] = h;
       c[q + 9] = (d[o + 15] ?? 0) < 0 ? 1 : 0;
       c[q + 10] = d[o + 3] ?? -1; // palette row, for reflections
+      const along = (c[q + 11] = d[o + 30] ?? 0);
+      if (along) (c[q + 4] = d[o + 28] ?? 0), (c[q + 5] = d[o + 29] ?? 0);
       if ((d[o + 18] ?? 0) <= 0 || hw <= 0 || h <= 0) continue;
       // Plants by height, then place: the same order from wherever they are seen. The rest first, as listed.
       const rank = d[o + 23] ? (64 - Math.min(63, Math.floor(h))) * 0x100000 + ((Math.imul(Math.round(x * 8), 73856093) ^ Math.imul(Math.round(y * 8), 19349663)) & 0xfffff) : 0;

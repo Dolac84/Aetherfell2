@@ -30,9 +30,9 @@ FINE = ''.join(f'precision highp {t};' for t in 'float int sampler2D sampler3D s
 
 def agreed(text):
     """Everything at full precision: Mesa wants both halves of a program to agree on it, browsers don't mind."""
-    head, rest = text.split('\n', 1)
+    head, rest = re.match(r'(.*\n(?:#extension.*\n)*)([\s\S]*)', text).groups()
     rest = re.sub(r'\bprecision (highp|mediump|lowp) \w+;', '', re.sub(r'\buniform (highp|mediump|lowp) ', 'uniform ', rest))
-    return f'{head}\n{FINE}\n{rest}'
+    return f'{head}{FINE}\n{rest}'
 
 
 def play(notes):

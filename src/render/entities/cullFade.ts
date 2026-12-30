@@ -1,4 +1,5 @@
 // culled billboards (out of view, behind walls) dissolve over a moment, and shadows come back the same way
+import type { Still } from '../raycaster/stillness';
 import type { Sprite } from './sprites';
 
 /** Seconds a shadow takes to dissolve or to come in; a frame counts for at most `most` s of it, so a hitch never makes one pop. */
@@ -19,6 +20,7 @@ export interface CullKey {
   flip?: boolean;
   colours: Uint32Array | null;
   snow?: number;
+  still?: Still | null;
   /** Its own colour cast, 0..255 per channel. */
   tint?: { r: number; g: number; b: number };
   /** The frame it was last drawn in and how faded it was then. */

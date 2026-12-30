@@ -62,6 +62,7 @@ export const FORMS: Record<ArtId, ArtDef> = {
     variants: 8,
     // Round crowns: 8 sides turn smoothly enough, and keep a forest's pictures within the atlas; looked down on from all heights.
     views: 8,
+    still: true,
     parts: trunk({
       radius: [0.3, 0.42],
       length: [2.0, 2.6],

@@ -29,6 +29,10 @@ export function makeTextureArray(gl: WebGL2RenderingContext, internal: number, w
   return t;
 }
 
+/** The view's nearest and farthest depth (m). */
+export const NEAR = 0.3;
+export const FAR = 60000;
+
 export interface CamBasis {
   fwd: [number, number, number];
   right: [number, number, number];

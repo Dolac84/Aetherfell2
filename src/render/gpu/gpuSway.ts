@@ -42,6 +42,17 @@ vec3 swayed(vec3 p, vec3 foot, float sw, float h, float up){
   return p + vec3(lean * sw * h * up * up, 0.0);
 }`;
 
+/** The same lean (m, at its top) as `swayed` gives a thing of `height` m standing at (x, y), for one that bends as a whole. */
+export function swayOf(wind: Float32Array, x: number, y: number, sway: number, height: number): [number, number] {
+  if (sway <= 0) return [0, 0];
+  const ph = x * 0.37 + y * 0.61;
+  const [wx, wy, time] = wind as unknown as [number, number, number];
+  const t = time * (SWAY.beat[1] + (SWAY.beat[0] - SWAY.beat[1]) * Math.min(1, height / SWAY.tall)) * 6.2832 + ph;
+  const own = SWAY.still + Math.hypot(wx, wy) * SWAY.flutter;
+  const k = 0.7 + 0.3 * Math.sin(t);
+  return [(wx * k + Math.sin(t * 1.31) * own) * sway * height, (wy * k + Math.cos(t * 0.87 + ph) * own) * sway * height];
+}
+
 /** GLSL: the soft noise gusts are made of. */
 export const WIND_NOISE = `
 // The lattice repeats every 64 cells and each octave rolls a whole number of cells per band, so the run's wrap never jumps.

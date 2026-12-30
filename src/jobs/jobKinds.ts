@@ -15,7 +15,8 @@ import { blockRows } from '../render/raycaster/terrainLodBuild';
 import type { LodBlock } from '../render/raycaster/terrainLodPaint';
 import { airCellOf, type AirGrid } from '../content';
 import { waterSpot } from '../sim/world/water';
-import { type PaintArgs, type Room, paintArt } from '../render/entities/paintJob';
+import type { BodyPoints } from '../render/entities/bodyPoints';
+import { type PaintArgs, type Room, makePoints, paintArt } from '../render/entities/paintJob';
 import type { Sprite } from '../render/entities/sprites';
 import { renderSound } from '../audio/music/soundRender';
 import type { Rendered, SoundAsk } from '../audio/music/soundTypes';
@@ -91,6 +92,10 @@ export const JOBS = {
   paint: function* (a: PaintArgs): Generator<void, { sprite: Sprite; room: Room }> {
     return paintArt(a);
   },
+  /** A thing that keeps still, as its solid set of pixels (`render/entities/bodyPoints.ts`). */
+  points: function* (a: Pick<PaintArgs, 'asm'>): Generator<void, BodyPoints> {
+    return makePoints(a);
+  },
   /** One sound of the orchestra: a drum's stroke, a plucked string, a held voice (`audio/music/soundRender.ts`). */
   sound: function* (a: SoundAsk): Generator<void, Rendered> {
     return renderSound(a);
@@ -98,7 +103,7 @@ export const JOBS = {
 };
 
 /** Jobs of a few ms that someone is looking at or about to hear: they go to a core at once, in between the steps of a longer job there. */
-export const QUICK: ReadonlySet<JobKind> = new Set<JobKind>(['paint', 'sound']);
+export const QUICK: ReadonlySet<JobKind> = new Set<JobKind>(['paint', 'points', 'sound']);
 
 export type JobKind = keyof typeof JOBS;
 export type JobArgs<K extends JobKind> = Parameters<(typeof JOBS)[K]>[0];
@@ -111,7 +116,7 @@ export function startJob(kind: JobKind, args: unknown): Generator<void, unknown>
 
 /** What the main thread sends a worker, and what comes back. */
 /** Parts of a job's args many asks share, whole objects never changed: a core is sent each once and told its number after that. */
-export const HELD: Partial<Record<JobKind, readonly string[]>> = { paint: ['asm', 'cards'] };
+export const HELD: Partial<Record<JobKind, readonly string[]>> = { paint: ['asm', 'cards'], points: ['asm'] };
 /** How many such parts a core keeps (the longest unused go first). */
 export const HELD_MOST = 600;
 

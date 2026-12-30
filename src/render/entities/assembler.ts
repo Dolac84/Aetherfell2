@@ -2,7 +2,8 @@
 import type { ArtDef, ArtId, DressDef } from '../../types';
 import type { JobPool } from '../../jobs/jobPool';
 import { LOW_VIEW, lowLean, lowViewLean } from './bodyPaint';
-import { type PaintArgs, type Room, flowsInAir, paintArt, roomFor } from './paintJob';
+import type { BodyPoints } from './bodyPoints';
+import { type PaintArgs, type Room, flowsInAir, makePoints, paintArt, roomFor } from './paintJob';
 import type { CardPic, CardSource } from './paintFinish';
 import { artColours, buildArt, type Built } from './artGrow';
 import type { Sprite } from './sprites';
@@ -197,6 +198,19 @@ export class ArtBank {
     }
     this.stoodIn = false;
     return this.keep(key, side, pose, paintArt({ ...this.paintArgs(pose, f, a, d, lean, twist), room: this.roomOf(pose) }));
+  }
+
+  private solid: BodyPoints | null = null;
+  /** The thing as one solid set of pixels (ArtDef.still), or null until another core has made it. */
+  points(): BodyPoints | null {
+    if (this.solid) return this.solid;
+    const args = { asm: this.paintArgs('idle', 0, 0, 0, 0).asm };
+    if (!this.later || !cores?.workers) return performance.now() > budgetEnd ? null : (this.solid = makePoints(args));
+    if (!this.asked.has('points')) {
+      this.asked.set('points', performance.now());
+      cores.ask('points', `points${this.id}`, args, nearness, 0, (made) => (this.solid = made));
+    }
+    return null;
   }
 
   private keep(key: string, side: number, pose: Pose, { sprite: s, room }: { sprite: Sprite; room: Room }): Sprite {

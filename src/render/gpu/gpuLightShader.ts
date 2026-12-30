@@ -79,7 +79,7 @@ void main(){
   // A sprite with a painted facing is lit by it (gpuSpriteLight.ts); its openness rides in the albedo's kind byte.
   bool shaped = false; float open = 1.0, jit = 0.3 + fract(dot(vec2(px), vec2(0.7548777, 0.5698403)));
   if (sprite) { vec3 sn = spriteNormal(nr, shaped); if (shaped) { n = sn; open = clamp((al.a - 0.3) * 2.5, 0.0, 1.0); } }
-  int self = sprite ? int(nr.r * 255.0 + 0.5) + int(nr.g * 255.0 + 0.5) * 256 - 1 : -1; // which sprite this pixel is on: it never shades itself
+  bool solid = sprite && nr.g > 0.5; int self = sprite ? int(nr.r * 255.0 + 0.5) + (int(nr.g * 255.0 + 0.5) & 127) * 256 - 1 : -1; // which sprite this pixel is on: it never shades itself
   vec2 nd = (vec2(px) + 0.5) / uSize * 2.0 - 1.0; vec3 r = uFwd + uRight * nd.x * uTan.x + uUp * nd.y * uTan.y;
   float zn = texelFetch(uDepth, px, 0).r * 2.0 - 1.0; float zv = 2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear));
   vec3 p = uEye + r * zv; float dist = length(p - uEye);
@@ -110,7 +110,7 @@ void main(){
   vec3 sd = normalize(uSunDir); bool sealed = uSealed > 0.5;
   float ndl = sprite ? 0.25 + 0.55 * max(0.0, sd.z) : max(0.0, dot(n, sd));
   if (!sprite) ndl *= clamp((al.a - 0.76) / 0.24, 0.0, 1.0); // the ground's own bumps in the way (gpuReliefShader)
-  if (shaped) ndl *= facingLit(dot(n, sd)) * mix(1.0, open, ${GPU_SPRITE_LIGHT.openSun.toFixed(2)});
+  if (shaped) ndl *= facingLit(dot(n, sd)) * mix(1.0, open, solid ? ${GPU_SPRITE_LIGHT.solidSun.toFixed(2)} : ${GPU_SPRITE_LIGHT.openSun.toFixed(2)});
   bool sunOn = ndl > 0.0 && (!sealed || (SUN > 0 && uSealed < 1.5 && sd.z > 0.0 && nearW > 0.0));
   bool sunRay = SUN > 0 && sunOn && sd.z > 0.0 && nearW > 0.0;
   // Sunlit water throws a moving net of light on its shallow bed and on the walls and banks beside it.
@@ -148,7 +148,7 @@ void main(){
       at = netRay.xyz; steps = ${GPU_CAUSTICS.steps}; who = -1;
     }
     float v = walk ? shadowRay(at, dir, len, steps, cards, who) : 1.0;
-    float s = shaped && nearW > 0.0 && shade > 0.0 ? selfShade(p, dir, shade, jit) : 1.0;
+    float s = shaped && !solid && nearW > 0.0 && shade > 0.0 ? selfShade(p, dir, shade, jit) : 1.0;
     if (i < LAMPS) lit += c * k * mix(1.0, v, nearW) * s;
     else if (i == RAY_SKY) sky = v;
     else if (i < RAY_SUN) ao -= nearW * ${(GPU_LIGHT.aoDark * GPU_LIGHT.ao).toFixed(2)} / float(max(AO, 1)) * (1.0 - v);
