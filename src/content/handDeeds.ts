@@ -150,6 +150,14 @@ export const HAND_DEEDS: Readonly<Record<HandDeedId, HandDeedDef>> = {
     lurch: { ahead: 0, down: 0.012, look: 0, roll: 0, tug: 0 },
     sound: { cloth: 0, palm: 0, knock: 0 },
   },
+  // A horn swung up from the hip to the mouth, held there while it sounds, the head going back under it.
+  blow: {
+    keys: [to(0.22, [-0.05, -0.09, 0.27], 'hold', 'grip', STOP), to(0.3, [-0.045, -0.075, 0.25], 'hold', 'grip'), to(0.95, [-0.045, -0.055, 0.27], 'hold', 'grip'), to(0.2, [-0.06, -0.1, 0.3], 'hold', 'grip'), to(0.35, HOME, 'hold', 'grip')],
+    item: 'keeps',
+    lean: 0.25,
+    lurch: { ahead: -0.03, down: -0.02, look: 0, roll: 0.006, tug: 0.12 },
+    sound: { cloth: 0.09, palm: 0.03, knock: 0 },
+  },
   // What was made is held up to the light and turned over before it is put away.
   made: {
     keys: [to(0.24, [-0.09, -0.08, 0.42], 'hold', 'grip'), to(0.36, [-0.08, -0.07, 0.4], 'hold', 'grip', { turn: 0.5 }), to(0.12, [-0.1, -0.085, 0.4], 'hold', 'grip'), to(0.25, HOME, 'hold', 'grip')],

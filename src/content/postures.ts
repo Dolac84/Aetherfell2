@@ -344,6 +344,51 @@ export const POSTURES: Readonly<Record<string, PostureDef>> = {
       torso: [[0, -12, 0], [0, -14, 0], [0, -12, 0]],
     },
   },
+  // A horn at the lips: the weapon hand bringing it up, the chest filled, the head thrown back as it sounds.
+  blow: {
+    when: ['manning'],
+    unless: ['swimming', 'airborne', 'climbing', 'reeling'],
+    stance: 'blow',
+    over: true,
+    frames: 4,
+    drive: 'time',
+    pace: 2.4,
+    roles: {
+      arm: [[-70, 0, -18], [-98, 0, -22], [-104, 0, -22], [-96, 0, -20]],
+      fore: [[-80, 0, -20], [-92, 0, -24], [-88, 0, -24], [-90, 0, -22]],
+      off: [[-20, 0, -16], [-34, 0, -26], [-38, 0, -30], [-30, 0, -22]],
+      offFore: [[-30, 0, 0], [-60, 0, 0], [-66, 0, 0], [-50, 0, 0]],
+      torso: [[4, 0, 0], [-10, 0, 0], [-14, 0, 0], [-8, 0, 0]],
+      head: [[2, 0, 0], [-16, 0, 0], [-22, 0, 0], [-14, 0, 0]],
+    },
+  },
+  // Crying out at a foe: weapon flung up, chest open, chin out.
+  shout: {
+    when: ['shouting'],
+    unless: ['swimming', 'airborne', 'climbing', 'reeling', 'casting'],
+    over: true,
+    frames: 3,
+    drive: 'time',
+    pace: 0.7,
+    roles: {
+      arm: [[-128, 0, 22], [-146, 0, 26], [-136, 0, 20]],
+      fore: [[-34, 0, 0], [-20, 0, 0], [-30, 0, 0]],
+      off: [[-30, 0, -34], [-40, 0, -42], [-34, 0, -36]],
+      offFore: [[-50, 0, 0], [-40, 0, 0], [-50, 0, 0]],
+      torso: [[-8, 0, 0], [-12, 0, 0], [-8, 0, 0]],
+      head: [[-18, 0, 0], [-24, 0, 0], [-16, 0, 0]],
+    },
+  },
+  // A beast letting its foe know: neck stretched low and shaking.
+  snarl: {
+    when: ['shouting'],
+    unless: ['swimming', 'airborne', 'reeling'],
+    over: true,
+    frames: 4,
+    drive: 'time',
+    pace: 0.3,
+    roles: { neck: [[34, 7, 0], [38, -7, 0], [32, 6, 0], [36, -6, 0]] },
+  },
   // Squared up to a foe holding a weapon: elbow bent, the weapon at the waist angled up toward the foe; the empty
   // hand hangs loose, a little bent, ready to come up. Laid over standing or stepping.
   ready: {

@@ -65,8 +65,11 @@ export function march(s: Senses, b: Def<'march'>): boolean {
   const to = done ? raid.off : prey && !prey.dead ? prey.pos : me.ai.home;
   // Near its mark in a place but with a wall between (a store behind a house wall), it goes on round and in.
   const inSight = done || !!prey || ctx.matter.clearLine(me.pos.x, me.pos.y, me.z + 1.5, to.x, to.y, me.z + 1);
-  if (Math.hypot(to.x - me.pos.x, to.y - me.pos.y) < b.near && inSight) return false;
-  return goVia(s, done && me.ai.swag ? 'run' : 'goto', { x: to.x, y: to.y });
+  if (Math.hypot(to.x - me.pos.x, to.y - me.pos.y) < b.near && inSight) {
+    delete me.ai.haste;
+    return false;
+  }
+  return goVia(s, (done && me.ai.swag) || me.ai.haste ? 'run' : 'goto', { x: to.x, y: to.y });
 }
 
 /** On a raid on a place, its time not up and the band not yet laden. */

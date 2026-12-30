@@ -3,7 +3,7 @@ import type { Entity, SimEvent, SimState } from '../types';
 import { CONTENT, thingDef } from '../content';
 import type { AudioEngine } from './engine';
 import type { GameAudio } from './gameAudio';
-import { jit, rnd, strike } from './sfx';
+import { horn, jit, rnd, strike } from './sfx';
 import { shipsAbout } from '../nearby';
 
 /** All numbers live here. Speeds are m/s; `full` is the speed where a loop is at its loudest. */
@@ -208,12 +208,4 @@ function chain(e: AudioEngine, out: AudioNode, t: number): void {
     e.tone(out, 'square', jit(900, 0.1), at, 0.025, SHIP.chain.level * 0.3);
   }
   e.burst(out, t, 0.2, SHIP.chain.level * 0.5, 'lowpass', 400, { q: 3 });
-}
-
-/** A horn blast: a reedy tone with its fifth, swelling in and breathing out. */
-function horn(e: AudioEngine, out: AudioNode, t: number, f: number, dur: number, level: number, body: number): void {
-  // The breath that drives it, blown past the lips from first to last.
-  e.burst(out, t, dur * 1.05, level * 0.7, 'bandpass', body * 1.6, { q: 0.7, to: body, attack: 0.09, hold: 0.7 });
-  e.tone(out, 'sawtooth', f, t, dur, level, { from: f * 0.86, glide: 0.15, attack: 0.12, hold: 0.7, vibrato: 0.01, vibratoRate: 5, band: { freq: body, q: 1.2 } });
-  e.tone(out, 'square', f * 1.5, t + 0.05, dur * 0.9, level * 0.3, { attack: 0.2, hold: 0.6, band: { freq: body * 1.4, q: 1.5 } });
 }

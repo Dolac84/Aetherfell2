@@ -1,7 +1,7 @@
 // What a hand put to the world does (content/handDeeds.ts): its way there, what it does on the thing, and home, with the lean of the body behind it
 import type { HandGesture, HandShapeId } from './viewmodel';
 
-export type HandDeedId = 'take' | 'pluck' | 'heft' | 'hurl' | 'door' | 'shut' | 'rattle' | 'unlock' | 'lid' | 'pull' | 'ring' | 'turn' | 'lay' | 'grip' | 'touch' | 'raise' | 'give' | 'toss' | 'given' | 'made';
+export type HandDeedId = 'take' | 'pluck' | 'heft' | 'hurl' | 'door' | 'shut' | 'rattle' | 'unlock' | 'lid' | 'pull' | 'ring' | 'turn' | 'lay' | 'grip' | 'touch' | 'raise' | 'give' | 'toss' | 'given' | 'made' | 'blow';
 
 /** One place on the hand's way, `secs` after the one before: `spot` = off the point it takes hold of (m right, up, ahead), else a place in the view (m from the eye). `turn` = rad it is twisted about the way it points; `stop` = it comes to rest there. */
 export interface HandKey {

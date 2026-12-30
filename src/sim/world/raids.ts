@@ -1,6 +1,6 @@
 // Raids (content/raids.ts): now and then a band of raiders gathers out of sight and makes for a traveller on the road or a settlement.
 import type { Group, Entity, Home, Location, RaidDef, SimContext, SimSystem, Vec2 } from '../../types';
-import { TICK_RATE } from '../../types';
+import { TICK_RATE, addItem, bagOf } from '../../types';
 import { holdsLoot, isDark } from '../../content';
 import { makeRng } from '../rng';
 import { answer, groupNear, struck } from '../groupClock';
@@ -111,6 +111,7 @@ function start(ctx: SimContext, def: RaidDef, mark: Vec2, at: Vec2, place: Locat
   if (near > def.crowd) return 0;
   let made = 0;
   const until = untilOf(ctx, def);
+  const all: Entity[] = [];
   for (const b of def.band) {
     const n = b.count[0] + dice(ctx).int(b.count[1] - b.count[0] + 1);
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
@@ -129,15 +130,25 @@ function start(ctx: SimContext, def: RaidDef, mark: Vec2, at: Vec2, place: Locat
         e.ai.band = band.id;
         (band.live ??= []).push(e.id);
       }
+      all.push(e);
       made++;
     }
   }
+  bearer(def, all);
   const mounts = band && ctx.content.groups[band.kind]?.mounts;
   if (band && mounts && mounted(ctx.content, band)) band.live?.push(...giveSteeds(ctx, band.live.slice(-made).flatMap((id) => ctx.state.entities.get(id) ?? []), mounts, true));
   if (made && band && place) struck(ctx, band, place.id);
   if (made && place && def.note) ctx.state.queues.places.push({ place: place.id, what: def.note, foe: def.band[0]?.thing, n: made, ...(band ? { by: band.name, band: band.id } : {}), byHand: true });
   if (made && def.word) ctx.emit({ type: 'journal', text: def.word.replace('{place}', place?.name ?? 'the road'), moment: 'dread' });
   return made;
+}
+
+/** One of a band that has a horn bears it: one who stays in the street, if any do. */
+function bearer(def: RaidDef, band: readonly Entity[]): void {
+  const e = band.find((o) => o.ai?.raid && !o.ai.raid.take) ?? band[0];
+  if (!def.horn || !e?.ai?.raid) return;
+  addItem(bagOf(e), def.horn, 1);
+  e.ai.raid.horn = { of: band.length };
 }
 
 /** Where the `i`-th raider of a raid on a place makes for: its stores and the chests in its homes in turn, else what breaks open, else its square. */
@@ -165,14 +176,17 @@ function untilOf(ctx: SimContext, def: RaidDef): number {
 function charge(ctx: SimContext, def: RaidDef, l: Location, b: Group): void {
   const until = untilOf(ctx, def);
   let n = 0;
+  const all: Entity[] = [];
   for (const id of b.live ?? []) {
     const e = ctx.state.entities.get(id);
     if (!e?.ai || e.dead || e.ai.band !== b.id) continue;
     e.ai.raid = { until, off: { x: e.pos.x, y: e.pos.y }, ...(n % 2 ? {} : { take: true }) };
     e.ai.home = markOf(ctx, l, n);
     delete e.ai.trek;
+    all.push(e);
     n++;
   }
+  bearer(def, all);
   if (!n) return;
   struck(ctx, b, l.id);
   if (def.note) ctx.state.queues.places.push({ place: l.id, what: def.note, foe: def.band[0]?.thing, n, by: b.name, band: b.id, byHand: true });

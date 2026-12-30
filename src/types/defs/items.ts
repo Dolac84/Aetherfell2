@@ -1,3 +1,4 @@
+import type { BlownDef } from './temper';
 import type { ArmourStats } from '../gear';
 import type { Surface, Vec3 } from '../art';
 import type { FlightDef, HeldLightDef, WeaponStats } from './things';
@@ -132,6 +133,8 @@ export interface ItemDef {
   recipe?: string;
   /** How good this stuff is to make things from, on the quality ladder (a thick pelt over a thin one; default 0). */
   grade?: number;
+  /** A war horn: blown, it calls to a side (sim/rally.ts). */
+  blown?: BlownDef;
   /** Using it calls the nearest thing of this kind to you (a horn calls the airship); using it again sends it to the new spot. */
   calls?: ThingId;
   /** What it works as when gathering or making (an axe 'chop', a pick 'quarry', a knife 'cut', a shovel 'dig'). */

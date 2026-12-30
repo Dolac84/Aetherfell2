@@ -38,6 +38,7 @@ import { statusSystem } from './statuses';
 import { pressTrails } from './trails';
 import { burnHeld } from './heldReact';
 import { endActs } from './acting';
+import { hornSystem } from './rally';
 import { rescues } from './rescue';
 import { burnWood } from './hearthwood';
 import { weatherSystem } from './weather';
@@ -134,6 +135,7 @@ export class Simulation {
       statusSystem,
       burnHeld,
       effectsSystem,
+      hornSystem,
       // After effects: this tick's kills and blows are still in the queues for side and personal memories.
       ecologySystem,
       travelSystem,

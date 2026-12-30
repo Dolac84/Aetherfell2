@@ -14,6 +14,7 @@ import { ramGoal, swimLevel, swimStep } from './swimming';
 import { drive, facesFor, facesWhileStepping, turnBody } from './gait';
 import { footing } from '../footing';
 import { crewStep } from './crewing';
+import { temper } from './temper';
 
 /**
  * Every creature (animal, monster or villager) thinks the same way: now and then it senses what is
@@ -75,6 +76,7 @@ function lead(ctx: SimContext, e: Creature, night: boolean): void {
     // Far from every player a brain thinks less often (rules.lod.pace); a blow or a call still wakes it at once.
     ai.think = (6 + rng.int(8)) * ctx.every(e.pos.x, e.pos.y);
     decide(sense(ctx, e, brain, night));
+    temper(ctx, e);
     tendDoors(ctx, e);
   }
   if (brain.doors && ai.shut) shutBehind(ctx, e, ai.shut);
@@ -178,7 +180,7 @@ function lead(ctx: SimContext, e: Creature, night: boolean): void {
   if (a.act) {
     const busy = ai.mode === 'idle' || ai.mode === 'goto' || ai.mode === 'wander' || ai.mode === 'graze';
     // Talk needs no hands: on the road they talk as they walk, or a party leaves its talker behind.
-    if (!busy || (a.act.stance === 'talk' && e.errand && ai.mode === 'goto')) delete a.act;
+    if ((!busy && a.act.stance !== 'blow') || (a.act.stance === 'talk' && e.errand && ai.mode === 'goto')) delete a.act;
     else {
       goal = null;
       speed = 0;

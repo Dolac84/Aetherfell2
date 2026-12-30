@@ -151,6 +151,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   runebook: { name: 'Runebook', category: 'tool', weight: 0.9, value: 45, tint: 0x6a2c22, look: { form: 'book' }, tool: 'runebook' },
   /** A ship's deed: a carpenter builds the ship to order and hands you its horn. Blow it and that ship (only that one) flies to you. */
   skyHorn: { name: 'Sky horn', category: 'tool', weight: 0.6, value: 400, tint: 0xd8c8a0, material: 'wood', look: { form: 'horn' }, calls: 'airship' },
+  /** A raider band's: its bearer sounds the charge and calls them off. In other hands it still speaks to whoever cannot see who blows it. */
+  warHorn: { name: 'War horn', category: 'tool', weight: 0.8, value: 35, tint: 0x8a5a3a, material: 'bone', look: { form: 'horn' },
+    blown: { side: 'cabal', told: { charge: 'You sound the charge.', away: 'You sound the raiders\' call to break off.', gather: 'You sound the raiders\' call to gather. Any in earshot will come.' } } },
   /** Use it facing a drop: tied at the edge it hangs to the floor below for anyone to climb; take it back from its foot. */
   rope: { name: 'Rope', category: 'tool', weight: 2.5, value: 10, tint: 0xb89a62, material: 'cloth', look: { form: 'roll' }, hangs: { thing: 'hungRope', length: 24 } },
   ...runeStones(),

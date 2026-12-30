@@ -4,6 +4,7 @@ import { bodyOf, feelingOf, isCreature, soundShare, thingDef, wornWeight } from 
 import { facingShare } from '../sight';
 import { rouse } from '../rest';
 import { overSurf } from '../surf';
+import { called } from '../rally';
 
 const heeds = new WeakMap<BrainDef, boolean>();
 const heedful = (b: BrainDef): boolean => {
@@ -31,6 +32,7 @@ function hush(ctx: SimContext, ev: SimEvent): number {
 /** How far this moment carries (m): footsteps by the walker's speed, armour and the ground underfoot. */
 function loudness(ctx: SimContext, ev: SimEvent): number {
   const S = ctx.content.rules.senses;
+  if (ev.type === 'mood') return hush(ctx, ev) * (ev.cry ? ctx.content.rules.temper.cry.loud : ctx.content.rules.temper.loud[ev.mood]);
   const m = S.loud[ev.type] ?? 0;
   if (m <= 0) return m;
   // A thrown voice is nowhere near its owner: a hush on them does not hold it in.
@@ -106,6 +108,7 @@ export function startle(ctx: SimContext): void {
         if (!kin && d <= heardReach(ctx, far, ears * ctx.content.rules.rest.ears, o.pos.x, o.pos.y, eye, ev, ez)) rouse(ctx, o, { x: ev.x, y: ev.y });
         continue;
       }
+      if (called(ctx, o, ev)) continue;
       if (brain.startle !== undefined) {
         if (!o.ai.startled && d <= brain.startle) {
           o.ai.startled = { x: ev.x, y: ev.y };

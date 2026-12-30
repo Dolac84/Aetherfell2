@@ -4,6 +4,7 @@ import type { SkillId } from './player';
 import type { ItemId, MaterialId, RuneId, SpellId, ThingId } from './defs';
 import type { SceneKind } from './scenes';
 import type { SwingDir } from './input';
+import type { HornCall, Temper } from './temper';
 import type { DamageKind } from './effects';
 import type { VolumeBrickData } from './volume';
 
@@ -102,6 +103,10 @@ export type SimEvent =
   /** Wood laid on a fire (or a dead one lit); a fire gone out for want of it. */
   | { type: 'stoked' | 'fireOut'; entity: number; x: number; y: number; z: number }
   | { type: 'growl'; entity: number; x: number; y: number; /** Calling its own kind in: the far-carrying voice (a howl). */ call?: true }
+  /** A creature's change of mind let out in its own voice (sim/ai/temper.ts), `at` whom; `cry`: raised to its mates, or answering one of theirs. */
+  | { type: 'mood'; entity: number; mood: Temper; at?: number; cry?: 'call' | 'answer'; x: number; y: number; z: number }
+  /** A war horn sounds (sim/rally.ts). */
+  | { type: 'horn'; entity: number; item: ItemId; says: HornCall; x: number; y: number; z: number }
   /** A voice thrown by magic: `source`'s own, calling out where nobody stands (`carry`: how many times as far as a plain one). */
   | { type: 'voiceThrown'; source: number; text: string; carry: number; x: number; y: number; z: number }
   | { type: 'discovered'; locationId: number; name: string; x: number; y: number }

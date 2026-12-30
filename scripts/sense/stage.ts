@@ -105,7 +105,7 @@ export function eventOf(type: string, st: Stage, o: Record<string, string>): Sim
   const base = {
     type, entity: who.id, target: who.id, source: me.id, speaker: who.id, player: me.id, a: who.id, b: me.id, by: me.id, def: who.def,
     x: spot ? Math.floor(x) : x, y: spot ? Math.floor(y) : y, z: who.z + 1, tx: x + 4, ty: y, tz: who.z + 1, to: who.z,
-    power: 0.6, strength: 0.6, force: 0.5, speed: 6, damage: 8, amount: 10, strain: 0.8, r: 0.3, vx: 0, vy: 0, vz: -4, count: 1, wind: 6, worth: 10, lost: 1,
+    power: 0.6, strength: 0.6, force: 0.5, speed: 6, damage: 8, amount: 10, strain: 0.8, r: 0.3, vx: 0, vy: 0, vz: -4, count: 1, wind: 6, worth: 10, lost: 1, mood: 'roused', says: 'charge', cry: '',
     blocked: false, parried: false, recoil: false, soft: false, open: true, clean: true, on: true, coin: true, alarm: false, barred: true, ammo: true, kind: 'cut', weapon: 'cut',
     dir: 'right', angle: 0, stage: 'full', region: 'arms', how: 'yielded', what: 'cast', act: 'take', material: 'stone', surface: 'grass', tile: 1,
     spell: 'fire', rune: 'fire', status: 'burning', skill: 'blade', level: 2, recipe: 'planks', item: 'bread', thing: who.def, text: 'Well met, traveller. The road is long.', name: 'Oldmoor', place: 0, locationId: 0, owner: 'x', craft: 0, station: 0, bell: who.id, land: null,

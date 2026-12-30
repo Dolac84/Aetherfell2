@@ -14,7 +14,7 @@ const PATIENCE = 45;
 const holds = (def: ThingDef | undefined): boolean => !!def && !def.brain && (!!def.container || (!!def.onDestroy?.loot && !def.onDestroy.effects?.length));
 const isFind = (c: Content, e: Entity): boolean => !e.dead && e.heldBy === null && !e.ride && (e.item ? e.item.id !== c.rules.currency || e.item.count > 0 : holds(thingDef(c, e.def)) && !e.container?.opened);
 /** Keys are no use to anyone once the chest is open, and silver goes in their own pockets. */
-const worthSelling = (c: Content, id: ItemId): boolean => id !== c.rules.currency && itemDef(c, id)?.category !== 'key';
+export const worthSelling = (c: Content, id: ItemId): boolean => id !== c.rules.currency && itemDef(c, id)?.category !== 'key';
 
 const keyFor = (c: Content, def: ThingDef): boolean => !!def.onDestroy?.loot && !!c.loot[def.onDestroy.loot]?.entries.some((x) => itemDef(c, x.item)?.category === 'key');
 const lootOf = (c: Content, def: ThingDef, r: Rng, deep = 0): ItemStack[] => {

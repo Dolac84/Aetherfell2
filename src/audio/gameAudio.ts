@@ -13,12 +13,13 @@ import type { Spot } from './emitters';
 import { hear } from './soundPaths';
 import { MusicEngine, STYLE_IDS } from './music';
 import type { MusicStatus, StyleId } from './music';
-import { Recent, cry, fatigue, individual, personVoice, rnd, speak, speciesVoice, speech } from './sfx';
-import type { PersonVoice, Struck } from './sfx';
+import { MOOD_CRIES, Recent, cry, moodCall, moodCry, fatigue, individual, personVoice, rnd, speak, speciesVoice, speech } from './sfx';
+import type { MoodCry, PersonVoice, Struck } from './sfx';
 import { asThing, asWall } from './struck';
 import { GROUND_Z } from '../types/matter';
 import type { SpokenLine, SpokenMarks, Utterance, VoiceProfile } from './sfx';
 import { bodySounds } from './bodySounds';
+import { warnSounds } from './warnSounds';
 import { worldSounds } from './worldSounds';
 import { WingSounds } from './wingSounds';
 import { BeatSounds } from './beatSounds';
@@ -310,18 +311,22 @@ export class GameAudio {
     return ent && sp ? personVoice(sp.voice, ent.id) : null;
   }
 
-  /** A cry or call in the entity's own voice: a person's speaking voice, else its creature voice. */
-  say(ent: Entity | undefined, what: Utterance | VoicedBeat, level: number, maxD = 60): void {
+  /** A cry or call in the entity's own voice: a person's speaking voice, else its creature voice; `secs` a drawn breath lasts, `after` seconds from now. */
+  say(ent: Entity | undefined, what: Utterance | VoicedBeat | MoodCry, level: number, maxD = 60, prio = 1.4, secs?: number, after = 0): void {
     const e = this.e;
     const pv = this.personOf(ent);
     const v = pv ? null : this.voiceOf(ent);
     if (!e || !ent || (!pv && !v)) return;
-    const out = this.at(ent.pos.x, ent.pos.y, maxD, ent.z, 1.4);
+    const out = this.at(ent.pos.x, ent.pos.y, maxD, ent.z, prio, ent);
     if (!out) return;
     const n = this.recent.hit(`${what}:${ent.def}`, e.now, 0.8);
     const heat = this.music?.mood.current.combat ?? 0;
-    const t = e.now + rnd(0, 0.04);
-    if (pv) cry(e, out, t, pv, what === 'attack' ? 'effort' : what, level * fatigue(n), heat);
+    const t = e.now + after + rnd(0, 0.04);
+    const mood = MOOD_CRIES.find((m) => m === what);
+    if (mood) {
+      if (pv) moodCry(e, out, t, pv, mood, level * fatigue(n), heat, secs);
+      else if (v) moodCall(e, out, t, v, mood, level * fatigue(n), heat, secs);
+    } else if (pv) cry(e, out, t, pv, what === 'attack' ? 'effort' : (what as Exclude<typeof what, MoodCry | 'attack'>), level * fatigue(n), heat);
     else if (v && (what === 'call' || what === 'growl' || what === 'hurt' || what === 'death' || what === 'attack')) speak(e, out, t, v, what, level * fatigue(n), heat);
   }
 
@@ -379,9 +384,9 @@ export class GameAudio {
     } catch {
       // Music must never break sound effects.
     }
-    const maker = ev.type === 'footstep' || ev.type === 'swing' || ev.type === 'hit' || ev.type === 'death' || ev.type === 'land' || ev.type === 'jump' ? state.entities.get('entity' in ev ? ev.entity : ev.target) : undefined;
+    const maker = ev.type === 'footstep' || ev.type === 'swing' || ev.type === 'charge' || ev.type === 'mood' || ev.type === 'hit' || ev.type === 'death' || ev.type === 'land' || ev.type === 'jump' ? state.entities.get('entity' in ev ? ev.entity : ev.target) : undefined;
     this.dim = maker ? soundShare(CONTENT, maker.status, 'quiet') : 1;
-    if (!bodySounds(this, ev, state, localId)) worldSounds(this, ev, state, localId);
+    if (!warnSounds(this, ev, state, localId) && !bodySounds(this, ev, state, localId)) worldSounds(this, ev, state, localId);
     this.dim = 1;
     this.crafts.onEvent(this, ev);
     this.hulls.onEvent(this, ev);

@@ -11,6 +11,9 @@ import { givenName } from '../kin';
 import { noticed } from './notice';
 import { act } from '../acting';
 
+/** Ticks a cry at a foe lasts. */
+const CRYING = 18;
+
 /**
  * One generic system for every talker (a thing with `speech.barks`): the moment word ('hurt', 'do.flee', 'go.home',
  * 'fire'...) picks a line from its bark set (content/barks*.ts) and it is said as an ordinary 'say' (a bubble over the
@@ -152,6 +155,8 @@ export const barkSystem: SimSystem = (ctx: SimContext) => {
   const A = content.rules.senses.alarm;
   for (const e of ctx.query.lively()) {
     if ((state.tick + e.id) % 20 !== 0 || e.dead || !isCreature(e) || !barksOf(content, e) || !near(e.pos.x, e.pos.y, R.heard)) continue;
+    // A cry has the mouth: words come after it.
+    if (e.ai.temper?.due || state.tick - (e.ai.cry ?? -1e9) < CRYING) continue;
     if (e.ai.asleep) {
       say(e, 'asleep');
       continue;

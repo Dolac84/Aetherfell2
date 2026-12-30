@@ -33,6 +33,7 @@ export * from './groups';
 export * from './scores';
 export * from './comings';
 export * from './stances';
+export * from './temper';
 export * from './scenes';
 export * from './places';
 export * from './hearts';

@@ -81,6 +81,13 @@ function heard(ctx: SimContext, bookOf: (place: number) => PlaceBook | undefined
       if (call) call.n = (call.n ?? A.ring.strokes) - 1;
       // Rung with nothing wrong: someone comes to see why.
       if (!turnOut(ctx, l, ev)) raise('look', Math.floor(ev.x), Math.floor(ev.y), ev.z);
+    } else if (ev.type === 'horn' && ev.says === 'charge') {
+      // A raiders' horn over the fields is as good as the bell.
+      const far = content.rules.senses.loud.horn ?? 0;
+      for (const [id] of booksHere(state, content)) {
+        const l = state.locations[id];
+        if (l && Math.hypot(l.pos.x - ev.x, l.pos.y - ev.y) < l.radius + far) turnOut(ctx, l, l.pos);
+      }
     } else if (ev.type === 'tileBroken') {
       // A crop cut where it will not grow back by itself (reaped wheat) is sown again; ground dug stays ground; what grows back by itself (mown grass) is nobody's loss; anything else broken is looked into.
       const was = content.tiles[ev.tile];

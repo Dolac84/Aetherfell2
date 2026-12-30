@@ -3,7 +3,7 @@ import { check, failures, find, run, visit, world } from './siteKit';
 import { CONTENT, thingDef } from '../src/content';
 import { arrive, newGroup } from '../src/sim/groupClock';
 import { clearSpot } from '../src/sim/craft/skyLive';
-import { fallThere, pickedOver } from '../src/sim/delving';
+import { fallThere, pickedOver, worthSelling } from '../src/sim/delving';
 import { makeRng } from '../src/sim/rng';
 import { bagOf, ungraded, type CraftDef, type Entity, type Group, type Location, type SimContext } from '../src/types';
 
@@ -119,8 +119,10 @@ if (a && b && town) {
     w.me.pos.y = r.cy + 12;
     w.me.z = w.me.prevZ = w.sim.tiles.ground(w.me.pos.x, w.me.pos.y) + 2;
     let ashore = 0;
+    // (Some urns hold nothing but coin and keys, which nobody ships home to sell.)
+    const wares = (): boolean => [...s2.entities.values()].some((e) => e.crew && e.ai?.finds?.some((id) => worthSelling(CONTENT, id)));
     let t = 0;
-    for (; t < 20 * 200 && left().length > before - 2; t++) {
+    for (; t < 20 * 200 && (left().length > before - 2 || !wares()); t++) {
       run(w.sim, 1);
       if (t % 20 === 0) ashore = Math.max(ashore, [...s2.entities.values()].filter((e) => e.crew && e.ai?.seek && e.aboard === undefined).length);
     }

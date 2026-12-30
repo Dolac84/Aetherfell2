@@ -1,3 +1,4 @@
+import { blow, blowTaken } from '../rally';
 import { askWhere, leftBehind } from '../wayfaring';
 import type { Entity, ItemDef, ItemId, PlayerData, SimContext, SimSystem, SkillId } from '../../types';
 import { hangRope } from './ropes';
@@ -223,7 +224,14 @@ function useItem(ctx: SimContext, e: Entity, p: PlayerData, wanted: ItemId): voi
     hangRope(ctx, e, id, def.hangs);
     return;
   }
+  if (def.blown) {
+    handle(ctx, e, 'blow', { x: e.pos.x, y: e.pos.y, z: e.z + 1.5 }, { item: id });
+    blowTaken(ctx, e, id);
+    return;
+  }
   if (def.calls) {
+    handle(ctx, e, 'blow', { x: e.pos.x, y: e.pos.y, z: e.z + 1.5 }, { item: id });
+    blow(ctx, e, id);
     ctx.state.queues.calls.push({ thing: def.calls, x: e.pos.x, y: e.pos.y, by: e.id, horn: id });
     ctx.emit({ type: 'call', entity: e.id, x: e.pos.x, y: e.pos.y });
     ctx.emit({ type: 'notice', player: e.id, text: `You blow the ${def.name.toLowerCase()}.` });

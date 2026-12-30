@@ -48,7 +48,7 @@ export function makeContext(h: ContextHost): SimContext {
     every: (x, y) => h.watchers.every(x, y),
     emit: (e) => {
       // Silenced, nobody says or growls anything, whatever moved them to.
-      const mouth = e.type === 'say' ? e.speaker : e.type === 'growl' ? e.entity : undefined;
+      const mouth = e.type === 'say' ? e.speaker : e.type === 'growl' || e.type === 'mood' ? e.entity : undefined;
       if (mouth !== undefined && isMute(CONTENT, state.entities.get(mouth)?.status ?? {})) return;
       h.events().push(e);
     },

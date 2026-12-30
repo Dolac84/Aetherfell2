@@ -83,6 +83,13 @@ function scenes(where: string, z?: number): void {
 
   // Looked straight at.
   stage(z);
+  // (From where no swell of the ground is in the way.)
+  const clear = (): boolean => [-0.3, 0, 0.3].every((o) => ctx.matter.clearLine(me.pos.x, me.pos.y, me.z + 1.4, me.pos.x + 9 + o, me.pos.y + o, (z ?? sim.tiles.ground(me.pos.x + 9, me.pos.y)) + 0.2));
+  for (let i = 0; i < 40 && z === undefined && !clear(); i++) {
+    me.pos.y += 1;
+    me.z = me.prevZ = sim.tiles.ground(me.pos.x, me.pos.y);
+  }
+  check(`${where}: a spot in plain view`, clear());
   const b = lying(9, 0);
   const before = b.scores?.[0] ? heatOf(ctx, b, b.scores[0]) : 0;
   for (let i = 0; i < 60 && b.ai?.lurk; i++) {

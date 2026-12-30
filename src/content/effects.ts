@@ -161,6 +161,10 @@ export const EVENT_PUFFS: readonly EventPuffDef[] = [
   // Somebody plants their feet to speak: the dust goes out from round them.
   { on: 'scene', burst: 'sceneGust', z: 0.08, spread: 0.7, tall: 0.1 },
   { on: 'growl', burst: 'hotBreath', z: 0.7, hand: 0.6 },
+  { on: 'mood', burst: 'hotBreath', z: 0, where: { mood: 'roused' }, count: 1.6 },
+  { on: 'mood', burst: 'hotBreath', z: 0, where: { mood: 'afraid' }, count: 0.6 },
+  { on: 'mood', burst: 'hotBreath', z: 0, where: { mood: 'lost' }, count: 0.6 },
+  { on: 'horn', burst: 'hotBreath', z: 0, count: 5, speed: 2.2, spread: 0.35, tall: 0.2 },
   // Things worked
   { on: 'tied', burst: 'clothShred', z: 0.9, count: 0.3, spread: 0.3 },
   { on: 'drum', burst: 'bellShiver', z: 1.2, count: 0.5, spread: 0.4 },

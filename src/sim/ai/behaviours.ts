@@ -260,7 +260,7 @@ export const BEHAVIOURS: { [K in BehaviourKind]: Behaviour<K> } = {
     const { me, ctx } = s;
     const h = me.ai.heard;
     // Someone sent on a job, out on an errand, marching with a band or at a ship's post keeps to it (shot at, all but the crew leave it).
-    if (!h || me.crew || (me.ai.routed !== undefined && !me.ai.shaken) || (!h.hurt && (me.ai.tend || me.ai.arrest || me.errand || me.ai.band !== undefined))) return false;
+    if (!h || me.crew || (me.ai.routed !== undefined && !me.ai.shaken) || (!h.hurt && (me.ai.tend || me.ai.arrest || me.errand || (me.ai.band !== undefined && !h.called)))) return false;
     // Got there (or gave up): whatever it was is in sight now, or nothing was.
     if (ctx.state.tick - h.at > b.ticks || Math.hypot(h.x - me.pos.x, h.y - me.pos.y) < 2.5) {
       delete me.ai.heard;

@@ -27,6 +27,8 @@ function casting(spell: SpellDef, phase: 'gather' | 'loose', u: number): NonNull
   const { hand } = castManner(CONTENT, spell);
   return { form: spell.delivery.type, phase, big: hand.size > BIG_FROM, u: phase === 'gather' ? castProgress(hand, u) : u };
 }
+/** Ticks a cry at a foe shows on a body. */
+const SHOUT = 16;
 /** Metres from the fitting it keeps within which a body standing still is at it (keepers stand a little behind). */
 const AT_FITTING = 1.8;
 
@@ -69,6 +71,7 @@ export function bodyCues(e: Entity, world: CueWorld | undefined, offGround: numb
   if (e.npc && CONTENT.roles[e.npc.role]?.old) cues.add('aged');
   if (e.bond?.stage === 'cowed') cues.add('cowed');
   else if (e.bond && e.bond.stage !== 'sworn') cues.add('doubting');
+  if (e.ai?.cry !== undefined && world?.tick !== undefined && world.tick - e.ai.cry < SHOUT) cues.add('shouting');
   if (sidestep) cues.add('sidestep');
   if (limps(CONTENT, e.status)) cues.add('lame');
   if ((e.status[CONTENT.rules.wind.status] ?? 0) > 0) cues.add('winded');

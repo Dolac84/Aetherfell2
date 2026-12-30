@@ -177,6 +177,8 @@
   New sounds: pass `a.thing(o)`, `a.wall(...)`, `asItem(id)`, never a bare class. `gait.ts`: a walker's own manner, load, iron shoes, bad leg.
   Different stuff should differ more (measured spectrum) than two takes of the same.
 - `voices.ts`: a kind's `manner` (how many cries, where they bend, how they waver) comes from its name, so its cry of pain is its own. A swimmer with no `voice` is heard by its jaws and the water (`thrash`).
+- Warnings (`warnSounds.ts`): moods, horns, swings and wind-ups. `menace()` makes a threat louder when it is set on you, more so behind you, and lets it win when channels run short. A blow is a breath
+  drawn as it is wound up, then the whoosh timed to pass as it lands (`swing`'s `lands`). Voices: `sfx/moodVoices.ts` (any creature, from its own growl and breath); horns: `sfx/horns.ts`; blows on flesh, blades sliding, falls: `sfx/blows.ts`.
 - Levels, loudest 400 ms at the ear, measured offline: steps -48 to -55 LUFS, handling and small acts -42 to -50, blows and doors at 3 m -35 to -46,
   a spell in flight at 5 m about -40, its cast about -30. A new sound belongs beside its like.
 

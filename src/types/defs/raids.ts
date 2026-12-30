@@ -1,5 +1,5 @@
 // Raids as data: bands that waylay travellers on the roads, or fall on a settlement to fight, rob and burn.
-import type { SiteId, ThingId } from './ids';
+import type { ItemId, SiteId, ThingId } from './ids';
 
 /**
  * A kind of raid (content/raids.ts, run by sim/world/raids.ts). A band of `band` gathers out of sight, `from` metres off,
@@ -28,6 +28,8 @@ export interface RaidDef {
   minutes: number;
   /** Starts only while no more than this many of the band's kind are already within 120 m. */
   crowd: number;
+  /** One of them bears this and blows it as they come. */
+  horn?: ItemId;
   /** What the journal says as it begins: {place} is the place's name. */
   word?: string;
 }

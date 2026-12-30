@@ -29,10 +29,16 @@ if (v) {
   let hurt = 0;
   let robbed = 0;
   let lit = 0;
+  let blown = 0;
+  const bearer = band().find((e) => e.actor?.inventory.some((i) => i.id === 'warHorn'));
+  check('one of them bears the band\'s horn', !!bearer?.ai?.raid?.horn);
   for (let t = 0; t < 20 * 90; t++) {
     // (No ship's crew: one landing near draws the band into a chase of its own, a raid on another day.)
     for (const e of [...sim.state.entities.values()]) if (e.crew) sim.state.entities.delete(e.id);
-    for (const ev of sim.step()) if (ev.type === 'ignited') lit++;
+    for (const ev of sim.step()) {
+      if (ev.type === 'ignited') lit++;
+      if (ev.type === 'horn' && ev.says === 'charge') blown++;
+    }
     for (const e of band()) closest = Math.min(closest, Math.hypot(e.pos.x - v.cx, e.pos.y - v.cy));
     // Wary: someone steps aside, runs or stands up to them.
     if (t % 20 === 0) {
@@ -50,6 +56,7 @@ if (v) {
   check('the band makes into the village (each for a store or a home)', closest < v.radius, `from ${startD.toFixed(0)} m to ${closest.toFixed(0)} m off its middle`);
   check('they fall on its folk', hurt > 0, `${hurt} folk hurt or killed`);
   // Its folk put fires out (sim/places/aftermath.ts), so count what was lit as well as what still burns.
+  check('their horn sounds as they come', blown > 0);
   check('and set things alight', burning > 0 || lit > 0, `${lit} lit, ${burning} cells burning or sooted now`);
   console.log(`robbed: ${robbed} things in the band's bags`);
   // Time up: the survivors make off the way they came.

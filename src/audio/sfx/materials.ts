@@ -216,11 +216,14 @@ export interface SwingOpts {
   worn?: number;
   /** 0 a round haft .. 1 a thin edge that sings. */
   edge?: number;
+  /** Seconds until the blow lands: it goes by the ear just then. */
+  lands?: number;
 }
 
 /** The whoosh of a blow through the air: pitch climbs as it comes at the ear and falls as it passes; heavy weapons push a low rush of air. */
 export function swing(e: AudioEngine, out: AudioNode, t: number, o: SwingOpts): void {
   const dur = clamp((0.1 + o.reach * 0.07) / Math.max(0.4, o.speed), 0.1, 0.45) * jit(1, 0.12);
+  t += Math.max(0, (o.lands ?? 0) - dur * 0.55);
   const own = (slot: number, by: number): number => (o.own === undefined ? 1 : 1 + by * stable(o.own, slot));
   const f = 400 * clamp(o.speed, 0.5, 1.6) * jit(1, 0.12) * own(0, 0.24);
   const peak = f * rnd(2.5, 3.5) * own(1, 0.25);

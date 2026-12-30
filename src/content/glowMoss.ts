@@ -53,6 +53,7 @@ export const GLOW_MOSS = {
     { from: 'voiceThrown', power: 2 },
     { from: 'growl', power: 1.8 },
     { from: 'rung', power: 3 },
+    { from: 'horn', power: 3 },
     { from: 'tune', power: 0.8 },
     { from: 'doorToggled', power: 1.2, tile: true },
     { from: 'ignited', power: 1.4, tile: true },

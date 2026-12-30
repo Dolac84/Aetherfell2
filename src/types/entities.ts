@@ -2,6 +2,7 @@
 import type { SceneKind } from './scenes';
 import type { Score } from './scores';
 import type { Bond } from './stances';
+import type { HornCall, TemperState } from './temper';
 import type { Vec2 } from './math';
 import type { ItemStack } from './items';
 import type { SwingDir, ThrowAim } from './input';
@@ -118,8 +119,8 @@ export interface ActorData {
   using?: { item: ItemId; t: number; hp: number; /** The place picked for it to lead to (ItemDef `picks`). */ to?: { realm: string; x: number; y: number } };
   /** Playing the instrument in its hand (ItemDef `plays`; sim/social/tunes.ts). */
   playing?: true;
-  /** What it is briefly at with its hands and voice (sim/acting.ts): a posture row's `stance`, begun at `since`, held where it stands until `until`; `of` the stuff it works. */
-  act?: { stance: string; since: number; until: number; of?: MaterialId };
+  /** What it is briefly at with its hands and voice (sim/acting.ts): a posture row's `stance`, begun at `since`, held where it stands until `until`; `of` the stuff it works, `item` what it holds for it in place of its weapon; `says`: the call a horn at the lips is about to sound. */
+  act?: { stance: string; since: number; until: number; of?: MaterialId; item?: ItemId; says?: HornCall };
   /** The big thing (crate, pot, barrel) carried in both hands, if any. Players and creatures alike. */
   holding: number | null;
   /** The cart (entity id) hitched behind, if any. */
@@ -174,8 +175,8 @@ export interface AiData {
   held?: Vec2;
   /** A spot close by that it was held fast trying to reach (inside a wall, past a shut door): it waits near it instead of pushing at it again until tick `until`. */
   balk?: { x: number; y: number; until: number };
-  /** On a raid (content/raids.ts): until tick `until` it makes for its mark (`prey`, the traveller it waylays, else its home), then off to `off`; `fire` is what it means to set alight; with `take` it is here for the goods and leaves the street to the others. */
-  raid?: { until: number; off: Vec2; prey?: number; fire?: { x: number; y: number; z: number }; robbed?: number; kick?: number; take?: boolean };
+  /** On a raid (content/raids.ts): until tick `until` it makes for its mark (`prey`, the traveller it waylays, else its home), then off to `off`; `fire` is what it means to set alight; with `take` it is here for the goods and leaves the street to the others; `horn`: it bears the band's, `of` how many they set out, `blew` the last call. */
+  raid?: { horn?: { of: number; blew?: HornCall }; until: number; off: Vec2; prey?: number; fire?: { x: number; y: number; z: number }; robbed?: number; kick?: number; take?: boolean };
   /** Stolen goods on its back (also in its bag), seen as a sack: let fall when it gives up, or is run down badly hurt (sim/captives.ts). */
   swag?: ItemStack[];
   /** Hands tied, on a rope: held by `by` (whoever leads it, or the post it is tied to: `held`, till tick `until`). `loose`: since when the rope's end trailed. `band`: whose it was. */
@@ -275,8 +276,11 @@ export interface AiData {
   perch?: number;
   /** Where a loud noise or a fleeing flockmate made it jump (read by `spook`). */
   startled?: Vec2;
-  /** A noise it heard but could not see the cause of, and the tick it heard it (read by `heed`); `hurt` when it, or one of its band, was hurt from there. */
-  heard?: { x: number; y: number; at: number; hurt?: boolean };
+  /** A noise it heard but could not see the cause of, and the tick it heard it (read by `heed`); `hurt` when it, or one of its band, was hurt from there, `called` when its own side cried out or blew for it. */
+  heard?: { x: number; y: number; at: number; hurt?: boolean; called?: boolean };
+  /** What it last let out of its state of mind (sim/ai/temper.ts), and the tick it began its last cry at a foe. */
+  temper?: TemperState;
+  cry?: number;
   /** Who it has seen lately, by id: the tick it last saw them. Someone it knows is there it keeps track of all round (`rules.senses.keep`), not only ahead. */
   aware?: Record<number, number>;
   /** The print it walks to on a trail it follows (behaviour `track`): whose (`by`), left when (`print`), since when it has walked it (`at`). */

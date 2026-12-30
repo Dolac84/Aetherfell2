@@ -187,6 +187,8 @@ for (const raised of [false, true]) {
     const dropped = [...s.entities.values()].filter((e) => !e.actor && e.item !== undefined).length;
     check(`many beaten raiders give up (${where})`, gave >= 7 && down.length > 0, `${gave} of 24`);
     check(`those who give up kneel and throw their weapons down (${where})`, down.every((r) => r.actor?.crouch && r.actor.weapon === null) && dropped > 0, `${dropped} things on the ground`);
+    // (Those still up go first: in a brawl a blow meant for one of them can land on a kneeler.)
+    for (const r of quit) if (!r.ai?.yielded) s.entities.delete(r.id);
     const g = spawn('guard', me.pos.x + 4, me.pos.y, at);
     run(sim, 60);
     check(`a guard leaves the ones who gave up be (${where})`, down.every((r) => !r.dead && g.ai?.target !== r.id));

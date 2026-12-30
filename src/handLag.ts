@@ -3,7 +3,7 @@ import type { SimEvent } from './types';
 import { HAND_DEEDS } from './content/handDeeds';
 import { reachOf, workOf } from './content/handTime';
 
-const WAITS: ReadonlySet<SimEvent['type']> = new Set(['pickup', 'containerOpened', 'storeOpened', 'doorToggled', 'doorJammed', 'switched', 'latch', 'unlocked', 'locked', 'rung', 'stoked', 'laid', 'tileBroken']);
+const WAITS: ReadonlySet<SimEvent['type']> = new Set(['pickup', 'containerOpened', 'storeOpened', 'doorToggled', 'doorJammed', 'switched', 'latch', 'unlocked', 'locked', 'rung', 'stoked', 'laid', 'tileBroken', 'call']);
 /** How near the hand's hold a happening must be to be its doing (m), how long after it still counts, and how long a deed may wait for the one before (s). */
 const NEAR = 1.6;
 const KEPT = 0.12;

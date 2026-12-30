@@ -150,7 +150,7 @@ function soilOf(e: Entity): Record<string, number> | null {
 export function outfitted(id: ArtId, def: ArtDef, e: Entity): Outfitted | null {
   let can = wearable.get(def);
   if (can === undefined) wearable.set(def, (can = def.parts.some((p) => p.wear)));
-  const held = e.actor?.weapon ?? null;
+  const held = e.actor?.act?.item ?? e.actor?.weapon ?? null;
   const flip = isMirrored(e);
   const lost = e.severed && Object.keys(e.severed).length ? e.severed : null;
   const cut = lost && flip ? mirrorLost(lost) : lost;

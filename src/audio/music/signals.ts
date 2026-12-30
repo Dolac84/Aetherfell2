@@ -129,6 +129,8 @@ export const EVENT_IMPULSES: ImpulseTable = {
     return near(ev.x, ev.y, 20) ? { combat: 0.2 } : null;
   },
   swing: (ev, me, near) => (ev.entity !== me && near(ev.x, ev.y, 10) ? { combat: 0.12 } : null),
+  mood: (ev, me, near) => (ev.mood === 'roused' && near(ev.x, ev.y, ev.cry ? 60 : 25) ? { danger: 0.3, threat: ev.cry || ev.at === me ? 0.55 : 0.3 } : (ev.mood === 'wary' || ev.mood === 'hail') && near(ev.x, ev.y, 20) ? { threat: 0.15 } : null),
+  horn: (ev, _me, near) => (near(ev.x, ev.y, 120) ? (ev.says === 'away' ? { threat: 0.2 } : { threat: 0.8, storm: 0.25 }) : null),
   growl: (ev, _me, near) => (near(ev.x, ev.y, 30) ? { danger: 0.25, threat: 0.3 } : null),
   spellBurst: (ev, _me, near) => (near(ev.x, ev.y, 25) ? { combat: 0.15 } : null),
   trapSprung: (ev, _me, near) => (near(ev.x, ev.y, 20) ? { combat: 0.25, danger: 0.2 } : null),

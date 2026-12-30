@@ -82,6 +82,8 @@
 - Hurt limbs (`limb.hurt`: from what share, which status; `feelLimbs` each second): head dazed (`sight`), arms shaky (`sway`), legs limping (`limps`, slow). `StatusDef` carries
   these for any status; sight, aim, swing speed, gait and the camera read them through `content/helpers.ts`. Limbs knit by themselves slowly (`sever.knit`), faster with the `knit`
   effect (rest, bandage, draught). The HUD's body figure is `render/ui/bodyFigure.ts`. A second draught while one works (`status.again`) turns the stomach.
+- Moods aloud (`sim/ai/temper.ts`, numbers `content/temper.ts`, event `mood`): wary, hailing a mark, roused, lost, afraid, let out a breath after the mind turns (stun or silence it first and nobody hears). The first of several who
+  talk raises a war cry; `sim/rally.ts` brings mates to it and has fighters answer. War horns too (`ItemDef.blown`, `RaidDef.horn`): a bearer blows the charge and the call-off, villages turn out at it, and a taken horn works in your hands. Check: `warnSmoke`.
 - Charges (behaviour `charge`, `sim/ai/charging.ts`, check `chargeSmoke`): warn (posture, growl), then run straight; step aside, hold a guard toward it, back off, or let it hit a wall. Heavy bodies shrug off light stuns
   (`combat.poise`). Packs ring their prey first (`hunt.pack`, `ringed`).
 - Fight length: health is high (people 170) and limb `share`s small (arms .08), so limbs usually go first

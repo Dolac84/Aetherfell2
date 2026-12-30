@@ -3,6 +3,7 @@ import { CONTENT, thingDef } from '../../src/content';
 import { GameAudio } from '../../src/audio/gameAudio';
 import { MiniMap } from '../../src/render/miniMap';
 import { AMBIENT_SOUNDS } from '../../src/audio/ambientSounds';
+import { MOOD_CRIES } from '../../src/audio/sfx';
 import { playPart } from '../../src/audio/sfx/part';
 import { type Ask, eventOf, flatWorld, stage } from './stage';
 
@@ -17,7 +18,7 @@ let timers: { at: number; run: () => void }[] = [];
 performance.now = () => clock * 1000;
 (window as unknown as { setTimeout: (f: () => void, ms?: number) => number }).setTimeout = (f, ms = 0) => timers.push({ at: clock + ms / 1000, run: f });
 
-const VOICES = ['call', 'growl', 'hurt', 'death', 'attack'];
+const VOICES = [...MOOD_CRIES, 'call', 'growl', 'hurt', 'death', 'attack'];
 type Hidden = { heard: number; ambience: { update(): void } | null };
 /** An event's name; `voice` who= what=; an ambient sound's name; `music` style=; `world` = everything heard standing there. */
 async function play(ask: Ask, events: readonly string[], secs: number, take: number): Promise<string> {

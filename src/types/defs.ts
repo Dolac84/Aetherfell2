@@ -54,6 +54,7 @@ export type { SwingFeel, Handling, HandlingDef, HandlingTune } from './defs/hand
 export type { LinkedDoorDef, ScatterDef, UnderRoomDef, UnderBiomeDef } from './defs/under';
 export type { ReactionDef, SwingDef, RulesDef, TouchDef, HudTheme, DayRules, CurrentRules, SwellRules, SurfRules } from './defs/rules';
 export type { CraftGroupDef, CraftMakes } from './defs/recipes';
+export type { BlownDef, TemperRules } from './defs/temper';
 export type { AlarmCue, HerdRules, PaceRules, SenseRules } from './defs/senseRules';
 export type { YieldDef, RecipeDef, RecipeTake, HitchDef, GatherRules, CarryRules, CraftRules } from './defs/recipes';
 export type { NeedId, NeedPlace, NeedDef, ErrandDef, ErrandStage, Errand, LifeRules, TravelRules } from './defs/needs';
