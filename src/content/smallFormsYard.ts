@@ -6,6 +6,7 @@ export const YARD_FORMS: Record<ArtId, ArtDef> = {
   /** A grave by a town: a long mound of turned earth, a wooden marker or a small headstone at its head, flowers on some. */
   grave: {
     ppm: 16,
+    still: true,
     colors: { earth: ['#5a4632', '#4e3c2a', '#614a34'], wood: ['@plank'], stone: STONE_GREY, flower: ['#d8c060', '#c87890', '#e8e0d0'] },
     features: { stone: 0.45, flowers: 0.4 },
     variants: 6,
@@ -46,9 +47,10 @@ export const YARD_FORMS: Record<ArtId, ArtDef> = {
   /** A haystack, round and thatched, with a peaked top. */
   haystack: {
     ppm: 12,
+    still: true,
     colors: { hay: ['@hay'], old: ['#8a7a4a', '#7a6c44'], wood: ['@plank'], rope: ['#9a865a'] },
     features: { pole: 0.5, tied: 0.4, weathered: 0.35 },
-    views: 1,
+    views: 8,
     variants: 6,
     vary: 0.12,
     build: { tall: [0.85, 1.2], wide: [0.85, 1.1] },
@@ -64,6 +66,7 @@ export const YARD_FORMS: Record<ArtId, ArtDef> = {
   /** Split logs stacked side by side. */
   woodpile: {
     ppm: 14,
+    still: true,
     colors: { bark: BARK_BROWN, cut: ['#b89a6c', '#a88a5c'], wood: ['@plank'], iron: ['@iron'] },
     features: { stakes: 0.5, covered: 0.3, block: 0.35 },
     variants: 6,
@@ -97,6 +100,7 @@ export const YARD_FORMS: Record<ArtId, ArtDef> = {
    */
   well: {
     ppm: 16,
+    still: true,
     colors: { stone: STONE_GREY, cap: ['#8a8680', '#7a766e', '#96928a'], wood: ['@plank'], roof: ['#6a4a34', '#7a3e2e', '#5e5a52', '#4a3a2c'], thatch: ['@hay'], rope: ['#b09a6a', '#9a865a'], iron: ['@iron'], moss: ['@moss'] },
     features: { roof: 0.75, thatched: 0.35, hung: 0.5, moss: 0.4 },
     variants: 4,
