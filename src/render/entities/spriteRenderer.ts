@@ -10,6 +10,7 @@ import type { Still } from '../raycaster/stillness';
 import { floraYear } from '../raycaster/floraYear';
 import { CullFade, type CullKey } from './cullFade';
 import { castReach } from '../gpu/gpuCasters';
+import { lyingItem } from './itemLying';
 import { itemSprite, missingSprite } from './sprites';
 import type { Sprite } from './sprites';
 import { flightStrip } from './flightStrip';
@@ -313,19 +314,19 @@ export class SpriteRenderer {
     let sink = 0;
     let colours: Uint32Array | null = null;
     let still: Still | null = null;
-    const artId = def.sprite === null ? undefined : stateArt(def, e, def.sprite, this.spun(state, e, def, time));
-    const art = artId !== undefined ? CONTENT.art[artId] : undefined;
+    const lying = (e.item && def.sprite === 'item' && lyingItem(e.item.id)) || undefined;
+    const artId = lying ? lying.key : def.sprite === null ? undefined : stateArt(def, e, def.sprite, this.spun(state, e, def, time));
+    const art = lying ? lying.def : artId !== undefined ? CONTENT.art[artId] : undefined;
     if (art && artId !== undefined) {
       artPaintNear(d);
-      const c = this.art.pick(e, artId, art, p, time, world);
+      const c = this.art.pick(e, artId, art, p, time, world, lying);
       s = c.sprite;
       scale = c.scale * grownBy(CONTENT, state.tick, e);
       colours = c.colours;
       still = c.still ?? null;
     } else {
       s = this.spriteFor(e);
-      // Face the way it moves, as seen from where the camera stands. Items never turn: each has
-      // exactly one picture (its edge stays on the left).
+      // Face the way it moves, as seen from where the camera stands.
       const { rx, ry } = sideFrom(p, e.pos.x, e.pos.y);
       const vr = e.vel.x * rx + e.vel.y * ry;
       facing = !e.item && (Math.abs(vr) > 0.1 ? vr < 0 : Math.cos(e.angle) * rx + Math.sin(e.angle) * ry < 0);
@@ -429,7 +430,7 @@ export class SpriteRenderer {
     return Math.floor(s.turn);
   }
 
-  /** Loose items (painted from their definitions), or the missing-picture checks for an unknown sprite name. */
+  /** The missing-picture checks for an unknown item or sprite name. */
   private spriteFor(e: Entity): Sprite | null {
     const name = thingDef(CONTENT, e.def).sprite;
     if (name === null) return null;

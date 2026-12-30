@@ -5,7 +5,7 @@ import { CONTENT, isFloored, looseTime, motionOf, thingDef } from '../../content
 import { rhash } from '../color';
 import { sideFrom, type Projection } from '../raycaster/camera';
 import { lowLean, viewBand } from './bodyPaint';
-import { ArtBank, BODY_STEPS, MOVE_FRAMES, artVariants, NOT_YET, assemble, poseFrames, variantSeed, type Pose } from './assembler';
+import { ArtBank, type Assembled, BODY_STEPS, MOVE_FRAMES, artVariants, NOT_YET, assemble, poseFrames, variantSeed, type Pose } from './assembler';
 import { liesFlat, movingLegFrames } from './posing';
 import { airFor, bodyCues, postureFor, postureFrame, type CueWorld } from './bodyCues';
 import { artColours, artFeatures } from './artGrow';
@@ -232,8 +232,8 @@ export class ArtSprites {
     if (bed) bed.lainIn = time + LIE_DOWN;
   }
 
-  /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). */
-  pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld): Picked {
+  /** Its picture seen by camera `p`, or turned to side `p.dir` (a portrait, like the paperdoll's). `made`: built already (an item, itemLying.ts). */
+  pick(e: Entity, id: ArtId, bare: ArtDef, p: Projection | { dir: number }, time: number, world?: CueWorld, made?: Assembled): Picked {
     let tr = this.tracked.get(e.id);
     if (tr?.held && time < tr.until && time >= tr.last && tr.bare === bare && !e.actor?.swing && !e.actor?.charge && 'cam' in p && (e.pos.x - p.cam.x) ** 2 + (e.pos.y - p.cam.y) ** 2 > FINE_NEAR * FINE_NEAR) return tr.held;
     // What it wears and holds is drawn on it (gearArt.ts); the individual underneath stays the same.
@@ -267,7 +267,7 @@ export class ArtSprites {
         def,
         variant,
         key: `${dn.outfitId ?? id}|${variant}|${features.join(',')}${look ? `|${look.tall},${look.wide}` : ''}`,
-        colours: artColours(def, e.id * 31 + 7, dress),
+        colours: made?.colours ?? artColours(def, e.id * 31 + 7, dress),
         scale: 1 + (rhash(e.id, 3, 55) - 0.5) * 2 * (def.vary ?? 0),
         phase: rhash(e.id, 4, 55),
         walked: 0,
@@ -295,7 +295,7 @@ export class ArtSprites {
         const old = [...this.banks].sort((a, b) => a[1].used - b[1].used);
         for (let i = 0; i < BANKS / 4; i++) this.banks.delete(old[i]?.[0] ?? '');
       }
-      const asm = assemble(id, def, tr.variant, dress);
+      const asm = made ?? assemble(id, def, tr.variant, dress);
       held = { bank: new ArtBank(this.detail === 1 ? asm : { ...asm, ppm: asm.ppm * this.detail }, 1, itemCard, !thingDef(CONTENT, e.def).craft, this.scene, this.scene), used: time };
       this.banks.set(tr.key, held);
     }

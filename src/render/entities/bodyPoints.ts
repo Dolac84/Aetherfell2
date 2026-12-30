@@ -359,6 +359,8 @@ function build(all: readonly Solid[], ppm: number, top: number): Painted {
         const k = [1, 0, 2].find((k) => out(k, 1) || out(k, -1));
         if (k !== undefined) (f[0] = f[1] = f[2] = 0), (f[k] = out(k, 1) ? 1 : -1);
       }
+      // Of a sheet one pixel thick (a hide on the ground) it is the top that is seen.
+      if (f[1] < 0 && out(1, 1) && out(1, -1)) (f[0] = -f[0]), (f[1] = -f[1]), (f[2] = -f[2]);
     }
     const fl = Math.hypot(f[0], f[1], f[2]) || 1;
     // Half full is a flat side; fuller is a hollow.

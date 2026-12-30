@@ -6,6 +6,8 @@ import { TileBillboards, type TileBillboard } from '../src/render/raycaster/tile
 import { cardShare, nearShare, nextSide, pointShare, STILL } from '../src/render/raycaster/stillness';
 import { assemble } from '../src/render/entities/assembler';
 import { POINT_BYTES } from '../src/render/entities/bodyPoints';
+import { lyingItem } from '../src/render/entities/itemLying';
+import { solidBox } from '../src/render/entities/posing';
 import { makePoints } from '../src/render/entities/paintJob';
 import { check, failures, world } from './smokeKit';
 
@@ -76,6 +78,16 @@ for (const [id, form] of Object.entries(CONTENT.art) as [string, ArtDef][]) {
   }
 }
 check('so does every other tree, plant, rock and placed thing, whole and cheap enough', kinds > 100 && !wrong.length, wrong.join(', ') || `${kinds} kinds, ${most} pixels at most`);
+
+// Every item lies on the ground as itself, of pixels of its own.
+const unlaid: string[] = [];
+for (const id of [...Object.keys(CONTENT.items), 'gear:sword:iron:common', 'gear:cuirass:steel:fine', 'gear:bow:yew:common']) {
+  const asm = lyingItem(id);
+  const p = asm?.solids.length ? makePoints({ asm }) : null;
+  const low = asm ? solidBox(asm.solids).min[1] : 1;
+  if (!p || p.n < 6 || p.n > 6000 || Math.abs(low) > 0.01) unlaid.push(`${id}: ${p?.n ?? 0} pixels, ${low.toFixed(2)} m up`);
+}
+check('every item lies on the ground as a solid thing', !unlaid.length, unlaid.join(', ') || `${Object.keys(CONTENT.items).length} kinds`);
 
 // Between near and far the card is whole before the first pixel goes, and nothing jumps.
 let bare = 0;
